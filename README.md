@@ -238,6 +238,18 @@ The sidebar is grouped into sections: Team (squad, tactics, training, academy, s
   - At season end the board sets new transfer and wage budgets from your balance and income. Reputation rises or falls with results against expectations.
   - Clubs roughly break even, so finishing well and selling players decide whether you can spend. In debt, the transfer budget is cut.
 
+## Accessibility
+
+- **Checks:** every screen in the sidebar, plus the player page, offers, contracts, the editor, dialogs and a live match, passes an automated WCAG 2.1 AA check (axe-core) in both the night and day themes.
+- **Keyboard:**
+  - a "Skip to content" link comes first;
+  - focus moves to each page's heading after navigation;
+  - the phone More sheet keeps focus inside until closed;
+  - every action has a keyboard path, with shortcuts listed under ?.
+- **Colour:** good and bad news never rely on colour alone (a marker or word goes with it), and text keeps at least 4.5:1 contrast.
+- **Motion:** if your system asks for reduced motion, the pitch view and tactics board stop animating.
+- **Known gaps:** charts give full detail in their table views rather than to screen readers directly, and the design system's own components were audited, not redesigned.
+
 ## Rating system
 
 As in the design system's brand book:
@@ -306,6 +318,8 @@ public/            the game crest at several sizes and the title-screen backgrou
 ```
 
 ### Updating the design system
+
+Local patches to `src/ds/bundle.js` to re-apply after an update: the form badges in the fixture card and the league table carry `role: 'group'` (so their `aria-label` is allowed), and say "No games yet" when empty.
 
 `src/ds/bundle.js`, `bundle.css` and `tokens.json` are copied from the published design system. Replace them with newer versions, then regenerate `tokens.css` from `tokens.json`. Don't edit them by hand here: change the design system and copy them again.
 

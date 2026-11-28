@@ -49,15 +49,15 @@ export default function Calendar({ g, go, notes = [] }: { g: GameState; go: (s: 
           <button type="button" className="pg-link" onClick={() => setYm({ y: Number(now.slice(0, 4)), m: Number(now.slice(5, 7)) - 1 })}>Today</button>
         </div>
       </div>
-      <div className="cal" role="grid" aria-label={`${MONTHS[ym.m]} ${ym.y}`}>
-        {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => <div key={d} className="cal__dow" role="columnheader">{d}</div>)}
+      <div className="cal" role="group" aria-label={`${MONTHS[ym.m]} ${ym.y}`}>
+        {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => <div key={d} className="cal__dow" aria-hidden="true">{d}</div>)}
         {cells.map((d, i) => {
           if (!d) return <div key={i} className="cal__cell cal__cell--empty" />;
           const date = iso(ym.y, ym.m, d);
           const fx = mine.get(date) ?? [];
           const ns = noteBy.get(date) ?? [];
           return (
-            <div key={i} className={'cal__cell' + (date === now ? ' is-today' : '') + (date < now ? ' is-past' : '')} role="gridcell" aria-label={date}>
+            <div key={i} className={'cal__cell' + (date === now ? ' is-today' : '') + (date < now ? ' is-past' : '')} role="group" aria-label={new Date(date + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })}>
               <span className="cal__day">{d}{date === now ? <span className="cal__today">Today</span> : null}</span>
               {fx.map((f) => {
                 const home = f.homeId === us, opp = g.clubs[home ? f.awayId : f.homeId];

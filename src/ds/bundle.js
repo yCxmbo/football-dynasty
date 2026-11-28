@@ -305,7 +305,7 @@
     return h('div', { className: cx('fd-fixture__team', 'fd-fixture__team--' + side, t.isUser && 'is-user') },
       t.crest ? h('img', { className: 'fd-fixture__crest', src: t.crest, alt: '' }) : h('span', { className: 'fd-fixture__badge', 'aria-hidden': true }, (t.short || t.name).slice(0, 3).toUpperCase()),
       h('span', { className: 'fd-fixture__name' }, t.name),
-      t.form ? h('span', { className: 'fd-fixture__form', 'aria-label': 'Form: ' + t.form.join(' ') }, t.form.map(function (f, i) {
+      t.form ? h('span', { className: 'fd-fixture__form', role: 'group', 'aria-label': t.form.length ? 'Form: ' + t.form.join(' ') : 'No games yet' }, t.form.map(function (f, i) {
         return h('span', { key: i, className: 'fd-form fd-form--' + f }, f);
       })) : null);
   }
@@ -542,7 +542,7 @@
               p.compact ? null : h('td', { className: 'fd-num fd-muted' }, r.gf), p.compact ? null : h('td', { className: 'fd-num fd-muted' }, r.ga),
               h('td', { className: 'fd-num' }, (r.gd > 0 ? '+' : r.gd < 0 ? '−' : '') + Math.abs(r.gd)),
               h('td', { className: 'fd-num fd-league__pts' }, r.pts),
-              p.compact ? null : h('td', null, r.form ? h('span', { className: 'fd-league__form', 'aria-label': 'Form: ' + r.form.join(' ') }, r.form.map(function (f, k) { return h('span', { key: k, className: 'fd-form fd-form--' + f }, f); })) : null));
+              p.compact ? null : h('td', null, r.form ? h('span', { className: 'fd-league__form', role: 'group', 'aria-label': r.form.length ? 'Form: ' + r.form.join(' ') : 'No games yet' }, r.form.map(function (f, k) { return h('span', { key: k, className: 'fd-form fd-form--' + f }, f); })) : null));
           })))),
       legend.length ? h('ul', { className: 'fd-legend' }, legend.map(function (l) { return h('li', { key: l[0] }, h('span', { className: 'fd-legend__key fd-zone--' + l[0] }), l[1]); })) : null);
   }

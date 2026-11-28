@@ -203,7 +203,8 @@ body { background: var(--surface); color: var(--ink); font-family: var(--font-sa
 .ach-group { display: flex; flex-direction: column; gap: var(--space-2); margin-bottom: var(--space-4); }
 .ach-h { margin: 0; font: 700 13px/16px var(--font-display); text-transform: uppercase; letter-spacing: .06em; color: var(--ink-muted); }
 .ach-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--space-2); }
-.ach { display: flex; flex-direction: column; gap: 2px; padding: var(--space-2) var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-md); opacity: .55; }
+.ach { display: flex; flex-direction: column; gap: 2px; padding: var(--space-2) var(--space-4); border: 1px dashed var(--line-strong); border-radius: var(--radius-md); }
+.ach:not(.is-on) strong { color: var(--ink-muted); }
 .ach strong { font: 700 15px/18px var(--font-display); text-transform: uppercase; }
 .ach span { font-size: 12px; color: var(--ink-muted); }
 .ach em { font-style: normal; font-size: 11px; color: var(--ink-muted); }
@@ -692,3 +693,14 @@ kbd { display: inline-block; padding: 1px 6px; border: 1px solid var(--line-stro
 .sc-grade { display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: var(--radius-md); font: 700 22px/1 var(--font-display); background: var(--surface-sunken); border: 2px solid var(--line-strong); color: var(--ink); }
 .sc-grade--A, .sc-grade--B { border-color: var(--form-win); color: var(--form-win); }
 .sc-grade--D, .sc-grade--E { border-color: var(--loss); color: var(--loss); }
+
+/* Accessibility: "good news" text in a shade that reads on both themes (the bright win colour stays on marks) */
+:root { --good-ink: var(--form-win); }
+:root[data-theme="light"] { --good-ink: #12703a; }
+.sq-morale--high, .sq-good, .sq-att--hi, .cmp-mark, .tac-notes__good .tac-notes__mark { color: var(--good-ink); }
+.fd-meter__bar.sq-attbar.sq-att--hi { background: var(--form-win); }
+.skip-link { position: absolute; left: 8px; top: -60px; z-index: 100; padding: 8px 14px; border-radius: var(--radius-md); background: var(--gold); color: var(--on-gold); font: 700 14px/20px var(--font-sans); }
+.skip-link:focus { top: 8px; }
+.fd-main h1:focus { outline: none; }
+.fd-main:focus { outline: none; }
+.fd-sb__status.is-live { color: #ff9e92; } /* the live label on the navy scoreboard: 4.5:1 or better */

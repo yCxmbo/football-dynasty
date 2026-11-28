@@ -77,6 +77,13 @@ export default function App() {
     return () => window.removeEventListener('keydown', on);
   }, []);
   const pendingG = useRef(0);
+  // after moving to another screen, put keyboard and screen-reader focus on its heading
+  const firstScreen = useRef(true);
+  useEffect(() => {
+    if (firstScreen.current) { firstScreen.current = false; return; }
+    const h = document.querySelector('.fd-main h1') as HTMLElement | null;
+    if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); }
+  }, [screen, param]);
   useEffect(() => {
     const onPop = () => backRef.current();
     window.addEventListener('popstate', onPop);

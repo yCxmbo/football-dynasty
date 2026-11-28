@@ -6,7 +6,7 @@ import type { GameState } from '../engine/types';
 import { toCur } from '../store';
 
 function Pips({ level }: { level: number }) {
-  return <span className="fac-pips" aria-label={`Level ${level} of ${MAX_LEVEL}`}>{Array.from({ length: MAX_LEVEL }, (_, i) => <span key={i} className={i < level ? 'is-on' : ''} />)}</span>;
+  return <span className="fac-pips" role="img" aria-label={`Level ${level} of ${MAX_LEVEL}`}>{Array.from({ length: MAX_LEVEL }, (_, i) => <span key={i} className={i < level ? 'is-on' : ''} />)}</span>;
 }
 
 export default function FacilitiesScreen({ g, update }: { g: GameState; update: (fn: (d: GameState) => void) => void }) {

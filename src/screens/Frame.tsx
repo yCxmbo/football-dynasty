@@ -13,6 +13,19 @@ export default function Frame({ crestSrc, club, season, budget, currency, onCurr
   const tabs = ['home', 'inbox', 'squad', 'tactics'].map((id) => nav.find((n) => n.id === id)).filter((n): n is NavItem => !!n);
   const inMore = !tabs.some((n) => n.id === active);
   const pick = (id: string) => { setMore(false); onNavigate(id); };
+  // keep keyboard focus inside the sheet while it is open, starting on its first item
+  const trap = (el: HTMLDivElement | null) => {
+    if (!el || el.dataset.trap) return;
+    el.dataset.trap = '1';
+    (el.querySelector('button') as HTMLButtonElement | null)?.focus();
+    el.addEventListener('keydown', (e) => {
+      if (e.key !== 'Tab') return;
+      const items = [...el.querySelectorAll('button')] as HTMLButtonElement[];
+      const first = items[0], last = items[items.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    });
+  };
   useEffect(() => {
     if (!more) return;
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setMore(false); };
@@ -21,6 +34,7 @@ export default function Frame({ crestSrc, club, season, budget, currency, onCurr
   }, [more]);
   return (
     <div className="fd-app">
+      <a className="skip-link" href="#main" onClick={(e) => { e.preventDefault(); document.getElementById('main')?.focus(); }}>Skip to content</a>
       <header className="fd-topbar">
         <div className="fd-topbar__brand"><img src={crestSrc} alt="Football Dynasty" className="fd-topbar__crest" /><span className="fd-topbar__game">Football Dynasty</span></div>
         <div className="fd-topbar__club"><span className="fd-topbar__clubname">{club}</span><span className="fd-topbar__date">{season}</span></div>
@@ -42,7 +56,7 @@ export default function Frame({ crestSrc, club, season, budget, currency, onCurr
             )];
           })}
         </nav>
-        <main className="fd-main">{children}</main>
+        <main className="fd-main" id="main" tabIndex={-1}>{children}</main>
       </div>
       {/* phones: a bottom tab bar, with everything else under More */}
       <nav className="tabbar" aria-label="Main (phone)">
@@ -57,7 +71,7 @@ export default function Frame({ crestSrc, club, season, budget, currency, onCurr
       </nav>
       {more ? (
         <div className="sheet" role="presentation" onClick={() => setMore(false)}>
-          <div className="sheet__panel" id="more-sheet" role="dialog" aria-modal="true" aria-label="All screens" onClick={(e) => e.stopPropagation()}>
+          <div className="sheet__panel" id="more-sheet" role="dialog" aria-modal="true" aria-label="All screens" ref={trap} onClick={(e) => e.stopPropagation()}>
             {[...new Set(nav.filter((n) => !tabs.includes(n)).map((n) => n.group ?? ''))].map((grp) => (
               <div key={grp} className="sheet__group">
                 {grp ? <span className="fd-label">{grp}</span> : null}

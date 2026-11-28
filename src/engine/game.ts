@@ -4,6 +4,7 @@ import { prepFor } from './opposition';
 import { fansAfterMatch, fansNewSeason, homeLift } from './fans';
 import { recordInjury, relapses } from './medical';
 import { payAddOns } from './deals';
+import { startGuide } from './guide';
 import { keepMessage } from './prefs';
 import { farewell, managerMaterial } from './legends';
 import { AUTO_SIGN, makeCandidates, MAX_SIGN, regionFee, signIntake } from './youth';
@@ -88,6 +89,7 @@ export function newGame(opts: NewGameOpts): GameState {
   withSquadIndex(state, () => { makePredictions(state); const pv = previewMessage(state); if (pv) addMessage(state, { category: 'media', from: 'Season preview', ...pv }); });
   if (opts.style) state.managerStyle = opts.style;
   profileOf(state); // starting attributes follow the style
+  startGuide(state);
   makeFriendlyOffers(state, rng);
   for (const p of Object.values(players)) p.caStart = p.ability;
   state.ledger.balanceHistory.push(clubs[opts.userClubId].balance);

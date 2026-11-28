@@ -219,6 +219,8 @@ export interface GameState {
   matchPrep?: { fixtureId: string; focus?: import('./opposition').Focus; mark?: string };
   /** Your supporters' mood and ticket prices. */
   fans?: import('./fans').Fans;
+  /** The first-season checklist (new careers only). */
+  guide?: import('./guide').GuideState;
   /** What stops a long sim, and which kinds of message are muted. */
   prefs?: import('./prefs').Prefs;
   /** Set when a sim stopped early: why, and the message that stopped it. */

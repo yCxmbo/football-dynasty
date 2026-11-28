@@ -49,6 +49,7 @@ import Table from './screens/Table';
 import Tactics from './screens/Tactics';
 import Youth from './screens/Youth';
 import Frame from './screens/Frame';
+import { noteVisit } from './engine/guide';
 import { isTyping, shortcutAction, SHORTCUT_HELP } from './screens/shortcuts';
 /** Screens that don't depend on having a club, still open while you're out of work. */
 const OPEN_WHEN_OUT = new Set<string>(['career', 'inbox', 'table', 'stats', 'records', 'settings', 'review']);
@@ -100,6 +101,7 @@ export default function App() {
     }
     setScreen(s); setParam(id);
     if (s === 'inbox' && id) update((d) => markRead(d, id));
+    if (g?.guide && !g.guide.done && !g.guide.seen.includes(s)) update((d) => noteVisit(d, s)); // the first-season checklist
     document.querySelector('.fd-main')?.scrollTo(0, 0);
   };
 

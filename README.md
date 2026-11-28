@@ -80,6 +80,7 @@ The sidebar is grouped into sections: Team (squad, tactics, training, academy, s
   - Goals, chances, saves, cards, substitutions and injuries get a short moment of their own, and a ticker shows the latest event.
   - It follows the match speed and pauses with it, keeps still if your system asks for reduced motion, and can be hidden (the choice is remembered).
   - It is a picture of the match the engine plays minute by minute, so it never changes the result.
+- **First-season guide** (new careers, on Home): a checklist that ticks itself off as you go: get to know the squad, set your tactic, read the opposition report, plan training, scout, sign or borrow a player, and talk to your players. Each step links to the screen it needs; hide it any time.
 - **Home dashboard:** your form, league position against the target, the dressing-room mood and how many decisions are waiting, then the next match with the opposition report, what's coming up (your next fixtures and the transfer-window dates), the last result, the table, cups, the board, unread mail, squad alerts and finances.
 - **You as a manager** (Career screen): six attributes from 1 to 20, which start from your coaching style and grow with experience:
   - Tactical knowledge: the squad learns your shapes faster.

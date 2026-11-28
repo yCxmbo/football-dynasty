@@ -13,6 +13,7 @@ import { bidsFor } from './shared-transfers';
 import { atmosphere, atmosphereWord } from '../engine/dynamics';
 import { windowsFor } from '../engine/windows';
 import { fanWord } from '../engine/fans';
+import { dismissGuide, guideSteps, guideVisible } from '../engine/guide';
 import { today } from '../engine/game';
 import { badgeUrl } from './badge';
 import type { Fixture } from '../engine/types';
@@ -73,6 +74,7 @@ export default function Home({ g, go, onPlay, onSimNext, update }: { g: GameStat
   return (
     <div>
       <div className="pg-head"><div><h1 className="pg-title">{greeting}</h1><p className="pg-sub">{lead}</p></div>{over ? <FD.Button icon="trophy" variant="secondary" onClick={() => go('review')}>Season review</FD.Button> : null}</div>
+      {guideVisible(g) ? <Guide g={g} go={go} update={update} /> : null}
       <div className="hm-strip">
         <div className="hm-stat"><span className="fd-label">Form</span><span className="hm-form">{form.length ? form.map((f, i) => <span key={i} className={`fd-form fd-form--${f}`}>{f}</span>) : <span className="fd-muted">No games yet</span>}</span></div>
         <div className="hm-stat"><span className="fd-label">League</span><strong>{played ? ordinal(pos) : '—'}</strong><span className="fd-muted">target {target.text}</span></div>
@@ -173,5 +175,27 @@ export default function Home({ g, go, onPlay, onSimNext, update }: { g: GameStat
         </div>
       </div>
     </div>
+  );
+}
+
+/** The first-season checklist: ticks itself off as you go. */
+function Guide({ g, go, update }: { g: GameState; go: (s: Screen, id?: string) => void; update: (fn: (d: GameState) => void) => void }) {
+  const steps = guideSteps(g), done = steps.filter((x) => x.done).length;
+  return (
+    <section className="pg-card guide" aria-labelledby="guide-h">
+      <div className="talk__head">
+        <h2 className="pg-h" id="guide-h" style={{ margin: 0 }}>Your first weeks · {done} of {steps.length} done</h2>
+        <button type="button" className="pg-link" onClick={() => update((d) => dismissGuide(d))}>Hide this</button>
+      </div>
+      <span className="fd-meter fd-meter--wide"><span className="fd-meter__bar fd-meter__bar--low" style={{ width: `${(done / steps.length) * 100}%` }} /></span>
+      <ul className="guide__list">
+        {steps.map((x) => (
+          <li key={x.id} className={x.done ? 'is-done' : undefined}>
+            <span className="guide__mark" aria-hidden="true">{x.done ? '✓' : ''}</span>
+            <span><button type="button" className="pg-link" onClick={() => go(x.screen as Screen)}>{x.label}</button>{x.done ? <span className="sr-only"> (done)</span> : null}<span className="fd-muted"> · {x.hint}</span></span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

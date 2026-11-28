@@ -658,3 +658,11 @@ kbd { display: inline-block; padding: 1px 6px; border: 1px solid var(--line-stro
 .prefs-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
 .prefs-set { border: 0; margin: 0; padding: 0; display: grid; gap: 6px; }
 .prefs-set legend { margin-bottom: 6px; }
+
+/* First-season guide */
+.guide { display: grid; gap: 10px; margin-bottom: var(--space-4); }
+.guide__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 13px; }
+.guide__list li { display: flex; gap: 10px; align-items: baseline; }
+.guide__mark { flex: none; width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--line-strong); display: inline-grid; place-items: center; font: 700 11px/1 var(--font-sans); color: var(--on-gold); }
+.guide__list li.is-done .guide__mark { background: var(--form-win); border-color: var(--form-win); }
+.guide__list li.is-done .pg-link { color: var(--ink-muted); text-decoration: line-through; }

@@ -4,6 +4,7 @@ import { prepFor } from './opposition';
 import { fansAfterMatch, fansNewSeason, homeLift } from './fans';
 import { recordInjury, relapses } from './medical';
 import { payAddOns } from './deals';
+import { debt, sponsorSeasonEnd, stadiumName } from './sponsors';
 import { conditionsFor } from './weather';
 import { startGuide } from './guide';
 import { keepMessage } from './prefs';
@@ -327,7 +328,7 @@ function setupFor(state: GameState, f: Fixture) {
   return {
     home: { xi: hx, bench: benchFor(state, f.homeId, hx), formation: hs.formation, roles: hr, name: H.name, user: uh, captain: captainOf(state, f.homeId)?.id, ...(ua && prep.marked ? { marked: prep.marked } : {}), ...(uh ? { tilt, takers: takersOf(state), instr: withDefaults(state.instructions), defFormation: state.defFormation, ...(state.routines ? { routines: state.routines } : {}) } : {}) },
     away: { xi: ax, bench: benchFor(state, f.awayId, ax), formation: aw.formation, roles: ar, name: A.name, user: ua, captain: captainOf(state, f.awayId)?.id, ...(uh && prep.marked ? { marked: prep.marked } : {}), ...(ua ? { tilt, takers: takersOf(state), instr: withDefaults(state.instructions), defFormation: state.defFormation, ...(state.routines ? { routines: state.routines } : {}) } : {}) },
-    venue: H.stadium, mods,
+    venue: (uh && stadiumName(state)) || H.stadium, mods,
   };
 }
 
@@ -601,6 +602,12 @@ function seasonEndMessage(state: GameState) {
   const target = boardTarget(state, us.id);
   const mv = promotionsAndRelegations(state).moves[us.id];
   const ok = pos <= target.pos || mv?.dir === 'promoted';
+  { // sponsors' bonuses and deals ending; heavy debt worries the board
+    const lines = sponsorSeasonEnd(state, ok);
+    const owed = debt(state), heavy = owed > (us.reputation ** 2) * 6000;
+    if (heavy && state.career) state.career.trust = Math.max(0, state.career.trust - 5);
+    if (lines.length || heavy) addMessage(state, { category: 'finance', from: 'Commercial director', subject: 'Sponsors and the bank', body: [...lines, ...(heavy ? [`The board is uneasy about our debt (${Math.round(owed / 1e6)}M owed to the bank).`] : [])], link: { screen: 'finances', label: 'Finances' } });
+  }
   const l = leagueDef(state, us.league);
   const title = l?.titlePlayoff ? state.cups[`tp-${l.id}`] : undefined;
   const champion = l?.titlePlayoff ? title?.winner === us.id : pos === 1;

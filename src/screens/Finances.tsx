@@ -5,6 +5,7 @@ import type { GameState, Ledger } from '../engine/types';
 import { seasonLabel } from '../engine/types';
 import { toCur } from '../store';
 import Supporters from './Supporters';
+import Sponsors from './Sponsors';
 import { clauseLines } from '../engine/deals';
 
 const INCOME: Array<[keyof Ledger['income'], string]> = [['gate', 'Gate receipts'], ['tv', 'TV money'], ['sponsorship', 'Sponsorship'], ['merchandise', 'Merchandise'], ['prize', 'Prize money'], ['sales', 'Player sales']];
@@ -49,6 +50,7 @@ export default function Finances({ g, update }: { g: GameState; update: (fn: (d:
           <span className="fd-meter fd-meter--wide"><span className={`fd-meter__bar fd-meter__bar--${usage > 100 ? 'high' : usage > 92 ? 'medium' : 'low'}`} style={{ width: Math.min(100, usage) + '%' }} /></span><span className="hm-note">{usage}% used</span></div>
       </div>
       <Supporters g={g} update={update} />
+      <Sponsors g={g} update={update} />
       <Deals g={g} />
       <div className="fn-grid">
         <Breakdown title="Income" rows={INCOME.map(([k, l]) => [l, L.income[k]])} cur={cur} />

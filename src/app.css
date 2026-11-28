@@ -675,3 +675,8 @@ kbd { display: inline-block; padding: 1px 6px; border: 1px solid var(--line-stro
 .mp__pitch.is-snow { filter: saturate(.6) brightness(1.08); }
 .mp__pitch.is-snow::after { background: radial-gradient(circle, rgba(255,255,255,.55) 1px, transparent 1.5px) 0 0 / 22px 22px; }
 .mp__pitch.is-heat { filter: saturate(1.15) sepia(.12); }
+
+/* Sponsors and loans */
+.spn-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; }
+.spn-loan { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
+.spn-loan .fd-field { min-width: 140px; }

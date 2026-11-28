@@ -23,6 +23,8 @@ describe('days', () => {
 describe('simulation jobs', () => {
   it('sims to your next match day, past it, a week, four weeks, or the end of the season, and can stop', async () => {
     const s = game();
+    // measuring distance: no early stops for bids or injuries
+    s.prefs = { stop: { bid: false, decision: false, injury: false, press: false, window: false, youth: false, scouting: false }, mute: {} };
     await runJob(s, { kind: 'ahead', until: 'next' }, () => {}, () => false);
     const f = todaysFixture(s)!;
     expect(f).toBeTruthy();

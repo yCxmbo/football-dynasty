@@ -4,6 +4,7 @@ import { prepFor } from './opposition';
 import { fansAfterMatch, fansNewSeason, homeLift } from './fans';
 import { recordInjury, relapses } from './medical';
 import { payAddOns } from './deals';
+import { keepMessage } from './prefs';
 import { farewell, managerMaterial } from './legends';
 import { AUTO_SIGN, makeCandidates, MAX_SIGN, regionFee, signIntake } from './youth';
 import { affiliateSummer, feederDevelopment } from './affiliates';
@@ -137,6 +138,7 @@ export function baseTarget(state: GameState, clubId: string) {
 }
 
 function addMessage(state: GameState, m: Omit<InboxMessage, 'id' | 'date' | 'unread'> & { date?: string }) {
+  if (!keepMessage(state, m)) return;
   const date = m.date ?? currentDate(state);
   state.inbox.unshift({ ...m, id: `m${state.nextId++}`, date, unread: true });
   if (state.inbox.length > 80) state.inbox.length = 80;

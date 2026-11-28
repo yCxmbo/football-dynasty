@@ -219,6 +219,10 @@ export interface GameState {
   matchPrep?: { fixtureId: string; focus?: import('./opposition').Focus; mark?: string };
   /** Your supporters' mood and ticket prices. */
   fans?: import('./fans').Fans;
+  /** What stops a long sim, and which kinds of message are muted. */
+  prefs?: import('./prefs').Prefs;
+  /** Set when a sim stopped early: why, and the message that stopped it. */
+  simStop?: { reason: string; messageId: string };
   /** Your club's legends: long-serving or decorated players who retired here. */
   legends?: import('./legends').Legend[];
   /** Next season's youth candidates (once presented) and your youth scouting regions (nation codes). */

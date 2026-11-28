@@ -83,6 +83,7 @@ export default function App() {
   const [live, setLive] = useState<LiveState | null>(null);
   const [sim, setSim] = useState<string | null>(null);
   const [simMenu, setSimMenu] = useState(false);
+  const [stopNote, setStopNote] = useState('');
   const stopSim = useRef<() => void>(() => {});
 
   if (loading) {
@@ -136,6 +137,8 @@ export default function App() {
     try { d = await run.result; } catch { setSim(null); return; }
     setGame(d);
     setSim(null);
+    if (d.simStop && !d.career?.sacked) { setStopNote(`The sim stopped early: ${d.simStop.reason}.`); go('inbox', d.simStop.messageId); return; }
+    setStopNote('');
     go(d.career?.sacked ? 'career' : 'home');
   };
 
@@ -247,7 +250,7 @@ export default function App() {
     case 'youth': body = <Youth g={g} go={go} update={update} onPromote={(id) => update((d) => promote(d, id))} />; break;
     case 'history': body = <History g={g} />; break;
     case 'inbox': body = <InboxScreen g={g} selectedId={param} go={go} onOpen={(id) => { setParam(id); update((d) => markRead(d, id)); }} onBid={(bid, ok) => update((d) => respondToBid(d, bid, ok))} onAnswer={(mid, i) => update((d) => { answer(d, mid, i); })} />; break;
-    case 'settings': body = <Settings g={g} theme={theme} setTheme={setTheme} setCurrency={(c) => update((d) => { d.currency = c; })} onNewCareer={() => { leave(); setScreen('home'); }} careers={careers} activeId={activeId} onLoad={(id) => { void loadCareer(id); setScreen('home'); }} onDelete={(id) => void deleteCareer(id)} onImport={async (t) => { const e = await importSave(t); if (!e) go('home'); return e; }} onRestore={(s) => { restore(s); setLive(null); }} />; break;
+    case 'settings': body = <Settings g={g} theme={theme} setTheme={setTheme} setCurrency={(c) => update((d) => { d.currency = c; })} onNewCareer={() => { leave(); setScreen('home'); }} careers={careers} activeId={activeId} onLoad={(id) => { void loadCareer(id); setScreen('home'); }} onDelete={(id) => void deleteCareer(id)} onImport={async (t) => { const e = await importSave(t); if (!e) go('home'); return e; }} onRestore={(s) => { restore(s); setLive(null); }} update={update} />; break;
     default: body = <Placeholder id={screen} />;
   }
   // a first-visit tip above each main screen
@@ -263,6 +266,7 @@ export default function App() {
       onCurrencyChange={(c: 'EUR' | 'USD' | 'GBP') => update((d) => { d.currency = c; })}
       active={outOfWork && !live && !OPEN_WHEN_OUT.has(screen) ? 'career' : navActive} nav={outOfWork && !live ? NAV(unread).filter((n) => OPEN_WHEN_OUT.has(n.id as Screen)) : NAV(unread)} onNavigate={(id) => go(id as Screen)} primaryAction={primary}
     >
+      {stopNote && screen === 'inbox' ? <p className="tr-window" role="status">{stopNote} <button type="button" className="pg-link" onClick={() => { setStopNote(''); go('settings'); }}>Change what stops a sim</button></p> : null}
       {hist.length && !(outOfWork && !live && !OPEN_WHEN_OUT.has(screen)) ? (
         <button type="button" className="nav-back" onClick={() => { try { window.history.back(); } catch { back(); } }} aria-label={`Back to ${NAV_LABEL[hist[hist.length - 1].s] ?? 'previous screen'}`}>
           <span aria-hidden="true">←</span> Back{NAV_LABEL[hist[hist.length - 1].s] ? ` to ${NAV_LABEL[hist[hist.length - 1].s]}` : ''}

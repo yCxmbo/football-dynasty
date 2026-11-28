@@ -199,6 +199,8 @@ export function tableOf(s: GameState, comp: CompId, ids: string[], group?: numbe
     else if (h < a) { A.w++; H.l++; A.pts += 3; A.form.push('W'); H.form.push('L'); }
     else { H.d++; A.d++; H.pts++; A.pts++; H.form.push('D'); A.form.push('D'); }
   }
+  // points deductions (a scenario's), in league tables only
+  if (s.deductions && group === undefined) for (const [id, n] of Object.entries(s.deductions)) if (rows[id] && s.world.leagues.some((l) => l.id === comp)) rows[id].pts -= n;
   return Object.values(rows).map((r) => ({ ...r, form: r.form.slice(-5) }))
     .sort((a, b) => b.pts - a.pts || (b.gf - b.ga) - (a.gf - a.ga) || b.gf - a.gf || a.club.localeCompare(b.club));
 }

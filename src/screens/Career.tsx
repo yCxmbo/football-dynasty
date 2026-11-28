@@ -6,6 +6,7 @@ import { askBoard, makeVision, REQUESTS, type BoardRequest } from '../engine/vis
 import { baseTarget, boardTarget } from '../engine/game';
 import { ACHIEVEMENTS } from '../engine/achievements';
 import { STYLES, setStyle, styleOf } from '../engine/style';
+import { scenarioInfo } from '../engine/scenarios';
 import { BADGES, MGR_ATTRS, licenceNeeded, licencePenalty, nextBadge, profileOf, startBadge, studyProgress, untilLabel } from '../engine/manager';
 import { managerReputation } from '../engine/nationaljob';
 import { favouriteFor, topManagers } from '../engine/managers';
@@ -91,6 +92,7 @@ export default function Career({ g, go, update }: { g: GameState; go: (s: Screen
 
       {!c.sacked ? <VisionCard g={g} conf={conf} update={update} /> : null}
 
+      {g.scenario ? <ScenarioCard g={g} /> : null}
       <ProfileCard g={g} update={update} />
 
       <section className="pg-card">
@@ -326,6 +328,21 @@ function ProfileCard({ g, update }: { g: GameState; update: (fn: (d: GameState) 
       ) : <p className="hm-note">You hold the highest licence there is.</p>}
       {msg ? <p className="fd-warn" role="status" style={{ margin: '6px 0 0' }}>{msg}</p> : null}
       <p className="hm-note" style={{ marginBottom: 0 }}>Clubs expect a licence by size: B for mid-sized clubs, A for big ones, Pro for the biggest. Each level short of that costs you at interview.</p>
+    </section>
+  );
+}
+
+/** The challenge you're playing: goal, seasons so far, and the grade once decided. */
+function ScenarioCard({ g }: { g: GameState }) {
+  const sc = g.scenario!, info = scenarioInfo(sc.id);
+  const ord = (n: number) => { const s = ['th', 'st', 'nd', 'rd'], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); };
+  return (
+    <section className="pg-card" aria-labelledby="sc-h">
+      <div className="talk__head"><h2 className="pg-h" id="sc-h" style={{ margin: 0 }}>Challenge: {info.title}</h2>
+        {sc.grade ? <span className={`sc-grade sc-grade--${sc.grade}`} aria-label={`Grade ${sc.grade}`}>{sc.grade}</span> : <span className="fd-muted talk__meta">Season {Math.min(sc.results.length + 1, sc.seasons)} of {sc.seasons}</span>}</div>
+      <p className="hm-note" style={{ marginTop: 0 }}>{info.desc}</p>
+      {sc.results.length ? <ul className="med-log">{sc.results.map((r) => <li key={r.season}>{r.season}/{String((r.season + 1) % 100).padStart(2, '0')}: {ord(r.pos)} of {r.of}{r.relegated ? ' (relegated)' : ''}{sc.id === 'crisis' ? ` · balance ${Math.round(r.balance / 1e6)}M` : ''}</li>)}</ul> : null}
+      {sc.summary ? <p style={{ marginBottom: 0 }}><strong>{sc.summary}</strong></p> : null}
     </section>
   );
 }

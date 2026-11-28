@@ -219,6 +219,10 @@ export interface GameState {
   matchPrep?: { fixtureId: string; focus?: import('./opposition').Focus; mark?: string };
   /** Your supporters' mood and ticket prices. */
   fans?: import('./fans').Fans;
+  /** League points taken off clubs this season (a scenario's). */
+  deductions?: Record<string, number>;
+  /** The challenge scenario you're playing, if any. */
+  scenario?: import('./scenarios').ScenarioState;
   /** Set once anything has been changed in the editor. */
   edited?: boolean;
   /** Your sponsorship deals and bank loans. */

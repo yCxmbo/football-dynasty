@@ -4,6 +4,7 @@ import { prepFor } from './opposition';
 import { fansAfterMatch, fansNewSeason, homeLift } from './fans';
 import { recordInjury, relapses } from './medical';
 import { payAddOns } from './deals';
+import { applyScenario, scenarioRollover, scenarioSeasonEnd } from './scenarios';
 import { debt, sponsorSeasonEnd, stadiumName } from './sponsors';
 import { conditionsFor } from './weather';
 import { startGuide } from './guide';
@@ -61,7 +62,7 @@ import { builtinWorld } from './builtin';
 
 export type { TableRow };
 
-export interface NewGameOpts { seed: number; userClubId: string; managerName: string; currency: Currency; year?: number; world?: WorldDef; source?: 'builtin' | 'real' | 'import'; style?: import('./style').ManagerStyle }
+export interface NewGameOpts { seed: number; userClubId: string; managerName: string; currency: Currency; year?: number; world?: WorldDef; source?: 'builtin' | 'real' | 'import'; style?: import('./style').ManagerStyle; scenario?: import('./scenarios').ScenarioId }
 
 export function newGame(opts: NewGameOpts): GameState {
   const def = opts.world ?? builtinWorld();
@@ -92,6 +93,7 @@ export function newGame(opts: NewGameOpts): GameState {
   if (opts.style) state.managerStyle = opts.style;
   profileOf(state); // starting attributes follow the style
   startGuide(state);
+  if (opts.scenario) applyScenario(state, opts.scenario);
   makeFriendlyOffers(state, rng);
   for (const p of Object.values(players)) p.caStart = p.ability;
   state.ledger.balanceHistory.push(clubs[opts.userClubId].balance);
@@ -602,6 +604,7 @@ function seasonEndMessage(state: GameState) {
   const target = boardTarget(state, us.id);
   const mv = promotionsAndRelegations(state).moves[us.id];
   const ok = pos <= target.pos || mv?.dir === 'promoted';
+  { const sm = scenarioSeasonEnd(state); if (sm) addMessage(state, { category: 'board', from: 'Challenge', ...sm, link: { screen: 'career', label: 'Career' } }); }
   { // sponsors' bonuses and deals ending; heavy debt worries the board
     const lines = sponsorSeasonEnd(state, ok);
     const owed = debt(state), heavy = owed > (us.reputation ** 2) * 6000;
@@ -649,6 +652,7 @@ function rollover(state: GameState) {
   const fansAtEnd = state.fans?.mood;
   const targetAtEnd = state.clubs[state.userClubId]?.league ? boardTarget(state, state.userClubId).text : undefined;
   if (state.fans) fansNewSeason(state);
+  scenarioRollover(state);
   delete state.injuryLog;
   const label = seasonLabel(state.year);
   const { moves, champions } = promotionsAndRelegations(state);

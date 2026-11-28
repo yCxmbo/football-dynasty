@@ -687,3 +687,8 @@ kbd { display: inline-block; padding: 1px 6px; border: 1px solid var(--line-stro
 .ed-attrs { border: 1px solid var(--line); border-radius: var(--radius-md); margin: 0; padding: 10px 12px; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px 12px; }
 .ed-attrs legend { padding: 0 4px; }
 .ed-attrs .fd-input { width: 100%; }
+
+/* Challenge grade */
+.sc-grade { display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: var(--radius-md); font: 700 22px/1 var(--font-display); background: var(--surface-sunken); border: 2px solid var(--line-strong); color: var(--ink); }
+.sc-grade--A, .sc-grade--B { border-color: var(--form-win); color: var(--form-win); }
+.sc-grade--D, .sc-grade--E { border-color: var(--loss); color: var(--loss); }

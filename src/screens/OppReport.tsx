@@ -1,3 +1,5 @@
+import { forecast } from '../engine/game';
+import { describe as describeWeather } from '../engine/weather';
 import { FOCUS, focusValue, oppositionReport, setPrep } from '../engine/opposition';
 import { FORMATION_LAYOUT } from '../engine/match';
 import type { Fixture, GameState } from '../engine/types';
@@ -22,6 +24,7 @@ export default function OppReport({ g, f, go, compact, update }: { g: GameState;
         Form: {r.form.length ? <span className="opp__form">{r.form.map((x, i) => <span key={i} className={`fd-form fd-form--${x}`}>{x}</span>)}</span> : 'no games yet'}
         {' '}· Pundits: win {r.odds.win}% · draw {r.odds.draw}% · loss {r.odds.loss}%
       </p>
+      <p className="hm-note" style={{ margin: '0 0 6px' }}>Forecast: {describeWeather(forecast(g, f))}</p>
       <p className="hm-note" style={{ margin: '0 0 6px' }}>Our edge: attack v their defence {edge(r.edges.attack)} · midfield {edge(r.edges.midfield)} · defence v their attack {edge(r.edges.defence)}</p>
       <ul className="opp__advice">{r.advice.map((a, i) => <li key={i}>{a}</li>)}</ul>
       <p className="hm-note" style={{ margin: '6px 0 0' }}>

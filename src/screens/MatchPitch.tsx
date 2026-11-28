@@ -1,3 +1,4 @@
+import { describe as describeWeather } from '../engine/weather';
 import { useEffect, useRef, useState } from 'react';
 import { FORMATION_LAYOUT, type Formation } from '../engine/match';
 import type { LiveMatch } from '../engine/live';
@@ -84,7 +85,7 @@ export default function MatchPitch({ lm, userSide, speed, names }: { lm: LiveMat
 
   return (
     <section className="pg-card mp" aria-label="Pitch view">
-      <div className={'mp__pitch' + (reduced ? ' is-still' : '')} role="img" aria-label={`${names[0]} ${lm.score[0]}, ${names[1]} ${lm.score[1]}, ${lm.minute} minutes. ${last?.text ?? ''}`}>
+      <div className={'mp__pitch' + (reduced ? ' is-still' : '') + (lm.cond ? ` is-${lm.cond.weather.replace(' ', '-')}` : '')} role="img" aria-label={`${names[0]} ${lm.score[0]}, ${names[1]} ${lm.score[1]}, ${lm.minute} minutes. ${last?.text ?? ''}`}>
         <span className="mp__line mp__line--half" /><span className="mp__circle" /><span className="mp__box mp__box--l" /><span className="mp__box mp__box--r" /><span className="mp__goal mp__goal--l" /><span className="mp__goal mp__goal--r" />
         {dots.map((d) => (
           <span key={d.id} className={`mp__dot ${d.side === userSide ? 'is-us' : 'is-them'}${d.i === 0 ? ' is-gk' : ''}`} style={{ left: d.x + '%', top: d.y + '%' }}>{d.num}</span>
@@ -93,6 +94,7 @@ export default function MatchPitch({ lm, userSide, speed, names }: { lm: LiveMat
         {label ? <span className={`mp__flash mp__flash--${goalMoment ? 'goal' : 'event'}`} key={active!.step}>{label}</span> : null}
         <span className="mp__score">{lm.minute}′ · {lm.score[0]}–{lm.score[1]}</span>
       </div>
+      {lm.cond ? <p className="mp__cond">{describeWeather(lm.cond)}</p> : null}
       <p className="mp__ticker" aria-live="polite">{last ? <><strong>{last.minute}′</strong> {last.text}</> : 'Kick-off.'}</p>
     </section>
   );

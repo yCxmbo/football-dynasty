@@ -1,3 +1,4 @@
+import { effectOf, styleFactor, WEATHER_WORD, type Conditions } from './weather';
 import { aerial, cornerFactor, counterRisk, freeKickFactor, type Routines } from './routines';
 import { fixRoles, instrEffect, ROLE_BY_ID, roleFactor, roleStars, slotShape, type SlotRole } from './roles';
 import { aiInstructions, instructionEffects, type Instructions } from './instructions';
@@ -45,6 +46,8 @@ export interface LiveMatch {
   rng: number; minute: number; done: boolean; neutral: boolean; knockout: boolean; venue: string; derby?: string;
   home: LiveSide; away: LiveSide;
   score: [number, number]; pens?: [number, number]; events: MatchEvent[]; order: number;
+  /** Matchday weather and pitch, if known. */
+  cond?: Conditions;
   /** Minutes per tick: 2 for computer-only matches, 1 (default) for yours. */
   step?: number;
   /** Team talks given by the user (before kickoff, at half-time). */
@@ -78,13 +81,23 @@ export function createLive(seed: number, home: { xi: Player[]; bench: Player[]; 
   for (const p of away.xi) perf[p.id] = { base: 6.3 + rng.normal(0, 0.3), goals: 0, assists: 0, saves: 0, onAt: 0 };
   const side = (s: typeof home, boost = 1, injury = 1): LiveSide => ({ formation: s.formation, xi: s.xi.map((p) => p.id), bench: s.bench.map((p) => p.id), subsUsed: 0, boost, injury, user: !!s.user, name: s.name, ...(s.tilt ? { atk: s.tilt.atk, def: s.tilt.def, talk: s.tilt.talk } : {}), ...(s.captain ? { captain: s.captain } : {}), ...(s.takers ? { takers: s.takers } : {}), ...(s.instr ? { instr: { ...s.instr } } : {}), roles: fixRoles(s.formation, s.roles), ...(s.defFormation && s.defFormation !== s.formation ? { defFormation: s.defFormation } : {}), ...(s.marked ? { marked: s.marked } : {}), ...(s.routines ? { routines: s.routines } : {}) });
   return {
-    rng: rng.state(), minute: 0, done: false, neutral: !!mods.neutral, knockout: !!mods.knockout, venue, ...(mods.derby ? { derby: mods.derby } : {}),
+    rng: rng.state(), minute: 0, done: false, neutral: !!mods.neutral, knockout: !!mods.knockout, venue, ...(mods.derby ? { derby: mods.derby } : {}), ...(mods.conditions ? { cond: mods.conditions } : {}),
     home: side(home, mods.homeBoost, mods.homeInjury), away: side(away, mods.awayBoost, mods.awayInjury),
-    score: [0, 0], events: [{ minute: 0, order: 0, type: 'whistle', text: mods.derby ? `Derby day: ${mods.derby}. Kick-off at ${venue}, and the noise is deafening.` : mods.neutral ? 'Kick-off at the national stadium.' : `Kick-off at ${venue}.` }], order: 1,
+    score: [0, 0], events: [{ minute: 0, order: 0, type: 'whistle', text: (mods.derby ? `Derby day: ${mods.derby}. Kick-off at ${venue}, and the noise is deafening.` : mods.neutral ? 'Kick-off at the national stadium.' : `Kick-off at ${venue}.`) + (mods.conditions && mods.conditions.weather !== 'clear' && mods.conditions.weather !== 'cloudy' ? ` ${WEATHER_WORD[mods.conditions.weather]}, ${mods.conditions.temp}°C, ${mods.conditions.pitch} pitch.` : '') }], order: 1,
     stats: { shots: [0, 0], onTarget: [0, 0], xg: [0, 0], corners: [0, 0], fouls: [0, 0], possession: 0, passAcc: [0, 0] },
     players, perf, sideOf,
     ...(home.user || away.user ? { analysis: { xg: [[0, 0]], chances: [] } as MatchAnalysis } : {}),
   };
+}
+
+/** The weather's effect, worked out once per match (the conditions don't change). */
+const NO_WEATHER = effectOf(undefined);
+const weCache = new WeakMap<LiveMatch, ReturnType<typeof effectOf>>();
+function weatherOf(lm: LiveMatch) {
+  if (!lm.cond) return NO_WEATHER;
+  let v = weCache.get(lm);
+  if (!v) { v = effectOf(lm.cond); weCache.set(lm, v); }
+  return v;
 }
 
 const ROLE_IDX = new Map<string, number[]>();
@@ -320,7 +333,8 @@ export function tick(lm: LiveMatch) {
   const attA = (((A.attack * 0.6 + midA * 0.4) * (tA.atk ?? 1) * atkA) / ((H.defence * 0.7 + H.gk * 0.3) * (tH.def ?? 1) * defH || 1)) * redA / redH;
   const chaos = eH.chaos * eA.chaos;
   // open play (set pieces are added separately below)
-  const xg90 = [clamp(1.085 * Math.pow(attH, 2.6) * (lm.neutral ? 1 : 1.12) * chaos, 0.12, 4), clamp(1.085 * Math.pow(attA, 2.6) * chaos, 0.12, 4)] as const;
+  const we = weatherOf(lm);
+  const xg90 = [clamp(1.085 * Math.pow(attH, 2.6) * (lm.neutral ? 1 : 1.12) * chaos * we.xg * styleFactor(we, lm.home.instr), 0.12, 4), clamp(1.085 * Math.pow(attA, 2.6) * chaos * we.xg * styleFactor(we, lm.away.instr), 0.12, 4)] as const;
   const press = [clamp(attH, 0.6, 1.6), clamp(attA, 0.6, 1.6)] as const;
   lm.stats.possession += clamp(50 + (midH - midA) * 0.45 + rng.normal(2, 6), 25, 75) * k;
   lm.stats.passAcc[0] += clamp(72 + (H.mid - 100) * 0.25 + rng.normal(0, 3), 55, 95) * k;
@@ -408,7 +422,7 @@ export function tick(lm: LiveMatch) {
         if (shooter && rng.chance(p)) { noteChance(lm, si as 0 | 1, 'corner', true, surname(shooter.name)); scoreSetPiece(shooter, tk, 'goal', `A short corner, cut back to ${shooter.name}, who drills it in from the edge of the box!`); }
         else breakAway(lm, rng, key, R, m);
       } else if (tk) {
-        const p = cornerChance(tk) * (R ? cornerFactor(R, aerialOf(lm, s)) : 1);
+        const p = cornerChance(tk) * (R ? cornerFactor(R, aerialOf(lm, s)) : 1) * we.setPiece;
         lm.stats.xg[si] += p;
         if (!rng.chance(p)) { if (R) breakAway(lm, rng, key, R, m); }
         else {
@@ -419,7 +433,7 @@ export function tick(lm: LiveMatch) {
     }
     // closing a player down means more fouls; a shout can fire players up or calm them
     const closing = Object.values(other.instrOn ?? {}).filter((x) => x === 'close').length;
-    const hard = (1 + 0.06 * ((si === 0 ? H : A).sp.tacklers)) * (s.shout ? s.shout.fouls : 1) * (1 + closing * 0.08);
+    const hard = (1 + 0.06 * ((si === 0 ? H : A).sp.tacklers)) * (s.shout ? s.shout.fouls : 1) * (1 + closing * 0.08) * we.fouls;
     if (s.shout && m >= s.shout.until) { s.boost = Math.round((s.boost / s.shout.factor) * 10000) / 10000; delete s.shout; }
     if (rng.chance((lm.derby ? 15 : 11) * ef.fouls * hard * per)) lm.stats.fouls[si]++;
     // cards (derbies are hotter)
@@ -453,7 +467,7 @@ export function tick(lm: LiveMatch) {
       if (!id) continue;
       const p = lm.players[id];
       const pp = s.roles?.[i]?.pi?.press;
-      p.condition = Math.max(20, p.condition - (0.26 + (20 - p.attrs.Stamina) * 0.012) * ef.fatigue * (pp === 'more' ? 1.2 : pp === 'less' ? 0.9 : 1) * k);
+      p.condition = Math.max(20, p.condition - (0.26 + (20 - p.attrs.Stamina) * 0.012) * ef.fatigue * (pp === 'more' ? 1.2 : pp === 'less' ? 0.9 : 1) * k * we.fatigue);
     }
     // computer-run sides make changes on the hour, at 70 and 80
     if (!s.user && (crossed(60) || crossed(70) || crossed(80)) && s.subsUsed < 3) {

@@ -64,6 +64,14 @@ The sidebar is grouped into sections: Team (squad, tactics, training, academy, s
   - **Players forward:** fewer (safer), normal, or more (more goals, but a failed set piece can leave you caught on the break).
   - **Estimate:** each corner routine shows the expected goals from ten corners with your current eleven.
   - **Defaults:** they keep the old behaviour, and computer sides are unaffected.
+- **Weather and pitch:**
+  - **Forecast:** every match has weather (clear, cloudy, rain, heavy rain, snow, heat, wind) from the home country's climate for that month, and a pitch whose quality depends on the home club's facilities. It is fixed per fixture, so the opposition report's forecast is what you get.
+  - **Effects, all small:**
+    - rain and snow make short passing harder, and heavy rain and snow bring fewer goals;
+    - heat tires players faster;
+    - wind spoils set pieces and long balls;
+    - a poor pitch hurts possession football.
+  - **Where it shows:** the kick-off line and the pitch view (rain, snow and heat change how it looks). Overall goal rates are unchanged.
 - **Touchline** during your live matches:
   - **Shouts**, one every ten minutes, each lasting ten:
     - Demand more: works when behind or level; irritates a side cruising two goals up.

@@ -155,4 +155,4 @@ export function improveLineup(ids: string[], slots: readonly string[], pool: Pla
   return xi.map((k, i) => (k < 0 ? ids[i] : pool[k].id));
 }
 
-export interface MatchMods { homeBoost?: number; awayBoost?: number; homeInjury?: number; awayInjury?: number; neutral?: boolean; knockout?: boolean; /** A derby's name: more fouls and cards. */ derby?: string }
+export interface MatchMods { homeBoost?: number; awayBoost?: number; homeInjury?: number; awayInjury?: number; neutral?: boolean; knockout?: boolean; /** A derby's name: more fouls and cards. */ derby?: string; /** Weather and pitch. */ conditions?: import('./weather').Conditions }

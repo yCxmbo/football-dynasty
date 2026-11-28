@@ -4,6 +4,7 @@ import { prepFor } from './opposition';
 import { fansAfterMatch, fansNewSeason, homeLift } from './fans';
 import { recordInjury, relapses } from './medical';
 import { payAddOns } from './deals';
+import { conditionsFor } from './weather';
 import { startGuide } from './guide';
 import { keepMessage } from './prefs';
 import { farewell, managerMaterial } from './legends';
@@ -35,7 +36,7 @@ import { afterDerby, derbyName, REAL_RIVALRIES } from './rivalries';
 import { moraleBonus, styleTilt, talkMultiplier, youthDevelopmentBoost, youthIntakeBonus } from './style';
 import { recordSeason, recordTransfer } from './records';
 import { afterMatch, afterSeason, afterTournament } from './achievements';
-import { finishBuilding, trainingFacilityBoost, youthFacilityBonus } from './facilities';
+import { facilitiesOf, finishBuilding, trainingFacilityBoost, youthFacilityBonus } from './facilities';
 import { weeklyMood } from './media';
 import { atmosphere, atmosphereFactor, weeklyDynamics } from './dynamics';
 import { judgeVision, maybeTakeover, renewVisionIfDone, visionOf } from './vision';
@@ -300,6 +301,12 @@ function marketNews(state: GameState, window: 'Summer' | 'January', ids: string[
     'See every deal under Transfer news on the Transfers screen.'] });
 }
 
+/** Weather and pitch for a fixture (the home club's country and ground; fixed per fixture). */
+export function forecast(state: GameState, f: Fixture) {
+  const H = state.clubs[f.homeId], date = state.calendar[f.matchday - 1]?.date ?? f.date ?? '';
+  return conditionsFor(f.neutral ? state.world.userCountry : H?.country ?? 'eng', date, f.id, f.neutral ? 4 : facilitiesOf(state, f.homeId).training);
+}
+
 function setupFor(state: GameState, f: Fixture) {
   const te = effects(state.training);
   const uh = f.homeId === state.userClubId, ua = f.awayId === state.userClubId;
@@ -315,7 +322,8 @@ function setupFor(state: GameState, f: Fixture) {
   const plan = prep.boost * (uh ? homeLift(state) : 1);
   // how well the squad knows the tactic (computer-run sides play theirs every week)
   const fam = uh || ua ? familiarityFactor(familiarity(state)) * atmosphereFactor(atmosphere(state)) : 1, aiFam = familiarityFactor(90);
-  const mods: MatchMods = { derby, homeBoost: uh ? te.matchBoost * sharp * plan * fam : managerBoost(state, f.homeId) * aiFam, awayBoost: ua ? te.matchBoost * sharp * plan * fam : managerBoost(state, f.awayId) * aiFam, homeInjury: uh ? te.injury : 1, awayInjury: ua ? te.injury : 1, neutral: f.neutral, knockout: f.ko };
+  const conditions = forecast(state, f);
+  const mods: MatchMods = { conditions, derby, homeBoost: uh ? te.matchBoost * sharp * plan * fam : managerBoost(state, f.homeId) * aiFam, awayBoost: ua ? te.matchBoost * sharp * plan * fam : managerBoost(state, f.awayId) * aiFam, homeInjury: uh ? te.injury : 1, awayInjury: ua ? te.injury : 1, neutral: f.neutral, knockout: f.ko };
   return {
     home: { xi: hx, bench: benchFor(state, f.homeId, hx), formation: hs.formation, roles: hr, name: H.name, user: uh, captain: captainOf(state, f.homeId)?.id, ...(ua && prep.marked ? { marked: prep.marked } : {}), ...(uh ? { tilt, takers: takersOf(state), instr: withDefaults(state.instructions), defFormation: state.defFormation, ...(state.routines ? { routines: state.routines } : {}) } : {}) },
     away: { xi: ax, bench: benchFor(state, f.awayId, ax), formation: aw.formation, roles: ar, name: A.name, user: ua, captain: captainOf(state, f.awayId)?.id, ...(uh && prep.marked ? { marked: prep.marked } : {}), ...(ua ? { tilt, takers: takersOf(state), instr: withDefaults(state.instructions), defFormation: state.defFormation, ...(state.routines ? { routines: state.routines } : {}) } : {}) },

@@ -6,6 +6,8 @@ A browser soccer management game: run a club season after season, develop youth 
 
 **https://ycxmbo.github.io/football-dynasty/**
 
+**Install it as an app:** in Settings, use Install (or your browser's "Install app" / "Add to Home Screen"). It opens full screen, and once loaded it plays offline; saves stay in your browser either way.
+
 Every push to `main` runs the tests, builds the game and redeploys it with GitHub Actions (`.github/workflows/deploy.yml`). Saves live in your browser, so each browser or device has its own career.
 
 ## Run it

@@ -1,0 +1,38 @@
+/* Football Dynasty service worker: makes the game work offline once loaded.
+   The page itself (index.html) is fetched fresh when online, so updates arrive; hashed assets are cache-first. */
+const VERSION = 'fd-__BUILD__';
+const BASE = new URL(self.registration.scope).pathname;
+
+self.addEventListener('install', (e) => {
+  e.waitUntil((async () => {
+    const cache = await caches.open(VERSION);
+    let files = [];
+    try { files = await (await fetch(BASE + 'sw-manifest.json', { cache: 'no-store' })).json(); } catch { /* offline install: cache what we can */ }
+    await cache.addAll([BASE, ...files.map((f) => BASE + f)]).catch(() => undefined);
+    self.skipWaiting();
+  })());
+});
+
+self.addEventListener('activate', (e) => {
+  e.waitUntil((async () => {
+    for (const k of await caches.keys()) if (k !== VERSION) await caches.delete(k);
+    await self.clients.claim();
+  })());
+});
+
+self.addEventListener('fetch', (e) => {
+  const req = e.request;
+  if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
+  const page = req.mode === 'navigate';
+  e.respondWith((async () => {
+    const cache = await caches.open(VERSION);
+    if (page) {
+      try { const res = await fetch(req); cache.put(BASE, res.clone()); return res; }
+      catch { return (await cache.match(BASE)) || (await cache.match(req)) || Response.error(); }
+    }
+    const hit = await cache.match(req);
+    if (hit) return hit;
+    try { const res = await fetch(req); if (res.ok) cache.put(req, res.clone()); return res; }
+    catch { return Response.error(); }
+  })());
+});

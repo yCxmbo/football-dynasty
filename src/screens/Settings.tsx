@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { FD } from '../ds';
 import type { Currency, GameState } from '../engine/types';
 import { exportSave, type Career, type Theme } from '../store';
 import Saves from './Saves';
+import { canInstall, install, isInstalled, onInstallChange } from '../install';
 import Careers from './Careers';
 import { resetTips } from './Tip';
 
@@ -23,6 +24,7 @@ export default function Settings({ g, theme, setTheme, setCurrency, onNewCareer,
       <div className="st__row"><div><strong>Saving</strong><p>The game saves automatically in this browser. Export a save file to back it up or move it to another device.</p></div>
         <FD.Button variant="secondary" onClick={() => exportSave(g)}>Export save file</FD.Button></div>
       <div className="st__block"><Saves g={g} careerId={activeId} onRestore={onRestore} /></div>
+      <InstallRow />
       <div className="st__row"><div><strong>Tips</strong><p>Short tips appear the first time you open each screen.</p></div>
         <FD.Button variant="secondary" disabled={tipsReset} onClick={() => { resetTips(); setTipsReset(true); }}>{tipsReset ? 'Tips will show again' : 'Show tips again'}</FD.Button></div>
       <div className="st__row"><div><strong>New career</strong><p>Starts another career. This one stays saved below.</p></div>
@@ -32,5 +34,16 @@ export default function Settings({ g, theme, setTheme, setCurrency, onNewCareer,
         <Careers careers={careers} activeId={activeId} onLoad={onLoad} onDelete={onDelete} onImport={onImport} />
       </div>
     </div>
+  );
+}
+
+/** Install the game as an app (home-screen icon, full screen, plays offline). */
+function InstallRow() {
+  const [, bump] = useState(0);
+  useEffect(() => onInstallChange(() => bump((n) => n + 1)), []);
+  const installed = isInstalled();
+  return (
+    <div className="st__row"><div><strong>Install as an app</strong><p>{installed ? 'Installed: you are playing the app version.' : 'Put Football Dynasty on your home screen or desktop. It opens full screen and plays offline once loaded.'}{!installed && !canInstall() ? ' If there is no button, use your browser menu: “Install app” or “Add to Home Screen” (on iPhone: Share, then Add to Home Screen).' : ''}</p></div>
+      {!installed && canInstall() ? <FD.Button variant="secondary" onClick={() => void install()}>Install</FD.Button> : null}</div>
   );
 }

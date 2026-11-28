@@ -15,7 +15,7 @@ export default function Careers({ careers, activeId, onLoad, onDelete, onImport 
         <table className="fd-mini"><tbody>
           {careers.map((c) => (
             <tr key={c.id}>
-              <td><strong>{c.club}</strong><div className="fd-muted" style={{ fontSize: 12 }}>{c.manager} · {c.season} · {c.world}</div></td>
+              <td><strong>{c.club}</strong><div className="fd-muted" style={{ fontSize: 12 }}>{c.manager} · {c.season} · {c.world}{c.edited ? ' · edited' : ''}</div></td>
               <td className="fd-muted fd-num">Saved {when(c.updated)}</td>
               <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
                 {c.id === activeId ? <span className="fd-muted" style={{ marginRight: 12 }}>Playing now</span> : <FD.Button onClick={() => onLoad(c.id)}>Load</FD.Button>}

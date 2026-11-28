@@ -219,6 +219,8 @@ export interface GameState {
   matchPrep?: { fixtureId: string; focus?: import('./opposition').Focus; mark?: string };
   /** Your supporters' mood and ticket prices. */
   fans?: import('./fans').Fans;
+  /** Set once anything has been changed in the editor. */
+  edited?: boolean;
   /** Your sponsorship deals and bank loans. */
   sponsors?: import('./sponsors').SponsorDeal[];
   loans?: import('./sponsors').Loan[];

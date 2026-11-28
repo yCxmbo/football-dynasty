@@ -13,7 +13,7 @@ const ACTIVE_KEY = 'football-dynasty:active';
 const THEME_KEY = 'football-dynasty:theme';
 const VERSION = 3;
 
-export interface Career { id: string; club: string; manager: string; season: string; world: string; updated: number }
+export interface Career { id: string; club: string; manager: string; season: string; world: string; updated: number; edited?: boolean }
 
 function readCareers(): Career[] {
   try { return JSON.parse(localStorage.getItem(CAREERS_KEY) ?? '[]') as Career[]; } catch { return []; }
@@ -23,7 +23,7 @@ function setActive(id: string | null) { try { if (id) localStorage.setItem(ACTIV
 
 const careerOf = (id: string, g: GameState): Career => ({
   id, club: g.clubs[g.userClubId]?.name ?? '?', manager: g.managerName, season: seasonLabel(g.year),
-  world: g.world.source === 'real' ? 'Real world' : g.world.source === 'import' ? g.world.name : 'Fictional world', updated: Date.now(),
+  world: g.world.source === 'real' ? 'Real world' : g.world.source === 'import' ? g.world.name : 'Fictional world', updated: Date.now(), ...(g.edited ? { edited: true } : {}),
 });
 
 /** Moves a save from the old localStorage slot into IndexedDB. Returns true if an old, incompatible save was found. */

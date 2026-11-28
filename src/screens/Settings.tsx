@@ -8,9 +8,9 @@ import { canInstall, install, isInstalled, onInstallChange } from '../install';
 import Careers from './Careers';
 import { resetTips } from './Tip';
 
-export default function Settings({ g, theme, setTheme, setCurrency, onNewCareer, careers, activeId, onLoad, onDelete, onImport, onRestore, update }: {
+export default function Settings({ g, theme, setTheme, setCurrency, onNewCareer, careers, activeId, onLoad, onDelete, onImport, onRestore, update, onEditor }: {
   g: GameState; theme: Theme; setTheme: (t: Theme) => void; setCurrency: (c: Currency) => void; onNewCareer: () => void;
-  careers: Career[]; activeId: string | null; onLoad: (id: string) => void; onDelete: (id: string) => void; onImport: (text: string) => Promise<string | null>; onRestore: (s: GameState) => void; update: (fn: (d: GameState) => void) => void;
+  careers: Career[]; activeId: string | null; onLoad: (id: string) => void; onDelete: (id: string) => void; onImport: (text: string) => Promise<string | null>; onRestore: (s: GameState) => void; update: (fn: (d: GameState) => void) => void; onEditor: () => void;
 }) {
   const [tipsReset, setTipsReset] = useState(false);
   return (
@@ -27,6 +27,8 @@ export default function Settings({ g, theme, setTheme, setCurrency, onNewCareer,
       <div className="st__block"><Saves g={g} careerId={activeId} onRestore={onRestore} /></div>
       <InstallRow />
       <div className="st__block"><SimPrefs g={g} update={update} /></div>
+      <div className="st__row"><div><strong>Editor</strong><p>Change any player, club or your own career.{g.edited ? ' This career has been edited.' : ' Saving a change marks the career as edited.'}</p></div>
+        <FD.Button variant="secondary" onClick={onEditor}>Open the editor</FD.Button></div>
       <div className="st__row"><div><strong>Tips</strong><p>Short tips appear the first time you open each screen.</p></div>
         <FD.Button variant="secondary" disabled={tipsReset} onClick={() => { resetTips(); setTipsReset(true); }}>{tipsReset ? 'Tips will show again' : 'Show tips again'}</FD.Button></div>
       <div className="st__row"><div><strong>New career</strong><p>Starts another career. This one stays saved below.</p></div>

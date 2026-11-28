@@ -680,3 +680,10 @@ kbd { display: inline-block; padding: 1px 6px; border: 1px solid var(--line-stro
 .spn-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; }
 .spn-loan { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
 .spn-loan .fd-field { min-width: 140px; }
+
+/* Editor */
+.ed-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+.ed-field { display: grid; gap: 4px; min-width: 0; }
+.ed-attrs { border: 1px solid var(--line); border-radius: var(--radius-md); margin: 0; padding: 10px 12px; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px 12px; }
+.ed-attrs legend { padding: 0 4px; }
+.ed-attrs .fd-input { width: 100%; }

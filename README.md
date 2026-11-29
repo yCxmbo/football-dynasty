@@ -170,6 +170,10 @@ The sidebar is grouped into sections: Team (squad, tactics, training, academy, s
 - **Squad:** first team, U21 and U18, with depth at every position (how many, how good the best is, a warning where it's thin) and who is unavailable, tired, unhappy or out of contract. The table has four views (overview with stars, fitness, morale, rating and value; the season's numbers; contracts; attribute averages, key attributes and each player's best role), sorts by any column, and filters by position, availability or name. It remembers the view when you come Back from a player. Full player profiles show attributes, positions, scout report and career.
 - **Tactics:** 4-3-3, 4-4-2, 4-2-3-1 or 3-5-2; click two players to swap; out-of-position players perform worse.
 - **Academy:** youth players have silver stars; promoting one to the first team gives a professional contract and gold stars.
+- **Youth and reserve leagues:** an U21 League and an U18 League among the clubs in your league, a single round robin each, with one round after each league weekend. Results are drawn quickly from each side's best eleven (no live match), with scorers weighted by position and finishing.
+  - The tables, your recent results and your youngsters' games and goals are in the Academy; Competitions has both tables under your country.
+  - Playing time helps a youngster develop (up to a fifth faster), and one with no games by mid-season develops a little more slowly. Over three seasons, youth ability across a league moves by less than two points on average.
+  - Hat-tricks and final positions come to your inbox. The leagues are rebuilt each season, and when you change league.
 - **Day by day:** the game moves on a day at a time. Continue advances one day (a day with fixtures plays them; on your match day it's Play match), and the Sim menu goes to your next match day, through a week or four weeks, or to the end of the season. A Calendar screen shows each month with your fixtures and results.
 - **Season end:** player development (young players grow toward potential, veterans decline), retirements, a youth intake, the board's review, and club history (trophy cabinet, season-by-season record, records, hall of fame, your manager career).
 - **Coaching style:** pick one when you start (changeable once a season on the Career screen): *Attacking* (more chances, a little more conceded), *Defensive* (the reverse), *Youth developer* (players 21 and under develop 15% faster, better intakes), *Motivator* (team talks count 50% more, unhappy players recover sooner) or *Balanced*. It applies to your national team too.
@@ -316,6 +320,7 @@ src/
     coefficients.ts country rankings from continental results; continental places that move with them
     competitions.ts data-driven calendar, leagues, cups, continental groups, knockouts, play-offs, promotion/relegation, qualification
     game.ts        game state: playing calendar slots, season end, development, youth, promotion
+    youthleague.ts U21 and U18 leagues among your league's clubs: fixtures, quick results, tables, development from games
     deadline.ts    deadline day, hour by hour: the league's deals, late bids, agents' calls, the close
     transfers.ts   windows, scouting, asking prices, offers, bids, contracts, free agents
     training.ts    weekly plans, workload, injury risk, in-season development, focus

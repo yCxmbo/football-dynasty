@@ -741,3 +741,18 @@ kbd { display: inline-block; padding: 1px 6px; border: 1px solid var(--line-stro
   .ln-club { display: block; font-size: 12px; }
   .ln-table td, .ln-table th { white-space: normal; }
 }
+
+/* youth leagues */
+.yl-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 20px; margin-top: 12px; align-items: start; }
+.yl-list { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 6px; font-size: 14px; }
+.yl-res { display: inline-block; width: 22px; text-align: center; border-radius: 4px; font-weight: 700; font-size: 12px; padding: 1px 0; background: var(--surface-sunken); color: var(--ink); }
+.yl-res--W { background: var(--teal); color: var(--surface); }
+.yl-res--L { background: var(--line-strong); color: var(--surface); }
+@media (max-width: 860px) { .yl-grid { grid-template-columns: 1fr; } }
+@media (max-width: 480px) { .yl-table .yl-opt { display: none; } }
+/* these sit in their own scrolling wrapper (.cr-wrap), so they stay real tables and keep their columns aligned */
+@media (max-width: 860px) { .fd-main table.yl-table, .fd-main table.ln-table, .fd-main table.cr-table { display: table; width: 100%; overflow: visible; } }
+@media (max-width: 860px) {
+  .fd-main table.yl-table > thead, .fd-main table.ln-table > thead, .fd-main table.cr-table > thead { display: table-header-group; min-width: 0; }
+  .fd-main table.yl-table > tbody, .fd-main table.ln-table > tbody, .fd-main table.cr-table > tbody { display: table-row-group; min-width: 0; }
+}

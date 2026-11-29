@@ -223,6 +223,8 @@ export interface GameState {
   deductions?: Record<string, number>;
   /** Country coefficients: points per season from continental results, the last five seasons (oldest first). */
   coefficients?: Record<string, number[]>;
+  /** Youth and reserve leagues among your league's clubs, this season. */
+  youthLeagues?: import('./youthleague').YouthState;
   /** Deadline day, live (the last day of your transfer window). */
   deadline?: import('./deadline').DeadlineState;
   /** Continental places that moved at the last season's turn. */

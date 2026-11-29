@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { FD } from '../ds';
 import { AUTO_SIGN, MAX_REGIONS, MAX_SIGN, regionFee, setRegions, togglePick, verdict } from '../engine/youth';
 import { nationName } from '../engine/nations';
@@ -6,6 +6,7 @@ import { toCur } from '../store';
 import { squadOf, youthScale } from '../engine/game';
 import type { GameState } from '../engine/types';
 import type { Screen } from './shared';
+import YouthLeagues from './YouthLeagues';
 
 export default function Youth({ g, go, onPromote, update }: { g: GameState; go: (s: Screen, id?: string) => void; onPromote: (id: string) => void; update: (fn: (d: GameState) => void) => void }) {
   const mine = squadOf(g, g.userClubId);
@@ -15,14 +16,22 @@ export default function Youth({ g, go, onPromote, update }: { g: GameState; go: 
     id: p.id, name: p.name, pos: p.pos, age: p.age, ability: p.ability, potential: p.potential, knowledge: 90,
     readiness: p.ability >= fringe - 5 ? 'ready' : p.ability >= fringe - 25 && p.potential >= fringe + 10 ? 'soon' : 'not',
   });
+  // the academy's tables scroll sideways on a phone: make them reachable by keyboard
+  const wrap = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    wrap.current?.querySelectorAll<HTMLElement>('.fd-table').forEach((t, i) => {
+      if (t.scrollWidth > t.clientWidth) { t.tabIndex = 0; t.setAttribute('role', 'region'); t.setAttribute('aria-label', `Academy squad table ${i + 1}`); }
+    });
+  });
   const squads = { U21: mine.filter((p) => p.squad === 'U21').sort((a, b) => b.ability - a.ability).map(row), U18: mine.filter((p) => p.squad === 'U18').sort((a, b) => b.ability - a.ability).map(row) };
   return (
     <div className="pg-stack">
       <div className="pg-head" style={{ marginBottom: 0 }}>
         <div><h1 className="pg-title">Academy</h1><p className="pg-sub">Youth players (U18, U21, youth contracts) have silver stars. Promote them to the first team to sign a professional contract.</p></div>
       </div>
+      {g.clubs[g.userClubId]?.league ? <YouthLeagues g={g} go={go} /> : null}
       <Intake g={g} update={update} />
-      <FD.YouthAcademy squads={squads} scale={youthScale()} intake={{ date: 'Start of next season', outlook: g.youth ? `${g.youth.picked.length || AUTO_SIGN} chosen of ${g.youth.candidates.length} candidates` : 'Candidates presented about six weeks before the season ends' }} onPromote={(p: { id: string }) => onPromote(p.id)} />
+      <div ref={wrap}><FD.YouthAcademy squads={squads} scale={youthScale()} intake={{ date: 'Start of next season', outlook: g.youth ? `${g.youth.picked.length || AUTO_SIGN} chosen of ${g.youth.candidates.length} candidates` : 'Candidates presented about six weeks before the season ends' }} onPromote={(p: { id: string }) => onPromote(p.id)} /></div>
       <p className="hm-note">Tip: click a name in the Squad screen (U21 or U18 tab) for the full profile. <button className="pg-link" onClick={() => go('squad')}>Open squad</button></p>
     </div>
   );

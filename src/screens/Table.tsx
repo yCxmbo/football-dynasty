@@ -7,6 +7,7 @@ import { seasonLabel } from '../engine/types';
 import { badgeUrl } from './badge';
 import { seasonLabel as label } from '../engine/types';
 import { zonesFor } from './comp-ui';
+import { YouthLeagueTable } from './YouthLeagues';
 import { ensureCoefficients, movableRegions, movement, seasonPoints, SEASONS, total } from '../engine/coefficients';
 import type { Screen } from './shared';
 
@@ -66,10 +67,13 @@ export default function Table({ g, go }: { g: GameState; go: (s: Screen, id?: st
   const continental = comps.filter((c) => c.kind === 'continental').sort((a, b) => (a.rank ?? 1) - (b.rank ?? 1));
   const tabs = [...local, ...continental];
   const rankings = tab === 'rankings';
+  const youthTab = tab === 'youth-U21' || tab === 'youth-U18' ? (tab.slice(6) as 'U21' | 'U18') : undefined;
+  const showYouth = !!g.youthLeagues && country === userClub.country;
   const active = compInfo(g, tabs.some((t) => t.id === tab) ? tab : tabs[0]?.id ?? '');
   const scorers = (leagueId: string) => Object.values(g.players).filter((p) => p.current.goals > 0 && g.clubs[p.clubId]?.league === leagueId).sort((a, b) => b.current.goals - a.current.goals || a.current.apps - b.current.apps).slice(0, 10);
   let body: JSX.Element;
   if (rankings) body = <Rankings g={g} />;
+  else if (youthTab && showYouth) body = <section className="pg-card"><h2 className="pg-h">{youthTab} League · {g.world.leagues.find((l) => l.id === g.youthLeagues!.leagueId)?.name}</h2><YouthLeagueTable g={g} level={youthTab} go={go} /></section>;
   else if (active.kind === 'league') {
     const list = scorers(active.id);
     body = (
@@ -111,7 +115,8 @@ export default function Table({ g, go }: { g: GameState; go: (s: Screen, id?: st
         <FD.Field label="Country"><FD.Select value={country} label="Country" options={countries.map((c) => ({ value: c.id, label: c.name }))} onChange={(v: string) => { setCountry(v); setTab(leaguesOf(g, v)[0]?.id ?? ''); }} /></FD.Field>
       </div>
       <div className="fd-tabs comp-tabs" role="tablist" style={{ margin: 0 }}>
-        {tabs.map((c) => <button key={c.id} type="button" role="tab" aria-selected={!rankings && active.id === c.id} className={'fd-tab' + (!rankings && active.id === c.id ? ' is-on' : '')} onClick={() => setTab(c.id)}>{c.kind === 'playoff' || c.kind === 'title' ? c.name : c.short}</button>)}
+        {tabs.map((c) => <button key={c.id} type="button" role="tab" aria-selected={!rankings && !youthTab && active.id === c.id} className={'fd-tab' + (!rankings && !youthTab && active.id === c.id ? ' is-on' : '')} onClick={() => setTab(c.id)}>{c.kind === 'playoff' || c.kind === 'title' ? c.name : c.short}</button>)}
+        {showYouth ? (['U21', 'U18'] as const).map((l) => <button key={l} type="button" role="tab" aria-selected={youthTab === l} className={'fd-tab' + (youthTab === l ? ' is-on' : '')} onClick={() => setTab(`youth-${l}`)}>{l} League</button>) : null}
         {movableRegions(g).length ? <button type="button" role="tab" aria-selected={rankings} className={'fd-tab' + (rankings ? ' is-on' : '')} onClick={() => setTab('rankings')}>Country rankings</button> : null}
       </div>
       {body}

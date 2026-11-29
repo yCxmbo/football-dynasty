@@ -8,6 +8,7 @@ import { applyScenario, scenarioRollover, scenarioSeasonEnd } from './scenarios'
 import { debt, sponsorSeasonEnd, stadiumName } from './sponsors';
 import { ensureCoefficients, updateCoefficients } from './coefficients';
 import { finishDeadline } from './deadline';
+import { youthDay, youthNews, youthPlayFactor } from './youthleague';
 import { conditionsFor } from './weather';
 import { startGuide } from './guide';
 import { keepMessage } from './prefs';
@@ -436,7 +437,7 @@ function playSlot(state: GameState, live?: { fixtureId: string; lm: LiveMatch })
       for (const p of Object.values(state.players)) {
         if (p.clubId === FREE_AGENT) continue;
         const mine = p.clubId === state.userClubId;
-        developStep(rng, p, 0.6 / Math.floor(state.leagueWeeks / every), mine ? te.development * developmentBoost(state) * trainingFacilityBoost(state) * youthDevelopmentBoost(state, p.age) * youthCoaching(state, p.age) : feederDevelopment(state, p), mine ? state.training.focus[p.id] : undefined);
+        developStep(rng, p, 0.6 / Math.floor(state.leagueWeeks / every), (mine ? te.development * developmentBoost(state) * trainingFacilityBoost(state) * youthDevelopmentBoost(state, p.age) * youthCoaching(state, p.age) : feederDevelopment(state, p)) * youthPlayFactor(state, p), mine ? state.training.focus[p.id] : undefined);
       }
     }
     if (slot.week === state.leagueWeeks) setupPlayoffs(state);
@@ -583,6 +584,7 @@ function newDay(state: GameState) {
     if (country === us.country) marketNews(state, 'January', deals.map((p) => p.id));
   }
   if (d.endsWith('-01') && us.league && once(`loanrep-${d.slice(0, 7)}`)) monthlyLoanReports(state);
+  for (const n of youthNews(state, youthDay(state))) addMessage(state, { category: 'youth', from: 'Head of youth development', ...n, link: { screen: 'youth', label: 'Academy' } });
   const fmt = (iso: string) => new Date(iso + 'T12:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' });
   for (const w of windowsFor(us.country, year)) {
     if (w.name === 'Winter' && d >= addDays(w.from, -21) && d <= w.to && once('rumours-winter')) rumourNews(state, makeRumours(state, createRng((state.rngState ^ 0x72756d) >>> 0), 'January'), 'January');

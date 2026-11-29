@@ -48,6 +48,7 @@ The sidebar is grouped into sections: Team (squad, tactics, training, academy, s
   | CONCACAF Champions Cup | 16 clubs from Mexico and the USA. |
   | AFC Champions League Elite | 16 clubs from Saudi Arabia and the rest of Asia. |
 
+- **Country rankings:** clubs earn their country points in continental competitions (2 a win, 1 a draw, 1 for each knockout round reached, 4 more for the trophy), averaged over the clubs it entered. The last five seasons make the country's coefficient, shown on Competitions → *Country rankings* with this season's points so far. At the end of each season, places in a top continental competition follow the ranking: the best-ranked country with fewer places than its rank deserves swaps with the lowest-ranked country it has overtaken on the next level up (3 places for 4, say), so the set of places stays the same and at most one moves a season. A new world starts with four seasons of history in line with today's places. The news reports every change, and the board tells you when it's your country. Regions with only two countries on equal places (Libertadores, Champions Cup) never change.
 - **International football:** every player has a nationality, and generated players mostly come from their club's country, with names that fit it.
   - In the summer between seasons the game plays the **FIFA World Cup** (2026, 2030, …: 48 teams, 12 groups, round of 32), the **UEFA Euro** (2028, 2032, …: 24 teams), the **Copa América** (16 teams, with six CONCACAF guests), and the **Africa Cup of Nations** and **AFC Asian Cup** (2027, 2031, …: 24 teams each). Real hosts where known (USA/Mexico/Canada 2026, Kenya/Uganda/Tanzania and Saudi Arabia 2027, UK and Ireland 2028, Spain/Portugal/Morocco 2030).
   - National teams pick the best 26 of their nationality anywhere in the world, so your players get called up. Nations with few players in the world get depth players at their usual level. Qualifying follows confederation places, with some luck.
@@ -304,6 +305,7 @@ src/
     summer.ts      the live tournament summer: pausing at your matches, resuming after a reload
     nationaljob.ts managing a national team: reputation, offers, squad selection
     international.ts national squads, World Cup / Euro / Copa América: qualification, draw, groups, knockouts
+    coefficients.ts country rankings from continental results; continental places that move with them
     competitions.ts data-driven calendar, leagues, cups, continental groups, knockouts, play-offs, promotion/relegation, qualification
     game.ts        game state: playing calendar slots, season end, development, youth, promotion
     transfers.ts   windows, scouting, asking prices, offers, bids, contracts, free agents

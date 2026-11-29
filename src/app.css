@@ -704,3 +704,9 @@ kbd { display: inline-block; padding: 1px 6px; border: 1px solid var(--line-stro
 .fd-main h1:focus { outline: none; }
 .fd-main:focus { outline: none; }
 .fd-sb__status.is-live { color: #ff9e92; } /* the live label on the navy scoreboard: 4.5:1 or better */
+
+/* country rankings */
+.cr-wrap { overflow-x: auto; }
+.cr-table { min-width: 100%; }
+.cr-table td, .cr-table th { white-space: nowrap; }
+@media (max-width: 640px) { .cr-old { display: none; } }

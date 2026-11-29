@@ -6,6 +6,7 @@ import { recordInjury, relapses } from './medical';
 import { payAddOns } from './deals';
 import { applyScenario, scenarioRollover, scenarioSeasonEnd } from './scenarios';
 import { debt, sponsorSeasonEnd, stadiumName } from './sponsors';
+import { ensureCoefficients, updateCoefficients } from './coefficients';
 import { conditionsFor } from './weather';
 import { startGuide } from './guide';
 import { keepMessage } from './prefs';
@@ -73,13 +74,14 @@ export function newGame(opts: NewGameOpts): GameState {
   const state: GameState = {
     version: 3, seed: opts.seed, rngState: rng.state(), year, matchday: 1, userClubId: opts.userClubId, managerName: opts.managerName, currency: opts.currency,
     clubs, players, fixtures: [], calendar: [], leagueWeeks: 38, comps: {}, cups: {}, groups: {}, qualified: {},
-    world: { name: def.name, source: opts.source ?? (opts.world ? 'import' : 'builtin'), userCountry, countries: def.countries, leagues: def.leagues, cups: def.cups, continental: def.continental, rivalries: (def.rivalries ?? []).filter((r) => def.clubs.some((c) => c.id === r.a) && def.clubs.some((c) => c.id === r.b)) },
+    world: { name: def.name, source: opts.source ?? (opts.world ? 'import' : 'builtin'), userCountry, countries: def.countries, leagues: def.leagues, cups: def.cups, continental: structuredClone(def.continental) /* its places change with the country rankings */, rivalries: (def.rivalries ?? []).filter((r) => def.clubs.some((c) => c.id === r.a) && def.clubs.some((c) => c.id === r.b)) },
     inbox: [], history: {}, trophies: {}, lineup: [], formation: '4-3-3', nextId, autoRotate: true,
     manager: { since: year, w: 0, d: 0, l: 0, trophies: [] },
     knowledge: {}, scouting: [], shortlist: [], transferListed: [], bids: [], negotiations: {}, installments: [],
     training: defaultTraining(), ledger: emptyLedger(),
   };
   state.qualified = qualifiers(state, true);
+  ensureCoefficients(state);
   buildComps(state);
   state.calendar = makeCalendar(state, year);
   setupSeason(state, rng);
@@ -620,6 +622,22 @@ function seasonEndMessage(state: GameState) {
       'Start the new season from the home screen when you are ready.'] });
 }
 
+/** News of continental places changing hands; your own country's change comes from the board. */
+function coefficientNews(state: GameState, moves: import('./coefficients').CoefMove[]) {
+  const name = (c: string) => state.world.countries.find((k) => k.id === c)?.name ?? c;
+  const mine = state.clubs[state.userClubId]?.country;
+  for (const m of moves) {
+    const def = state.world.continental.find((k) => k.id === m.comp)!;
+    const comp = def.short ?? def.name;
+    const ours = m.up === mine || m.down === mine;
+    const nth = (n: number) => ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'][n] ?? String(n);
+    addMessage(state, { category: ours ? 'board' : 'media', from: ours ? 'The board' : 'Continental desk', subject: `${name(m.up)} take a ${comp} place from ${name(m.down)}`, body: [
+      `Five seasons of continental results have moved the country rankings. From next season ${name(m.up)} have ${nth(def.places[m.up])} ${comp} ${def.places[m.up] === 1 ? 'place' : 'places'}, and ${name(m.down)} ${nth(def.places[m.down])}.`,
+      ...(m.up === mine ? ['One more of our league\'s clubs will play in it. Good news for everyone chasing the top places.'] : m.down === mine ? ['One fewer of our league\'s clubs will play in it, so the race for those places gets tighter. Strong continental runs win places back.'] : []),
+    ], link: { screen: 'table', label: 'Country rankings' } });
+  }
+}
+
 /** A league table (the user's league by default). */
 export function leagueTable(state: GameState, leagueId = state.clubs[state.userClubId].league ?? state.world.leagues[0].id): TableRow[] {
   return leagueTableOf(state, leagueId);
@@ -743,6 +761,7 @@ function rollover(state: GameState) {
   afterSeason(state, { promoted: moves[state.userClubId]?.dir === 'promoted', champion: Object.values(champions).includes(state.userClubId) });
   const tables = Object.fromEntries(state.world.leagues.map((l) => [l.id, leagueTableOf(state, l.id)]));
   const money = seasonFinances(state, tables);
+  coefficientNews(state, updateCoefficients(state)); // places for next season follow the country rankings
   const nextQualified = qualifiers(state);
 
   // the summer's international tournaments, with this season's squads

@@ -7,6 +7,7 @@ import { seasonLabel } from '../engine/types';
 import { badgeUrl } from './badge';
 import { seasonLabel as label } from '../engine/types';
 import { zonesFor } from './comp-ui';
+import { ensureCoefficients, movableRegions, movement, seasonPoints, SEASONS, total } from '../engine/coefficients';
 import type { Screen } from './shared';
 
 /** A club name that opens the club's page (without triggering the row's own click). */
@@ -64,10 +65,12 @@ export default function Table({ g, go }: { g: GameState; go: (s: Screen, id?: st
   const local = comps.filter((c) => c.country === country && c.kind !== 'super').sort((a, b) => ['league', 'title', 'playoff', 'cup'].indexOf(a.kind) - ['league', 'title', 'playoff', 'cup'].indexOf(b.kind) || (a.tier ?? 0) - (b.tier ?? 0));
   const continental = comps.filter((c) => c.kind === 'continental').sort((a, b) => (a.rank ?? 1) - (b.rank ?? 1));
   const tabs = [...local, ...continental];
+  const rankings = tab === 'rankings';
   const active = compInfo(g, tabs.some((t) => t.id === tab) ? tab : tabs[0]?.id ?? '');
   const scorers = (leagueId: string) => Object.values(g.players).filter((p) => p.current.goals > 0 && g.clubs[p.clubId]?.league === leagueId).sort((a, b) => b.current.goals - a.current.goals || a.current.apps - b.current.apps).slice(0, 10);
   let body: JSX.Element;
-  if (active.kind === 'league') {
+  if (rankings) body = <Rankings g={g} />;
+  else if (active.kind === 'league') {
     const list = scorers(active.id);
     body = (
       <div className="pg-grid2">
@@ -108,7 +111,8 @@ export default function Table({ g, go }: { g: GameState; go: (s: Screen, id?: st
         <FD.Field label="Country"><FD.Select value={country} label="Country" options={countries.map((c) => ({ value: c.id, label: c.name }))} onChange={(v: string) => { setCountry(v); setTab(leaguesOf(g, v)[0]?.id ?? ''); }} /></FD.Field>
       </div>
       <div className="fd-tabs comp-tabs" role="tablist" style={{ margin: 0 }}>
-        {tabs.map((c) => <button key={c.id} type="button" role="tab" aria-selected={active.id === c.id} className={'fd-tab' + (active.id === c.id ? ' is-on' : '')} onClick={() => setTab(c.id)}>{c.kind === 'playoff' || c.kind === 'title' ? c.name : c.short}</button>)}
+        {tabs.map((c) => <button key={c.id} type="button" role="tab" aria-selected={!rankings && active.id === c.id} className={'fd-tab' + (!rankings && active.id === c.id ? ' is-on' : '')} onClick={() => setTab(c.id)}>{c.kind === 'playoff' || c.kind === 'title' ? c.name : c.short}</button>)}
+        {movableRegions(g).length ? <button type="button" role="tab" aria-selected={rankings} className={'fd-tab' + (rankings ? ' is-on' : '')} onClick={() => setTab('rankings')}>Country rankings</button> : null}
       </div>
       {body}
     </div>
@@ -137,5 +141,50 @@ function Predicted({ g, leagueId, go }: { g: GameState; leagueId: string; go: (s
         })}
       </tbody></table>
     </section>
+  );
+}
+
+/** Country coefficients for each top continental competition: the last seasons, this one so far, and the places they earn. */
+function Rankings({ g }: { g: GameState }) {
+  // old saves have no coefficients yet: show the seeded past without changing the game
+  const co = g.coefficients ?? ensureCoefficients({ world: { continental: g.world.continental } } as GameState);
+  const now = seasonPoints(g);
+  const mine = g.clubs[g.userClubId]?.country;
+  const name = (c: string) => g.world.countries.find((k) => k.id === c)?.name ?? c;
+  const past = Array.from({ length: SEASONS - 1 }, (_, i) => g.year - (SEASONS - 1) + i);
+  return (
+    <div className="pg-stack" style={{ gap: 16 }}>
+      <p className="hm-note" style={{ margin: 0 }}>Clubs earn their country points in continental competitions: 2 for a win, 1 for a draw, 1 for each knockout round reached and 4 more for the trophy, averaged over the clubs it entered. The last five seasons decide the places: at the end of each season the best-ranked country with fewer places than its rank deserves takes a place from a country it has overtaken.</p>
+      {movableRegions(g).map(({ def, countries }) => {
+        const order = [...countries].sort((a, b) => total([...(co[b] ?? []).slice(-(SEASONS - 1)), now[b] ?? 0]) - total([...(co[a] ?? []).slice(-(SEASONS - 1)), now[a] ?? 0]) || (def.places[b] ?? 0) - (def.places[a] ?? 0));
+        return (
+          <section key={def.id} className="pg-card">
+            <h2 className="pg-h">{def.name}</h2>
+            <div className="cr-wrap">
+              <table className="fd-mini cr-table">
+                <caption className="sr-only">{def.name}: country coefficients and places</caption>
+                <thead><tr><th className="fd-num">#</th><th>Country</th>{past.map((y) => <th key={y} className="fd-num cr-old">{seasonLabel(y)}</th>)}<th className="fd-num">{seasonLabel(g.year)} so far</th><th className="fd-num">Total</th><th className="fd-num">Places</th></tr></thead>
+                <tbody>
+                  {order.map((c, i) => {
+                    const h = (co[c] ?? []).slice(-(SEASONS - 1)), mv = movement(g, c);
+                    return (
+                      <tr key={c} className={c === mine ? 'fd-gold' : undefined}>
+                        <td className="fd-num fd-muted">{i + 1}</td>
+                        <td>{name(c)}</td>
+                        {past.map((y, k) => <td key={y} className="fd-num cr-old">{h[k] !== undefined ? h[k].toFixed(1) : '–'}</td>)}
+                        <td className="fd-num">{(now[c] ?? 0).toFixed(1)}</td>
+                        <td className="fd-num"><strong>{total([...h, now[c] ?? 0]).toFixed(1)}</strong></td>
+                        <td className="fd-num">{def.places[c]}{mv ? <span className={mv === 'up' ? 'pred-up' : 'pred-down'}> {mv === 'up' ? '▲' : '▼'}<span className="sr-only">{mv === 'up' ? ' gained a place last season' : ' lost a place last season'}</span></span> : null}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        );
+      })}
+      {g.coefMoves?.length ? <p className="hm-note" style={{ margin: 0 }}>▲ gained and ▼ lost a place at the last season's turn.</p> : null}
+    </div>
   );
 }

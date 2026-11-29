@@ -34,7 +34,7 @@ import { POS_GROUP, abilityFromAttributes, clamp, POSITION_WEIGHTS } from './rat
 import { nationRanking, playSummer } from './international';
 import { summerStep } from './summer';
 import { jobOffers, managerReputation, tidySelection } from './nationaljob';
-import { returnLoans } from './loans';
+import { monthlyLoanReports, returnLoans } from './loans';
 import { afterFriendly, makeFriendlyOffers, sharpness } from './friendlies';
 import { afterDerby, derbyName, REAL_RIVALRIES } from './rivalries';
 import { moraleBonus, styleTilt, talkMultiplier, youthDevelopmentBoost, youthIntakeBonus } from './style';
@@ -582,6 +582,7 @@ function newDay(state: GameState) {
     const deals = runMarket(state, createRng((state.rngState ^ h ^ 0x6a616e) >>> 0), 'January', seasonLabel(year), country);
     if (country === us.country) marketNews(state, 'January', deals.map((p) => p.id));
   }
+  if (d.endsWith('-01') && us.league && once(`loanrep-${d.slice(0, 7)}`)) monthlyLoanReports(state);
   const fmt = (iso: string) => new Date(iso + 'T12:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' });
   for (const w of windowsFor(us.country, year)) {
     if (w.name === 'Winter' && d >= addDays(w.from, -21) && d <= w.to && once('rumours-winter')) rumourNews(state, makeRumours(state, createRng((state.rngState ^ 0x72756d) >>> 0), 'January'), 'January');

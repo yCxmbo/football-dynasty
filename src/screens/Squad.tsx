@@ -5,15 +5,18 @@ import type { GameState, Squad as SquadName } from '../engine/types';
 import { toCur } from '../store';
 import type { Screen } from './shared';
 import { leagueLabel } from './comp-ui';
-import { loanedOut } from '../engine/loans';
+import { loanedOut, loanReport, recall } from '../engine/loans';
+import { windowOpen } from '../engine/transfers';
 import SquadDynamics from './SquadDynamics';
 import SquadTable from './SquadTable';
 import { available } from '../engine/match';
 
-export default function Squad({ g, go, update }: { g: GameState; go: (s: Screen, id?: string) => void; update: (fn: (d: GameState) => void) => void }) {
-  const [tab, setTab] = useState<SquadName | 'Dynamics'>('First team');
+type Tab = SquadName | 'Dynamics' | 'Loans';
+const TABS: Tab[] = ['First team', 'U21', 'U18', 'Dynamics', 'Loans'];
+export default function Squad({ g, go, update, initialTab }: { g: GameState; go: (s: Screen, id?: string) => void; update: (fn: (d: GameState) => void) => void; initialTab?: string }) {
+  const [tab, setTab] = useState<Tab>(TABS.includes(initialTab as Tab) ? (initialTab as Tab) : 'First team');
   const all = squadOf(g, g.userClubId);
-  const list = all.filter((p) => p.squad === (tab === 'Dynamics' ? 'First team' : tab));
+  const list = all.filter((p) => p.squad === (tab === 'Dynamics' || tab === 'Loans' ? 'First team' : tab));
   const wageBill = all.reduce((s, p) => s + p.wage, 0);
   const avgAge = list.reduce((s, p) => s + p.age, 0) / Math.max(1, list.length);
   const scale = tab === 'First team' ? leagueScale(g) : youthScale();
@@ -25,31 +28,52 @@ export default function Squad({ g, go, update }: { g: GameState; go: (s: Screen,
           <p className="pg-sub">{list.length} players · average age {avgAge.toFixed(1)} · club wage bill <FD.Money amount={toCur(wageBill, g.currency)} currency={g.currency} perWeek /></p>
         </div>
         <div className="fd-seg" role="tablist" aria-label="Squad">
-          {(['First team', 'U21', 'U18', 'Dynamics'] as Array<SquadName | 'Dynamics'>).map((t) => (
+          {TABS.map((t) => (
             <button key={t} type="button" role="tab" aria-selected={tab === t} className={'fd-seg__opt' + (tab === t ? ' is-on' : '')} onClick={() => setTab(t)}>{t}</button>
           ))}
         </div>
       </div>
-      {tab === 'Dynamics' ? <SquadDynamics g={g} go={go} update={update} /> : <>
+      {tab === 'Loans' ? <Loans g={g} go={go} update={update} /> : tab === 'Dynamics' ? <SquadDynamics g={g} go={go} update={update} /> : <>
       <SquadSummary g={g} list={list} scale={scale} youth={tab !== 'First team'} />
       <p className="pg-h">Stars compared to: {tab === 'First team' ? leagueLabel(g, g.clubs[g.userClubId].league) : 'youth level'} · click a player for the full profile · click a heading to sort</p>
       <SquadTable key={tab} g={g} players={list} scale={scale} youth={tab !== 'First team'} onSelect={(id) => go('player', id)} />
-      {tab === 'First team' && loanedOut(g).length > 0 && (
-        <section className="pg-card" style={{ marginTop: 16 }}>
-          <h2 className="pg-h">Out on loan</h2>
-          <table className="fd-mini"><thead><tr><th>Player</th><th>Pos</th><th className="fd-num">Age</th><th>Club</th><th className="fd-num">Apps</th><th className="fd-num">Gls</th></tr></thead><tbody>
-            {loanedOut(g).map((p) => (
-              <tr key={p.id}>
-                <td><button className="pg-link" style={{ textDecoration: 'none' }} onClick={() => go('player', p.id)}>{p.name}</button></td>
-                <td className="fd-muted">{p.pos}</td><td className="fd-num">{p.age}</td>
-                <td>{g.clubs[p.clubId]?.name}</td><td className="fd-num">{p.current.apps}</td><td className="fd-num">{p.current.goals}</td>
-              </tr>
-            ))}
-          </tbody></table>
-        </section>
-      )}
       </>}
     </div>
+  );
+}
+
+/** Your players out on loan: how each is getting on since he went, with a recall when a window is open. */
+function Loans({ g, go, update }: { g: GameState; go: (s: Screen, id?: string) => void; update: (fn: (d: GameState) => void) => void }) {
+  const out = loanedOut(g);
+  const [msg, setMsg] = useState('');
+  const open = windowOpen(g);
+  if (!out.length) return <div className="pg-card pg-empty">Nobody is out on loan. Send young or fringe players out from their profile (Loan out) while a window is open, so they get games.</div>;
+  return (
+    <section className="pg-card">
+      <h2 className="pg-h">Out on loan</h2>
+      {msg ? <p className="fd-warn" role="status">{msg}</p> : null}
+      <div className="cr-wrap">
+        <table className="fd-mini ln-table">
+          <thead><tr><th>Player</th><th className="ln-opt">Club</th><th className="fd-num">Games</th><th className="fd-num ln-opt">Gls</th><th className="fd-num ln-opt">Ast</th><th className="fd-num ln-opt">Avg</th><th className="fd-num">Ability</th><th>Report</th><th><span className="sr-only">Recall</span></th></tr></thead>
+          <tbody>{out.map((p) => {
+            const r = loanReport(g, p);
+            return (
+              <tr key={p.id}>
+                <td><button type="button" className="pg-link" style={{ textDecoration: 'none' }} onClick={() => go('player', p.id)}>{p.name}</button> <span className="fd-muted">{p.pos}, {p.age}</span><span className="ln-club fd-muted">{g.clubs[p.clubId]?.name}</span></td>
+                <td className="ln-opt">{g.clubs[p.clubId]?.name}</td>
+                <td className="fd-num">{r.apps} / {r.games}</td>
+                <td className="fd-num ln-opt">{r.goals}</td><td className="fd-num ln-opt">{r.assists}</td>
+                <td className="fd-num ln-opt">{r.rating ? r.rating.toFixed(1) : '–'}</td>
+                <td className="fd-num">{r.abilityChange === undefined ? '–' : r.abilityChange > 0 ? `▲ ${r.abilityChange}` : r.abilityChange < 0 ? `▼ ${-r.abilityChange}` : 'same'}</td>
+                <td className={r.suggestRecall ? 'pred-down' : r.verdict === 'First choice' ? 'pred-up' : undefined}>{r.verdict}{r.suggestRecall ? ' · recall?' : ''}</td>
+                <td><FD.Button size="sm" variant="ghost" disabled={!open} title={open ? undefined : 'Recalls only while a transfer window is open'} onClick={() => { const e = recall(structuredClone(g), p.id); if (!e) update((d) => { recall(d, p.id); }); setMsg(e ?? ''); }}>Recall</FD.Button></td>
+              </tr>
+            );
+          })}</tbody>
+        </table>
+      </div>
+      <p className="hm-note" style={{ marginTop: 8 }}>Since each loan began. Games are his loan club's matches; Ability is the change since he left. {open ? '' : 'Recalls are possible only while a transfer window is open.'} A report comes to your inbox on the first of each month.</p>
+    </section>
   );
 }
 

@@ -6,9 +6,11 @@ import { leagueDef } from './competitions';
 import { noteJoined, squadOf } from './index';
 import { ROLE } from './match';
 import { windowOpen } from './transfers';
+import { dateOf } from './windows';
 import type { GameState, InboxMessage, Player, Squad } from './types';
 
-export interface Loan { from: string; until: number; squad: Squad }
+export interface Loan { from: string; until: number; squad: Squad; /** Where he stood when the loan began (for reports). */ at?: LoanStart }
+export interface LoanStart { date: string; apps: number; goals: number; assists: number; ratingSum: number; ability: number }
 
 /** First-team rank a player would have at a club (1 = its best player). */
 function rankAt(s: GameState, p: Player, clubId: string) {
@@ -58,7 +60,7 @@ export function loanOut(s: GameState, playerId: string, clubId: string): string 
   const err = p ? canLoanOut(s, p) : 'Player not found.';
   if (err) return err;
   if (!loanDestinations(s, p).some((d) => d.clubId === clubId)) return `${s.clubs[clubId]?.name ?? 'That club'} doesn't want him.`;
-  p.loan = { from: s.userClubId, until: s.year, squad: p.squad };
+  p.loan = { from: s.userClubId, until: s.year, squad: p.squad, at: startOf(s, p) };
   p.clubId = clubId; p.squad = 'First team'; p.captain = false;
   noteJoined(s, p);
   s.lineup = s.lineup.filter((id) => id !== p.id);
@@ -98,7 +100,7 @@ export function loanIn(s: GameState, playerId: string): string | null {
   const v = loanInVerdict(s, p);
   if (!v.ok) return v.reason;
   const from = p.clubId;
-  p.loan = { from, until: s.year, squad: p.squad };
+  p.loan = { from, until: s.year, squad: p.squad, at: startOf(s, p) };
   p.clubId = s.userClubId; p.squad = 'First team'; p.captain = false; p.morale = 'high';
   noteJoined(s, p);
   s.shortlist = s.shortlist.filter((id) => id !== p.id);
@@ -120,3 +122,39 @@ export function returnLoans(s: GameState) {
 
 /** Your players out on loan. */
 export const loanedOut = (s: GameState) => Object.values(s.players).filter((p) => p.loan?.from === s.userClubId);
+
+const startOf = (s: GameState, p: Player): LoanStart => ({ date: dateOf(s), apps: p.current.apps, goals: p.current.goals, assists: p.current.assists, ratingSum: p.current.ratingSum, ability: p.ability });
+
+export interface LoanReport { playerId: string; clubId: string; apps: number; games: number; share: number; goals: number; assists: number; rating?: number; abilityChange?: number; months: number; verdict: 'First choice' | 'In and out' | 'Barely playing' | 'Not played yet'; suggestRecall: boolean }
+
+/** How a loanee is getting on since the loan began. Old saves (no start record) count from the season's start. */
+export function loanReport(s: GameState, p: Player): LoanReport {
+  const at = p.loan?.at ?? { date: s.calendar[0]?.date ?? '', apps: 0, goals: 0, assists: 0, ratingSum: 0, ability: NaN };
+  const games = s.fixtures.filter((f) => f.result && f.date >= at.date && (f.homeId === p.clubId || f.awayId === p.clubId)).length;
+  const apps = Math.max(0, p.current.apps - at.apps);
+  const share = games ? Math.min(1, apps / games) : 0;
+  const months = Math.max(0, Math.floor((Date.parse(dateOf(s)) - Date.parse(at.date)) / (30.4 * 86_400_000)));
+  const verdict = !games ? 'Not played yet' : share >= 0.7 ? 'First choice' : share >= 0.35 ? 'In and out' : 'Barely playing';
+  return {
+    playerId: p.id, clubId: p.clubId, apps, games, share, goals: p.current.goals - at.goals, assists: p.current.assists - at.assists,
+    rating: apps ? Math.round(((p.current.ratingSum - at.ratingSum) / apps) * 10) / 10 : undefined,
+    abilityChange: Number.isFinite(at.ability) ? p.ability - at.ability : undefined,
+    months, verdict, suggestRecall: months >= 2 && games >= 4 && share < 0.3,
+  };
+}
+
+/** The first of each month in season: one report on everyone you have out on loan. */
+export function monthlyLoanReports(s: GameState) {
+  const out = loanedOut(s);
+  if (!out.length) return;
+  const lines = out.map((p) => {
+    const r = loanReport(s, p);
+    const club = s.clubs[p.clubId]?.name ?? 'his club';
+    const stats = r.games ? `${r.apps} of ${r.games} games${r.goals || r.assists ? ` (${[r.goals ? `${r.goals} ${r.goals === 1 ? 'goal' : 'goals'}` : '', r.assists ? `${r.assists} ${r.assists === 1 ? 'assist' : 'assists'}` : ''].filter(Boolean).join(', ')})` : ''}${r.rating ? `, average rating ${r.rating.toFixed(1)}` : ''}` : 'no games yet';
+    const dev = r.abilityChange ? `; he has ${r.abilityChange > 0 ? 'improved' : 'gone backwards'} since joining` : '';
+    return `${p.name} at ${club}: ${r.verdict.toLowerCase()}, ${stats}${dev}.${r.suggestRecall ? ' He isn\'t getting games: consider recalling him when the window is open.' : ''}`;
+  });
+  s.inbox.unshift({ id: `m${s.nextId++}`, category: 'transfers', from: 'Loans manager', date: s.calendar[Math.min(s.matchday, s.calendar.length) - 1]?.date ?? '', unread: true,
+    subject: `Loan report: ${out.length} ${out.length === 1 ? 'player' : 'players'} out on loan`, body: lines, link: { screen: 'squad', id: 'Loans', label: 'See loans' } });
+  if (s.inbox.length > 80) s.inbox.length = 80;
+}

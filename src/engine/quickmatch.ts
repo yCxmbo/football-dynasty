@@ -1,0 +1,120 @@
+/* The quick model: matches between computer-run clubs in the leagues and cups of other countries (unless you follow
+   every league, in Settings). No minute-by-minute play: goals come from the two elevens' strength (ability, fit for
+   their positions, fitness, the manager), the home edge and the weather; scorers, assists, cards, injuries,
+   substitutions, fatigue and ratings at the full engine's rates. Its numbers are fitted to the full engine's
+   (goals, results, cards, shots, injuries); see quickmatch.test.ts. */
+import { conditionFactor } from './live';
+import { fitFor, slotsOf, type Formation } from './match';
+import { POS_GROUP } from './ratings';
+import type { Rng } from './rng';
+import type { MatchEvent, MatchResult, Player, PlayerRating } from './types';
+import type { WeatherEffect } from './weather';
+
+/** Tuning, fitted to the full engine. */
+export const QUICK = { home: 1.44, away: 1.33, power: 2.3, shared: 0.08, yellow: 1.7, red: 0.065, injury: 0.05, shots: 7 };
+const SCORER: Record<string, number> = { GK: 0, CB: 0.6, FB: 0.5, DM: 0.6, CM: 1.2, AM: 2.2, W: 2.6, ST: 4.2 };
+
+export interface QuickSide { id: string; xi: Player[]; bench: Player[]; formation: Formation; boost: number }
+const poisson = (rng: Rng, lambda: number) => { const l = Math.exp(-lambda); let k = 0, p = 1; do { k++; p *= rng.next(); } while (p > l && k < 15); return k - 1; };
+const surname = (n: string) => { const i = n.indexOf(' '); return i < 0 ? n : n.slice(i + 1); };
+const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+
+/** A side's strength: its eleven's ability, fit for their slots and fitness, and the manager's edge. */
+function strength(s: QuickSide) {
+  const slots = slotsOf(s.formation);
+  let sum = 0, n = 0;
+  s.xi.forEach((p, i) => { sum += p.ability * fitFor(p, slots[i] ?? p.pos) * conditionFactor(p.condition ?? 100); n++; });
+  return (n ? sum / n : 60) * Math.min(1, 0.6 + n * 0.0364) * s.boost;
+}
+
+export function quickResult(rng: Rng, home: QuickSide, away: QuickSide, o: { neutral?: boolean; knockout?: boolean; derby?: boolean; weather: WeatherEffect }): { result: MatchResult; conditions: Record<string, number> } {
+  const th = strength(home), ta = strength(away), ratio = th / Math.max(1, ta);
+  const lam = [(o.neutral ? (QUICK.home + QUICK.away) / 2 : QUICK.home) * Math.pow(ratio, QUICK.power) * o.weather.xg, (o.neutral ? (QUICK.home + QUICK.away) / 2 : QUICK.away) * Math.pow(1 / ratio, QUICK.power) * o.weather.xg].map((x) => clamp(x, 0.15, 5));
+  const shared = poisson(rng, QUICK.shared);
+  const sides = [home, away];
+  const score: [number, number] = [0, 0];
+  const stats = { shots: [0, 0] as [number, number], onTarget: [0, 0] as [number, number], xg: [0, 0] as [number, number], corners: [0, 0] as [number, number], fouls: [0, 0] as [number, number], yellow: [0, 0] as [number, number], red: [0, 0] as [number, number] };
+  const perf: Record<string, PlayerRating> = {};
+  const conditions: Record<string, number> = {};
+  const goals: Array<{ minute: number; si: number; id: string; name: string }> = [];
+  const events: MatchEvent[] = [];
+  sides.forEach((s, si) => {
+    for (const p of s.xi) perf[p.id] = { playerId: p.id, rating: 6.3 + rng.normal(0, 0.3), goals: 0, assists: 0, minutes: 90 };
+    // goals: who scores and who sets them up
+    const n = shared + poisson(rng, Math.max(0.05, lam[si] - QUICK.shared));
+    score[si] = n;
+    for (let g = 0; g < n; g++) {
+      const sc = rng.weighted(s.xi, (p) => Math.pow((SCORER[POS_GROUP[p.pos]] ?? 1) * ((p.attributes.Finishing ?? 10) / 10), 1) + 0.02);
+      perf[sc.id].goals++;
+      if (rng.chance(0.65)) { const as = rng.weighted(s.xi.filter((p) => p !== sc), (p) => ((POS_GROUP[p.pos] === 'GK' ? 0.1 : 1) * (p.attributes.Passing ?? 10)) / 10); if (as) perf[as.id].assists++; }
+      goals.push({ minute: rng.int(1, 90), si, id: sc.id, name: surname(sc.name) });
+    }
+    const shots = n + poisson(rng, QUICK.shots * clamp(lam[si] / 1.4, 0.4, 2));
+    stats.shots[si] = shots; stats.onTarget[si] = n + Math.round((shots - n) * 0.38); stats.xg[si] = Math.round(lam[si] * 100) / 100;
+    stats.corners[si] = poisson(rng, 5 * clamp(lam[si] / 1.3, 0.6, 1.6)); stats.fouls[si] = poisson(rng, (o.derby ? 15 : 11) * o.weather.fouls);
+    // cards
+    const yellows = poisson(rng, QUICK.yellow * (o.derby ? 1.4 : 1) * o.weather.fouls);
+    for (let y = 0; y < yellows; y++) { const p = rng.pick(s.xi); if (!perf[p.id].card) { perf[p.id].card = 'yellow'; stats.yellow[si]++; } }
+    if (rng.chance(QUICK.red * (o.derby ? 1.4 : 1))) {
+      const p = rng.pick(s.xi.filter((x) => POS_GROUP[x.pos] !== 'GK'));
+      if (p) { if (perf[p.id].card === 'yellow') stats.yellow[si]--; perf[p.id].card = 'red'; stats.red[si]++; const m = rng.int(30, 89); perf[p.id].subbedOff = m; perf[p.id].minutes = m; events.push({ minute: m, order: 0, type: 'red', side: si ? 'away' : 'home', playerId: p.id, player: surname(p.name), text: '' }); }
+    }
+    // fitness: everyone tires over 90 minutes
+    const drop = (p: Player, mins: number) => (0.26 + (20 - (p.attributes.Stamina ?? 10)) * 0.012) * mins * o.weather.fatigue;
+    for (const p of s.xi) conditions[p.id] = Math.max(20, Math.round((p.condition ?? 100) - drop(p, 90)));
+    const bench = [...s.bench];
+    const bringOn = (off: Player, at: number, injured = false) => {
+      const sub = bench.find((b) => POS_GROUP[b.pos] === POS_GROUP[off.pos]) ?? bench.find((b) => POS_GROUP[b.pos] !== 'GK');
+      if (!sub) return false;
+      bench.splice(bench.indexOf(sub), 1);
+      perf[off.id].subbedOff = at; perf[off.id].minutes = at; if (injured) perf[off.id].injured = true;
+      conditions[off.id] = Math.max(20, Math.round((off.condition ?? 100) - drop(off, at)));
+      perf[sub.id] = { playerId: sub.id, rating: 6.3 + rng.normal(0, 0.3), goals: 0, assists: 0, minutes: 90 - at, subbedOn: at };
+      conditions[sub.id] = Math.max(20, Math.round((sub.condition ?? 100) - drop(sub, 90 - at)));
+      return true;
+    };
+    let subs = 0;
+    // an injury now and then, by proneness and tiredness
+    const risk = s.xi.reduce((a, p) => a + ((p.condition ?? 100) < 70 ? 1.8 : 1) * (0.6 + (p.hidden.injuryProneness ?? 10) / 25), 0);
+    if (rng.chance(QUICK.injury / 11 * risk)) {
+      const p = rng.weighted(s.xi, (x) => 0.6 + (x.hidden.injuryProneness ?? 10) / 25);
+      if (perf[p.id].card !== 'red') { const at = rng.int(10, 85); if (bringOn(p, at, true)) subs++; else perf[p.id].injured = true; }
+    }
+    // fresh legs for the most tired, on the hour and after
+    for (const at of [62, 72, 82]) {
+      if (subs >= 3) break;
+      const tired = s.xi.filter((p) => !perf[p.id].subbedOff && POS_GROUP[p.pos] !== 'GK' && conditions[p.id] < 66).sort((a, b) => conditions[a.id] - conditions[b.id])[0];
+      if (!tired || !bringOn(tired, at)) break;
+      subs++;
+    }
+  });
+  // ratings: the engine's ingredients (goals, assists, cards, result, clean sheets)
+  sides.forEach((s, si) => {
+    const gf = score[si], ga = score[1 - si];
+    const slots = slotsOf(s.formation);
+    for (const r of Object.values(perf)) {
+      const i = s.xi.findIndex((p) => p.id === r.playerId);
+      const isSide = i >= 0 || s.bench.some((b) => b.id === r.playerId);
+      if (!isSide) continue;
+      const share = clamp(r.minutes / 90, 0, 1);
+      let v = r.rating + r.goals * 1.1 + r.assists * 0.6 - (r.card === 'yellow' ? 0.2 : r.card === 'red' ? 1.2 : 0) + (gf > ga ? 0.35 : gf < ga ? -0.3 : 0) * share;
+      const g = i >= 0 ? POS_GROUP[s.xi[i].pos] : undefined;
+      if (ga === 0 && share > 0.6 && (g === 'GK' || g === 'CB' || g === 'FB' || (i >= 0 && /^(GK|CB|LB|RB)$/.test(slots[i] ?? '')))) v += 0.4;
+      r.rating = Math.round(clamp(v, 4.5, 10) * 10) / 10;
+    }
+  });
+  const running: [number, number] = [0, 0];
+  for (const g of goals.sort((a, b) => a.minute - b.minute)) { running[g.si]++; events.push({ minute: g.minute, order: 0, type: 'goal', side: g.si ? 'away' : 'home', playerId: g.id, player: g.name, score: [...running] as [number, number], text: '' }); }
+  events.sort((a, b) => a.minute - b.minute).forEach((e, i) => { e.order = i; });
+  let pens: [number, number] | undefined, winnerId: string | undefined;
+  if (o.knockout) {
+    if (score[0] === score[1]) { const a = rng.int(3, 5), b = rng.int(1, a - 1); pens = rng.chance(0.5) ? [a, b] : [b, a]; }
+    winnerId = score[0] > score[1] || (pens && pens[0] > pens[1]) ? home.id : away.id;
+  }
+  const mid = clamp(50 + (th - ta) * 0.45, 25, 75);
+  const list = (s: QuickSide) => Object.values(perf).filter((r) => s.xi.some((p) => p.id === r.playerId) || s.bench.some((p) => p.id === r.playerId));
+  return {
+    result: { score, pens, winnerId, events, stats: { ...stats, possession: [Math.round(mid), 100 - Math.round(mid)], passAcc: [Math.round(clamp(72 + (th - 100) * 0.25, 55, 95)), Math.round(clamp(72 + (ta - 100) * 0.25, 55, 95))] }, ratings: { home: list(home), away: list(away) } },
+    conditions,
+  };
+}

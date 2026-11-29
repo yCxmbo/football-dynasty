@@ -1,0 +1,60 @@
+import { describe, expect, it } from 'vitest';
+import { builtinWorld } from './builtin';
+import { compInfo } from './competitions';
+import { newGame, playMatchday, seasonOver } from './game';
+import { squadOf } from './index';
+import { pickLineup } from './match';
+import { quickFor, setDetail } from './prefs';
+import { quickResult } from './quickmatch';
+import { createRng } from './rng';
+import { effectOf } from './weather';
+
+const game = () => {
+  const w = builtinWorld();
+  return newGame({ seed: 12, userClubId: w.clubs.find((c) => c.league === 'eng1')!.id, managerName: 'T', currency: 'EUR', world: w, source: 'builtin' });
+};
+
+describe('the quick model', () => {
+  it('plays only computer matches in other countries’ leagues and cups, unless you follow every league', () => {
+    const s = game();
+    const comps = Object.values(s.comps);
+    const home = comps.find((c) => c.kind === 'league' && c.country === s.clubs[s.userClubId].country)!;
+    const abroad = comps.find((c) => c.kind === 'league' && c.country !== s.clubs[s.userClubId].country)!;
+    const cont = comps.find((c) => c.kind === 'continental');
+    expect(quickFor(s, home)).toBe(false);
+    expect(quickFor(s, abroad)).toBe(true);
+    if (cont) expect(quickFor(s, cont)).toBe(false);
+    setDetail(s, 'full');
+    expect(quickFor(s, abroad)).toBe(false);
+  });
+
+  it('a result has the full engine’s shape: score, ratings for everyone who played, stats and fitness', () => {
+    const s = game();
+    const clubs = Object.values(s.clubs).filter((c) => c.league && c.country !== s.clubs[s.userClubId].country).slice(0, 2);
+    const side = (id: string) => { const sq = squadOf(s, id); const xi = pickLineup(sq, '4-3-3').map((x) => s.players[x]); return { id, xi, bench: sq.filter((p) => !xi.includes(p) && p.squad === 'First team').slice(0, 9), formation: '4-3-3' as const, boost: 1 }; };
+    let goals = 0, homeW = 0, awayW = 0;
+    for (let i = 0; i < 400; i++) {
+      const { result: r, conditions } = quickResult(createRng(i + 1), side(clubs[0].id), side(clubs[1].id), { weather: effectOf(undefined) });
+      goals += r.score[0] + r.score[1];
+      if (r.score[0] > r.score[1]) homeW++; else if (r.score[1] > r.score[0]) awayW++;
+      expect(r.ratings.home.length).toBeGreaterThanOrEqual(11);
+      expect(r.ratings.home.reduce((a, x) => a + x.goals, 0)).toBe(r.score[0]);
+      expect(r.events.filter((e) => e.type === 'goal').length).toBe(r.score[0] + r.score[1]);
+      for (const x of [...r.ratings.home, ...r.ratings.away]) { expect(x.rating).toBeGreaterThanOrEqual(4.5); expect(x.rating).toBeLessThanOrEqual(10); expect(conditions[x.playerId]).toBeLessThanOrEqual(100); }
+    }
+    expect(goals / 400).toBeGreaterThan(2);
+    expect(goals / 400).toBeLessThan(4);
+    expect(homeW).toBeGreaterThan(awayW * 0.8);
+  });
+
+  it('a season with the fast setting plays every fixture, at home and abroad', () => {
+    const s = game();
+    for (let g = 0; !seasonOver(s) && !s.career?.sacked && g < 500; g++) playMatchday(s);
+    const unplayed = s.fixtures.filter((f) => !f.result);
+    expect(unplayed).toHaveLength(0);
+    const abroad = s.fixtures.filter((f) => compInfo(s, f.comp).kind === 'league' && compInfo(s, f.comp).country !== s.clubs[s.userClubId].country);
+    expect(abroad.length).toBeGreaterThan(0);
+    // players abroad still collect goals and appearances
+    expect(Object.values(s.players).some((p) => s.clubs[p.clubId]?.country !== s.clubs[s.userClubId].country && p.current.goals >= 10)).toBe(true);
+  });
+});

@@ -3,7 +3,7 @@
 import type { GameState, InboxMessage } from './types';
 
 export type StopKind = 'bid' | 'decision' | 'injury' | 'deadline' | 'press' | 'window' | 'youth' | 'scouting';
-export interface Prefs { stop: Record<StopKind, boolean>; mute: Partial<Record<InboxMessage['category'], boolean>> }
+export interface Prefs { stop: Record<StopKind, boolean>; mute: Partial<Record<InboxMessage['category'], boolean>>; /** Matches abroad: 'fast' (a quick model) or 'full' (minute by minute, like the rest). */ detail?: 'fast' | 'full' }
 export const DEFAULT_PREFS: Prefs = { stop: { bid: true, decision: true, injury: true, deadline: true, press: false, window: false, youth: false, scouting: false }, mute: {} };
 export const STOP_LABELS: Array<{ k: StopKind; label: string }> = [
   { k: 'bid', label: 'A bid for one of your players' },
@@ -20,7 +20,14 @@ export const MUTABLE: Array<{ c: InboxMessage['category']; label: string }> = [
   { c: 'training', label: 'Training updates' }, { c: 'finance', label: 'Finance notes' }, { c: 'youth', label: 'Youth news' }, { c: 'medical', label: 'Medical news' },
 ];
 
-export const prefsOf = (s: GameState): Prefs => ({ stop: { ...DEFAULT_PREFS.stop, ...(s.prefs?.stop ?? {}) }, mute: { ...(s.prefs?.mute ?? {}) } });
+export const prefsOf = (s: GameState): Prefs => ({ stop: { ...DEFAULT_PREFS.stop, ...(s.prefs?.stop ?? {}) }, mute: { ...(s.prefs?.mute ?? {}) }, detail: s.prefs?.detail ?? 'fast' });
+/** Which matches the quick model plays: computer-only games in other countries' leagues and cups (unless every league is followed). */
+export function quickFor(s: GameState, comp: { kind: string; country?: string }) {
+  if (s.prefs?.detail === 'full') return false;
+  if (comp.kind === 'continental' || comp.kind === 'friendly' || !comp.country) return false;
+  return comp.country !== s.clubs[s.userClubId]?.country;
+}
+export function setDetail(s: GameState, d: 'fast' | 'full') { s.prefs = { ...prefsOf(s), detail: d }; }
 
 /** Whether a new message should be kept (not muted). Board messages and anything needing you always are. */
 export function keepMessage(s: GameState, m: Pick<InboxMessage, 'category' | 'choice' | 'bidId' | 'link'>) {

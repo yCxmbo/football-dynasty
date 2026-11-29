@@ -1760,4 +1760,7 @@ export const pt: Record<string, string> = {
   "Loyal to his clients’ clubs": "Leal aos clubes dos clientes",
   "Likes a big move": "Gosta de uma grande transferência",
   "Reasonable": "Razoável",
+  "Match detail": "Detalhe das partidas",
+  "Matches between computer-run clubs in other countries’ leagues and cups can use a quick model fitted to the full engine (season sims are much faster), or be played minute by minute like everything else.": "As partidas entre clubes controlados pelo computador em ligas e copas de outros países podem usar um modelo rápido ajustado ao motor completo (as simulações de temporada ficam muito mais rápidas), ou ser jogadas minuto a minuto como todo o resto.",
+  "Every league in full": "Todas as ligas por completo",
 };

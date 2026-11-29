@@ -11,7 +11,7 @@ import { debt, sponsorSeasonEnd, stadiumName } from './sponsors';
 import { ensureCoefficients, updateCoefficients } from './coefficients';
 import { finishDeadline } from './deadline';
 import { youthDay, youthNews, youthPlayFactor } from './youthleague';
-import { conditionsFor } from './weather';
+import { conditionsFor, effectOf } from './weather';
 import { startGuide } from './guide';
 import { keepMessage } from './prefs';
 import { farewell, managerMaterial } from './legends';
@@ -33,6 +33,7 @@ import { awardPremium, awardsMessage, seasonAwards } from './awards';
 import { formatDate } from './fixtures';
 import { available, fitFor, pickLineup, slotsOf, type Formation, type MatchMods } from './match';
 import { AI_STEP, createLive, runToEnd, toResult, type LiveMatch } from './live';
+import { quickResult } from './quickmatch';
 import { POS_GROUP, abilityFromAttributes, clamp, POSITION_WEIGHTS } from './ratings';
 import { nationRanking, playSummer } from './international';
 import { summerStep } from './summer';
@@ -53,7 +54,7 @@ import { NATION, nationCode, nationName } from './nations';
 import { reserveNames } from './namepools';
 import { createRng } from './rng';
 import { makePlayer, valueFor, wageFor, SQUAD_TEMPLATE } from './world';
-import type { Club, CompId, Currency, Fixture, GameState, InboxMessage, Player, SeasonRecord, Trophy } from './types';
+import type { Club, CompId, Currency, Fixture, GameState, InboxMessage, MatchResult, Player, SeasonRecord, Trophy } from './types';
 import { FREE_AGENT, seasonLabel } from './types';
 import { aiBids, expireContracts, payInstallments, scoutingTick } from './transfers';
 import { defaultTraining, developStep, effects, trainingWeek, groupAverages, positionTrainingWeek } from './training';
@@ -64,6 +65,7 @@ import {
 import { buildWorld, type WorldDef } from './worlddef';
 import { noteJoined, squadOf, withSquadIndex } from './index';
 import { builtinWorld } from './builtin';
+import { quickFor } from './prefs';
 
 export type { TableRow };
 
@@ -399,12 +401,19 @@ function playSlot(state: GameState, live?: { fixtureId: string; lm: LiveMatch })
   if (leagueWeek) for (const l of state.world.leagues) if (leagueIds.has(l.id)) leagueTableOf(state, l.id).forEach((r, i) => { positions[r.clubId] = i + 1; });
   for (const f of state.fixtures.filter((x) => x.matchday === md && !x.result)) {
     const uh = f.homeId === state.userClubId, ua = f.awayId === state.userClubId;
-    let lm: LiveMatch;
-    if (live && live.fixtureId === f.id) lm = structuredClone(live.lm);
-    else { const st = setupFor(state, f); lm = createLive(rng.int(0, 2 ** 31 - 1), st.home, st.away, st.venue, st.mods); if (!uh && !ua) lm.step = AI_STEP; }
-    if (uh || ua) { state.lineup = repairLineup(state); learnFromMatch(state); if (state.matchPrep?.fixtureId === f.id) delete state.matchPrep; }
-    runToEnd(lm);
-    const { result, conditions } = toResult(lm, f.homeId, f.awayId);
+    let result: MatchResult, conditions: Record<string, number>;
+    if (!uh && !ua && quickFor(state, compInfo(state, f.comp))) {
+      // a match in a league you don't follow: the quick model (no live match to set up)
+      const side = (id: string) => { const sh = sideShape(state, id), xi = xiFor(state, id, sh.formation); return { id, xi, bench: benchFor(state, id, xi), formation: sh.formation, boost: managerBoost(state, id) }; };
+      ({ result, conditions } = quickResult(createRng(rng.int(0, 2 ** 31 - 1)), side(f.homeId), side(f.awayId), { neutral: f.neutral, knockout: f.ko, derby: !!derbyName(state, f.homeId, f.awayId), weather: effectOf(forecast(state, f)) }));
+    } else {
+      let lm: LiveMatch;
+      if (live && live.fixtureId === f.id) lm = structuredClone(live.lm);
+      else { const st = setupFor(state, f); lm = createLive(rng.int(0, 2 ** 31 - 1), st.home, st.away, st.venue, st.mods); if (!uh && !ua) lm.step = AI_STEP; }
+      if (uh || ua) { state.lineup = repairLineup(state); learnFromMatch(state); if (state.matchPrep?.fixtureId === f.id) delete state.matchPrep; }
+      runToEnd(lm);
+      ({ result, conditions } = toResult(lm, f.homeId, f.awayId));
+    }
     f.result = result;
     if (f.ko) result.winnerId = winnerOf(f);
     for (const [id, c] of Object.entries(conditions)) if (state.players[id]) state.players[id].condition = c;

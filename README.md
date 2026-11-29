@@ -179,7 +179,14 @@ The sidebar is grouped into sections: Team (squad, tactics, training, academy, s
   - *Sim* plays ahead without watching: this match, four weeks, or the rest of the season (about 8 seconds for a whole season in the real world). Simulation runs in a background worker, so the page stays responsive; your matches use your current tactics, and a Stop button halts it.
 - **Prize money** for every competition, gate receipts for cup ties (split at neutral venues) and Continental Cup TV money.
 - Computer-run clubs spend surplus money on better players and sell their stars abroad when deep in debt.
-- **Simulation speed:** matches between computer-run clubs are played in three-minute steps (every chance scaled to the step; goals, results, shots, fouls, corners and cards per game match minute-by-minute play), and their teams' strength is refreshed every six minutes. Your own matches are always minute by minute. A real-world season takes about 9 seconds in the browser on a desktop. The same seed always plays out the same way (there's a test for it).
+- **Simulation speed:** matches between computer-run clubs in other countries' leagues and cups use a quick model.
+  - The model takes the same elevens (ability, fit for their positions, fitness, the manager), home edge and weather as the engine.
+  - From them it produces goals, scorers and assists, cards, injuries, substitutions, fatigue and ratings in one go.
+  - Its numbers are fitted to the full engine's: goals, home wins, draws, cards, shots, injuries and top-scorer totals all within about a point.
+  - Your matches, your country's competitions and continental football are still played minute by minute. The rest of the computer-only games step three minutes at a time.
+  - A real-world season takes about 5 seconds in the browser on a desktop, against about 8 before.
+  - *Settings → Match detail → Every league in full* plays everything minute by minute.
+  - The same seed always plays out the same way (there's a test for it).
 - **Match day:** your match is simulated minute by minute as you watch (pause, 1×, 2×, 4×, sim to end), with commentary, stats, live ratings and each player's condition.
   - **Make substitution** pauses the match and lets you swap any player on the pitch for one on the bench (5 subs).
   - Substitutions change the rest of the match. Injured players are replaced automatically, and computer-run sides make their own changes.
@@ -345,6 +352,7 @@ src/
     game.ts        game state: playing calendar slots, season end, development, youth, promotion
     matchday.ts    ticket prices per home game, demand, crowds and the atmosphere lift
     agents.ts      agencies, their styles and your relationships; effects on wages, fees and prices
+    quickmatch.ts  the quick model for matches abroad between computer-run clubs
     rivals.ts      rival managers: picks, grudges, press questions, their side's motivation, reactions
     seasoncard.ts  what goes on a shareable season card (screens/shareCard.ts draws it on a canvas)
     youthleague.ts U21 and U18 leagues among your league's clubs: fixtures, quick results, tables, development from games

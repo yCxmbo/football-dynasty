@@ -3,7 +3,7 @@ import { FD } from '../ds';
 import type { Currency, GameState } from '../engine/types';
 import { exportSave, type Career, type Theme } from '../store';
 import Saves from './Saves';
-import { MUTABLE, prefsOf, setMute, setStop, STOP_LABELS } from '../engine/prefs';
+import { MUTABLE, prefsOf, setDetail, setMute, setStop, STOP_LABELS } from '../engine/prefs';
 import { canInstall, install, isInstalled, onInstallChange } from '../install';
 import Careers from './Careers';
 import { resetTips } from './Tip';
@@ -23,6 +23,10 @@ export default function Settings({ g, theme, setTheme, setCurrency, onNewCareer,
           {(['dark', 'light'] as Theme[]).map((t) => <button key={t} type="button" role="radio" aria-checked={theme === t} className={'fd-seg__opt' + (theme === t ? ' is-on' : '')} onClick={() => setTheme(t)}>{t === 'dark' ? tr("Night") : tr("Day")}</button>)}
         </div></div>
       <LanguageRow />
+      <div className="st__row"><div><strong>{tr('Match detail')}</strong><p>{tr('Matches between computer-run clubs in other countries’ leagues and cups can use a quick model fitted to the full engine (season sims are much faster), or be played minute by minute like everything else.')}</p></div>
+        <div className="fd-seg" role="radiogroup" aria-label={tr('Match detail')}>
+          {(['fast', 'full'] as const).map((d) => <button key={d} type="button" role="radio" aria-checked={(g.prefs?.detail ?? 'fast') === d} className={'fd-seg__opt' + ((g.prefs?.detail ?? 'fast') === d ? ' is-on' : '')} onClick={() => update((x) => setDetail(x, d))}>{d === 'fast' ? tr('Fast') : tr('Every league in full')}</button>)}
+        </div></div>
       <div className="st__row"><div><strong>{tr("Currency")}</strong><p>{tr("Every amount in the game is shown in this currency.")}</p></div><FD.CurrencyToggle value={g.currency} onChange={setCurrency} /></div>
       <div className="st__row"><div><strong>{tr("Saving")}</strong><p>{tr("The game saves automatically in this browser. Export a save file to back it up or move it to another device.")}</p></div>
         <FD.Button variant="secondary" onClick={() => exportSave(g)}>{tr("Export save file")}</FD.Button></div>

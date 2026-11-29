@@ -5,6 +5,13 @@ import { withSquadIndex } from '../engine/index';
 import { stopReason } from '../engine/prefs';
 import type { GameState } from '../engine/types';
 
+/** Lets a stop request in between batches. A MessageChannel isn't clamped to 4 ms the way nested timeouts are in
+    browsers (a season has a couple of hundred batches); setTimeout where there's no MessageChannel. */
+function yieldNow() {
+  if (typeof MessageChannel === 'undefined') return new Promise<void>((r) => setTimeout(r, 0));
+  return new Promise<void>((r) => { const ch = new MessageChannel(); ch.port1.onmessage = () => { ch.port1.close(); r(); }; ch.port2.postMessage(0); });
+}
+
 export type SimJob = { kind: 'ahead'; until: 'next' | 'through' | 'week' | 'month' | 'season' } | { kind: 'rollover' };
 
 /** Runs a job on a game state (changing it), day by day. Calls onProgress now and then, and stops early when shouldStop says so.
@@ -37,7 +44,7 @@ export async function runJob(d: GameState, job: SimJob, onProgress: (label: stri
       }
     });
     onProgress(`Simulating… ${formatDate(today(d))}`);
-    await new Promise((r) => setTimeout(r, 0));
+    await yieldNow();
   }
   return d;
 }

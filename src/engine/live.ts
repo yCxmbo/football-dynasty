@@ -18,7 +18,12 @@ export interface Snap {
   /** Suitability (0–5 stars) per role, worked out from his full attributes when first needed. */ rs?: Record<string, number>;
   /** Full attributes (for role suitability). */ fa?: Record<string, number>;
 }
+/** The attributes the engine reads. A player who has them all is read directly (the engine never writes to them);
+    otherwise a copy fills the gaps with 10. */
 function keyAttrs(a: Record<string, number>) {
+  let full = true;
+  for (const k of KEY_ATTRS) if (a[k] === undefined) { full = false; break; }
+  if (full) return a as Snap['attrs'];
   const o = {} as Snap['attrs'];
   for (const k of KEY_ATTRS) o[k] = a[k] ?? 10;
   return o;
@@ -48,7 +53,7 @@ export interface LiveMatch {
   score: [number, number]; pens?: [number, number]; events: MatchEvent[]; order: number;
   /** Matchday weather and pitch, if known. */
   cond?: Conditions;
-  /** Minutes per tick: 2 for computer-only matches, 1 (default) for yours. */
+  /** Minutes per tick: AI_STEP for computer-only matches, 1 (default) for yours. */
   step?: number;
   /** Team talks given by the user (before kickoff, at half-time). */
   talks?: { pre?: TalkTone; ht?: TalkTone };
@@ -61,6 +66,8 @@ export interface LiveMatch {
 }
 
 export const MAX_SUBS = 5;
+/** Minutes per tick for matches between computer-run clubs (every chance is scaled to the step). */
+export const AI_STEP = 3;
 const SCORER_WEIGHT: Record<string, number> = { GK: 0, CB: 0.6, FB: 0.5, DM: 0.6, CM: 1.2, AM: 2.2, W: 2.6, ST: 4.2 };
 const surname = (n: string) => { const i = n.indexOf(' '); return i < 0 ? n : n.slice(i + 1); };
 
@@ -108,13 +115,14 @@ function roleIdx(f: Formation, r: string) {
   return v;
 }
 
-/** Team strength changes slowly (fatigue) or on a change of personnel: recompute every three minutes or when the XI changes. */
+/** Team strength changes slowly (fatigue) or on a change of personnel: recompute every few minutes or when the XI changes. */
 const strengthCache = new WeakMap<LiveSide, { at: number; xi: Array<string | null>; boost: number; roles?: SlotRole[]; formation: Formation; val: ReturnType<typeof computeStrength> }>();
 const sameXi = (a: Array<string | null>, b: Array<string | null>) => a.length === b.length && a.every((x, i) => x === b[i]);
 function strength(lm: LiveMatch, s: LiveSide) {
   const c = strengthCache.get(s);
   // roles and formation are replaced (never edited in place) when they change
-  if (c && lm.minute - c.at < 3 && c.boost === s.boost && c.roles === s.roles && c.formation === s.formation && sameXi(c.xi, s.xi)) return c.val;
+  // computer-only matches (bigger steps) refresh it every six minutes: fatigue changes slowly
+  if (c && lm.minute - c.at < ((lm.step ?? 1) > 1 ? 6 : 3) && c.boost === s.boost && c.roles === s.roles && c.formation === s.formation && sameXi(c.xi, s.xi)) return c.val;
   const val = computeStrength(lm, s);
   strengthCache.set(s, { at: lm.minute, xi: [...s.xi], boost: s.boost, roles: s.roles, formation: s.formation, val });
   return val;

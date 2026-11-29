@@ -30,7 +30,7 @@ import { addFormerPlayer, aiFormation, managerBoost, managerOf, managers, manage
 import { awardPremium, awardsMessage, seasonAwards } from './awards';
 import { formatDate } from './fixtures';
 import { available, fitFor, pickLineup, slotsOf, type Formation, type MatchMods } from './match';
-import { createLive, runToEnd, toResult, type LiveMatch } from './live';
+import { AI_STEP, createLive, runToEnd, toResult, type LiveMatch } from './live';
 import { POS_GROUP, abilityFromAttributes, clamp, POSITION_WEIGHTS } from './ratings';
 import { nationRanking, playSummer } from './international';
 import { summerStep } from './summer';
@@ -235,11 +235,18 @@ export function userLineup(state: GameState): string[] {
 
 /** Computer-run clubs' elevens and roles, remembered while nothing that decides them has changed: the shape, who
     is available, their ability and (below 85%) their exact fitness (picking is deterministic, so this never changes a result). */
-const aiPicks = new WeakMap<GameState, Map<string, { key: string; ids: string[]; roles?: SlotRole[] }>>();
+const aiPicks = new WeakMap<GameState, Map<string, { key: number; ids: string[]; roles?: SlotRole[] }>>();
 function aiPickKey(state: GameState, clubId: string, formation: Formation) {
-  let k = formation;
-  for (const p of squadOf(state, clubId)) if (p.squad === 'First team' && available(p)) { const c = p.condition ?? 100; k += '|' + p.id + '/' + p.ability + (c >= 85 ? '' : ':' + c); }
-  return k;
+  // a 32-bit hash of the same facts (building a long string for every club before every match was costly)
+  let h = 2166136261;
+  const mix = (n: number) => { h = Math.imul(h ^ n, 16777619); };
+  for (let i = 0; i < formation.length; i++) mix(formation.charCodeAt(i));
+  for (const p of squadOf(state, clubId)) if (p.squad === 'First team' && available(p)) {
+    for (let i = 0; i < p.id.length; i++) mix(p.id.charCodeAt(i));
+    const c = p.condition ?? 100;
+    mix(p.ability); mix(c >= 85 ? -1 : c); mix(-7);
+  }
+  return h >>> 0;
 }
 function aiPick(state: GameState, clubId: string, formation: Formation) {
   let m = aiPicks.get(state);
@@ -392,7 +399,7 @@ function playSlot(state: GameState, live?: { fixtureId: string; lm: LiveMatch })
     const uh = f.homeId === state.userClubId, ua = f.awayId === state.userClubId;
     let lm: LiveMatch;
     if (live && live.fixtureId === f.id) lm = structuredClone(live.lm);
-    else { const st = setupFor(state, f); lm = createLive(rng.int(0, 2 ** 31 - 1), st.home, st.away, st.venue, st.mods); if (!uh && !ua) lm.step = 2; }
+    else { const st = setupFor(state, f); lm = createLive(rng.int(0, 2 ** 31 - 1), st.home, st.away, st.venue, st.mods); if (!uh && !ua) lm.step = AI_STEP; }
     if (uh || ua) { state.lineup = repairLineup(state); learnFromMatch(state); if (state.matchPrep?.fixtureId === f.id) delete state.matchPrep; }
     runToEnd(lm);
     const { result, conditions } = toResult(lm, f.homeId, f.awayId);

@@ -157,6 +157,7 @@ The sidebar is grouped into sections: Team (squad, tactics, training, academy, s
   - *Sim* plays ahead without watching: this match, four weeks, or the rest of the season (about 8 seconds for a whole season in the real world). Simulation runs in a background worker, so the page stays responsive; your matches use your current tactics, and a Stop button halts it.
 - **Prize money** for every competition, gate receipts for cup ties (split at neutral venues) and Continental Cup TV money.
 - Computer-run clubs spend surplus money on better players and sell their stars abroad when deep in debt.
+- **Simulation speed:** matches between computer-run clubs are played in three-minute steps (every chance scaled to the step; goals, results, shots, fouls, corners and cards per game match minute-by-minute play), and their teams' strength is refreshed every six minutes. Your own matches are always minute by minute. A real-world season takes about 9 seconds in the browser on a desktop. The same seed always plays out the same way (there's a test for it).
 - **Match day:** your match is simulated minute by minute as you watch (pause, 1×, 2×, 4×, sim to end), with commentary, stats, live ratings and each player's condition.
   - **Make substitution** pauses the match and lets you swap any player on the pitch for one on the bench (5 subs).
   - Substitutions change the rest of the match. Injured players are replaced automatically, and computer-run sides make their own changes.

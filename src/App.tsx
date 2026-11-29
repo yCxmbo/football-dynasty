@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { Component, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { FD } from './ds';
 import { currentDate, markRead, newGame, playMatchday, promote, seasonOver, setAutoRotate, setTactics, startUserMatch, advanceDay, todaysFixture, daysToNextMatch } from './engine/game';
 import type { Formation } from './engine/match';
@@ -7,54 +7,74 @@ import { seasonLabel, type GameState } from './engine/types';
 import { toCur, useGame, useTheme } from './store';
 import { compInfo, currentSlot } from './engine/competitions';
 import { makeOffer, respondToBid, startScouting, toggleShortlist, toggleTransferList, type OfferTerms } from './engine/transfers';
-import Contract from './screens/Contract';
-import Finances from './screens/Finances';
-import Training from './screens/Training';
-import Offer from './screens/Offer';
-import Scouting from './screens/Scouting';
-import Transfers from './screens/Transfers';
-import Fixtures from './screens/Fixtures';
-import History from './screens/History';
+const Contract = lazy(() => import('./screens/Contract'));
+const Finances = lazy(() => import('./screens/Finances'));
+const Training = lazy(() => import('./screens/Training'));
+const Offer = lazy(() => import('./screens/Offer'));
+const Scouting = lazy(() => import('./screens/Scouting'));
+const Transfers = lazy(() => import('./screens/Transfers'));
+const Fixtures = lazy(() => import('./screens/Fixtures'));
+const History = lazy(() => import('./screens/History'));
 import Home from './screens/Home';
-import InboxScreen from './screens/InboxScreen';
-import Match, { type LiveState } from './screens/Match';
+const InboxScreen = lazy(() => import('./screens/InboxScreen'));
+const Match = lazy(() => import('./screens/Match'));
+import type { LiveState } from './screens/Match';
 import { runToEnd } from './engine/live';
 import { summerTournaments, tournamentName } from './engine/international';
-import NewGame from './screens/NewGame';
-import International from './screens/International';
-import Career from './screens/Career';
-import Staff from './screens/Staff';
-import Medical from './screens/Medical';
-import SeasonReview from './screens/SeasonReview';
-import PressRoom from './screens/PressRoom';
-import Affiliates from './screens/Affiliates';
-import DataHub from './screens/DataHub';
-import Editor from './screens/Editor';
-import ClubScreen from './screens/ClubScreen';
-import StatsHub from './screens/StatsHub';
-import Calendar from './screens/Calendar';
+const NewGame = lazy(() => import('./screens/NewGame'));
+const International = lazy(() => import('./screens/International'));
+const Career = lazy(() => import('./screens/Career'));
+const Staff = lazy(() => import('./screens/Staff'));
+const Medical = lazy(() => import('./screens/Medical'));
+const SeasonReview = lazy(() => import('./screens/SeasonReview'));
+const PressRoom = lazy(() => import('./screens/PressRoom'));
+const Affiliates = lazy(() => import('./screens/Affiliates'));
+const DataHub = lazy(() => import('./screens/DataHub'));
+const Editor = lazy(() => import('./screens/Editor'));
+const ClubScreen = lazy(() => import('./screens/ClubScreen'));
+const StatsHub = lazy(() => import('./screens/StatsHub'));
+const Calendar = lazy(() => import('./screens/Calendar'));
 import { windowsFor } from './engine/windows';
-import Records from './screens/Records';
+const Records = lazy(() => import('./screens/Records'));
 import Tip, { TIPS } from './screens/Tip';
 import { simulate } from './sim/client';
-import NationalMatch from './screens/NationalMatch';
+const NationalMatch = lazy(() => import('./screens/NationalMatch'));
 import { beginSummer, summerLabel, summerStep, summerTournamentFor } from './engine/summer';
 import { NATION } from './engine/nations';
-import FacilitiesScreen from './screens/FacilitiesScreen';
+const FacilitiesScreen = lazy(() => import('./screens/FacilitiesScreen'));
 import { answer } from './engine/media';
 import Placeholder from './screens/Placeholder';
-import PlayerScreen from './screens/PlayerScreen';
-import Settings from './screens/Settings';
-import Squad from './screens/Squad';
-import Table from './screens/Table';
-import Tactics from './screens/Tactics';
-import Youth from './screens/Youth';
+const PlayerScreen = lazy(() => import('./screens/PlayerScreen'));
+const Settings = lazy(() => import('./screens/Settings'));
+const Squad = lazy(() => import('./screens/Squad'));
+const Table = lazy(() => import('./screens/Table'));
+const Tactics = lazy(() => import('./screens/Tactics'));
+const Youth = lazy(() => import('./screens/Youth'));
 import Frame from './screens/Frame';
 import { noteVisit } from './engine/guide';
 import { isTyping, shortcutAction, SHORTCUT_HELP } from './screens/shortcuts';
 /** Screens that don't depend on having a club, still open while you're out of work. */
 const OPEN_WHEN_OUT = new Set<string>(['career', 'inbox', 'table', 'stats', 'records', 'settings', 'review']);
 import { NAV, type Screen, NAV_LABEL } from './screens/shared';
+
+/** Shown while a screen's code downloads (first visit only; it's cached after). */
+/** If a screen's code can't be fetched (offline before it was cached, or an old copy after an update), offer a reload
+    instead of a blank page. */
+class ChunkBoundary extends Component<{ children: ReactNode; screen: string }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  componentDidUpdate(prev: { screen: string }) { if (prev.screen !== this.props.screen && this.state.failed) this.setState({ failed: false }); }
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return <section className="pg-card" role="alert"><h2 className="pg-h">This screen didn’t load</h2><p className="hm-note">Check your connection, or reload to get the latest version of the game. Your career is saved.</p><FD.Button onClick={() => window.location.reload()}>Reload</FD.Button></section>;
+  }
+}
+/** Fetch the new-game screen and the real-world database side by side, while saved careers are still being read. */
+let warmed = false;
+function warmNewGame() { if (warmed) return; warmed = true; void import('./screens/NewGame').catch(() => undefined); void import('./data/real').catch(() => undefined); }
+// started at once: a new visitor needs both straight away, and a returning one has them precached by the service worker
+if (typeof window !== 'undefined') warmNewGame();
+function Loading() { return <main className="ng ng--loading"><p className="hm-note" role="status">Loading…</p></main>; }
 
 function liveFx0(g: NonNullable<ReturnType<typeof useGame>['game']>, live: LiveState | null) {
   return live ? g.fixtures.find((f) => f.id === live.fixtureId) : undefined;
@@ -99,7 +119,7 @@ export default function App() {
     return <main className="ng ng--loading"><img className="ng__crest" src={`${import.meta.env.BASE_URL}crest-512.png`} alt="Football Dynasty" /><p className="hm-note" role="status">Loading your career…</p></main>;
   }
   if (!g) {
-    return <NewGame oldSave={oldSave} careers={careers} onLoad={(id) => { void loadCareer(id); setScreen('home'); }} onDelete={(id) => void deleteCareer(id)} onImport={async (t) => { const e = await importSave(t); if (!e) setScreen('home'); return e; }} onStart={({ clubId, name, currency, world, source, style, scenario }) => { setGame(newGame({ seed: Math.floor(Math.random() * 2 ** 31), userClubId: clubId, managerName: name, currency, world, source, style, scenario })); setScreen('home'); }} />;
+    return <ChunkBoundary screen="new"><Suspense fallback={<Loading />}><NewGame oldSave={oldSave} careers={careers} onLoad={(id) => { void loadCareer(id); setScreen('home'); }} onDelete={(id) => void deleteCareer(id)} onImport={async (t) => { const e = await importSave(t); if (!e) setScreen('home'); return e; }} onStart={({ clubId, name, currency, world, source, style, scenario }) => { setGame(newGame({ seed: Math.floor(Math.random() * 2 ** 31), userClubId: clubId, managerName: name, currency, world, source, style, scenario })); setScreen('home'); }} /></Suspense></ChunkBoundary>;
   }
 
   const go = (s: Screen, id?: string) => {
@@ -283,7 +303,7 @@ export default function App() {
           <span aria-hidden="true">←</span> Back{NAV_LABEL[hist[hist.length - 1].s] ? ` to ${NAV_LABEL[hist[hist.length - 1].s]}` : ''}
         </button>
       ) : null}
-      {body}
+      <ChunkBoundary screen={screen}><Suspense fallback={<p className="hm-note" role="status">Loading…</p>}>{body}</Suspense></ChunkBoundary>
       {help ? (
         <div className="kb-help" role="dialog" aria-modal="true" aria-labelledby="kb-h" onClick={() => setHelp(false)}>
           <div className="kb-help__box pg-card" onClick={(e) => e.stopPropagation()}>

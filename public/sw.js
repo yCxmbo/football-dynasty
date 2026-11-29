@@ -8,7 +8,8 @@ self.addEventListener('install', (e) => {
     const cache = await caches.open(VERSION);
     let files = [];
     try { files = await (await fetch(BASE + 'sw-manifest.json', { cache: 'no-store' })).json(); } catch { /* offline install: cache what we can */ }
-    await cache.addAll([BASE, ...files.map((f) => BASE + f)]).catch(() => undefined);
+    // one by one: a single missing file must not stop everything else being cached
+    await Promise.all([BASE, ...files.map((f) => BASE + f)].map((u) => cache.add(u).catch(() => console.warn('offline cache: could not fetch', u))));
     self.skipWaiting();
   })());
 });
@@ -28,9 +29,9 @@ self.addEventListener('fetch', (e) => {
     const cache = await caches.open(VERSION);
     if (page) {
       try { const res = await fetch(req); cache.put(BASE, res.clone()); return res; }
-      catch { return (await cache.match(BASE)) || (await cache.match(req)) || Response.error(); }
+      catch { return (await cache.match(BASE)) || (await cache.match(req, { ignoreVary: true })) || Response.error(); }
     }
-    const hit = await cache.match(req);
+    const hit = await cache.match(req, { ignoreVary: true }); // module imports send an Origin header; some servers answer with Vary: Origin
     if (hit) return hit;
     try { const res = await fetch(req); if (res.ok) cache.put(req, res.clone()); return res; }
     catch { return Response.error(); }

@@ -8,6 +8,8 @@ A browser soccer management game: run a club season after season, develop youth 
 
 **Install it as an app:** in Settings, use Install (or your browser's "Install app" / "Add to Home Screen"). It opens full screen, and once loaded it plays offline; saves stay in your browser either way.
 
+**Loading:** the first screen needs only the main script (about 140 KB gzipped), React and the design system, which have their own long-cached files. The new-game screen and the real-world database (about 45 KB gzipped) download alongside it, and every other screen is fetched the first time you open it. If a screen can't be fetched (offline before it was cached, or an old copy after an update), you get a Reload button rather than a blank page.
+
 Every push to `main` runs the tests, builds the game and redeploys it with GitHub Actions (`.github/workflows/deploy.yml`). Saves live in your browser, so each browser or device has its own career.
 
 ## Run it
@@ -309,12 +311,13 @@ src/
     finance.ts     weekly income and costs, prize money, budgets, reputation
     *.test.ts      engine tests
   ds/              the design system (bundle.js, bundle.css, tokens) + a typed wrapper
-  data/real/       the real-world database, one file per country (compact format, see types.ts)
+  data/real/       the real-world database, one file per country (compact format, see types.ts); a separate download
   screens/         one file per screen, built from design-system components; badge.ts draws club badges
-  App.tsx          navigation and game flow
+  App.tsx          navigation and game flow; screens are lazy-loaded (React.lazy), with a fallback if one fails
   sim/             simulation jobs, run in a Web Worker (main-thread fallback)
   store.ts         careers and autosave (IndexedDB via idb.ts), save export/import, theme, currency conversion
-public/            the game crest at several sizes and the title-screen background
+vite.config.ts     build: vendor and ds chunks, preload hints for the start screen, the offline file list
+public/            sw.js (offline cache, one file at a time, ignoring Vary), the game crest at several sizes and the title-screen background
 ```
 
 ### Updating the design system

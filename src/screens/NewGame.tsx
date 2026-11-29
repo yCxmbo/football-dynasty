@@ -1,9 +1,8 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { FD } from '../ds';
 import { builtinWorld, templateWorld } from '../engine/builtin';
 import { validateWorld, type ClubDef, type LeagueDef, type Validation, type WorldDef } from '../engine/worlddef';
 import type { Currency } from '../engine/types';
-import { realWorld } from '../data/real';
 import { badgeUrl } from './badge';
 import { STYLES, type ManagerStyle } from '../engine/style';
 import { SCENARIOS, type ScenarioId } from '../engine/scenarios';
@@ -49,7 +48,16 @@ export default function NewGame({ onStart, oldSave, careers = [], onLoad, onDele
   const [imported, setImported] = useState<{ world: WorldDef; check: Validation; file: string } | null>(null);
   const [importError, setImportError] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
-  const world = useMemo<WorldDef | null>(() => (source === 'real' ? realWorld() : source === 'builtin' ? builtinWorld() : imported?.check.ok ? imported.world : null), [source, imported]);
+  // the real-world database is a separate download, fetched the first time it's needed
+  const [real, setReal] = useState<WorldDef | null>(null);
+  const [realError, setRealError] = useState(false);
+  useEffect(() => {
+    if (source !== 'real' || real) return;
+    let live = true;
+    import('../data/real').then((m) => { if (live) setReal(m.realWorld()); }).catch(() => { if (live) setRealError(true); });
+    return () => { live = false; };
+  }, [source, real]);
+  const world = useMemo<WorldDef | null>(() => (source === 'real' ? real : source === 'builtin' ? builtinWorld() : imported?.check.ok ? imported.world : null), [source, imported, real]);
   const playable = useMemo(() => (world ? world.countries.filter((k) => world.leagues.some((l) => l.country === k.id)) : []), [world]);
   const [country, setCountry] = useState('eng');
   const [league, setLeague] = useState('eng1');
@@ -135,7 +143,7 @@ export default function NewGame({ onStart, oldSave, careers = [], onLoad, onDele
             <div className="pg-row" style={{ flexWrap: 'wrap', gap: 'var(--space-2)' }}>
               <FD.Button onClick={() => fileRef.current?.click()}>Choose world file…</FD.Button>
               <FD.Button variant="secondary" onClick={() => download('football-dynasty-template.json', templateWorld())}>Download template</FD.Button>
-              <FD.Button variant="secondary" onClick={() => download('football-dynasty-real-world.json', realWorld())}>Download real world to edit</FD.Button>
+              <FD.Button variant="secondary" onClick={() => { void import('../data/real').then((m) => download('football-dynasty-real-world.json', m.realWorld())); }}>Download real world to edit</FD.Button>
             </div>
             <p className="hm-note">A world file lists countries, leagues, cups, continental competitions, clubs and (optionally) players. Clubs without enough players get generated ones. Only import names and data you have the right to use.</p>
             {importError && <p className="fd-warn" role="alert">{importError}</p>}
@@ -149,6 +157,10 @@ export default function NewGame({ onStart, oldSave, careers = [], onLoad, onDele
             )}
           </div>
         )}
+
+        {source === 'real' && !real && (realError
+          ? <p className="fd-warn" role="alert">The real-world database didn’t load. Check your connection, then <button type="button" className="pg-link" onClick={() => { setRealError(false); setSource('builtin'); setTimeout(() => setSource('real'), 0); }}>try again</button>.</p>
+          : <p className="hm-note" role="status">Loading the real-world database…</p>)}
 
         {world && countryId && lg && (
           <>

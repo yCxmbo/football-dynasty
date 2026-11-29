@@ -10,6 +10,7 @@ import { tacticsOf } from '../engine/tactics';
 import { slotsOf } from '../engine/match';
 import type { GameState, MatchStats } from '../engine/types';
 import type { Screen } from './shared';
+import { tr } from '../i18n';
 
 export const TICK_MS: Record<string, number> = { '1': 700, '2': 320, '4': 120 };
 
@@ -46,7 +47,7 @@ export default function Match({ g, id, live, setLive, go, onFinish }: {
     const H = g.clubs[f.homeId], A = g.clubs[f.awayId];
     const userHome = f.homeId === g.userClubId;
     const base = {
-      competition: `${compInfo(g, f.comp).name} · ${f.round}`, venue: f.neutral ? 'Neutral venue' : H.stadium,
+      competition: `${compInfo(g, f.comp).name} · ${f.round}`, venue: f.neutral ? tr("Neutral venue") : H.stadium,
       home: { name: H.name, short: H.short, isUser: userHome }, away: { name: A.name, short: A.short, isUser: !userHome },
     };
     if (isLive && lm) {
@@ -75,20 +76,20 @@ export default function Match({ g, id, live, setLive, go, onFinish }: {
     const mine = userHome ? r.ratings.home : r.ratings.away;
     const ratings = mine.map((pr) => {
       const p = g.players[pr.playerId];
-      return { number: p?.number ?? 0, name: p?.name ?? 'Former player', pos: p?.pos ?? '', rating: pr.rating, goals: pr.goals, card: pr.card, subbedOff: pr.subbedOff, injured: pr.injured };
+      return { number: p?.number ?? 0, name: p?.name ?? tr("Former player"), pos: p?.pos ?? '', rating: pr.rating, goals: pr.goals, card: pr.card, subbedOff: pr.subbedOff, injured: pr.injured };
     });
     return { match: { ...base, status: 'FT', minute: 90, score: r.score, events: r.events.map((e) => ({ ...e, isUser: !!e.side && (e.side === 'home') === userHome })) }, stats: r.stats, ratings, key: userHome ? 'home' : 'away', done: true };
   }, [f, g, isLive, lm]);
 
-  if (!f || !view) return <div className="pg-empty">No match to show. <button className="pg-link" onClick={() => go('fixtures')}>Fixtures</button></div>;
+  if (!f || !view) return <div className="pg-empty">{tr("No match to show. ")}<button className="pg-link" onClick={() => go('fixtures')}>{tr("Fixtures")}</button></div>;
   const side = isLive && lm ? lm[view.key as 'home' | 'away'] : undefined;
   return (
     <>
       {isLive && lm && side && !lm.done ? (
-        <section className="pg-card instr-bar" aria-label="Instructions during the match">
+        <section className="pg-card instr-bar" aria-label={tr("Instructions during the match")}>
           <div className="match-tac">
-            <span className="pg-h" style={{ margin: 0 }}>Tactic</span>
-            <div className="fd-seg" role="radiogroup" aria-label="Switch tactic">
+            <span className="pg-h" style={{ margin: 0 }}>{tr("Tactic")}</span>
+            <div className="fd-seg" role="radiogroup" aria-label={tr("Switch tactic")}>
               {tacticsOf(structuredClone({ tactics: g.tactics, formation: g.formation, roles: g.roles, instructions: g.instructions }) as GameState).slots.map((tc, i) => (
                 <button key={i} type="button" role="radio" aria-checked={side.formation === tc.formation && JSON.stringify(side.roles) === JSON.stringify(tc.roles)} className={'fd-seg__opt' + (side.formation === tc.formation && JSON.stringify(side.roles) === JSON.stringify(tc.roles) ? ' is-on' : '')}
                   title={`${tc.name}: ${tc.formation}`} onClick={() => setLive((prev) => {
@@ -99,8 +100,8 @@ export default function Match({ g, id, live, setLive, go, onFinish }: {
                   })}>{tc.name} · {tc.formation}</button>
               ))}
             </div>
-            <span className="hm-note" style={{ margin: 0 }}>Now: {side.formation}{side.defFormation ? ` (${side.defFormation} without the ball)` : ''}</span>
-            <button type="button" className="pg-link" onClick={() => setAllInstr((v) => !v)}>{allInstr ? 'Fewer instructions' : 'More instructions'}</button>
+            <span className="hm-note" style={{ margin: 0 }}>{tr("Now: ")}{side.formation}{side.defFormation ? tr(" ({0} without the ball)", { 0: side.defFormation }) : ''}</span>
+            <button type="button" className="pg-link" onClick={() => setAllInstr((v) => !v)}>{allInstr ? tr("Fewer instructions") : tr("More instructions")}</button>
           </div>
           <InstructionsPanel compact keys={allInstr ? undefined : ['mentality', 'passing', 'tempo', 'press', 'line']} value={side.instr} onChange={(c) => setLive((prev) => {
             if (!prev) return prev;
@@ -114,7 +115,7 @@ export default function Match({ g, id, live, setLive, go, onFinish }: {
       {isLive && lm && side && !lm.done ? <Touchline lm={lm} sideKey={view.key as 'home' | 'away'} setLive={setLive} /> : null}
       {isLive && lm ? (
         <div className="mp-wrap">
-          <button type="button" className="pg-link mp-toggle" aria-pressed={pitch} onClick={() => setPitch(!pitch)}>{pitch ? 'Hide pitch view' : 'Show pitch view'}</button>
+          <button type="button" className="pg-link mp-toggle" aria-pressed={pitch} onClick={() => setPitch(!pitch)}>{pitch ? tr("Hide pitch view") : tr("Show pitch view")}</button>
           {pitch ? <MatchPitch lm={lm} userSide={view.key as 'home' | 'away'} speed={subOpen || talk ? 'pause' : speed} names={[g.clubs[f.homeId].short, g.clubs[f.awayId].short]} /> : null}
         </div>
       ) : null}
@@ -134,15 +135,15 @@ export default function Match({ g, id, live, setLive, go, onFinish }: {
         return <MatchAnalysis a={an} names={[g.clubs[f.homeId].name, g.clubs[f.awayId].name]} shorts={[g.clubs[f.homeId].short, g.clubs[f.awayId].short]} us={us} instr={(isLive && lm ? lm[us ? 'away' : 'home'].instr : undefined) ?? g.instructions} live={!!(isLive && lm && !lm.done)} />;
       })()}
       {talk && isLive && lm && (
-        <div className="sub-backdrop" role="dialog" aria-modal="true" aria-label="Team talk">
+        <div className="sub-backdrop" role="dialog" aria-modal="true" aria-label={tr("Team talk")}>
           <div className="pg-card talk-panel">
-            <h2 className="pg-title" style={{ fontSize: 24, lineHeight: '28px', margin: 0 }}>{talk === 'pre' ? 'Team talk before kickoff' : `Half-time team talk · ${lm.score[0]}–${lm.score[1]}`}</h2>
-            <p className="hm-note" style={{ margin: 0 }}>What works depends on the moment: keep calm when you're on top, demand more when you're behind, encourage when it's even. The players' reaction shows in the commentary.</p>
+            <h2 className="pg-title" style={{ fontSize: 24, lineHeight: '28px', margin: 0 }}>{talk === 'pre' ? 'Team talk before kickoff' : tr("Half-time team talk · {0}–{1}", { 0: lm.score[0], 1: lm.score[1] })}</h2>
+            <p className="hm-note" style={{ margin: 0 }}>{tr("What works depends on the moment: keep calm when you're on top, demand more when you're behind, encourage when it's even. The players' reaction shows in the commentary.")}</p>
             <div className="talk-options">
               {TALKS.map((t) => (
                 <FD.Button key={t.tone} variant="secondary" onClick={() => setLive((prev) => { if (!prev) return prev; const next = structuredClone(prev.lm); teamTalk(next, userKey, t.tone); return { ...prev, lm: next }; })}>{t.label}</FD.Button>
               ))}
-              <FD.Button variant="ghost" onClick={() => setLive((prev) => { if (!prev) return prev; const next = structuredClone(prev.lm); teamTalk(next, userKey, 'skip'); return { ...prev, lm: next }; })}>Say nothing</FD.Button>
+              <FD.Button variant="ghost" onClick={() => setLive((prev) => { if (!prev) return prev; const next = structuredClone(prev.lm); teamTalk(next, userKey, 'skip'); return { ...prev, lm: next }; })}>{tr("Say nothing")}</FD.Button>
             </div>
           </div>
         </div>
@@ -182,41 +183,41 @@ export function SubPanel({ lm, sideKey, onSub, onClose }: { lm: LiveMatch; sideK
   const left = MAX_SUBS - s.subsUsed;
   const bench = s.bench.filter((id) => !lm.perf[id]);
   return (
-    <div className="sub-backdrop" role="dialog" aria-modal="true" aria-label="Make a substitution" onClick={onClose}>
+    <div className="sub-backdrop" role="dialog" aria-modal="true" aria-label={tr("Make a substitution")} onClick={onClose}>
       <div className="sub-panel pg-card" onClick={(e) => e.stopPropagation()}>
         <div className="pg-row" style={{ justifyContent: 'space-between' }}>
-          <h2 className="pg-title" style={{ fontSize: 24, lineHeight: '28px' }}>Substitution · {lm.minute}′</h2>
-          <span className="fd-muted">{left} of {MAX_SUBS} left · match paused</span>
+          <h2 className="pg-title" style={{ fontSize: 24, lineHeight: '28px' }}>{tr("Substitution · ")}{lm.minute}′</h2>
+          <span className="fd-muted">{left} of {MAX_SUBS}{tr(" left · match paused")}</span>
         </div>
         <div className="sub-cols">
           <section>
-            <h3 className="pg-h">Take off</h3>
+            <h3 className="pg-h">{tr("Take off")}</h3>
             <ul className="sub-list">
               {s.xi.map((id, i) => id ? (
                 <li key={id}><button type="button" className={'sub-row' + (off === id ? ' is-on' : '')} aria-pressed={off === id} onClick={() => setOff(id)}>
                   <span className="sub-num">{lm.players[id].number}</span><span className="sub-name">{lm.players[id].name}</span><span className="fd-pos">{slots[i]}</span>
                   <span className="sub-rating">{ratingOf(lm, id, sideKey).toFixed(1)}</span><Cond c={Math.round(lm.players[id].condition)} />
-                </button></li>) : <li key={'x' + i} className="sub-row sub-row--empty"><span className="fd-muted">{slots[i]}: sent off</span></li>)}
+                </button></li>) : <li key={'x' + i} className="sub-row sub-row--empty"><span className="fd-muted">{slots[i]}{tr(": sent off")}</span></li>)}
             </ul>
           </section>
           <section>
-            <h3 className="pg-h">Bring on</h3>
+            <h3 className="pg-h">{tr("Bring on")}</h3>
             <ul className="sub-list">
               {bench.length ? bench.map((id) => (
                 <li key={id}><button type="button" className={'sub-row' + (on === id ? ' is-on' : '')} aria-pressed={on === id} onClick={() => setOn(id)}>
                   <span className="sub-num">{lm.players[id].number}</span><span className="sub-name">{lm.players[id].name}</span><span className="fd-pos">{lm.players[id].pos}</span>
                   <span /><Cond c={Math.round(lm.players[id].condition)} />
-                </button></li>)) : <li className="hm-note">Nobody left on the bench.</li>}
+                </button></li>)) : <li className="hm-note">{tr("Nobody left on the bench.")}</li>}
             </ul>
           </section>
         </div>
         {err && <p className="fd-money--neg" role="alert">{err}</p>}
         <div className="pg-row" style={{ justifyContent: 'flex-end' }}>
-          <FD.Button variant="ghost" onClick={onClose}>Back to the match</FD.Button>
+          <FD.Button variant="ghost" onClick={onClose}>{tr("Back to the match")}</FD.Button>
           <FD.Button icon="transfers" disabled={!off || !on || left <= 0} onClick={() => {
             const e = off && on ? onSub(off, on) : 'Pick one player to take off and one to bring on.';
             if (e) setErr(e); else { setOff(null); setOn(null); setErr(null); onClose(); }
-          }}>Make substitution</FD.Button>
+          }}>{tr("Make substitution")}</FD.Button>
         </div>
       </div>
     </div>
@@ -231,26 +232,26 @@ function Touchline({ lm, sideKey, setLive }: { lm: LiveMatch; sideKey: 'home' | 
   const theirs = them.xi.filter((id): id is string => !!id).map((id) => lm.players[id]);
   const on = them.instrOn ?? {};
   return (
-    <section className="pg-card touch" aria-label="Touchline">
+    <section className="pg-card touch" aria-label={tr("Touchline")}>
       <div className="touch__row">
-        <span className="pg-h" style={{ margin: 0 }}>Shout</span>
+        <span className="pg-h" style={{ margin: 0 }}>{tr("Shout")}</span>
         <div className="touch__btns">
-          {SHOUTS.map((x) => <button key={x.kind} type="button" className={'fd-seg__opt touch__btn' + (us.shout?.kind === x.kind ? ' is-on' : '')} disabled={cd > 0} title={x.desc} onClick={() => change((n) => { shout(n, sideKey, x.kind); })}>{x.label}</button>)}
+          {SHOUTS.map((x) => <button key={x.kind} type="button" className={'fd-seg__opt touch__btn' + (us.shout?.kind === x.kind ? ' is-on' : '')} disabled={cd > 0} title={tr(x.desc)} onClick={() => change((n) => { shout(n, sideKey, x.kind); })}>{tr(x.label)}</button>)}
         </div>
-        <span className="hm-note" style={{ margin: 0 }}>{us.shout ? `${SHOUTS.find((x) => x.kind === us.shout!.kind)!.label} until ${us.shout.until}′. ` : ''}{cd ? `Next shout in ${cd}′.` : 'Ready.'}</span>
+        <span className="hm-note" style={{ margin: 0 }}>{us.shout ? `${SHOUTS.find((x) => x.kind === us.shout!.kind)!.label} until ${us.shout.until}′. ` : ''}{cd ? tr("Next shout in {0}′.", { 0: cd }) : tr("Ready.")}</span>
       </div>
       <div className="touch__row">
-        <span className="pg-h" style={{ margin: 0 }}>Their players</span>
+        <span className="pg-h" style={{ margin: 0 }}>{tr("Their players")}</span>
         {Object.entries(on).map(([pid, k]) => (
           <span key={pid} className="fd-chip">{lm.players[pid]?.name.split(' ').slice(-1)[0]} · {OPP_INSTR.find((x) => x.id === k)!.label}
-            <button type="button" className="tr-saved__x" aria-label={`Clear instruction on ${lm.players[pid]?.name}`} onClick={() => change((n) => { setOppInstr(n, sideKey, pid, null); })}>×</button></span>
+            <button type="button" className="tr-saved__x" aria-label={tr("Clear instruction on {0}", { 0: lm.players[pid]?.name })} onClick={() => change((n) => { setOppInstr(n, sideKey, pid, null); })}>×</button></span>
         ))}
         {Object.keys(on).length < 2 ? (
-          <select className="fd-input touch__pick" value="" aria-label="Opposition instruction" onChange={(e) => { const [pid, k] = e.target.value.split('|'); if (pid) change((n) => { setOppInstr(n, sideKey, pid, k as OppInstr); }); }}>
-            <option value="">Add an instruction…</option>
+          <select className="fd-input touch__pick" value="" aria-label={tr("Opposition instruction")} onChange={(e) => { const [pid, k] = e.target.value.split('|'); if (pid) change((n) => { setOppInstr(n, sideKey, pid, k as OppInstr); }); }}>
+            <option value="">{tr("Add an instruction…")}</option>
             {theirs.filter((p) => !on[p.id] && p.pos !== 'GK').map((p) => (
               <optgroup key={p.id} label={`${p.name} (${p.pos})`}>
-                {OPP_INSTR.map((o) => <option key={o.id} value={`${p.id}|${o.id}`} title={o.desc}>{o.label}: {p.name.split(' ').slice(-1)[0]}</option>)}
+                {OPP_INSTR.map((o) => <option key={o.id} value={`${p.id}|${o.id}`} title={tr(o.desc)}>{tr(o.label)}: {p.name.split(' ').slice(-1)[0]}</option>)}
               </optgroup>
             ))}
           </select>

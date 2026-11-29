@@ -5,6 +5,7 @@ import { topLeague } from '../engine/competitions';
 import { leagueLabel } from './comp-ui';
 import { badgeUrl } from './badge';
 import type { GameState, Player } from '../engine/types';
+import { tr } from '../i18n';
 
 export default function History({ g }: { g: GameState }) {
   const [tab, setTab] = useState('seasons');
@@ -33,22 +34,22 @@ export default function History({ g }: { g: GameState }) {
   const tabs: Array<[string, string]> = [['seasons', 'Season by season'], ['legends', 'Hall of fame'], ['records', 'Records'], ['career', 'Your career']];
   return (
     <div className="pg-stack">
-      <div className="pg-head" style={{ marginBottom: 0 }}><div className="club-cell"><img className="club-badge club-badge--lg" src={badgeUrl(club)} alt="" /><div><h1 className="pg-title">{club.name}</h1><p className="pg-sub">Founded {club.founded} · {club.stadium} ({club.capacity.toLocaleString('en-GB')}) {club.nickname ? ` · “${club.nickname}”` : ''}</p></div></div></div>
+      <div className="pg-head" style={{ marginBottom: 0 }}><div className="club-cell"><img className="club-badge club-badge--lg" src={badgeUrl(club)} alt="" /><div><h1 className="pg-title">{club.name}</h1><p className="pg-sub">{tr("Founded ")}{club.founded} · {club.stadium} ({club.capacity.toLocaleString('en-GB')}) {club.nickname ? ` · “${club.nickname}”` : ''}</p></div></div></div>
       <FD.TrophyCabinet trophies={trophies} />
       <div className="fd-tabs" role="tablist" style={{ margin: 0 }}>
-        {tabs.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={'fd-tab' + (tab === k ? ' is-on' : '')} onClick={() => setTab(k)}>{l}</button>)}
+        {tabs.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={'fd-tab' + (tab === k ? ' is-on' : '')} onClick={() => setTab(k)}>{tr(l)}</button>)}
       </div>
-      {tab === 'seasons' && (seasons.length ? <FD.SeasonHistory seasons={seasons} /> : <div className="pg-card pg-empty">Your first season is under way. Finished seasons appear here.</div>)}
-      {tab === 'legends' && (legends.length ? <FD.HallOfFame legends={legends} scale={leagueScale(g)} /> : <div className="pg-card pg-empty">Players with 100 appearances for the club enter the hall of fame. Nobody has made it yet.</div>)}
+      {tab === 'seasons' && (seasons.length ? <FD.SeasonHistory seasons={seasons} /> : <div className="pg-card pg-empty">{tr("Your first season is under way. Finished seasons appear here.")}</div>)}
+      {tab === 'legends' && (legends.length ? <FD.HallOfFame legends={legends} scale={leagueScale(g)} /> : <div className="pg-card pg-empty">{tr("Players with 100 appearances for the club enter the hall of fame. Nobody has made it yet.")}</div>)}
       {tab === 'records' && <FD.ClubRecords groups={[
-        { title: 'Players', icon: 'squad', records: [
-          topApps && total(topApps, 'apps') ? { label: 'Most appearances', value: total(topApps, 'apps'), holder: topApps.name } : { label: 'Most appearances', value: '–' },
-          topGoals && total(topGoals, 'goals') ? { label: 'Top scorer', value: total(topGoals, 'goals'), holder: topGoals.name } : { label: 'Top scorer', value: '–' } ] },
-        { title: 'Matches', icon: 'fixtures', records: [
-          bigWin && bigWin.d > 0 ? { label: 'Biggest win this season', value: bigWin.s, holder: `vs ${bigWin.opp}` } : { label: 'Biggest win this season', value: '–' },
-          bestSeason ? { label: 'Most points in a season', value: bestSeason.pts, holder: bestSeason.season } : { label: 'Most points in a season', value: '–' } ] },
+        { title: tr("Players"), icon: 'squad', records: [
+          topApps && total(topApps, 'apps') ? { label: tr("Most appearances"), value: total(topApps, 'apps'), holder: topApps.name } : { label: tr("Most appearances"), value: '–' },
+          topGoals && total(topGoals, 'goals') ? { label: tr("Top scorer"), value: total(topGoals, 'goals'), holder: topGoals.name } : { label: tr("Top scorer"), value: '–' } ] },
+        { title: tr("Matches"), icon: 'fixtures', records: [
+          bigWin && bigWin.d > 0 ? { label: tr("Biggest win this season"), value: bigWin.s, holder: `vs ${bigWin.opp}` } : { label: tr("Biggest win this season"), value: '–' },
+          bestSeason ? { label: tr("Most points in a season"), value: bestSeason.pts, holder: bestSeason.season } : { label: tr("Most points in a season"), value: '–' } ] },
       ]} />}
-      {tab === 'career' && <FD.ManagerCareer manager={{ name: g.managerName, reputation: g.manager.trophies.length ? 'Title-winning manager' : 'Up-and-coming manager',
+      {tab === 'career' && <FD.ManagerCareer manager={{ name: g.managerName, reputation: g.manager.trophies.length ? tr("Title-winning manager") : tr("Up-and-coming manager"),
         clubs: [{ club: club.name, division: leagueLabel(g, club.league), from: g.manager.since, to: null, w: g.manager.w, d: g.manager.d, l: g.manager.l, trophies: g.manager.trophies }] }} />}
     </div>
   );

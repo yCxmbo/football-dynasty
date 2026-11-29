@@ -5,8 +5,9 @@ import { expectedRole, SQUAD_ROLES, wageBill, type SquadRole } from '../engine/t
 import type { GameState } from '../engine/types';
 import { fromCur, toCur } from '../store';
 import type { Screen } from './shared';
+import { tr } from '../i18n';
 
-const PCT = (n: number) => (n ? `${n}%` : 'None');
+const PCT = (n: number) => (n ? `${n}%` : tr("None"));
 
 /** Contract talks with one of your players: wage and length, plus the role, wage clauses, a release clause and
     promises. His asking wage updates as you change the package. */
@@ -22,7 +23,7 @@ export default function Contract({ g, id, go, update }: { g: GameState; id?: str
   const [years, setYears] = useState(p && p.age >= 32 ? 1 : 3);
   const [wage, setWage] = useState<number | null>(null);
   const [result, setResult] = useState<string | null | undefined>(undefined);
-  if (!p || p.clubId !== g.userClubId) return <div className="pg-empty">Not your player. <button className="pg-link" onClick={() => go('squad')}>Squad</button></div>;
+  if (!p || p.clubId !== g.userClubId) return <div className="pg-empty">{tr("Not your player. ")}<button className="pg-link" onClick={() => go('squad')}>{tr("Squad")}</button></div>;
   const club = g.clubs[g.userClubId];
   const exp = expectedRole(g, p);
   const terms: ContractTerms = { ...(role ? { role } : {}), rise, relegationCut: relCut, promotionRise: proRise, minFee: minFee === 'none' ? 0 : Math.round((p.value * (minFee === 'low' ? 1.5 : 2.5)) / 100_000) * 100_000 };
@@ -40,25 +41,25 @@ export default function Contract({ g, id, go, update }: { g: GameState; id?: str
   };
   const seg = <T extends string | number>(label: string, value: T, opts: Array<[T, string]>, set: (v: T) => void) => (
     <div className="fd-field">
-      <span className="fd-field__label">{label}</span>
-      <div className="fd-seg" role="radiogroup" aria-label={label}>
-        {opts.map(([v, l]) => <button key={String(v)} type="button" role="radio" aria-checked={value === v} className={'fd-seg__opt' + (value === v ? ' is-on' : '')} onClick={() => { set(v); setWage(null); }}>{l}</button>)}
+      <span className="fd-field__label">{tr(label)}</span>
+      <div className="fd-seg" role="radiogroup" aria-label={tr(label)}>
+        {opts.map(([v, l]) => <button key={String(v)} type="button" role="radio" aria-checked={value === v} className={'fd-seg__opt' + (value === v ? ' is-on' : '')} onClick={() => { set(v); setWage(null); }}>{tr(l)}</button>)}
       </div>
     </div>
   );
   return (
     <div className="pg-stack" style={{ maxWidth: 760 }}>
-      <div><h1 className="pg-title">New contract: {p.name}</h1>
-        <p className="pg-sub">Current deal: <FD.Money amount={toCur(p.wage, cur)} currency={cur} perWeek /> until June {p.contractEnd + 1}. Wage budget room: <FD.Money amount={room} currency={cur} perWeek />.{p.brokenPromises ? ` He remembers ${p.brokenPromises} broken ${p.brokenPromises === 1 ? 'promise' : 'promises'}: he'll want more.` : ''}</p></div>
+      <div><h1 className="pg-title">{tr("New contract: ")}{p.name}</h1>
+        <p className="pg-sub">{tr("Current deal: ")}<FD.Money amount={toCur(p.wage, cur)} currency={cur} perWeek />{tr(" until June ")}{p.contractEnd + 1}{tr(". Wage budget room: ")}<FD.Money amount={room} currency={cur} perWeek />.{p.brokenPromises ? tr(" He remembers {0} broken {1}: he'll want more.", { 0: p.brokenPromises, 1: p.brokenPromises === 1 ? 'promise' : 'promises' }) : ''}</p></div>
       <div className="pg-card pg-stack" style={{ gap: 16 }}>
         <div className="fd-grid2">
-          <FD.Field label="Squad role" hint={`He sees himself as a ${exp.toLowerCase()} (about ${Math.round(ROLE_SHARE[exp] * 100)}% of games). A bigger role means a lower wage, and he'll expect the games.`}>
-            <select className="fd-input" value={role} aria-label="Squad role" onChange={(e) => { setRole(e.target.value as SquadRole | ''); setWage(null); }}>
+          <FD.Field label={tr("Squad role")} hint={tr("He sees himself as a {0} (about {1}% of games). A bigger role means a lower wage, and he'll expect the games.", { 0: exp.toLowerCase(), 1: Math.round(ROLE_SHARE[exp] * 100) })}>
+            <select className="fd-input" value={role} aria-label={tr("Squad role")} onChange={(e) => { setRole(e.target.value as SquadRole | ''); setWage(null); }}>
               <option value="">{exp} (what he expects)</option>
-              {SQUAD_ROLES.filter((r) => r !== exp).map((r) => <option key={r} value={r}>{r} · about {Math.round(ROLE_SHARE[r] * 100)}% of games</option>)}
+              {SQUAD_ROLES.filter((r) => r !== exp).map((r) => <option key={r} value={r}>{r}{tr(" · about ")}{Math.round(ROLE_SHARE[r] * 100)}{tr("% of games")}</option>)}
             </select>
           </FD.Field>
-          <FD.Field label="Length" hint={p.age >= 32 ? 'Players over 32 sign for 2 years at most' : undefined}><FD.NumberInput value={years} min={1} max={5} suffix={years === 1 ? 'year' : 'years'} onChange={setYears} label="Contract length" /></FD.Field>
+          <FD.Field label={tr("Length")} hint={p.age >= 32 ? tr("Players over 32 sign for 2 years at most") : undefined}><FD.NumberInput value={years} min={1} max={5} suffix={years === 1 ? 'year' : 'years'} onChange={setYears} label={tr("Contract length")} /></FD.Field>
         </div>
         <div className="fd-grid2">
           {seg('Yearly wage rise', rise, [[0, 'None'], [5, '5%'], [10, '10%']], setRise)}
@@ -66,23 +67,23 @@ export default function Contract({ g, id, go, update }: { g: GameState; id?: str
           {seg('Wage cut if relegated', relCut, [[0, 'None'], [25, '25%'], [50, '50%']], setRelCut)}
           {seg('Wage rise if promoted', proRise, [[0, 'None'], [25, '25%'], [50, '50%']], setProRise)}
         </div>
-        <div className="fd-field" role="group" aria-label="Promises">
-          <span className="fd-field__label">Promises</span>
+        <div className="fd-field" role="group" aria-label={tr("Promises")}>
+          <span className="fd-field__label">{tr("Promises")}</span>
           <div className="pg-row" style={{ gap: 18 }}>
-            <label className="tr-check"><input type="checkbox" checked={promises.includes('captain')} onChange={() => { toggle('captain'); setWage(null); }} /> Make him captain</label>
-            <label className="tr-check"><input type="checkbox" checked={promises.includes('signing')} onChange={() => { toggle('signing'); setWage(null); }} /> Sign a quality player this window</label>
+            <label className="tr-check"><input type="checkbox" checked={promises.includes('captain')} onChange={() => { toggle('captain'); setWage(null); }} />{tr(" Make him captain")}</label>
+            <label className="tr-check"><input type="checkbox" checked={promises.includes('signing')} onChange={() => { toggle('signing'); setWage(null); }} />{tr(" Sign a quality player this window")}</label>
           </div>
         </div>
-        <p className="hm-note" style={{ margin: 0 }}>Rises, promotion rises and a release clause he can use make him cheaper now; a relegation cut costs you. A promised signing is judged when the window closes: break it and he won't forget. Terms: rise {PCT(rise)} · relegation cut {PCT(relCut)} · promotion rise {PCT(proRise)}.</p>
-        <FD.Field label="Wage" hint={`For this package his agent wants about ${FD.formatMoney(toCur(ask, cur), cur, { perWeek: true })}`} tone={fromCur(shown, cur) >= ask * 0.97 ? 'ok' : 'warn'}>
-          <FD.MoneyInput value={shown} onChange={(v: number) => setWage(v)} currency={cur} perWeek label="Weekly wage" />
+        <p className="hm-note" style={{ margin: 0 }}>Rises, promotion rises and a release clause he can use make him cheaper now; a relegation cut costs you. A promised signing is judged when the window closes: break it and he won't forget. Terms: rise {PCT(rise)}{tr(" · relegation cut ")}{PCT(relCut)}{tr(" · promotion rise ")}{PCT(proRise)}.</p>
+        <FD.Field label={tr("Wage")} hint={tr("For this package his agent wants about {0}", { 0: FD.formatMoney(toCur(ask, cur), cur, { perWeek: true }) })} tone={fromCur(shown, cur) >= ask * 0.97 ? 'ok' : 'warn'}>
+          <FD.MoneyInput value={shown} onChange={(v: number) => setWage(v)} currency={cur} perWeek label={tr("Weekly wage")} />
         </FD.Field>
         {why ? <p className="fd-warn" role="status">{why}</p> : null}
-        {result === null && <p className="fd-ok" role="status">{p.name} has signed until June {g.players[p.id].contractEnd + 1}.</p>}
+        {result === null && <p className="fd-ok" role="status">{p.name}{tr(" has signed until June ")}{g.players[p.id].contractEnd + 1}.</p>}
         {typeof result === 'string' && <p className="fd-money--neg" role="alert">{result}</p>}
         <div className="pg-row" style={{ justifyContent: 'flex-end' }}>
-          <FD.Button variant="ghost" onClick={() => go('player', p.id)}>Back</FD.Button>
-          <FD.Button icon="contract" onClick={offer} disabled={result === null || !!why}>Offer contract</FD.Button>
+          <FD.Button variant="ghost" onClick={() => go('player', p.id)}>{tr("Back")}</FD.Button>
+          <FD.Button icon="contract" onClick={offer} disabled={result === null || !!why}>{tr("Offer contract")}</FD.Button>
         </div>
       </div>
     </div>

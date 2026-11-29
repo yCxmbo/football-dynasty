@@ -58,6 +58,7 @@ import { isTyping, shortcutAction, SHORTCUT_HELP } from './screens/shortcuts';
 /** Screens that don't depend on having a club, still open while you're out of work. */
 const OPEN_WHEN_OUT = new Set<string>(['career', 'inbox', 'table', 'stats', 'records', 'settings', 'review']);
 import { NAV, type Screen, NAV_LABEL } from './screens/shared';
+import { getLang, LangContext, loadLang, setLang, tr, type Lang } from './i18n';
 
 /** Shown while a screen's code downloads (first visit only; it's cached after). */
 /** If a screen's code can't be fetched (offline before it was cached, or an old copy after an update), offer a reload
@@ -68,7 +69,7 @@ class ChunkBoundary extends Component<{ children: ReactNode; screen: string }, {
   componentDidUpdate(prev: { screen: string }) { if (prev.screen !== this.props.screen && this.state.failed) this.setState({ failed: false }); }
   render() {
     if (!this.state.failed) return this.props.children;
-    return <section className="pg-card" role="alert"><h2 className="pg-h">This screen didn’t load</h2><p className="hm-note">Check your connection, or reload to get the latest version of the game. Your career is saved.</p><FD.Button onClick={() => window.location.reload()}>Reload</FD.Button></section>;
+    return <section className="pg-card" role="alert"><h2 className="pg-h">{tr("This screen didn’t load")}</h2><p className="hm-note">{tr("Check your connection, or reload to get the latest version of the game. Your career is saved.")}</p><FD.Button onClick={() => window.location.reload()}>{tr("Reload")}</FD.Button></section>;
   }
 }
 /** Fetch the new-game screen and the real-world database side by side, while saved careers are still being read. */
@@ -76,13 +77,21 @@ let warmed = false;
 function warmNewGame() { if (warmed) return; warmed = true; void import('./screens/NewGame').catch(() => undefined); void import('./data/real').catch(() => undefined); }
 // started at once: a new visitor needs both straight away, and a returning one has them precached by the service worker
 if (typeof window !== 'undefined') warmNewGame();
-function Loading() { return <main className="ng ng--loading"><p className="hm-note" role="status">Loading…</p></main>; }
+function Loading() { return <main className="ng ng--loading"><p className="hm-note" role="status">{tr("Loading…")}</p></main>; }
 
 function liveFx0(g: NonNullable<ReturnType<typeof useGame>['game']>, live: LiveState | null) {
   return live ? g.fixtures.find((f) => f.id === live.fixtureId) : undefined;
 }
 
+/** The language switch around the game: changing it re-renders every screen in the new language. */
 export default function App() {
+  const [lang, setL] = useState<Lang>(getLang());
+  const change = (l: Lang) => { void loadLang(l).then(() => { setLang(l); setL(l); }); };
+  return <LangContext.Provider value={{ lang, change }}><Game lang={lang} /></LangContext.Provider>;
+}
+
+function Game({ lang }: { lang: Lang }) {
+  void lang; // a new language re-renders the game
   const { game: g, setGame, update, loading, oldSave, careers, activeId, leave, loadCareer, deleteCareer, importSave, restore } = useGame();
   const [theme, setTheme] = useTheme();
   const [screen, setScreen] = useState<Screen>('home');
@@ -116,9 +125,10 @@ export default function App() {
   const [simMenu, setSimMenu] = useState(false);
   const [stopNote, setStopNote] = useState('');
   const stopSim = useRef<() => void>(() => {});
+  const rolling = useRef(false);
 
   if (loading) {
-    return <main className="ng ng--loading"><img className="ng__crest" src={`${import.meta.env.BASE_URL}crest-512.png`} alt="Football Dynasty" /><p className="hm-note" role="status">Loading your career…</p></main>;
+    return <main className="ng ng--loading"><img className="ng__crest" src={`${import.meta.env.BASE_URL}crest-512.png`} alt={tr("Football Dynasty")} /><p className="hm-note" role="status">{tr("Loading your career…")}</p></main>;
   }
   if (!g) {
     return <ChunkBoundary screen="new"><Suspense fallback={<Loading />}><NewGame oldSave={oldSave} careers={careers} onLoad={(id) => { void loadCareer(id); setScreen('home'); }} onDelete={(id) => void deleteCareer(id)} onImport={async (t) => { const e = await importSave(t); if (!e) setScreen('home'); return e; }} onStart={({ clubId, name, currency, world, source, style, scenario }) => { setGame(newGame({ seed: Math.floor(Math.random() * 2 ** 31), userClubId: clubId, managerName: name, currency, world, source, style, scenario })); setScreen('home'); }} /></Suspense></ChunkBoundary>;
@@ -163,7 +173,7 @@ export default function App() {
   const simAhead = async (kind: 'next' | 'through' | 'week' | 'month' | 'season') => {
     setSimMenu(false);
     if (live) return;
-    setSim('Simulating…');
+    setSim(tr('Simulating…'));
     const run = simulate(g, { kind: 'ahead', until: kind }, setSim);
     stopSim.current = run.stop;
     let d: GameState;
@@ -173,7 +183,7 @@ export default function App() {
     if (d.simStop && !d.career?.sacked) {
       const stop = d.simStop;
       if (d.inbox.find((m) => m.id === stop.messageId)?.link?.screen === 'deadline') { setStopNote(''); go('deadline'); return; } // straight to the live day
-      setStopNote(`The sim stopped early: ${stop.reason}.`); go('inbox', stop.messageId); return;
+      setStopNote(tr("The sim stopped early: {0}.", { 0: stop.reason })); go('inbox', stop.messageId); return;
     }
     setStopNote('');
     go(d.career?.sacked ? 'career' : 'home');
@@ -181,10 +191,12 @@ export default function App() {
 
   /** Season rollover, including any summer tournament, behind the progress box. */
   const startSeason = async () => {
+    rolling.current = true; // the season's turn can't be stopped half-way
     const t = summerTournaments(g.year).map(tournamentName);
-    setSim(t.length ? `Playing the ${t.join(' and ')} ${g.year + 1}…` : 'Preparing the new season…');
+    setSim(t.length ? tr("Playing the {0} {1}…", { 0: t.join(' and '), 1: g.year + 1 }) : tr("Preparing the new season…"));
     let d: GameState;
-    try { d = await simulate(g, { kind: 'rollover' }, () => {}).result; } catch { setSim(null); return; }
+    try { d = await simulate(g, { kind: 'rollover' }, () => {}).result; } catch { rolling.current = false; setSim(null); return; }
+    rolling.current = false;
     setGame(d);
     setSim(null);
     go(d.career?.sacked ? 'career' : t.length ? 'international' : 'home');
@@ -209,7 +221,7 @@ export default function App() {
     if (outOfWork) return;
     if (a.kind === 'continue') { if (live) setScreen('match'); else if (!over) play(); return; }
     if (a.kind === 'sim') { if (!live && !over) void simAhead(hasMatch ? 'through' : 'next'); return; }
-    if (a.kind === 'search') { go('transfers'); setTimeout(() => (document.querySelector('input[aria-label="Player name"]') as HTMLInputElement | null)?.focus(), 50); }
+    if (a.kind === 'search') { go('transfers'); setTimeout(() => (document.querySelector('input[aria-label={tr("Player name")}]') as HTMLInputElement | null)?.focus(), 50); }
   };
   const toMatch = daysToNextMatch(g);
   /** Full time: store the user's match (with their substitutions) and play the rest of the slot. */
@@ -222,34 +234,34 @@ export default function App() {
     go('home');
   };
   const outOfWork = !!g.career?.sacked;
-  const primary = outOfWork ? <span style={{ color: 'var(--on-navy-muted)', fontSize: 13, fontWeight: 600 }}>Out of work</span>
+  const primary = outOfWork ? <span style={{ color: 'var(--on-navy-muted)', fontSize: 13, fontWeight: 600 }}>{tr("Out of work")}</span>
     : live
-    ? (screen === 'match' ? <span style={{ color: 'var(--on-navy-muted)', fontSize: 13, fontWeight: 600 }}>Match in progress</span>
-      : <FD.Button icon="play" onClick={() => setScreen('match')}>Back to match</FD.Button>)
-    : over && summerReq ? <FD.Button icon="play" onClick={() => go('nationalMatch')}>Play {NATION[summerReq.h]?.name} v {NATION[summerReq.a]?.name}</FD.Button>
-    : over && !g.summer && summerTournamentFor(g) ? <FD.Button icon="trophy" onClick={() => { update((d) => beginSummer(d)); go('international'); }}>Go to the {summerLabel(g)}</FD.Button>
-    : over ? <FD.Button icon="trophy" onClick={() => void startSeason()}>Start {seasonLabel(g.year + 1)}</FD.Button>
+    ? (screen === 'match' ? <span style={{ color: 'var(--on-navy-muted)', fontSize: 13, fontWeight: 600 }}>{tr("Match in progress")}</span>
+      : <FD.Button icon="play" onClick={() => setScreen('match')}>{tr("Back to match")}</FD.Button>)
+    : over && summerReq ? <FD.Button icon="play" onClick={() => go('nationalMatch')}>{tr("Play ")}{NATION[summerReq.h]?.name} v {NATION[summerReq.a]?.name}</FD.Button>
+    : over && !g.summer && summerTournamentFor(g) ? <FD.Button icon="trophy" onClick={() => { update((d) => beginSummer(d)); go('international'); }}>{tr("Go to the ")}{summerLabel(g)}</FD.Button>
+    : over ? <FD.Button icon="trophy" onClick={() => void startSeason()}>{tr("Start ")}{seasonLabel(g.year + 1)}</FD.Button>
     : (
       <div className="sim-actions">
         <div className="sim-menu">
-          <FD.Button variant="secondary" icon="sim" onClick={() => setSimMenu((v) => !v)} aria-expanded={simMenu}><span className="sim-label">Sim</span></FD.Button>
+          <FD.Button variant="secondary" icon="sim" onClick={() => setSimMenu((v) => !v)} aria-expanded={simMenu}><span className="sim-label">{tr("Sim")}</span></FD.Button>
           {simMenu && (
             <div className="sim-menu__list" role="menu">
-              {hasMatch ? <button role="menuitem" onClick={() => void simAhead('through')}>Sim this match</button>
-                : <button role="menuitem" onClick={() => void simAhead('next')}>To my next match{toMatch ? ` (${toMatch} ${toMatch === 1 ? 'day' : 'days'})` : ''}</button>}
-              <button role="menuitem" onClick={() => void simAhead('week')}>Sim a week</button>
-              <button role="menuitem" onClick={() => void simAhead('month')}>Sim four weeks</button>
-              <button role="menuitem" onClick={() => void simAhead('season')}>Sim to end of season</button>
+              {hasMatch ? <button role="menuitem" onClick={() => void simAhead('through')}>{tr("Sim this match")}</button>
+                : <button role="menuitem" onClick={() => void simAhead('next')}>{tr("To my next match")}{toMatch ? ` (${toMatch} ${toMatch === 1 ? 'day' : 'days'})` : ''}</button>}
+              <button role="menuitem" onClick={() => void simAhead('week')}>{tr("Sim a week")}</button>
+              <button role="menuitem" onClick={() => void simAhead('month')}>{tr("Sim four weeks")}</button>
+              <button role="menuitem" onClick={() => void simAhead('season')}>{tr("Sim to end of season")}</button>
             </div>
           )}
         </div>
-        <FD.Button icon={hasMatch ? 'play' : 'sim'} onClick={play} title={hasMatch ? undefined : 'Move on one day'}>{hasMatch ? 'Play match' : deadline ? 'Deadline day' : 'Continue'}</FD.Button>
+        <FD.Button icon={hasMatch ? 'play' : 'sim'} onClick={play} title={hasMatch ? undefined : tr("Move on one day")}>{hasMatch ? tr("Play match") : deadline ? tr("Deadline day") : tr("Continue")}</FD.Button>
       </div>
     );
 
   const club = g.clubs[g.userClubId];
   const shownFx = liveFx0(g, live) ?? todaysFixture(g);
-  const slotLabel = over ? (g.summer ? `Summer · ${summerLabel(g)}` : 'Season finished') : shownFx ? (shownFx.comp === 'friendly' ? `Pre-season · ${shownFx.round}` : `${compInfo(g, shownFx.comp).name}, ${shownFx.round}`) : currentSlot(g).week === 0 ? 'Pre-season' : `Week ${currentSlot(g).week}`;
+  const slotLabel = over ? (g.summer ? tr('Summer · {0}', { 0: summerLabel(g) }) : tr("Season finished")) : shownFx ? (shownFx.comp === 'friendly' ? tr('Pre-season · {0}', { 0: tr(shownFx.round) }) : `${compInfo(g, shownFx.comp).name}, ${shownFx.round}`) : currentSlot(g).week === 0 ? tr('Pre-season') : tr('Week {0}', { 0: currentSlot(g).week });
   const liveFx = liveFx0(g, live);
   const unread = g.inbox.filter((m) => m.unread).length;
   const navActive = screen === 'nationalMatch' ? 'international' : screen === 'player' ? (param && g.players[param]?.clubId !== g.userClubId ? 'transfers' : 'squad') : screen === 'match' ? 'fixtures' : screen === 'offer' || screen === 'deadline' ? 'transfers' : screen === 'club' ? (param === g.userClubId ? 'history' : 'table') : screen === 'contract' ? 'squad' : screen;
@@ -274,7 +286,7 @@ export default function App() {
     case 'nationalMatch': body = <NationalMatch key={`${g.summer?.results.length}`} g={g} go={go} update={update} />; break;
     case 'records': body = <Records g={g} go={go} />; break;
     case 'stats': body = <StatsHub key={param ?? ''} g={g} go={go} initialView={param === 'compare' ? 'compare' : undefined} />; break;
-    case 'calendar': body = <Calendar g={g} go={go} notes={windowsFor(g.clubs[g.userClubId].country, g.year).flatMap((w) => [{ date: w.from, text: `${w.label.replace(/^./, (c) => c.toUpperCase())} opens`, tone: 'teal' as const }, { date: w.to, text: 'Deadline day', tone: 'gold' as const }])} />; break;
+    case 'calendar': body = <Calendar g={g} go={go} notes={windowsFor(g.clubs[g.userClubId].country, g.year).flatMap((w) => [{ date: w.from, text: `${w.label.replace(/^./, (c) => c.toUpperCase())} opens`, tone: 'teal' as const }, { date: w.to, text: tr("Deadline day"), tone: 'gold' as const }])} />; break;
     case 'club': body = <ClubScreen key={param} g={g} id={param} go={go} />; break;
     case 'facilities': body = <FacilitiesScreen g={g} update={update} />; break;
     case 'staff': body = <Staff g={g} update={update} />; break;
@@ -301,33 +313,33 @@ export default function App() {
   return (
     <Frame
       crestSrc={`${import.meta.env.BASE_URL}crest-128.png`} club={outOfWork && !live ? g.managerName : club.name}
-      season={outOfWork && !live ? `Unattached manager · ${currentDate(g)}` : `Season ${g.year - g.manager.since + 1} · ${slotLabel} · ${liveFx ? formatDate(liveFx.date) : currentDate(g)}`}
+      season={outOfWork && !live ? tr("Unattached manager · {0}", { 0: currentDate(g) }) : tr('Season {0} · {1} · {2}', { 0: g.year - g.manager.since + 1, 1: slotLabel, 2: liveFx ? formatDate(liveFx.date) : currentDate(g) })}
       budget={outOfWork && !live ? undefined : toCur(club.transferBudget, g.currency)} currency={g.currency}
       onCurrencyChange={(c: 'EUR' | 'USD' | 'GBP') => update((d) => { d.currency = c; })}
       active={outOfWork && !live && !OPEN_WHEN_OUT.has(screen) ? 'career' : navActive} nav={outOfWork && !live ? NAV(unread).filter((n) => OPEN_WHEN_OUT.has(n.id as Screen)) : NAV(unread)} onNavigate={(id) => go(id as Screen)} primaryAction={primary}
     >
-      {stopNote && screen === 'inbox' ? <p className="tr-window" role="status">{stopNote} <button type="button" className="pg-link" onClick={() => { setStopNote(''); go('settings'); }}>Change what stops a sim</button></p> : null}
+      {stopNote && screen === 'inbox' ? <p className="tr-window" role="status">{stopNote} <button type="button" className="pg-link" onClick={() => { setStopNote(''); go('settings'); }}>{tr("Change what stops a sim")}</button></p> : null}
       {hist.length && !(outOfWork && !live && !OPEN_WHEN_OUT.has(screen)) ? (
-        <button type="button" className="nav-back" onClick={() => { try { window.history.back(); } catch { back(); } }} aria-label={`Back to ${NAV_LABEL[hist[hist.length - 1].s] ?? 'previous screen'}`}>
-          <span aria-hidden="true">←</span> Back{NAV_LABEL[hist[hist.length - 1].s] ? ` to ${NAV_LABEL[hist[hist.length - 1].s]}` : ''}
+        <button type="button" className="nav-back" onClick={() => { try { window.history.back(); } catch { back(); } }} aria-label={NAV_LABEL[hist[hist.length - 1].s] ? tr('Back to {screen}', { screen: tr(NAV_LABEL[hist[hist.length - 1].s]) }) : tr('Back to the previous screen')}>
+          <span aria-hidden="true">←</span> {NAV_LABEL[hist[hist.length - 1].s] ? tr('Back to {screen}', { screen: tr(NAV_LABEL[hist[hist.length - 1].s]) }) : tr('Back')}
         </button>
       ) : null}
-      <ChunkBoundary screen={screen}><Suspense fallback={<p className="hm-note" role="status">Loading…</p>}>{body}</Suspense></ChunkBoundary>
+      <ChunkBoundary screen={screen}><Suspense fallback={<p className="hm-note" role="status">{tr("Loading…")}</p>}>{body}</Suspense></ChunkBoundary>
       {help ? (
         <div className="kb-help" role="dialog" aria-modal="true" aria-labelledby="kb-h" onClick={() => setHelp(false)}>
           <div className="kb-help__box pg-card" onClick={(e) => e.stopPropagation()}>
-            <h2 className="pg-h" id="kb-h">Keyboard shortcuts</h2>
+            <h2 className="pg-h" id="kb-h">{tr("Keyboard shortcuts")}</h2>
             <dl className="kb-help__list">{SHORTCUT_HELP.map(([k, d]) => <div key={k}><dt><kbd>{k}</kbd></dt><dd>{d}</dd></div>)}</dl>
-            <FD.Button variant="secondary" onClick={() => setHelp(false)}>Close</FD.Button>
+            <FD.Button variant="secondary" onClick={() => setHelp(false)}>{tr("Close")}</FD.Button>
           </div>
         </div>
       ) : null}
       {sim && (
         <div className="sim-overlay" role="status" aria-live="polite">
           <div className="sim-overlay__box pg-card">
-            <strong>{sim}</strong>
-            <span className="hm-note">Your matches are played with your current tactics. Bids and offers that arrive meanwhile wait in your inbox.</span>
-            {!sim.startsWith('Playing') && !sim.startsWith('Preparing') && <FD.Button variant="secondary" onClick={() => stopSim.current()}>Stop</FD.Button>}
+            <strong>{sim.replace('Simulating…', tr('Simulating…'))}</strong>
+            <span className="hm-note">{tr("Your matches are played with your current tactics. Bids and offers that arrive meanwhile wait in your inbox.")}</span>
+            {!rolling.current && <FD.Button variant="secondary" onClick={() => stopSim.current()}>{tr('Stop')}</FD.Button>}
           </div>
         </div>
       )}

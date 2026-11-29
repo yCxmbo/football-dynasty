@@ -7,6 +7,7 @@ import { NATION, nationName } from '../engine/nations';
 import type { GameState, Player } from '../engine/types';
 import { badgeUrl } from './badge';
 import type { Screen } from './shared';
+import { tr } from '../i18n';
 
 const flag = (code: string) => badgeUrl({ id: `nation-${code}`, short: code, colours: NATION[code]?.colours });
 /** The next tournament this nation can play in, e.g. "FIFA World Cup 2030". */
@@ -27,12 +28,12 @@ function PlayerRows({ g, list, picked, onToggle, go, full }: { g: GameState; lis
         return (
           <tr key={p.id}>
             <td className="fd-muted" style={{ width: 36 }}>{p.pos}</td>
-            <td><button className="pg-link" style={{ textDecoration: 'none' }} onClick={() => go('player', p.id)}>{p.name}</button>{p.injuredFor > 0 ? <span className="fd-warn"> · injured</span> : null}</td>
-            <td className="fd-muted nt-club">{g.clubs[p.clubId]?.name ?? 'Free agent'}</td>
+            <td><button className="pg-link" style={{ textDecoration: 'none' }} onClick={() => go('player', p.id)}>{p.name}</button>{p.injuredFor > 0 ? <span className="fd-warn">{tr(" · injured")}</span> : null}</td>
+            <td className="fd-muted nt-club">{g.clubs[p.clubId]?.name ?? tr("Free agent")}</td>
             <td className="fd-num fd-muted">{p.age}</td>
             <td><FD.StarRating value={stars(p.ability)} size={12} /></td>
             <td style={{ textAlign: 'right' }}>
-              <FD.Button variant={on ? 'secondary' : 'ghost'} onClick={() => onToggle(p.id)} disabled={!on && full}>{on ? 'Drop' : 'Pick'}</FD.Button>
+              <FD.Button variant={on ? 'secondary' : 'ghost'} onClick={() => onToggle(p.id)} disabled={!on && full}>{on ? tr("Drop") : tr("Pick")}</FD.Button>
             </td>
           </tr>
         );
@@ -53,10 +54,10 @@ export default function NationalTeam({ g, go, update, ranking }: { g: GameState;
     return (
       <div className="pg-stack" style={{ gap: 16 }}>
         <section className="pg-card">
-          <h2 className="pg-h">Manage a national team</h2>
+          <h2 className="pg-h">{tr("Manage a national team")}</h2>
           <p className="hm-note" style={{ marginTop: 0 }}>
             You can lead a nation at the {next.names.join(' and ') || 'next tournament'} alongside your club job: you pick the 26 and the formation, and the team plays the summer tournaments.
-            Federations hire on reputation. Yours is <strong>{rep}</strong>; the top five nations ask for {reputationNeeded(1)}, the top twelve {reputationNeeded(6)}, the top 25 {reputationNeeded(13)}.
+            Federations hire on reputation. Yours is <strong>{rep}</strong>; the top five nations ask for {reputationNeeded(1)}{tr(", the top twelve ")}{reputationNeeded(6)}{tr(", the top 25 ")}{reputationNeeded(13)}.
             Win trophies to raise it. A top nation that goes out in the group stage, or fails to qualify, will dismiss you.
           </p>
           {offers.length ? (
@@ -65,12 +66,12 @@ export default function NationalTeam({ g, go, update, ranking }: { g: GameState;
                 <tr key={o.code}>
                   <td><span className="club-cell"><img className="club-badge" src={flag(o.code)} alt="" />{nationName(o.code)}</span></td>
                   <td className="fd-muted">{NATION[o.code].confed}</td>
-                  <td className="fd-muted fd-num">World #{rank(o.code)}</td>
-                  <td style={{ textAlign: 'right' }}><FD.Button onClick={() => update((d) => takeJob(d, o.code))}>Take the job</FD.Button></td>
+                  <td className="fd-muted fd-num">{tr("World #")}{rank(o.code)}</td>
+                  <td style={{ textAlign: 'right' }}><FD.Button onClick={() => update((d) => takeJob(d, o.code))}>{tr("Take the job")}</FD.Button></td>
                 </tr>
               ))}
             </tbody></table>
-          ) : <p className="hm-note">No national team would appoint you yet.</p>}
+          ) : <p className="hm-note">{tr("No national team would appoint you yet.")}</p>}
         </section>
       </div>
     );
@@ -86,33 +87,33 @@ export default function NationalTeam({ g, go, update, ranking }: { g: GameState;
       <section className="pg-card intl-hero">
         <img className="club-badge club-badge--lg" src={flag(job.code)} alt="" />
         <div style={{ flex: 1 }}>
-          <p className="pg-h" style={{ margin: 0 }}>National team · since {job.since + 1}</p>
+          <p className="pg-h" style={{ margin: 0 }}>{tr("National team · since ")}{job.since + 1}</p>
           <h2 className="pg-title" style={{ margin: '2px 0' }}>{nationName(job.code)}</h2>
           <p className="hm-note" style={{ margin: 0 }}>
-            World #{ranking.indexOf(job.code) + 1} · Record {job.w}–{job.d}–{job.l}
+            World #{ranking.indexOf(job.code) + 1}{tr(" · Record ")}{job.w}–{job.d}–{job.l}
             {job.tournaments.length ? ` · ${job.tournaments.map((t) => `${t.name}: ${t.reached}`).join(' · ')}` : ''}
             {` · Next: ${nextFor(job.code, g.year)}`}
           </p>
         </div>
-        <FD.Button variant="ghost" onClick={() => { if (confirm(`Resign as ${nationName(job.code)} manager?`)) update((d) => resignJob(d)); }}>Resign</FD.Button>
+        <FD.Button variant="ghost" onClick={() => { if (confirm(tr("Resign as {0} manager?", { 0: nationName(job.code) }))) update((d) => resignJob(d)); }}>{tr("Resign")}</FD.Button>
       </section>
 
       <div className="pg-row" style={{ flexWrap: 'wrap', gap: 'var(--space-4)', alignItems: 'flex-end' }}>
-        <FD.Field label="Formation">
-          <FD.Select value={job.formation} label="Formation" options={(Object.keys(FORMATIONS) as Formation[]).map((f) => ({ value: f, label: f }))} onChange={(v: string) => update((d) => setNationalFormation(d, v as Formation))} />
+        <FD.Field label={tr("Formation")}>
+          <FD.Select value={job.formation} label={tr("Formation")} options={(Object.keys(FORMATIONS) as Formation[]).map((f) => ({ value: f, label: f }))} onChange={(v: string) => update((d) => setNationalFormation(d, v as Formation))} />
         </FD.Field>
-        <FD.Button variant="secondary" onClick={() => update((d) => { if (d.nationalJob) d.nationalJob.squad = autoPick(d, d.nationalJob.code); })}>Pick the best 26</FD.Button>
-        <span className="hm-note">{job.squad.length}/{MAX_SQUAD} picked · {gks} goalkeeper{gks === 1 ? '' : 's'}{gks < 3 ? ' (take three)' : ''}. Injured or retired picks are replaced at the tournament by the best available.</span>
+        <FD.Button variant="secondary" onClick={() => update((d) => { if (d.nationalJob) d.nationalJob.squad = autoPick(d, d.nationalJob.code); })}>{tr("Pick the best 26")}</FD.Button>
+        <span className="hm-note">{job.squad.length}/{MAX_SQUAD}{tr(" picked · ")}{gks} goalkeeper{gks === 1 ? '' : 's'}{gks < 3 ? tr(" (take three)") : ''}{tr(". Injured or retired picks are replaced at the tournament by the best available.")}</span>
       </div>
 
       <div className="pg-grid2 nt-grid">
         <section className="pg-card">
-          <h2 className="pg-h">Your squad</h2>
+          <h2 className="pg-h">{tr("Your squad")}</h2>
           {sel.length ? <PlayerRows g={g} list={sel} picked={picked} onToggle={(id) => update((d) => toggleSelection(d, id))} go={go} full={full} />
-            : <p className="hm-note">Nobody picked yet.</p>}
+            : <p className="hm-note">{tr("Nobody picked yet.")}</p>}
         </section>
         <section className="pg-card">
-          <h2 className="pg-h">Eligible players</h2>
+          <h2 className="pg-h">{tr("Eligible players")}</h2>
           <PlayerRows g={g} list={others} picked={picked} onToggle={(id) => update((d) => toggleSelection(d, id))} go={go} full={full} />
         </section>
       </div>

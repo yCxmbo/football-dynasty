@@ -10,6 +10,7 @@ import { zonesFor } from './comp-ui';
 import { YouthLeagueTable } from './YouthLeagues';
 import { ensureCoefficients, movableRegions, movement, seasonPoints, SEASONS, total } from '../engine/coefficients';
 import type { Screen } from './shared';
+import { tr } from '../i18n';
 
 /** A club name that opens the club's page (without triggering the row's own click). */
 function ClubName({ g, id, go }: { g: GameState; id: string; go: (s: Screen, id?: string) => void }) {
@@ -30,7 +31,7 @@ function Ties({ g, comp, go }: { g: GameState; comp: CompId; go: (s: Screen, id?
   const rounds = (c.rounds ?? []).filter((r) => !r.startsWith('Group') && !r.startsWith('League phase'));
   const fx = g.fixtures.filter((f) => f.comp === comp && !f.round.startsWith('Group') && !f.round.startsWith('League phase'));
   const shown = rounds.filter((r) => fx.some((f) => f.round === r)).reverse();
-  if (!shown.length) return <div className="pg-card pg-empty">No knockout ties drawn yet in the {c.name}.</div>;
+  if (!shown.length) return <div className="pg-card pg-empty">{tr("No knockout ties drawn yet in the ")}{c.name}.</div>;
   return (
     <div className="pg-stack" style={{ gap: 16 }}>
       {shown.map((r) => (
@@ -46,7 +47,7 @@ function Ties({ g, comp, go }: { g: GameState; comp: CompId; go: (s: Screen, id?
                   <td className="cup-home" style={{ fontWeight: win === f.homeId ? 700 : 400 }}><span className="club-cell club-cell--end"><ClubName g={g} id={f.homeId} go={go} /><img className="club-badge" src={badgeUrl(g.clubs[f.homeId])} alt="" /></span></td>
                   <td className="cup-score">{res ? `${res.score[0]}–${res.score[1]}` : 'v'}{res?.pens ? <span className="fd-muted"> ({res.pens[0]}–{res.pens[1]} p)</span> : null}</td>
                   <td style={{ fontWeight: win === f.awayId ? 700 : 400 }}><span className="club-cell"><img className="club-badge" src={badgeUrl(g.clubs[f.awayId])} alt="" /><ClubName g={g} id={f.awayId} go={go} /></span></td>
-                  <td className="fd-muted fd-num">{f.neutral ? 'Neutral venue' : ''}</td>
+                  <td className="fd-muted fd-num">{f.neutral ? tr("Neutral venue") : ''}</td>
                 </tr>
               );
             })}
@@ -73,7 +74,7 @@ export default function Table({ g, go }: { g: GameState; go: (s: Screen, id?: st
   const scorers = (leagueId: string) => Object.values(g.players).filter((p) => p.current.goals > 0 && g.clubs[p.clubId]?.league === leagueId).sort((a, b) => b.current.goals - a.current.goals || a.current.apps - b.current.apps).slice(0, 10);
   let body: JSX.Element;
   if (rankings) body = <Rankings g={g} />;
-  else if (youthTab && showYouth) body = <section className="pg-card"><h2 className="pg-h">{youthTab} League · {g.world.leagues.find((l) => l.id === g.youthLeagues!.leagueId)?.name}</h2><YouthLeagueTable g={g} level={youthTab} go={go} /></section>;
+  else if (youthTab && showYouth) body = <section className="pg-card"><h2 className="pg-h">{youthTab}{tr(" League · ")}{g.world.leagues.find((l) => l.id === g.youthLeagues!.leagueId)?.name}</h2><YouthLeagueTable g={g} level={youthTab} go={go} /></section>;
   else if (active.kind === 'league') {
     const list = scorers(active.id);
     body = (
@@ -81,12 +82,12 @@ export default function Table({ g, go }: { g: GameState; go: (s: Screen, id?: st
         <div className="lt-click" onClick={clubFromRow(g, go)}><FD.LeagueTable title={`${active.name} · ${seasonLabel(g.year)}`} rows={leagueTableOf(g, active.id)} zones={zonesFor(g, active.id)} /></div>
         <div className="pg-stack" style={{ gap: 16 }}>
         <section className="pg-card">
-          <h2 className="pg-h">Top scorers (all competitions)</h2>
+          <h2 className="pg-h">{tr("Top scorers (all competitions)")}</h2>
           {list.length ? (
             <table className="fd-mini">
-              <thead><tr><th>Player</th><th>Club</th><th className="fd-num">Apps</th><th className="fd-num">Gls</th></tr></thead>
+              <thead><tr><th>{tr("Player")}</th><th>{tr("Club")}</th><th className="fd-num">{tr("Apps")}</th><th className="fd-num">{tr("Gls")}</th></tr></thead>
               <tbody>{list.map((p) => <tr key={p.id} className={p.clubId === g.userClubId ? 'fd-gold' : undefined}><td><button className="pg-link" onClick={() => go('player', p.id)}>{p.name}</button></td><td>{g.clubs[p.clubId].short}</td><td className="fd-num">{p.current.apps}</td><td className="fd-num"><strong>{p.current.goals}</strong></td></tr>)}</tbody>
-            </table>) : <p className="hm-note">No goals yet this season.</p>}
+            </table>) : <p className="hm-note">{tr("No goals yet this season.")}</p>}
         </section>
         <Predicted g={g} leagueId={active.id} go={go} />
         </div>
@@ -97,7 +98,7 @@ export default function Table({ g, go }: { g: GameState; go: (s: Screen, id?: st
     body = groups.length ? (
       <div className="pg-stack" style={{ gap: 16 }}>
         {active.size === 36 ? (
-          <div className="lt-click" onClick={clubFromRow(g, go)}><FD.LeagueTable title={`${active.name} · League phase`} rows={tableOf(g, active.id, groups[0], 0)}
+          <div className="lt-click" onClick={clubFromRow(g, go)}><FD.LeagueTable title={tr("{0} · League phase", { 0: active.name })} rows={tableOf(g, active.id, groups[0], 0)}
             zones={{ promotion: 8, promotionLabel: 'Round of 16', playoff: [9, 24], playoffLabel: 'Knockout play-off', relegation: 12, relegationLabel: 'Out' }} /></div>
         ) : (
           <div className="cc-groups lt-click" onClick={clubFromRow(g, go)}>
@@ -106,18 +107,18 @@ export default function Table({ g, go }: { g: GameState; go: (s: Screen, id?: st
         )}
         <Ties g={g} comp={active.id} go={go} />
       </div>
-    ) : <div className="pg-card pg-empty">The {active.name} isn't being played this season (not enough qualified clubs).</div>;
+    ) : <div className="pg-card pg-empty">{tr("The ")}{active.name} isn't being played this season (not enough qualified clubs).</div>;
   } else body = <Ties g={g} comp={active.id} go={go} />;
   return (
     <div className="pg-stack">
       <div className="pg-head" style={{ marginBottom: 0 }}>
-        <div><h1 className="pg-title">Competitions</h1><p className="pg-sub">{g.world.name} · {countries.length} countries · {g.world.leagues.length} leagues</p></div>
-        <FD.Field label="Country"><FD.Select value={country} label="Country" options={countries.map((c) => ({ value: c.id, label: c.name }))} onChange={(v: string) => { setCountry(v); setTab(leaguesOf(g, v)[0]?.id ?? ''); }} /></FD.Field>
+        <div><h1 className="pg-title">{tr("Competitions")}</h1><p className="pg-sub">{g.world.name} · {countries.length}{tr(" countries · ")}{g.world.leagues.length} leagues</p></div>
+        <FD.Field label={tr("Country")}><FD.Select value={country} label={tr("Country")} options={countries.map((c) => ({ value: c.id, label: c.name }))} onChange={(v: string) => { setCountry(v); setTab(leaguesOf(g, v)[0]?.id ?? ''); }} /></FD.Field>
       </div>
       <div className="fd-tabs comp-tabs" role="tablist" style={{ margin: 0 }}>
         {tabs.map((c) => <button key={c.id} type="button" role="tab" aria-selected={!rankings && !youthTab && active.id === c.id} className={'fd-tab' + (!rankings && !youthTab && active.id === c.id ? ' is-on' : '')} onClick={() => setTab(c.id)}>{c.kind === 'playoff' || c.kind === 'title' ? c.name : c.short}</button>)}
-        {showYouth ? (['U21', 'U18'] as const).map((l) => <button key={l} type="button" role="tab" aria-selected={youthTab === l} className={'fd-tab' + (youthTab === l ? ' is-on' : '')} onClick={() => setTab(`youth-${l}`)}>{l} League</button>) : null}
-        {movableRegions(g).length ? <button type="button" role="tab" aria-selected={rankings} className={'fd-tab' + (rankings ? ' is-on' : '')} onClick={() => setTab('rankings')}>Country rankings</button> : null}
+        {showYouth ? (['U21', 'U18'] as const).map((l) => <button key={l} type="button" role="tab" aria-selected={youthTab === l} className={'fd-tab' + (youthTab === l ? ' is-on' : '')} onClick={() => setTab(`youth-${l}`)}>{l}{tr(" League")}</button>) : null}
+        {movableRegions(g).length ? <button type="button" role="tab" aria-selected={rankings} className={'fd-tab' + (rankings ? ' is-on' : '')} onClick={() => setTab('rankings')}>{tr("Country rankings")}</button> : null}
       </div>
       {body}
     </div>
@@ -132,8 +133,8 @@ function Predicted({ g, leagueId, go }: { g: GameState; leagueId: string; go: (s
   const started = leagueTableOf(g, leagueId).some((r) => r.p > 0);
   return (
     <section className="pg-card">
-      <h2 className="pg-h">Pre-season predictions</h2>
-      <table className="fd-mini"><thead><tr><th className="fd-num">Tip</th><th>Club</th>{started ? <><th className="fd-num">Now</th><th className="fd-num">+/−</th></> : null}</tr></thead><tbody>
+      <h2 className="pg-h">{tr("Pre-season predictions")}</h2>
+      <table className="fd-mini"><thead><tr><th className="fd-num">{tr("Tip")}</th><th>{tr("Club")}</th>{started ? <><th className="fd-num">{tr("Now")}</th><th className="fd-num">+/−</th></> : null}</tr></thead><tbody>
         {pred.map((id, i) => {
           const pos = now.indexOf(id) + 1, diff = i + 1 - pos;
           return (
@@ -159,7 +160,7 @@ function Rankings({ g }: { g: GameState }) {
   const past = Array.from({ length: SEASONS - 1 }, (_, i) => g.year - (SEASONS - 1) + i);
   return (
     <div className="pg-stack" style={{ gap: 16 }}>
-      <p className="hm-note" style={{ margin: 0 }}>Clubs earn their country points in continental competitions: 2 for a win, 1 for a draw, 1 for each knockout round reached and 4 more for the trophy, averaged over the clubs it entered. The last five seasons decide the places: at the end of each season the best-ranked country with fewer places than its rank deserves takes a place from a country it has overtaken.</p>
+      <p className="hm-note" style={{ margin: 0 }}>{tr("Clubs earn their country points in continental competitions: 2 for a win, 1 for a draw, 1 for each knockout round reached and 4 more for the trophy, averaged over the clubs it entered. The last five seasons decide the places: at the end of each season the best-ranked country with fewer places than its rank deserves takes a place from a country it has overtaken.")}</p>
       {movableRegions(g).map(({ def, countries }) => {
         const order = [...countries].sort((a, b) => total([...(co[b] ?? []).slice(-(SEASONS - 1)), now[b] ?? 0]) - total([...(co[a] ?? []).slice(-(SEASONS - 1)), now[a] ?? 0]) || (def.places[b] ?? 0) - (def.places[a] ?? 0));
         return (
@@ -167,8 +168,8 @@ function Rankings({ g }: { g: GameState }) {
             <h2 className="pg-h">{def.name}</h2>
             <div className="cr-wrap">
               <table className="fd-mini cr-table">
-                <caption className="sr-only">{def.name}: country coefficients and places</caption>
-                <thead><tr><th className="fd-num">#</th><th>Country</th>{past.map((y) => <th key={y} className="fd-num cr-old">{seasonLabel(y)}</th>)}<th className="fd-num">{seasonLabel(g.year)} so far</th><th className="fd-num">Total</th><th className="fd-num">Places</th></tr></thead>
+                <caption className="sr-only">{def.name}{tr(": country coefficients and places")}</caption>
+                <thead><tr><th className="fd-num">#</th><th>{tr("Country")}</th>{past.map((y) => <th key={y} className="fd-num cr-old">{seasonLabel(y)}</th>)}<th className="fd-num">{seasonLabel(g.year)}{tr(" so far")}</th><th className="fd-num">{tr("Total")}</th><th className="fd-num">{tr("Places")}</th></tr></thead>
                 <tbody>
                   {order.map((c, i) => {
                     const h = (co[c] ?? []).slice(-(SEASONS - 1)), mv = movement(g, c);
@@ -179,7 +180,7 @@ function Rankings({ g }: { g: GameState }) {
                         {past.map((y, k) => <td key={y} className="fd-num cr-old">{h[k] !== undefined ? h[k].toFixed(1) : '–'}</td>)}
                         <td className="fd-num">{(now[c] ?? 0).toFixed(1)}</td>
                         <td className="fd-num"><strong>{total([...h, now[c] ?? 0]).toFixed(1)}</strong></td>
-                        <td className="fd-num">{def.places[c]}{mv ? <span className={mv === 'up' ? 'pred-up' : 'pred-down'}> {mv === 'up' ? '▲' : '▼'}<span className="sr-only">{mv === 'up' ? ' gained a place last season' : ' lost a place last season'}</span></span> : null}</td>
+                        <td className="fd-num">{def.places[c]}{mv ? <span className={mv === 'up' ? 'pred-up' : 'pred-down'}> {mv === 'up' ? '▲' : '▼'}<span className="sr-only">{mv === 'up' ? tr(" gained a place last season") : tr(" lost a place last season")}</span></span> : null}</td>
                       </tr>
                     );
                   })}
@@ -189,7 +190,7 @@ function Rankings({ g }: { g: GameState }) {
           </section>
         );
       })}
-      {g.coefMoves?.length ? <p className="hm-note" style={{ margin: 0 }}>▲ gained and ▼ lost a place at the last season's turn.</p> : null}
+      {g.coefMoves?.length ? <p className="hm-note" style={{ margin: 0 }}>{tr("▲ gained and ▼ lost a place at the last season's turn.")}</p> : null}
     </div>
   );
 }

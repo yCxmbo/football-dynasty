@@ -8,6 +8,7 @@ import { fromCur, toCur } from '../store';
 import type { Screen } from './shared';
 import { nationName } from '../engine/nations';
 import type { SearchFilters } from '../engine/search';
+import { tr } from '../i18n';
 
 const POSITIONS = ['All', 'GK', 'CB', 'LB', 'RB', 'DM', 'CM', 'AM', 'LW', 'RW', 'ST'];
 
@@ -23,14 +24,14 @@ export function PlayerRow({ g, p, go, children }: { g: GameState; p: Player; go:
   const star = (r: [number, number]) => [FD.starScore(r[0], scale), FD.starScore(r[1], scale)];
   return (
     <tr className="fx-click" onClick={() => go('player', p.id)}>
-      <td><strong>{p.name}</strong>{g.shortlist.includes(p.id) ? <span className="fd-tag fd-tag--gold" style={{ marginLeft: 6 }}>Shortlist</span> : null}</td>
+      <td><strong>{p.name}</strong>{g.shortlist.includes(p.id) ? <span className="fd-tag fd-tag--gold" style={{ marginLeft: 6 }}>{tr("Shortlist")}</span> : null}</td>
       <td className="fd-muted">{clubName(g, p.clubId)}</td>
       <td><span className="fd-pos">{p.pos}</span></td>
       <td className="fd-num">{p.age}</td>
       <td><FD.StarRating range={star(ab)} size={14} /></td>
       <td><FD.StarRating range={star(pot)} potential size={14} /></td>
       <td className="fd-num fd-muted">{k}%</td>
-      <td className="fd-num">{p.clubId === FREE_AGENT ? <span className="fd-ok">Free</span> : <FD.Money amount={toCur(askingPrice(g, p), g.currency)} currency={g.currency} />}</td>
+      <td className="fd-num">{p.clubId === FREE_AGENT ? <span className="fd-ok">{tr("Free")}</span> : <FD.Money amount={toCur(askingPrice(g, p), g.currency)} currency={g.currency} />}</td>
       <td className="fd-num" onClick={(e) => e.stopPropagation()}>{children}</td>
     </tr>
   );
@@ -40,7 +41,7 @@ export function PlayerTable({ children }: { children: React.ReactNode }) {
   return (
     <div className="fd-table-wrap">
       <table className="fd-table">
-        <thead><tr>{['Player', 'Club', 'Pos', 'Age', 'Ability', 'Potential', 'Known', 'Asking price', ''].map((c, i) => <th key={i} scope="col" className={i === 3 || i >= 6 ? 'fd-num' : undefined}><span className="fd-th">{c}</span></th>)}</tr></thead>
+        <thead><tr>{['Player', 'Club', 'Pos', 'Age', 'Ability', 'Potential', 'Known', 'Asking price', ''].map((c, i) => <th key={i} scope="col" className={i === 3 || i >= 6 ? 'fd-num' : undefined}><span className="fd-th">{tr(c)}</span></th>)}</tr></thead>
         <tbody>{children}</tbody>
       </table>
     </div>
@@ -92,86 +93,86 @@ export default function Transfers({ g, go, update }: { g: GameState; go: (s: Scr
   const open = windowOpen(g);
   const [view, setView] = useState<'market' | 'news'>('market');
   const seg = (
-    <div className="fd-seg" role="tablist" aria-label="Transfers view">
+    <div className="fd-seg" role="tablist" aria-label={tr("Transfers view")}>
       {([['market', 'Player search'], ['news', 'Transfer news']] as const).map(([k, l]) => (
-        <button key={k} type="button" role="tab" aria-selected={view === k} className={'fd-seg__opt' + (view === k ? ' is-on' : '')} onClick={() => setView(k)}>{l}</button>
+        <button key={k} type="button" role="tab" aria-selected={view === k} className={'fd-seg__opt' + (view === k ? ' is-on' : '')} onClick={() => setView(k)}>{tr(l)}</button>
       ))}
     </div>
   );
   if (view === 'news') return (
     <div className="pg-stack">
-      <div className="pg-head" style={{ marginBottom: 0 }}><div><h1 className="pg-title">Transfers</h1><p className="pg-sub">Rumours before each window, and every deal from 1M.</p></div>{seg}</div>
+      <div className="pg-head" style={{ marginBottom: 0 }}><div><h1 className="pg-title">{tr("Transfers")}</h1><p className="pg-sub">{tr("Rumours before each window, and every deal from 1M.")}</p></div>{seg}</div>
       <TransferNews g={g} go={go} />
     </div>
   );
   return (
     <div className="pg-stack">
       <div className="pg-head" style={{ marginBottom: 0 }}>
-        <div><h1 className="pg-title">Transfers</h1><p className="pg-sub">Transfer budget <FD.Money amount={toCur(club.transferBudget, g.currency)} currency={g.currency} /> · Search every player in the world. Stars for other clubs' players are estimates until they're scouted.</p></div>
-        <span className="pg-row">{seg}<FD.Button variant="secondary" icon="scouting" onClick={() => go('scouting')}>Shortlist and scouting</FD.Button></span>
+        <div><h1 className="pg-title">{tr("Transfers")}</h1><p className="pg-sub">{tr("Transfer budget ")}<FD.Money amount={toCur(club.transferBudget, g.currency)} currency={g.currency} />{tr(" · Search every player in the world. Stars for other clubs' players are estimates until they're scouted.")}</p></div>
+        <span className="pg-row">{seg}<FD.Button variant="secondary" icon="scouting" onClick={() => go('scouting')}>{tr("Shortlist and scouting")}</FD.Button></span>
       </div>
       <WindowBanner g={g} />
-      <section className="tr-filters pg-card" aria-label="Search filters">
-        <FD.Field label="Position"><FD.Select value={f.pos} options={POSITIONS} onChange={(v: string) => set({ pos: v })} label="Position" /></FD.Field>
-        <FD.Field label="Age from"><FD.NumberInput value={f.minAge} min={15} max={40} onChange={(v: number) => set({ minAge: v })} label="Minimum age" /></FD.Field>
-        <FD.Field label="to"><FD.NumberInput value={f.maxAge} min={15} max={40} onChange={(v: number) => set({ maxAge: v })} label="Maximum age" /></FD.Field>
-        <FD.Field label="Max asking price"><FD.MoneyInput value={f.maxPrice} onChange={(v: number) => set({ maxPrice: v })} currency={g.currency} label="Maximum asking price" /></FD.Field>
-        <FD.Field label="Ability at least">
-          <select className="fd-input" value={f.minStars} aria-label="Minimum ability in stars" onChange={(e) => set({ minStars: Number(e.target.value) })}>
-            {[0, 1, 2, 2.5, 3, 3.5, 4, 4.5].map((v) => <option key={v} value={v}>{v ? `${v} stars` : 'Any'}</option>)}
+      <section className="tr-filters pg-card" aria-label={tr("Search filters")}>
+        <FD.Field label={tr("Position")}><FD.Select value={f.pos} options={POSITIONS} onChange={(v: string) => set({ pos: v })} label={tr("Position")} /></FD.Field>
+        <FD.Field label={tr("Age from")}><FD.NumberInput value={f.minAge} min={15} max={40} onChange={(v: number) => set({ minAge: v })} label={tr("Minimum age")} /></FD.Field>
+        <FD.Field label={tr("to")}><FD.NumberInput value={f.maxAge} min={15} max={40} onChange={(v: number) => set({ maxAge: v })} label={tr("Maximum age")} /></FD.Field>
+        <FD.Field label={tr("Max asking price")}><FD.MoneyInput value={f.maxPrice} onChange={(v: number) => set({ maxPrice: v })} currency={g.currency} label={tr("Maximum asking price")} /></FD.Field>
+        <FD.Field label={tr("Ability at least")}>
+          <select className="fd-input" value={f.minStars} aria-label={tr("Minimum ability in stars")} onChange={(e) => set({ minStars: Number(e.target.value) })}>
+            {[0, 1, 2, 2.5, 3, 3.5, 4, 4.5].map((v) => <option key={v} value={v}>{v ? `${v} stars` : tr("Any")}</option>)}
           </select>
         </FD.Field>
-        <FD.Field label="League">
-          <select className="fd-input" value={f.league} aria-label="League" onChange={(e) => set({ league: e.target.value })}>
-            <option value="all">Any league</option>
+        <FD.Field label={tr("League")}>
+          <select className="fd-input" value={f.league} aria-label={tr("League")} onChange={(e) => set({ league: e.target.value })}>
+            <option value="all">{tr("Any league")}</option>
             {leagues.map((l) => <option key={l.id} value={l.id}>{l.name} ({g.world.countries.find((x) => x.id === l.country)?.name ?? nationName(l.country)})</option>)}
           </select>
         </FD.Field>
-        <FD.Field label="Nationality">
-          <select className="fd-input" value={f.nation} aria-label="Nationality" onChange={(e) => set({ nation: e.target.value })}>
-            <option value="all">Any</option>
+        <FD.Field label={tr("Nationality")}>
+          <select className="fd-input" value={f.nation} aria-label={tr("Nationality")} onChange={(e) => set({ nation: e.target.value })}>
+            <option value="all">{tr("Any")}</option>
             {nations.map((n) => <option key={n} value={n}>{nationName(n)}</option>)}
           </select>
         </FD.Field>
-        <FD.Field label="Name"><div className="fd-input"><input value={f.name} onChange={(e) => set({ name: e.target.value })} placeholder="Search" aria-label="Player name" /></div></FD.Field>
-        <FD.Field label="Sort by">
-          <select className="fd-input" value={f.sort} aria-label="Sort by" onChange={(e) => set({ sort: e.target.value as SearchFilters['sort'] })}>
-            {SORTS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+        <FD.Field label={tr("Name")}><div className="fd-input"><input value={f.name} onChange={(e) => set({ name: e.target.value })} placeholder={tr("Search")} aria-label={tr("Player name")} /></div></FD.Field>
+        <FD.Field label={tr("Sort by")}>
+          <select className="fd-input" value={f.sort} aria-label={tr("Sort by")} onChange={(e) => set({ sort: e.target.value as SearchFilters['sort'] })}>
+            {SORTS.map(([k, l]) => <option key={k} value={k}>{tr(l)}</option>)}
           </select>
         </FD.Field>
         <div className="tr-checks">
-          <label className="tr-check"><input type="checkbox" checked={f.expiring} onChange={(e) => set({ expiring: e.target.checked })} /> Contract ends this season</label>
-          <label className="tr-check"><input type="checkbox" checked={f.freeOnly} onChange={(e) => set({ freeOnly: e.target.checked })} /> Free agents only</label>
-          <label className="tr-check"><input type="checkbox" checked={f.scouted} onChange={(e) => set({ scouted: e.target.checked })} /> Fully scouted only</label>
-          <button type="button" className="pg-link" onClick={() => set(DEFAULTS(toCur(g.clubs[g.userClubId].transferBudget, g.currency)))}>Clear filters</button>
+          <label className="tr-check"><input type="checkbox" checked={f.expiring} onChange={(e) => set({ expiring: e.target.checked })} />{tr(" Contract ends this season")}</label>
+          <label className="tr-check"><input type="checkbox" checked={f.freeOnly} onChange={(e) => set({ freeOnly: e.target.checked })} />{tr(" Free agents only")}</label>
+          <label className="tr-check"><input type="checkbox" checked={f.scouted} onChange={(e) => set({ scouted: e.target.checked })} />{tr(" Fully scouted only")}</label>
+          <button type="button" className="pg-link" onClick={() => set(DEFAULTS(toCur(g.clubs[g.userClubId].transferBudget, g.currency)))}>{tr("Clear filters")}</button>
         </div>
       </section>
-      <section className="tr-saved" aria-label="Saved searches">
+      <section className="tr-saved" aria-label={tr("Saved searches")}>
         {(g.savedSearches ?? []).map((s) => (
           <span key={s.name} className="fd-chip tr-saved__chip">
             <button type="button" className="pg-link" onClick={() => set(s.filters)}>{s.name}</button>
-            <button type="button" className="tr-saved__x" aria-label={`Delete saved search ${s.name}`} onClick={() => update((d) => { d.savedSearches = (d.savedSearches ?? []).filter((x) => x.name !== s.name); })}>×</button>
+            <button type="button" className="tr-saved__x" aria-label={tr("Delete saved search {0}", { 0: s.name })} onClick={() => update((d) => { d.savedSearches = (d.savedSearches ?? []).filter((x) => x.name !== s.name); })}>×</button>
           </span>
         ))}
         <form className="tr-saved__form" onSubmit={(e) => { e.preventDefault(); const n = saveName.trim(); if (!n) return; update((d) => { d.savedSearches = [...(d.savedSearches ?? []).filter((x) => x.name !== n), { name: n, filters: f }].slice(-8); }); setSaveName(''); }}>
-          <input className="fd-input" value={saveName} onChange={(e) => setSaveName(e.target.value)} placeholder="Name this search" aria-label="Name this search" maxLength={30} />
-          <FD.Button size="sm" variant="secondary" type="submit" disabled={!saveName.trim()}>Save search</FD.Button>
+          <input className="fd-input" value={saveName} onChange={(e) => setSaveName(e.target.value)} placeholder={tr("Name this search")} aria-label={tr("Name this search")} maxLength={30} />
+          <FD.Button size="sm" variant="secondary" type="submit" disabled={!saveName.trim()}>{tr("Save search")}</FD.Button>
         </form>
       </section>
-      <p className="hm-note" style={{ margin: 0 }}>{results.total} {results.total === 1 ? 'player matches' : 'players match'}{results.total > results.rows.length ? `, showing ${results.rows.length}` : ''}.</p>
+      <p className="hm-note" style={{ margin: 0 }}>{results.total} {results.total === 1 ? tr("player matches") : tr("players match")}{results.total > results.rows.length ? `, showing ${results.rows.length}` : ''}.</p>
       {results.rows.length ? (
         <PlayerTable>
           {results.rows.map((p) => (
             <PlayerRow key={p.id} g={g} p={p} go={go}>
               <span className="pg-row" style={{ justifyContent: 'flex-end', flexWrap: 'nowrap' }}>
-                <FD.Button size="sm" variant="ghost" onClick={() => update((d) => toggleShortlist(d, p.id))}>{g.shortlist.includes(p.id) ? 'Unlist' : 'Shortlist'}</FD.Button>
-                <FD.Button size="sm" variant="secondary" disabled={!open} onClick={() => go('offer', p.id)}>Offer</FD.Button>
+                <FD.Button size="sm" variant="ghost" onClick={() => update((d) => toggleShortlist(d, p.id))}>{g.shortlist.includes(p.id) ? tr("Unlist") : tr("Shortlist")}</FD.Button>
+                <FD.Button size="sm" variant="secondary" disabled={!open} onClick={() => go('offer', p.id)}>{tr("Offer")}</FD.Button>
               </span>
             </PlayerRow>
           ))}
         </PlayerTable>
-      ) : <div className="pg-card pg-empty">No players match these filters.</div>}
-      {results.total > results.rows.length ? <FD.Button variant="secondary" onClick={() => setLimit((n) => n + 60)}>Show more</FD.Button> : null}
+      ) : <div className="pg-card pg-empty">{tr("No players match these filters.")}</div>}
+      {results.total > results.rows.length ? <FD.Button variant="secondary" onClick={() => setLimit((n) => n + 60)}>{tr("Show more")}</FD.Button> : null}
     </div>
   );
 }
@@ -193,9 +194,9 @@ function TransferNews({ g, go }: { g: GameState; go: (s: Screen, id?: string) =>
   return (
     <>
       <section className="pg-card">
-        <h2 className="pg-h">Rumours</h2>
+        <h2 className="pg-h">{tr("Rumours")}</h2>
         {rumours.length ? (
-          <div className="mg-scroll"><table className="fd-mini"><thead><tr><th>Player</th><th>From</th><th>To</th><th>Window</th><th>Status</th></tr></thead><tbody>
+          <div className="mg-scroll"><table className="fd-mini"><thead><tr><th>{tr("Player")}</th><th>{tr("From")}</th><th>{tr("To")}</th><th>{tr("Window")}</th><th>{tr("Status")}</th></tr></thead><tbody>
             {rumours.map((r) => (
               <tr key={r.playerId + r.toId}>
                 <td>{playerLink(r.playerId, r.name)}</td><td>{clubLink(r.fromId, g.clubs[r.fromId]?.name ?? '?')}</td><td>{clubLink(r.toId, g.clubs[r.toId]?.name ?? '?')}</td>
@@ -203,21 +204,21 @@ function TransferNews({ g, go }: { g: GameState; go: (s: Screen, id?: string) =>
               </tr>
             ))}
           </tbody></table></div>
-        ) : <p className="hm-note" style={{ margin: 0 }}>The rumour mill starts a few weeks before each window (before January, and late in the season for the summer).</p>}
+        ) : <p className="hm-note" style={{ margin: 0 }}>{tr("The rumour mill starts a few weeks before each window (before January, and late in the season for the summer).")}</p>}
       </section>
       <section className="pg-card">
-        <div className="aw-head"><h2 className="pg-h" style={{ margin: 0 }}>Latest deals</h2>
-          <label className="tr-check"><input type="checkbox" checked={local} onChange={(e) => setLocal(e.target.checked)} /> Your league only</label></div>
+        <div className="aw-head"><h2 className="pg-h" style={{ margin: 0 }}>{tr("Latest deals")}</h2>
+          <label className="tr-check"><input type="checkbox" checked={local} onChange={(e) => setLocal(e.target.checked)} />{tr(" Your league only")}</label></div>
         {deals.length ? (
-          <div className="mg-scroll"><table className="fd-mini"><thead><tr><th>Player</th><th>From</th><th>To</th><th>Season</th><th className="fd-num">Fee</th></tr></thead><tbody>
+          <div className="mg-scroll"><table className="fd-mini"><thead><tr><th>{tr("Player")}</th><th>{tr("From")}</th><th>{tr("To")}</th><th>{tr("Season")}</th><th className="fd-num">{tr("Fee")}</th></tr></thead><tbody>
             {deals.slice(0, 50).map((d, i) => (
               <tr key={i}>
-                <td>{playerLink(d.playerId, d.name)}{d.rumoured ? <span className="fd-muted"> · as rumoured</span> : null}</td>
+                <td>{playerLink(d.playerId, d.name)}{d.rumoured ? <span className="fd-muted">{tr(" · as rumoured")}</span> : null}</td>
                 <td>{clubLink(d.fromId, d.from)}</td><td>{clubLink(d.toId, d.to)}</td><td className="fd-muted">{d.season}</td><td className="fd-num">{money(d.fee)}</td>
               </tr>
             ))}
           </tbody></table></div>
-        ) : <p className="hm-note" style={{ margin: 0 }}>No deals yet. The big ones happen in the summer and in January.</p>}
+        ) : <p className="hm-note" style={{ margin: 0 }}>{tr("No deals yet. The big ones happen in the summer and in January.")}</p>}
       </section>
     </>
   );

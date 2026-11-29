@@ -1,4 +1,5 @@
 import { INSTRUCTION_OPTIONS, PHASES, withDefaults, type Instructions } from '../engine/instructions';
+import { tr } from '../i18n';
 
 /** Instructions grouped by phase. `compact` (during a match) shows only `keys` and leaves out explanations. */
 export default function InstructionsPanel({ value, onChange, compact, keys }: { value?: Partial<Instructions>; onChange: (change: Partial<Instructions>) => void; compact?: boolean; keys?: Array<keyof Instructions> }) {
@@ -8,14 +9,14 @@ export default function InstructionsPanel({ value, onChange, compact, keys }: { 
     const cur = o.options.find((x) => x.value === v[o.key]);
     return (
       <div key={o.key} className="instr__row">
-        <span className="pg-h instr__label">{o.label}</span>
-        <div className="fd-seg" role="radiogroup" aria-label={o.label}>
+        <span className="pg-h instr__label">{tr(o.label)}</span>
+        <div className="fd-seg" role="radiogroup" aria-label={tr(o.label)}>
           {o.options.map((x) => (
-            <button key={x.value} type="button" role="radio" aria-checked={v[o.key] === x.value} title={x.desc}
-              className={'fd-seg__opt' + (v[o.key] === x.value ? ' is-on' : '')} onClick={() => onChange({ [o.key]: x.value } as Partial<Instructions>)}>{x.label}</button>
+            <button key={x.value} type="button" role="radio" aria-checked={v[o.key] === x.value} title={tr(x.desc)}
+              className={'fd-seg__opt' + (v[o.key] === x.value ? ' is-on' : '')} onClick={() => onChange({ [o.key]: x.value } as Partial<Instructions>)}>{tr(x.label)}</button>
           ))}
         </div>
-        {!compact && cur ? <span className="hm-note instr__desc">{cur.desc}</span> : null}
+        {!compact && cur ? <span className="hm-note instr__desc">{tr(cur.desc)}</span> : null}
       </div>
     );
   };

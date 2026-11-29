@@ -8,6 +8,8 @@ A browser soccer management game: run a club season after season, develop youth 
 
 **Install it as an app:** in Settings, use Install (or your browser's "Install app" / "Add to Home Screen"). It opens full screen, and once loaded it plays offline; saves stay in your browser either way.
 
+**Language:** English, Spanish or Portuguese (Brazilian usage), chosen in Settings or at the top of the new-game screen. The choice is kept in this browser for every career, and the first visit follows the browser's language. Screens, menus, buttons, tables, tips and dates are translated. Player, club and competition names stay as they are, and so does generated text: inbox messages, news, press questions and match commentary. A few design-system widgets keep their built-in English labels (the training week grid, some table headings). Each language's dictionary is a separate download (about 31 KB gzipped), fetched only when chosen.
+
 **Loading:** the first screen needs only the main script (about 140 KB gzipped), React and the design system, which have their own long-cached files. The new-game screen and the real-world database (about 45 KB gzipped) download alongside it, and every other screen is fetched the first time you open it. If a screen can't be fetched (offline before it was cached, or an old copy after an update), you get a Reload button rather than a blank page.
 
 Every push to `main` runs the tests, builds the game and redeploys it with GitHub Actions (`.github/workflows/deploy.yml`). Saves live in your browser, so each browser or device has its own career.
@@ -332,12 +334,21 @@ src/
   ds/              the design system (bundle.js, bundle.css, tokens) + a typed wrapper
   data/real/       the real-world database, one file per country (compact format, see types.ts); a separate download
   screens/         one file per screen, built from design-system components; badge.ts draws club badges
+  i18n/            tr(): English text is the key; es.ts and pt.ts translate it (missing keys fall back to English)
   App.tsx          navigation and game flow; screens are lazy-loaded (React.lazy), with a fallback if one fails
   sim/             simulation jobs, run in a Web Worker (main-thread fallback)
   store.ts         careers and autosave (IndexedDB via idb.ts), save export/import, theme, currency conversion
 vite.config.ts     build: vendor and ds chunks, preload hints for the start screen, the offline file list
 public/            sw.js (offline cache, one file at a time, ignoring Vary), the game crest at several sizes and the title-screen background
 ```
+
+### Translations
+
+Wrap interface text in `tr('English text')`, with `{0}`-style placeholders for values: `tr('Week {0}', { 0: n })`. Then:
+
+- `node scripts/i18n-leftovers.cjs` lists JSX text that isn't wrapped yet;
+- `npx vite-node scripts/i18n-keys.ts` prints every key, including labels from engine lists rendered through `tr()`;
+- `src/i18n/i18n.test.ts` fails if a literal `tr()` key in the screens has no Spanish or Portuguese version, or if a translation uses a placeholder the English doesn't have.
 
 ### Updating the design system
 

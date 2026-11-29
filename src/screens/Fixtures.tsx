@@ -6,13 +6,14 @@ import { formatDate } from '../engine/fixtures';
 import type { GameState } from '../engine/types';
 import { seasonLabel } from '../engine/types';
 import type { Screen } from './shared';
+import { tr } from '../i18n';
 
 export default function Fixtures({ g, go }: { g: GameState; go: (s: Screen, id?: string) => void }) {
   const mine = g.fixtures.filter((f) => f.homeId === g.userClubId || f.awayId === g.userClubId).sort((a, b) => a.matchday - b.matchday);
   const next = mine.find((f) => !f.result);
   return (
     <div>
-      <div className="pg-head"><div><h1 className="pg-title">Fixtures</h1><p className="pg-sub">{seasonLabel(g.year)} · all competitions · cup ties appear once they're drawn · click a result for the match report</p></div></div>
+      <div className="pg-head"><div><h1 className="pg-title">{tr("Fixtures")}</h1><p className="pg-sub">{seasonLabel(g.year)}{tr(" · all competitions · cup ties appear once they're drawn · click a result for the match report")}</p></div></div>
       <div className="fd-table-wrap">
         <table className="fd-table">
           <thead><tr>{['Date', 'Competition', 'Round', 'Opponent', 'Venue', 'Result'].map((c) => <th key={c} scope="col"><span className="fd-th">{c}</span></th>)}</tr></thead>
@@ -30,9 +31,9 @@ export default function Fixtures({ g, go }: { g: GameState; go: (s: Screen, id?:
                   <td><span className={compInfo(g, f.comp).kind === 'league' ? '' : 'fd-gold'}>{compInfo(g, f.comp).name}</span>{derbyName(g, f.homeId, f.awayId) ? <span className="derby-tag">{derbyName(g, f.homeId, f.awayId)}</span> : null}</td>
                   <td className="fd-muted">{f.round}</td>
                   <td><span className="club-cell"><img className="club-badge" src={badgeUrl(opp)} alt="" /><button type="button" className="pg-link club-name" onClick={(e) => { e.stopPropagation(); go('club', opp.id); }}><strong>{opp.name}</strong></button>{opp.country !== g.clubs[g.userClubId].country ? <span className="fd-muted"> · {g.world.countries.find((c) => c.id === opp.country)?.name}</span> : null}</span></td>
-                  <td className="fd-muted">{f.neutral ? 'Neutral' : home ? 'Home' : 'Away'}</td>
-                  <td>{r ? <span className="fx-res"><span className={`fx-badge fx-badge--${wdl}`} aria-label={wdl === 'W' ? 'Win' : wdl === 'L' ? 'Defeat' : 'Draw'}>{wdl}</span>{us}–{them}<span className="fd-muted" style={{ fontWeight: 400, fontFamily: 'var(--font-sans)', fontSize: 12 }}>{pens}</span></span>
-                    : f === next ? <FD.Button size="sm" variant="ghost" onClick={() => go('home')}>Next match</FD.Button> : <span className="fd-muted">–</span>}</td>
+                  <td className="fd-muted">{f.neutral ? tr("Neutral") : home ? tr("Home") : tr("Away")}</td>
+                  <td>{r ? <span className="fx-res"><span className={`fx-badge fx-badge--${wdl}`} aria-label={wdl === 'W' ? tr("Win") : wdl === 'L' ? tr("Defeat") : tr("Draw")}>{wdl}</span>{us}–{them}<span className="fd-muted" style={{ fontWeight: 400, fontFamily: 'var(--font-sans)', fontSize: 12 }}>{pens}</span></span>
+                    : f === next ? <FD.Button size="sm" variant="ghost" onClick={() => go('home')}>{tr("Next match")}</FD.Button> : <span className="fd-muted">–</span>}</td>
                 </tr>
               );
             })}

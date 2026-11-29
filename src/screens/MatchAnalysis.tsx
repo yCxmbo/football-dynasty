@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { analysisNotes, bySource } from '../engine/analysis';
 import type { Instructions } from '../engine/instructions';
 import type { MatchAnalysis as Data } from '../engine/types';
+import { tr } from '../i18n';
 
 const H = 220, PAD = { l: 34, r: 52, t: 14, b: 24 };
 
@@ -45,14 +46,14 @@ export default function MatchAnalysis({ a, names, shorts, us, instr, live }: { a
   let ly = [y(end[0]), y(end[1])];
   if (Math.abs(ly[0] - ly[1]) < 14) { const mid = (ly[0] + ly[1]) / 2; ly = ly[0] <= ly[1] ? [mid - 7, mid + 7] : [mid + 7, mid - 7]; }
   return (
-    <section className="pg-card ma" aria-label="Match analysis">
-      <h2 className="pg-h">{live ? 'Analysis so far' : 'Match analysis'}</h2>
+    <section className="pg-card ma" aria-label={tr("Match analysis")}>
+      <h2 className="pg-h">{live ? tr("Analysis so far") : tr("Match analysis")}</h2>
       <div className="ma-legend" aria-hidden="true">
         {([0, 1] as const).map((s) => <span key={s} className="ma-key"><span className={`ma-swatch ${cls(s)}`} />{names[s]}</span>)}
-        <span className="ma-key"><span className="ma-dot" />Goal</span>
+        <span className="ma-key"><span className="ma-dot" />{tr("Goal")}</span>
       </div>
       <div className="ma-chart" ref={boxRef}>
-        <svg ref={svgRef} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Expected goals over the match: ${names[0]} ${end[0].toFixed(2)}, ${names[1]} ${end[1].toFixed(2)}`}
+        <svg ref={svgRef} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={tr("Expected goals over the match: {0} {1}, {2} {3}", { 0: names[0], 1: end[0].toFixed(2), 2: names[1], 3: end[1].toFixed(2) })}
           onPointerMove={onMove} onPointerLeave={() => setHover(null)}>
           {ticks.map((t) => (
             <g key={t}>
@@ -61,7 +62,7 @@ export default function MatchAnalysis({ a, names, shorts, us, instr, live }: { a
             </g>
           ))}
           <line className="ma-ht" x1={x(45)} x2={x(45)} y1={PAD.t} y2={H - PAD.b} />
-          <text className="ma-axis" x={x(45)} y={H - 6} textAnchor="middle">HT</text>
+          <text className="ma-axis" x={x(45)} y={H - 6} textAnchor="middle">{tr("HT")}</text>
           <text className="ma-axis" x={x(0)} y={H - 6} textAnchor="start">0′</text>
           <text className="ma-axis" x={x(90)} y={H - 6} textAnchor="end">90′</text>
           {([1, 0] as const).map((s) => <path key={s} className={`ma-line ${cls(s)}`} d={path(s)} />)}
@@ -81,23 +82,23 @@ export default function MatchAnalysis({ a, names, shorts, us, instr, live }: { a
       </div>
       <div className="ma-grid2">
         <div>
-          <h3 className="ma-sub">Shots by source</h3>
-          <div className="mg-scroll"><table className="fd-mini"><thead><tr><th>Source</th><th className="fd-num" title={names[us]}>{shorts[us]}</th><th className="fd-num" title={names[1 - us]}>{shorts[1 - us]}</th></tr></thead><tbody>
+          <h3 className="ma-sub">{tr("Shots by source")}</h3>
+          <div className="mg-scroll"><table className="fd-mini"><thead><tr><th>{tr("Source")}</th><th className="fd-num" title={names[us]}>{shorts[us]}</th><th className="fd-num" title={names[1 - us]}>{shorts[1 - us]}</th></tr></thead><tbody>
             {ours.map((o, i) => (o.shots || theirs[i].shots ? (
-              <tr key={o.src}><td>{o.label}</td><td className="fd-num">{o.shots}{o.goals ? ` (${o.goals} ${o.goals === 1 ? 'goal' : 'goals'})` : ''}</td><td className="fd-num">{theirs[i].shots}{theirs[i].goals ? ` (${theirs[i].goals} ${theirs[i].goals === 1 ? 'goal' : 'goals'})` : ''}</td></tr>
+              <tr key={o.src}><td>{tr(o.label)}</td><td className="fd-num">{o.shots}{o.goals ? ` (${o.goals} ${o.goals === 1 ? 'goal' : 'goals'})` : ''}</td><td className="fd-num">{theirs[i].shots}{theirs[i].goals ? ` (${theirs[i].goals} ${theirs[i].goals === 1 ? 'goal' : 'goals'})` : ''}</td></tr>
             ) : null))}
           </tbody></table></div>
         </div>
         {notes.length ? (
           <div>
-            <h3 className="ma-sub">Assistant's notes</h3>
+            <h3 className="ma-sub">{tr("Assistant's notes")}</h3>
             <ul className="opp__advice">{notes.map((n, i) => <li key={i}>{n}</li>)}</ul>
           </div>
         ) : null}
       </div>
       <details className="ma-table">
-        <summary className="fd-label">xG as a table</summary>
-        <table className="fd-mini"><thead><tr><th>Minute</th><th className="fd-num" title={names[0]}>{shorts[0]}</th><th className="fd-num" title={names[1]}>{shorts[1]}</th></tr></thead><tbody>
+        <summary className="fd-label">{tr("xG as a table")}</summary>
+        <table className="fd-mini"><thead><tr><th>{tr("Minute")}</th><th className="fd-num" title={names[0]}>{shorts[0]}</th><th className="fd-num" title={names[1]}>{shorts[1]}</th></tr></thead><tbody>
           {[15, 30, 45, 60, 75, 90].filter((m) => m <= last).map((m) => <tr key={m}><td>{m}′</td><td className="fd-num">{a.xg[m][0].toFixed(2)}</td><td className="fd-num">{a.xg[m][1].toFixed(2)}</td></tr>)}
         </tbody></table>
       </details>

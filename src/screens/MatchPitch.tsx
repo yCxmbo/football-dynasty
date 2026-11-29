@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { FORMATION_LAYOUT, type Formation } from '../engine/match';
 import type { LiveMatch } from '../engine/live';
 import type { MatchEvent } from '../engine/types';
+import { tr } from '../i18n';
 
 /* A top-down view of the live match. The engine plays minute by minute and reports events, not positions, so this
    is a picture of the match rather than a simulation: both shapes (from their formations) slide up and down the
@@ -80,22 +81,22 @@ export default function MatchPitch({ lm, userSide, speed, names }: { lm: LiveMat
   const carrier = attackers.length ? attackers[(active ? attackers.length - 1 : holder.current) % attackers.length] : undefined;
   const goalX = attackSide === 'home' ? 98.5 : 1.5;
   const ball = goalMoment ? { x: goalX, y: 50 } : active && (active.kind === 'save' || active.kind === 'chance') ? { x: attackSide === 'home' ? 90 : 10, y: 46 } : carrier ? { x: carrier.x + (attackSide === 'home' ? 1.5 : -1.5), y: carrier.y + 1.5 } : { x: 50, y: 50 };
-  const label = active ? (goalMoment ? 'GOAL!' : active.kind === 'save' ? 'Saved' : active.kind === 'chance' ? 'Chance' : active.kind === 'yellow' ? 'Booked' : active.kind === 'red' ? 'Sent off' : active.kind === 'sub' ? 'Substitution' : active.kind === 'injury' ? 'Injury' : '') : '';
+  const label = active ? (goalMoment ? 'GOAL!' : active.kind === 'save' ? tr("Saved") : active.kind === 'chance' ? tr("Chance") : active.kind === 'yellow' ? tr("Booked") : active.kind === 'red' ? tr("Sent off") : active.kind === 'sub' ? tr("Substitution") : active.kind === 'injury' ? tr("Injury") : '') : '';
   const last = [...lm.events].reverse().find((e) => e.side);
 
   return (
-    <section className="pg-card mp" aria-label="Pitch view">
+    <section className="pg-card mp" aria-label={tr("Pitch view")}>
       <div className={'mp__pitch' + (reduced ? ' is-still' : '') + (lm.cond ? ` is-${lm.cond.weather.replace(' ', '-')}` : '')} role="img" aria-label={`${names[0]} ${lm.score[0]}, ${names[1]} ${lm.score[1]}, ${lm.minute} minutes. ${last?.text ?? ''}`}>
         <span className="mp__line mp__line--half" /><span className="mp__circle" /><span className="mp__box mp__box--l" /><span className="mp__box mp__box--r" /><span className="mp__goal mp__goal--l" /><span className="mp__goal mp__goal--r" />
         {dots.map((d) => (
           <span key={d.id} className={`mp__dot ${d.side === userSide ? 'is-us' : 'is-them'}${d.i === 0 ? ' is-gk' : ''}`} style={{ left: d.x + '%', top: d.y + '%' }}>{d.num}</span>
         ))}
         <span className={'mp__ball' + (goalMoment ? ' is-goal' : '')} style={{ left: ball.x + '%', top: ball.y + '%' }} />
-        {label ? <span className={`mp__flash mp__flash--${goalMoment ? 'goal' : 'event'}`} key={active!.step}>{label}</span> : null}
+        {label ? <span className={`mp__flash mp__flash--${goalMoment ? 'goal' : 'event'}`} key={active!.step}>{tr(label)}</span> : null}
         <span className="mp__score">{lm.minute}′ · {lm.score[0]}–{lm.score[1]}</span>
       </div>
       {lm.cond ? <p className="mp__cond">{describeWeather(lm.cond)}</p> : null}
-      <p className="mp__ticker" aria-live="polite">{last ? <><strong>{last.minute}′</strong> {last.text}</> : 'Kick-off.'}</p>
+      <p className="mp__ticker" aria-live="polite">{last ? <><strong>{last.minute}′</strong> {last.text}</> : tr("Kick-off.")}</p>
     </section>
   );
 }

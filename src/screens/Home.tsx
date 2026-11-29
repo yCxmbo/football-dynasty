@@ -17,6 +17,7 @@ import { dismissGuide, guideSteps, guideVisible } from '../engine/guide';
 import { today } from '../engine/game';
 import { badgeUrl } from './badge';
 import type { Fixture } from '../engine/types';
+import { tr } from '../i18n';
 
 /** Date of your first competitive game (friendlies come before it). */
 function seasonStart(g: GameState) {
@@ -42,18 +43,18 @@ export default function Home({ g, go, onPlay, onSimNext, update }: { g: GameStat
   const confWord = confidenceWord(conf);
   const mine = Object.values(g.players).filter((p) => p.clubId === g.userClubId);
   const alerts = [
-    ...(g.press && !g.press.done ? [{ icon: 'inbox', tone: 'fd-warn', t: `${g.press.kind === 'pre' ? 'Pre-match' : 'Post-match'} press conference`, s: `${g.press.questions.length} questions about ${g.press.opp}`, id: '', screen: 'press' as Screen }] : []),
-    ...bidsFor(g).map(({ b, p }) => ({ icon: 'transfers', tone: 'fd-ok', t: `Bid for ${p.name}`, s: `${g.clubs[b.fromClubId].name} offer ${FD.formatMoney(toCur(b.fee, cur), cur)}`, id: p.id, screen: 'scouting' as Screen })),
-    ...g.lineup.map((id) => g.players[id]).filter((p) => p && (p.condition ?? 100) < 70).map((p) => ({ icon: 'training', tone: 'fd-warn', t: `${p.name}: tired (${Math.round(p.condition ?? 100)}%)`, s: g.autoRotate !== false ? 'Will be rested if a fresh player is available' : 'Consider resting this player', id: p.id, screen: 'tactics' as Screen })),
+    ...(g.press && !g.press.done ? [{ icon: 'inbox', tone: 'fd-warn', t: tr("{0} press conference", { 0: g.press.kind === 'pre' ? tr("Pre-match") : tr("Post-match") }), s: tr("{0} questions about {1}", { 0: g.press.questions.length, 1: g.press.opp }), id: '', screen: 'press' as Screen }] : []),
+    ...bidsFor(g).map(({ b, p }) => ({ icon: 'transfers', tone: 'fd-ok', t: tr("Bid for {0}", { 0: p.name }), s: `${g.clubs[b.fromClubId].name} offer ${FD.formatMoney(toCur(b.fee, cur), cur)}`, id: p.id, screen: 'scouting' as Screen })),
+    ...g.lineup.map((id) => g.players[id]).filter((p) => p && (p.condition ?? 100) < 70).map((p) => ({ icon: 'training', tone: 'fd-warn', t: `${p.name}: tired (${Math.round(p.condition ?? 100)}%)`, s: g.autoRotate !== false ? tr("Will be rested if a fresh player is available") : tr("Consider resting this player"), id: p.id, screen: 'tactics' as Screen })),
     ...mine.filter((p) => p.injuredFor > 0).map((p) => ({ icon: 'injury', tone: 'fd-money--neg', t: `${p.name}: ${p.injury?.type.toLowerCase() ?? 'injured'}`, s: `Out ${p.injuredFor} more ${p.injuredFor === 1 ? 'match' : 'matches'}`, id: p.id, screen: 'medical' as Screen })),
     ...mine.filter((p) => p.suspendedFor > 0).map((p) => ({ icon: 'booking', tone: 'fd-money--neg', t: `${p.name}: suspended`, s: 'Misses the next match', id: p.id })),
-    ...mine.filter((p) => p.squad === 'First team' && p.contractEnd <= g.year).map((p) => ({ icon: 'contract', tone: 'fd-warn', t: `${p.name}: contract expiring`, s: 'Ends this summer', id: p.id })),
+    ...mine.filter((p) => p.squad === 'First team' && p.contractEnd <= g.year).map((p) => ({ icon: 'contract', tone: 'fd-warn', t: tr("{0}: contract expiring", { 0: p.name }), s: 'Ends this summer', id: p.id })),
     ...mine.filter((p) => p.squad === 'First team' && p.morale === 'low').map((p) => ({ icon: 'morale-low', tone: 'fd-warn', t: `${p.name}: unhappy`, s: 'Low morale', id: p.id })),
   ].slice(0, 5);
   const unread = g.inbox.filter((m) => m.unread).slice(0, 3);
-  const greeting = over ? 'The season is over' : pos === 1 && played > 0 ? 'Top of the league, boss' : `Good morning, ${g.managerName.startsWith('The ') ? g.managerName.toLowerCase() : g.managerName.split(' ')[0]}`;
-  const lead = played === 0 ? `A new season in ${withThe(leagueLabel(g, club.league))} starts ${seasonStart(g)}. The board wants ${target.text}.`
-    : over ? `You finished ${ordinal(pos)}. Read the board's review, then start the new season.`
+  const greeting = over ? tr("The season is over") : pos === 1 && played > 0 ? 'Top of the league, boss' : tr("Good morning, {0}", { 0: g.managerName.startsWith('The ') ? g.managerName.toLowerCase() : g.managerName.split(' ')[0] });
+  const lead = played === 0 ? tr("A new season in {0} starts {1}. The board wants {2}.", { 0: withThe(leagueLabel(g, club.league)), 1: seasonStart(g), 2: target.text })
+    : over ? tr("You finished {0}. Read the board's review, then start the new season.", { 0: ordinal(pos) })
     : `${ordinal(pos)} after ${played} ${played === 1 ? 'match' : 'matches'}, ${pos === 1 ? `${table[0].pts - table[1].pts} ${table[0].pts - table[1].pts === 1 ? 'point' : 'points'} clear` : `${table[0].pts - table[pos - 1].pts} points off the top`}.`;
 
   const us = g.userClubId;
@@ -68,50 +69,50 @@ export default function Home({ g, go, onPlay, onSimNext, update }: { g: GameStat
   const decisions = g.inbox.filter((m) => (m.bidId && g.bids.find((b) => b.id === m.bidId)?.status === 'open') || (m.choice && m.choice.answered === undefined && m.choice.options.length)).length;
   const atm = atmosphere(g);
   const coming = mineFx.filter((f) => !f.result).sort((a, b) => a.matchday - b.matchday).slice(next ? 1 : 0, next ? 5 : 4);
-  const dates = windowsFor(club.country, g.year).flatMap((w) => [{ d: w.from, t: `The ${w.label} opens` }, { d: w.to, t: `Deadline day: the ${w.label} closes` }]).filter((x) => x.d >= now).sort((a, b) => a.d.localeCompare(b.d)).slice(0, 2);
+  const dates = windowsFor(club.country, g.year).flatMap((w) => [{ d: w.from, t: `The ${w.label} opens` }, { d: w.to, t: tr("Deadline day: the {0} closes", { 0: w.label }) }]).filter((x) => x.d >= now).sort((a, b) => a.d.localeCompare(b.d)).slice(0, 2);
   const inDays = (d: string) => Math.round((Date.parse(d) - Date.parse(now)) / 86_400_000);
 
   return (
     <div>
-      <div className="pg-head"><div><h1 className="pg-title">{greeting}</h1><p className="pg-sub">{lead}</p></div>{over ? <FD.Button icon="trophy" variant="secondary" onClick={() => go('review')}>Season review</FD.Button> : null}</div>
+      <div className="pg-head"><div><h1 className="pg-title">{greeting}</h1><p className="pg-sub">{lead}</p></div>{over ? <FD.Button icon="trophy" variant="secondary" onClick={() => go('review')}>{tr("Season review")}</FD.Button> : null}</div>
       {guideVisible(g) ? <Guide g={g} go={go} update={update} /> : null}
       <div className="hm-strip">
-        <div className="hm-stat"><span className="fd-label">Form</span><span className="hm-form">{form.length ? form.map((f, i) => <span key={i} className={`fd-form fd-form--${f}`}>{f}</span>) : <span className="fd-muted">No games yet</span>}</span></div>
-        <div className="hm-stat"><span className="fd-label">League</span><strong>{played ? ordinal(pos) : '—'}</strong><span className="fd-muted">target {target.text}</span></div>
-        <button type="button" className="hm-stat hm-stat--btn" onClick={() => go('squad')}><span className="fd-label">Dressing room</span><strong>{atmosphereWord(atm)}</strong><span className="fd-muted">{mine.filter((p) => p.morale === 'low' && p.squad === 'First team').length} unhappy</span></button>
-        <button type="button" className="hm-stat hm-stat--btn" onClick={() => go('finances')}><span className="fd-label">Supporters</span><strong>{fanWord(g.fans?.mood ?? 60)}</strong><span className="fd-muted">{g.fans?.notes[0] ?? 'Ticket prices on Finances'}</span></button>
-        <button type="button" className={'hm-stat hm-stat--btn' + (decisions ? ' is-alert' : '')} onClick={() => go('inbox')}><span className="fd-label">Decisions waiting</span><strong>{decisions}</strong><span className="fd-muted">{decisions ? 'Bids and questions in your inbox' : 'Nothing needs you'}</span></button>
+        <div className="hm-stat"><span className="fd-label">{tr("Form")}</span><span className="hm-form">{form.length ? form.map((f, i) => <span key={i} className={`fd-form fd-form--${f}`}>{f}</span>) : <span className="fd-muted">{tr("No games yet")}</span>}</span></div>
+        <div className="hm-stat"><span className="fd-label">{tr("League")}</span><strong>{played ? ordinal(pos) : '—'}</strong><span className="fd-muted">target {target.text}</span></div>
+        <button type="button" className="hm-stat hm-stat--btn" onClick={() => go('squad')}><span className="fd-label">{tr("Dressing room")}</span><strong>{atmosphereWord(atm)}</strong><span className="fd-muted">{mine.filter((p) => p.morale === 'low' && p.squad === 'First team').length} unhappy</span></button>
+        <button type="button" className="hm-stat hm-stat--btn" onClick={() => go('finances')}><span className="fd-label">{tr("Supporters")}</span><strong>{fanWord(g.fans?.mood ?? 60)}</strong><span className="fd-muted">{g.fans?.notes[0] ?? tr("Ticket prices on Finances")}</span></button>
+        <button type="button" className={'hm-stat hm-stat--btn' + (decisions ? ' is-alert' : '')} onClick={() => go('inbox')}><span className="fd-label">{tr("Decisions waiting")}</span><strong>{decisions}</strong><span className="fd-muted">{decisions ? tr("Bids and questions in your inbox") : tr("Nothing needs you")}</span></button>
       </div>
       <div className="hm-grid">
         <div className="hm-col">
-          <h2 className="pg-h">Next match</h2>
-          {next ? <FD.FixtureCard {...fixtureCardProps(g, next)} action={isNow ? <FD.Button size="sm" icon="play" onClick={onPlay}>Play match</FD.Button> : <FD.Button size="sm" variant="secondary" icon="sim" onClick={onSimNext}>{daysAway ? `In ${daysAway} ${daysAway === 1 ? 'day' : 'days'} · go to it` : 'Go to it'}</FD.Button>} />
-            : <div className="pg-card hm-note">{over ? 'No more league matches this season.' : 'No match this week.'}</div>}
+          <h2 className="pg-h">{tr("Next match")}</h2>
+          {next ? <FD.FixtureCard {...fixtureCardProps(g, next)} action={isNow ? <FD.Button size="sm" icon="play" onClick={onPlay}>{tr("Play match")}</FD.Button> : <FD.Button size="sm" variant="secondary" icon="sim" onClick={onSimNext}>{daysAway ? `In ${daysAway} ${daysAway === 1 ? 'day' : 'days'} · go to it` : tr("Go to it")}</FD.Button>} />
+            : <div className="pg-card hm-note">{over ? tr("No more league matches this season.") : tr("No match this week.")}</div>}
           {next && next.comp !== 'friendly' ? <OppReport g={g} f={next} go={go} compact /> : null}
           {g.matchday === 1 && ((g.friendlyOffers?.length ?? 0) > 0 || friendliesArranged(g).length > 0) && <>
-            <h2 className="pg-h">Pre-season friendlies</h2>
+            <h2 className="pg-h">{tr("Pre-season friendlies")}</h2>
             <div className="pg-card hm-pre">
-              <p className="hm-note" style={{ margin: 0 }}>Arrange up to {MAX_FRIENDLIES} before the first game: they don't count for stats, each one sharpens the team for the opening weeks, and tours pay well and raise your profile abroad.</p>
+              <p className="hm-note" style={{ margin: 0 }}>{tr("Arrange up to ")}{MAX_FRIENDLIES}{tr(" before the first game: they don't count for stats, each one sharpens the team for the opening weeks, and tours pay well and raise your profile abroad.")}</p>
               {friendliesArranged(g).sort((a, b) => a.matchday - b.matchday).map((f) => (
-                <div key={f.id} className="hm-pre__row"><span><strong>{f.round}</strong> · {g.clubs[f.homeId === g.userClubId ? f.awayId : f.homeId].name}</span><span className="fd-muted">{FD.formatMoney(toCur(g.friendlyFees?.[f.id] ?? 0, cur), cur)} · arranged</span></div>
+                <div key={f.id} className="hm-pre__row"><span><strong>{f.round}</strong> · {g.clubs[f.homeId === g.userClubId ? f.awayId : f.homeId].name}</span><span className="fd-muted">{FD.formatMoney(toCur(g.friendlyFees?.[f.id] ?? 0, cur), cur)}{tr(" · arranged")}</span></div>
               ))}
               {canArrange(g) && (g.friendlyOffers ?? []).map((o) => (
                 <div key={o.clubId} className="hm-pre__row">
-                  <span><strong>{o.kind === 'tour' ? `${o.region} tour` : 'Home friendly'}</strong> · {g.clubs[o.clubId].name}</span>
-                  <span className="hm-pre__act"><span className="fd-muted">{FD.formatMoney(toCur(o.fee, cur), cur)}</span><FD.Button size="sm" variant="secondary" onClick={() => update((d) => { arrangeFriendly(d, o.clubId); })}>Arrange</FD.Button></span>
+                  <span><strong>{o.kind === 'tour' ? `${o.region} tour` : tr("Home friendly")}</strong> · {g.clubs[o.clubId].name}</span>
+                  <span className="hm-pre__act"><span className="fd-muted">{FD.formatMoney(toCur(o.fee, cur), cur)}</span><FD.Button size="sm" variant="secondary" onClick={() => update((d) => { arrangeFriendly(d, o.clubId); })}>{tr("Arrange")}</FD.Button></span>
                 </div>
               ))}
             </div>
           </>}
           {(coming.length > 0 || dates.length > 0) && <>
-            <h2 className="pg-h">Coming up</h2>
+            <h2 className="pg-h">{tr("Coming up")}</h2>
             <ul className="pg-card hm-list hm-coming">
               {coming.map((f) => {
                 const home = f.homeId === us, opp = g.clubs[home ? f.awayId : f.homeId], d = g.calendar[f.matchday - 1]?.date ?? f.date;
                 return (
                   <li key={f.id} className="hm-item"><button onClick={() => go('club', opp.id)}>
                     <span className="hm-item__icon"><img className="club-badge" src={badgeUrl(opp)} alt="" /></span>
-                    <span className="hm-item__text"><strong>{opp.name} ({home ? 'H' : 'A'})</strong><span className="fd-muted">{f.comp === 'friendly' ? 'Friendly' : compInfo(g, f.comp).name} · {formatDate(d)}{d ? ` · in ${inDays(d)} days` : ''}</span></span>
+                    <span className="hm-item__text"><strong>{opp.name} ({home ? 'H' : 'A'})</strong><span className="fd-muted">{f.comp === 'friendly' ? tr("Friendly") : compInfo(g, f.comp).name} · {formatDate(d)}{d ? ` · in ${inDays(d)} days` : ''}</span></span>
                   </button></li>
                 );
               })}
@@ -124,53 +125,53 @@ export default function Home({ g, go, onPlay, onSimNext, update }: { g: GameStat
             </ul>
           </>}
           {last && <>
-            <h2 className="pg-h">Last result</h2>
-            <FD.FixtureCard {...fixtureCardProps(g, last)} action={<FD.Button size="sm" variant="ghost" onClick={() => go('match', last.id)}>Match report</FD.Button>} />
+            <h2 className="pg-h">{tr("Last result")}</h2>
+            <FD.FixtureCard {...fixtureCardProps(g, last)} action={<FD.Button size="sm" variant="ghost" onClick={() => go('match', last.id)}>{tr("Match report")}</FD.Button>} />
           </>}
         </div>
         <div className="hm-col">
           <h2 className="pg-h">{leagueLabel(g, club.league)}</h2>
           <FD.LeagueTable compact rows={table.map((r) => ({ ...r }))} zones={zonesFor(g, club.league)} />
-          <button className="pg-link" style={{ alignSelf: 'flex-start' }} onClick={() => go('table')}>Full table</button>
+          <button className="pg-link" style={{ alignSelf: 'flex-start' }} onClick={() => go('table')}>{tr("Full table")}</button>
           {cups.length > 0 && <>
-            <h2 className="pg-h">Cups</h2>
+            <h2 className="pg-h">{tr("Cups")}</h2>
             <div className="pg-card hm-fin">
               {cups.map(({ c, r }) => {
                 const out = r !== 'Winners' && g.cups[c]?.exits[club.id];
-                return <div key={c}><span className="pg-h">{compInfo(g, c).name}</span><strong className={r === 'Winners' ? 'fd-gold' : out ? 'fd-muted' : 'fd-ok'}>{r === 'Winners' ? 'Winners' : out ? `Out (${r})` : r}</strong></div>;
+                return <div key={c}><span className="pg-h">{compInfo(g, c).name}</span><strong className={r === 'Winners' ? 'fd-gold' : out ? 'fd-muted' : 'fd-ok'}>{r === 'Winners' ? tr("Winners") : out ? `Out (${r})` : r}</strong></div>;
               })}
             </div>
           </>}
-          <h2 className="pg-h">Board</h2>
+          <h2 className="pg-h">{tr("Board")}</h2>
           <div className="pg-card hm-board">
-            <div className="hm-board__row"><span className="pg-h">Board confidence</span><strong className={conf >= 60 ? 'fd-ok' : conf >= 40 ? 'fd-warn' : 'fd-money--neg'}>{confWord}</strong></div>
+            <div className="hm-board__row"><span className="pg-h">{tr("Board confidence")}</span><strong className={conf >= 60 ? 'fd-ok' : conf >= 40 ? 'fd-warn' : 'fd-money--neg'}>{confWord}</strong></div>
             <span className="fd-meter fd-meter--wide"><span className={`fd-meter__bar fd-meter__bar--${conf >= 60 ? 'low' : conf >= 40 ? 'medium' : 'high'}`} style={{ width: conf + '%' }} /></span>
-            <p className="hm-note">Target: {target.text}. {played ? `Currently ${ordinal(pos)}.` : ''}</p>
+            <p className="hm-note">{tr("Target: ")}{target.text}. {played ? `Currently ${ordinal(pos)}.` : ''}</p>
           </div>
         </div>
         <div className="hm-col">
-          <h2 className="pg-h">Inbox</h2>
+          <h2 className="pg-h">{tr("Inbox")}</h2>
           <ul className="pg-card hm-list">
             {unread.length ? unread.map((m) => (
               <li key={m.id} className="hm-item"><button onClick={() => go('inbox', m.id)}>
                 <span className="hm-item__icon"><FD.Icon name={m.category === 'board' ? 'crown' : m.category === 'medical' ? 'injury' : m.category === 'youth' ? 'youth' : m.category === 'transfers' ? 'transfers' : 'inbox'} size={18} /></span>
                 <span className="hm-item__text"><strong>{m.subject}</strong><span className="fd-muted">{m.from} · {m.date}</span></span>
-              </button></li>)) : <li className="hm-item hm-note">No unread messages.</li>}
+              </button></li>)) : <li className="hm-item hm-note">{tr("No unread messages.")}</li>}
           </ul>
-          <h2 className="pg-h">Squad alerts</h2>
+          <h2 className="pg-h">{tr("Squad alerts")}</h2>
           <ul className="pg-card hm-list">
             {alerts.length ? alerts.map((a) => (
               <li key={a.t} className="hm-item"><button onClick={() => { const to = (a as { screen?: Screen }).screen; if (to) go(to); else go('player', a.id); }}>
                 <span className={`hm-item__icon ${a.tone}`}><FD.Icon name={a.icon} size={18} /></span>
                 <span className="hm-item__text"><strong>{a.t}</strong><span className="fd-muted">{a.s}</span></span>
-              </button></li>)) : <li className="hm-item hm-note">Everyone is fit and available.</li>}
+              </button></li>)) : <li className="hm-item hm-note">{tr("Everyone is fit and available.")}</li>}
           </ul>
-          <h2 className="pg-h">Finances</h2>
+          <h2 className="pg-h">{tr("Finances")}</h2>
           <div className="pg-card hm-fin">
-            <div><span className="pg-h">Balance</span><strong><FD.Money amount={toCur(club.balance, cur)} currency={cur} /></strong></div>
-            <div><span className="pg-h">Transfer budget</span><strong><FD.Money amount={toCur(club.transferBudget, cur)} currency={cur} /></strong></div>
-            <div><span className="pg-h">Profit this season</span><strong><FD.Money amount={toCur(Object.values(g.ledger.income).reduce((a, b) => a + b, 0) - Object.values(g.ledger.expenses).reduce((a, b) => a + b, 0), cur)} currency={cur} signed /></strong></div>
-            <div><span className="pg-h">Wage bill</span><strong><FD.Money amount={toCur(mine.reduce((s, p) => s + p.wage, 0), cur)} currency={cur} perWeek /></strong></div>
+            <div><span className="pg-h">{tr("Balance")}</span><strong><FD.Money amount={toCur(club.balance, cur)} currency={cur} /></strong></div>
+            <div><span className="pg-h">{tr("Transfer budget")}</span><strong><FD.Money amount={toCur(club.transferBudget, cur)} currency={cur} /></strong></div>
+            <div><span className="pg-h">{tr("Profit this season")}</span><strong><FD.Money amount={toCur(Object.values(g.ledger.income).reduce((a, b) => a + b, 0) - Object.values(g.ledger.expenses).reduce((a, b) => a + b, 0), cur)} currency={cur} signed /></strong></div>
+            <div><span className="pg-h">{tr("Wage bill")}</span><strong><FD.Money amount={toCur(mine.reduce((s, p) => s + p.wage, 0), cur)} currency={cur} perWeek /></strong></div>
           </div>
         </div>
       </div>
@@ -184,15 +185,15 @@ function Guide({ g, go, update }: { g: GameState; go: (s: Screen, id?: string) =
   return (
     <section className="pg-card guide" aria-labelledby="guide-h">
       <div className="talk__head">
-        <h2 className="pg-h" id="guide-h" style={{ margin: 0 }}>Your first weeks · {done} of {steps.length} done</h2>
-        <button type="button" className="pg-link" onClick={() => update((d) => dismissGuide(d))}>Hide this</button>
+        <h2 className="pg-h" id="guide-h" style={{ margin: 0 }}>{tr("Your first weeks · ")}{tr('{0} of {1} done', { 0: done, 1: steps.length })}</h2>
+        <button type="button" className="pg-link" onClick={() => update((d) => dismissGuide(d))}>{tr("Hide this")}</button>
       </div>
       <span className="fd-meter fd-meter--wide"><span className="fd-meter__bar fd-meter__bar--low" style={{ width: `${(done / steps.length) * 100}%` }} /></span>
       <ul className="guide__list">
         {steps.map((x) => (
           <li key={x.id} className={x.done ? 'is-done' : undefined}>
             <span className="guide__mark" aria-hidden="true">{x.done ? '✓' : ''}</span>
-            <span><button type="button" className="pg-link" onClick={() => go(x.screen as Screen)}>{x.label}</button>{x.done ? <span className="sr-only"> (done)</span> : null}<span className="fd-muted"> · {x.hint}</span></span>
+            <span><button type="button" className="pg-link" onClick={() => go(x.screen as Screen)}>{tr(x.label)}</button>{x.done ? <span className="sr-only">{tr(" (done)")}</span> : null}<span className="fd-muted"> · {tr(x.hint)}</span></span>
           </li>
         ))}
       </ul>

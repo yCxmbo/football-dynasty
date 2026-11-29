@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { FD } from '../ds';
 import type { GameState, InboxMessage } from '../engine/types';
 import type { Screen } from './shared';
+import { tr } from '../i18n';
 
 const CATEGORY: Record<string, [string, string]> = {
   board: ['crown', 'Board'], transfers: ['transfers', 'Transfers'], scouting: ['scouting', 'Scouting'], medical: ['injury', 'Medical'],
@@ -24,20 +25,20 @@ export default function InboxScreen({ g, selectedId, onOpen, onBid, onAnswer, go
   const cur = msgs.find((m) => m.id === sel);
   // opening the inbox marks the first message read, as before
   useEffect(() => { if (cur && cur.unread && !selectedId) onOpen(cur.id); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!msgs.length) return <div className="pg-empty">No messages yet.</div>;
+  if (!msgs.length) return <div className="pg-empty">{tr("No messages yet.")}</div>;
   const decisions = msgs.filter(needsDecision).length;
 
   const actions = (m: InboxMessage) => {
     const out: JSX.Element[] = [];
     const bid = m.bidId ? g.bids.find((b) => b.id === m.bidId) : undefined;
     if (bid?.status === 'open') {
-      out.push(<FD.Button key="a" size="sm" icon="transfers" onClick={() => onBid(bid.id, true)}>Accept bid</FD.Button>);
-      out.push(<FD.Button key="r" size="sm" variant="secondary" onClick={() => onBid(bid.id, false)}>Reject</FD.Button>);
+      out.push(<FD.Button key="a" size="sm" icon="transfers" onClick={() => onBid(bid.id, true)}>{tr("Accept bid")}</FD.Button>);
+      out.push(<FD.Button key="r" size="sm" variant="secondary" onClick={() => onBid(bid.id, false)}>{tr("Reject")}</FD.Button>);
     }
     if (m.choice && m.choice.answered === undefined) m.choice.options.forEach((o, i) => out.push(<FD.Button key={`c${i}`} size="sm" variant={i === 0 ? 'primary' : 'secondary'} onClick={() => onAnswer(m.id, i)}>{o}</FD.Button>));
     if (m.link) out.push(<FD.Button key="l" size="sm" onClick={() => go(m.link!.screen as Screen, m.link!.id)}>{m.link.label}</FD.Button>);
-    if (m.playerId && g.players[m.playerId]) out.push(<FD.Button key="v" size="sm" variant="ghost" onClick={() => go('player', m.playerId)}>View player</FD.Button>);
-    return { out, status: bid && bid.status !== 'open' ? `This bid was ${bid.status}.` : undefined };
+    if (m.playerId && g.players[m.playerId]) out.push(<FD.Button key="v" size="sm" variant="ghost" onClick={() => go('player', m.playerId)}>{tr("View player")}</FD.Button>);
+    return { out, status: bid && bid.status !== 'open' ? tr("This bid was {0}.", { 0: bid.status }) : undefined };
   };
   const curActions = cur ? actions(cur) : null;
   const icon = (c: string) => (CATEGORY[c] ?? CATEGORY.media)[0];
@@ -45,16 +46,16 @@ export default function InboxScreen({ g, selectedId, onOpen, onBid, onAnswer, go
   return (
     <div>
       <div className="pg-head">
-        <div><h1 className="pg-title">Inbox</h1><p className="pg-sub">{msgs.filter((m) => m.unread).length} unread{decisions ? ` · ${decisions} waiting for a decision` : ''}</p></div>
+        <div><h1 className="pg-title">{tr("Inbox")}</h1><p className="pg-sub">{msgs.filter((m) => m.unread).length} unread{decisions ? tr(" · {0} waiting for a decision", { 0: decisions }) : ''}</p></div>
       </div>
       <div className="fd-inbox">
         <div className="fd-inbox__list">
-          <div className="fd-chips" role="tablist" aria-label="Filter messages">
+          <div className="fd-chips" role="tablist" aria-label={tr("Filter messages")}>
             {cats.map((c) => {
               const n = msgs.filter((m) => (c === 'all' || m.category === c) && m.unread).length;
-              return <button key={c} type="button" role="tab" aria-selected={filter === c} className={'fd-chip' + (filter === c ? ' is-on' : '')} onClick={() => setFilter(c)}>{c === 'all' ? 'All' : CATEGORY[c][1]}{n ? <span className="fd-chip__n">{n}</span> : null}</button>;
+              return <button key={c} type="button" role="tab" aria-selected={filter === c} className={'fd-chip' + (filter === c ? ' is-on' : '')} onClick={() => setFilter(c)}>{c === 'all' ? tr("All") : CATEGORY[c][1]}{n ? <span className="fd-chip__n">{n}</span> : null}</button>;
             })}
-            {decisions ? <button type="button" className={'fd-chip' + (pending ? ' is-on' : '')} aria-pressed={pending} onClick={() => setPending((v) => !v)}>Needs a decision<span className="fd-chip__n">{decisions}</span></button> : null}
+            {decisions ? <button type="button" className={'fd-chip' + (pending ? ' is-on' : '')} aria-pressed={pending} onClick={() => setPending((v) => !v)}>{tr("Needs a decision")}<span className="fd-chip__n">{decisions}</span></button> : null}
           </div>
           <ul className="fd-msgs">
             {list.map((m) => (
@@ -63,13 +64,13 @@ export default function InboxScreen({ g, selectedId, onOpen, onBid, onAnswer, go
                   <span className="fd-msg__icon"><FD.Icon name={icon(m.category)} size={18} /></span>
                   <span className="fd-msg__main">
                     <span className="fd-msg__top"><span className="fd-msg__from">{m.from}</span><span className="fd-msg__date">{m.date}</span></span>
-                    <span className="fd-msg__subject">{m.unread ? <span className="fd-dot" aria-label="Unread" /> : null}{m.subject}</span>
-                    {needsDecision(m) ? <span className="fd-tag fd-tag--warn">Needs a decision</span> : null}
+                    <span className="fd-msg__subject">{m.unread ? <span className="fd-dot" aria-label={tr("Unread")} /> : null}{m.subject}</span>
+                    {needsDecision(m) ? <span className="fd-tag fd-tag--warn">{tr("Needs a decision")}</span> : null}
                   </span>
                 </button>
               </li>
             ))}
-            {!list.length ? <li className="hm-note" style={{ padding: 12 }}>Nothing here.</li> : null}
+            {!list.length ? <li className="hm-note" style={{ padding: 12 }}>{tr("Nothing here.")}</li> : null}
           </ul>
         </div>
         <section className="fd-inbox__read" aria-live="polite">
@@ -86,7 +87,7 @@ export default function InboxScreen({ g, selectedId, onOpen, onBid, onAnswer, go
                 {curActions?.status ? <p className="fd-muted">{curActions.status}</p> : null}
               </div>
             </>
-          ) : <p className="fd-muted">No message selected</p>}
+          ) : <p className="fd-muted">{tr("No message selected")}</p>}
         </section>
       </div>
     </div>

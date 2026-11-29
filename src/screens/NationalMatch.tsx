@@ -5,6 +5,7 @@ import { recordSummerResult, summerStep } from '../engine/summer';
 import type { GameState, MatchStats } from '../engine/types';
 import { SubPanel, TICK_MS } from './Match';
 import type { Screen } from './shared';
+import { tr } from '../i18n';
 
 /** Your national team's tournament match, played live like a club match. */
 export default function NationalMatch({ g, go, update }: { g: GameState; go: (s: Screen) => void; update: (fn: (d: GameState) => void) => void }) {
@@ -38,7 +39,7 @@ export default function NationalMatch({ g, go, update }: { g: GameState; go: (s:
         subbedOff: p.offAt !== undefined && p.card !== 'red' ? p.offAt : undefined, injured: p.injured, condition: Math.round(lm.players[pid].condition) }));
     return {
       match: {
-        competition: `${req.t.name} · ${req.stage === 'Group' ? 'Group stage' : req.stage}`, venue: req.venue,
+        competition: `${req.t.name} · ${req.stage === 'Group' ? tr("Group stage") : req.stage}`, venue: req.venue,
         home: { name: req.home.name, short: req.h, isUser: key === 'home' }, away: { name: req.away.name, short: req.a, isUser: key === 'away' },
         status: lm.done ? 'FT' : lm.minute === 45 ? 'HT' : 'live', minute: lm.minute, score: lm.score,
         events: lm.events.map((e) => ({ ...e, isUser: !!e.side && e.side === key })),
@@ -47,7 +48,7 @@ export default function NationalMatch({ g, go, update }: { g: GameState; go: (s:
     };
   }, [lm, req, key]);
 
-  if (!req || !lm || !view) return <div className="pg-empty">No national team match to play. <button className="pg-link" onClick={() => go('international')}>International</button></div>;
+  if (!req || !lm || !view) return <div className="pg-empty">{tr("No national team match to play. ")}<button className="pg-link" onClick={() => go('international')}>{tr("International")}</button></div>;
   const side = lm[key];
   const finish = () => {
     const done = structuredClone(lm);
@@ -62,13 +63,13 @@ export default function NationalMatch({ g, go, update }: { g: GameState; go: (s:
         onTactics={() => go('international')} subsLeft={MAX_SUBS - side.subsUsed} onSubstitute={() => setSubOpen(true)}
         onContinue={finish} />
       {talk && (
-        <div className="sub-backdrop" role="dialog" aria-modal="true" aria-label="Team talk">
+        <div className="sub-backdrop" role="dialog" aria-modal="true" aria-label={tr("Team talk")}>
           <div className="pg-card talk-panel">
-            <h2 className="pg-title" style={{ fontSize: 24, lineHeight: '28px', margin: 0 }}>{talk === 'pre' ? 'Team talk before kickoff' : `Half-time team talk · ${lm.score[0]}–${lm.score[1]}`}</h2>
-            <p className="hm-note" style={{ margin: 0 }}>Keep calm when you're on top, demand more when you're behind, encourage when it's even.</p>
+            <h2 className="pg-title" style={{ fontSize: 24, lineHeight: '28px', margin: 0 }}>{talk === 'pre' ? 'Team talk before kickoff' : tr("Half-time team talk · {0}–{1}", { 0: lm.score[0], 1: lm.score[1] })}</h2>
+            <p className="hm-note" style={{ margin: 0 }}>{tr("Keep calm when you're on top, demand more when you're behind, encourage when it's even.")}</p>
             <div className="talk-options">
               {TALKS.map((t) => <FD.Button key={t.tone} variant="secondary" onClick={() => setLm((prev) => { const next = structuredClone(prev!); teamTalk(next, key, t.tone); return next; })}>{t.label}</FD.Button>)}
-              <FD.Button variant="ghost" onClick={() => setLm((prev) => { const next = structuredClone(prev!); teamTalk(next, key, 'skip'); return next; })}>Say nothing</FD.Button>
+              <FD.Button variant="ghost" onClick={() => setLm((prev) => { const next = structuredClone(prev!); teamTalk(next, key, 'skip'); return next; })}>{tr("Say nothing")}</FD.Button>
             </div>
           </div>
         </div>

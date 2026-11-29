@@ -6,6 +6,7 @@ import { BADGES, MGR_ATTRS, profileOf, type Badge } from '../engine/manager';
 import { FREE_AGENT, type GameState, type Player } from '../engine/types';
 import { fromCur, toCur } from '../store';
 import type { Screen } from './shared';
+import { tr } from '../i18n';
 
 const POS: Player['pos'][] = ['GK', 'CB', 'LB', 'RB', 'DM', 'CM', 'AM', 'LW', 'RW', 'ST'];
 
@@ -17,9 +18,9 @@ export default function Editor({ g, go, update }: { g: GameState; go: (s: Screen
   return (
     <div className="pg-stack">
       <div className="pg-head" style={{ marginBottom: 0 }}>
-        <div><h1 className="pg-title">Editor</h1><p className="pg-sub">Change any player, club or your own career, to fix data or play your own way. {g.edited ? 'This career has been edited.' : 'Saving a change marks the career as edited.'}</p></div>
-        <div className="fd-seg" role="tablist" aria-label="What to edit">
-          {(['player', 'club', 'career'] as const).map((t) => <button key={t} type="button" role="tab" aria-selected={tab === t} className={'fd-seg__opt' + (tab === t ? ' is-on' : '')} onClick={() => { setTab(t); setMsg(''); }}>{t === 'player' ? 'Player' : t === 'club' ? 'Club' : 'Your career'}</button>)}
+        <div><h1 className="pg-title">{tr("Editor")}</h1><p className="pg-sub">{tr("Change any player, club or your own career, to fix data or play your own way. ")}{g.edited ? tr("This career has been edited.") : tr("Saving a change marks the career as edited.")}</p></div>
+        <div className="fd-seg" role="tablist" aria-label={tr("What to edit")}>
+          {(['player', 'club', 'career'] as const).map((t) => <button key={t} type="button" role="tab" aria-selected={tab === t} className={'fd-seg__opt' + (tab === t ? ' is-on' : '')} onClick={() => { setTab(t); setMsg(''); }}>{t === 'player' ? tr("Player") : t === 'club' ? tr("Club") : tr("Your career")}</button>)}
         </div>
       </div>
       {msg ? <p className={msg.startsWith('Saved') ? 'fd-ok' : 'fd-warn'} role="status">{msg}</p> : null}
@@ -29,10 +30,10 @@ export default function Editor({ g, go, update }: { g: GameState; go: (s: Screen
 }
 
 function Num({ label, value, onChange, min, max }: { label: string; value: number; onChange: (v: number) => void; min?: number; max?: number }) {
-  return <label className="ed-field"><span className="fd-label">{label}</span><input className="fd-input" type="number" value={value} min={min} max={max} onChange={(e) => onChange(Number(e.target.value))} /></label>;
+  return <label className="ed-field"><span className="fd-label">{tr(label)}</span><input className="fd-input" type="number" value={value} min={min} max={max} onChange={(e) => onChange(Number(e.target.value))} /></label>;
 }
 function Text({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
-  return <label className="ed-field"><span className="fd-label">{label}</span><input className="fd-input" value={value} onChange={(e) => onChange(e.target.value)} /></label>;
+  return <label className="ed-field"><span className="fd-label">{tr(label)}</span><input className="fd-input" value={value} onChange={(e) => onChange(e.target.value)} /></label>;
 }
 
 function PlayerEditor({ g, apply, go }: { g: GameState; apply: (fn: (d: GameState) => string | null) => void; go: (s: Screen, id?: string) => void }) {
@@ -46,31 +47,31 @@ function PlayerEditor({ g, apply, go }: { g: GameState; apply: (fn: (d: GameStat
   const clubs = useMemo(() => Object.values(g.clubs).sort((a, b) => a.name.localeCompare(b.name)), [g.clubs]);
   return (
     <section className="pg-card">
-      <label className="ed-field" style={{ maxWidth: 360 }}><span className="fd-label">Find a player</span><input className="fd-input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Type a name" aria-label="Find a player to edit" /></label>
-      {matches.length ? <div className="st-results" role="listbox" aria-label="Players">{matches.map((m) => <button key={m.id} type="button" role="option" aria-selected={m.id === id} className="st-result" onClick={() => pick(m)}>{m.name} <span className="fd-muted">· {m.pos} · {g.clubs[m.clubId]?.short ?? 'Free'}</span></button>)}</div> : null}
+      <label className="ed-field" style={{ maxWidth: 360 }}><span className="fd-label">{tr("Find a player")}</span><input className="fd-input" value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("Type a name")} aria-label={tr("Find a player to edit")} /></label>
+      {matches.length ? <div className="st-results" role="listbox" aria-label={tr("Players")}>{matches.map((m) => <button key={m.id} type="button" role="option" aria-selected={m.id === id} className="st-result" onClick={() => pick(m)}>{m.name} <span className="fd-muted">· {m.pos} · {g.clubs[m.clubId]?.short ?? tr("Free")}</span></button>)}</div> : null}
       {p ? (
         <div className="pg-stack" style={{ marginTop: 12 }}>
           <div className="ed-grid">
-            <Text label="Name" value={String(form.name)} onChange={(v) => set('name', v)} />
-            <Num label="Age" value={Number(form.age)} min={15} max={45} onChange={(v) => set('age', v)} />
-            <label className="ed-field"><span className="fd-label">Position</span><select className="fd-input" value={String(form.pos)} onChange={(e) => set('pos', e.target.value)}>{POS.map((x) => <option key={x}>{x}</option>)}</select></label>
-            <Num label="Potential (1–200, hidden in game)" value={Number(form.potential)} min={1} max={200} onChange={(v) => set('potential', v)} />
-            <Num label={`Wage a week (${g.currency})`} value={Number(form.wage)} min={0} onChange={(v) => set('wage', v)} />
-            <Num label="Contract until (season starting)" value={Number(form.contractEnd)} min={g.year} max={g.year + 6} onChange={(v) => set('contractEnd', v)} />
-            <label className="ed-field"><span className="fd-label">Club</span><select className="fd-input" value={String(form.clubId)} onChange={(e) => set('clubId', e.target.value)}><option value={FREE_AGENT}>Free agent</option>{clubs.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+            <Text label={tr("Name")} value={String(form.name)} onChange={(v) => set('name', v)} />
+            <Num label={tr("Age")} value={Number(form.age)} min={15} max={45} onChange={(v) => set('age', v)} />
+            <label className="ed-field"><span className="fd-label">{tr("Position")}</span><select className="fd-input" value={String(form.pos)} onChange={(e) => set('pos', e.target.value)}>{POS.map((x) => <option key={x}>{x}</option>)}</select></label>
+            <Num label={tr("Potential (1–200, hidden in game)")} value={Number(form.potential)} min={1} max={200} onChange={(v) => set('potential', v)} />
+            <Num label={tr("Wage a week ({0})", { 0: g.currency })} value={Number(form.wage)} min={0} onChange={(v) => set('wage', v)} />
+            <Num label={tr("Contract until (season starting)")} value={Number(form.contractEnd)} min={g.year} max={g.year + 6} onChange={(v) => set('contractEnd', v)} />
+            <label className="ed-field"><span className="fd-label">{tr("Club")}</span><select className="fd-input" value={String(form.clubId)} onChange={(e) => set('clubId', e.target.value)}><option value={FREE_AGENT}>{tr("Free agent")}</option>{clubs.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
           </div>
           {(p.pos === 'GK' ? (['Goalkeeping', 'Mental', 'Physical'] as const) : (['Technical', 'Mental', 'Physical'] as const)).map((grp) => (
-            <fieldset key={grp} className="ed-attrs"><legend className="fd-label">{grp}</legend>
+            <fieldset key={grp} className="ed-attrs"><legend className="fd-label">{tr(grp)}</legend>
               {(ATTRIBUTE_GROUPS[grp] as readonly string[]).map((a) => <Num key={a} label={a} value={Number(form[`a:${a}`] ?? 10)} min={1} max={20} onChange={(v) => set(`a:${a}`, v)} />)}
             </fieldset>
           ))}
           <div className="pg-row" style={{ justifyContent: 'flex-end' }}>
-            <FD.Button variant="ghost" onClick={() => go('player', p.id)}>View player</FD.Button>
-            <FD.Button onClick={() => apply((d) => editPlayer(d, p.id, { name: String(form.name), age: Number(form.age), pos: form.pos as Player['pos'], potential: Number(form.potential), wage: fromCur(Number(form.wage), g.currency), contractEnd: Number(form.contractEnd), clubId: String(form.clubId), attributes: Object.fromEntries(Object.entries(form).filter(([k]) => k.startsWith('a:')).map(([k, v]) => [k.slice(2), Number(v)])) }))}>Save player</FD.Button>
+            <FD.Button variant="ghost" onClick={() => go('player', p.id)}>{tr("View player")}</FD.Button>
+            <FD.Button onClick={() => apply((d) => editPlayer(d, p.id, { name: String(form.name), age: Number(form.age), pos: form.pos as Player['pos'], potential: Number(form.potential), wage: fromCur(Number(form.wage), g.currency), contractEnd: Number(form.contractEnd), clubId: String(form.clubId), attributes: Object.fromEntries(Object.entries(form).filter(([k]) => k.startsWith('a:')).map(([k, v]) => [k.slice(2), Number(v)])) }))}>{tr("Save player")}</FD.Button>
           </div>
-          <p className="hm-note" style={{ margin: 0 }}>Ability and value are worked out again from the attributes when you save.</p>
+          <p className="hm-note" style={{ margin: 0 }}>{tr("Ability and value are worked out again from the attributes when you save.")}</p>
         </div>
-      ) : <p className="hm-note">Search for anyone in the world: your players, other clubs' or free agents.</p>}
+      ) : <p className="hm-note">{tr("Search for anyone in the world: your players, other clubs' or free agents.")}</p>}
     </section>
   );
 }
@@ -85,18 +86,18 @@ function ClubEditor({ g, apply }: { g: GameState; apply: (fn: (d: GameState) => 
   const set = (k: keyof typeof form, v: string | number) => setForm((f) => ({ ...f, [k]: v }));
   return (
     <section className="pg-card pg-stack">
-      <label className="ed-field" style={{ maxWidth: 360 }}><span className="fd-label">Club</span><select className="fd-input" value={id} onChange={(e) => choose(e.target.value)}>{clubs.map((k) => <option key={k.id} value={k.id}>{k.name}{k.id === g.userClubId ? ' (yours)' : ''}</option>)}</select></label>
+      <label className="ed-field" style={{ maxWidth: 360 }}><span className="fd-label">{tr("Club")}</span><select className="fd-input" value={id} onChange={(e) => choose(e.target.value)}>{clubs.map((k) => <option key={k.id} value={k.id}>{k.name}{k.id === g.userClubId ? tr(" (yours)") : ''}</option>)}</select></label>
       <div className="ed-grid">
-        <Text label="Name" value={form.name} onChange={(v) => set('name', v)} />
-        <Text label="Short name (up to 4)" value={form.short} onChange={(v) => set('short', v)} />
-        <Text label="Stadium" value={form.stadium} onChange={(v) => set('stadium', v)} />
-        <Num label="Reputation (1–99)" value={form.reputation} min={1} max={99} onChange={(v) => set('reputation', v)} />
+        <Text label={tr("Name")} value={form.name} onChange={(v) => set('name', v)} />
+        <Text label={tr("Short name (up to 4)")} value={form.short} onChange={(v) => set('short', v)} />
+        <Text label={tr("Stadium")} value={form.stadium} onChange={(v) => set('stadium', v)} />
+        <Num label={tr("Reputation (1–99)")} value={form.reputation} min={1} max={99} onChange={(v) => set('reputation', v)} />
         <Num label={`Balance (${cur})`} value={form.balance} onChange={(v) => set('balance', v)} />
-        <Num label={`Transfer budget (${cur})`} value={form.transferBudget} min={0} onChange={(v) => set('transferBudget', v)} />
-        <Num label={`Wage budget a week (${cur})`} value={form.wageBudget} min={0} onChange={(v) => set('wageBudget', v)} />
+        <Num label={tr("Transfer budget ({0})", { 0: cur })} value={form.transferBudget} min={0} onChange={(v) => set('transferBudget', v)} />
+        <Num label={tr("Wage budget a week ({0})", { 0: cur })} value={form.wageBudget} min={0} onChange={(v) => set('wageBudget', v)} />
       </div>
       <div className="pg-row" style={{ justifyContent: 'flex-end' }}>
-        <FD.Button onClick={() => apply((d) => editClub(d, id, { name: form.name, short: form.short, stadium: form.stadium, reputation: form.reputation, balance: fromCur(form.balance, cur), transferBudget: fromCur(form.transferBudget, cur), wageBudget: fromCur(form.wageBudget, cur) }))}>Save club</FD.Button>
+        <FD.Button onClick={() => apply((d) => editClub(d, id, { name: form.name, short: form.short, stadium: form.stadium, reputation: form.reputation, balance: fromCur(form.balance, cur), transferBudget: fromCur(form.transferBudget, cur), wageBudget: fromCur(form.wageBudget, cur) }))}>{tr("Save club")}</FD.Button>
       </div>
     </section>
   );
@@ -111,15 +112,15 @@ function CareerEditor({ g, apply }: { g: GameState; apply: (fn: (d: GameState) =
   return (
     <section className="pg-card pg-stack">
       <div className="ed-grid">
-        <Text label="Your name" value={name} onChange={setName} />
-        <label className="ed-field"><span className="fd-label">Coaching licence</span><select className="fd-input" value={badge} onChange={(e) => setBadge(e.target.value as Badge)}><option value="None">None</option>{BADGES.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
-        <Num label="Board confidence (0–100)" value={trust} min={0} max={100} onChange={setTrust} />
+        <Text label={tr("Your name")} value={name} onChange={setName} />
+        <label className="ed-field"><span className="fd-label">{tr("Coaching licence")}</span><select className="fd-input" value={badge} onChange={(e) => setBadge(e.target.value as Badge)}><option value="None">{tr("None")}</option>{BADGES.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
+        <Num label={tr("Board confidence (0–100)")} value={trust} min={0} max={100} onChange={setTrust} />
       </div>
-      <fieldset className="ed-attrs"><legend className="fd-label">Your attributes</legend>
-        {MGR_ATTRS.map((a) => <Num key={a.id} label={a.label} value={attrs[a.id] ?? 10} min={1} max={20} onChange={(v) => setAttrs((x) => ({ ...x, [a.id]: v }))} />)}
+      <fieldset className="ed-attrs"><legend className="fd-label">{tr("Your attributes")}</legend>
+        {MGR_ATTRS.map((a) => <Num key={a.id} label={tr(a.label)} value={attrs[a.id] ?? 10} min={1} max={20} onChange={(v) => setAttrs((x) => ({ ...x, [a.id]: v }))} />)}
       </fieldset>
       <div className="pg-row" style={{ justifyContent: 'flex-end' }}>
-        <FD.Button onClick={() => apply((d) => editCareer(d, { managerName: name, badge, attrs, trust }))}>Save career</FD.Button>
+        <FD.Button onClick={() => apply((d) => editCareer(d, { managerName: name, badge, attrs, trust }))}>{tr("Save career")}</FD.Button>
       </div>
     </section>
   );

@@ -4,6 +4,7 @@ import { today } from '../engine/game';
 import type { Fixture, GameState } from '../engine/types';
 import { badgeUrl } from './badge';
 import type { Screen } from './shared';
+import { tr } from '../i18n';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const iso = (y: number, m: number, d: number) => `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
@@ -41,12 +42,12 @@ export default function Calendar({ g, go, notes = [] }: { g: GameState; go: (s: 
   return (
     <div className="pg-stack">
       <div className="pg-head" style={{ marginBottom: 0 }}>
-        <div><h1 className="pg-title">Calendar</h1><p className="pg-sub">Your fixtures and the dates that matter. Continue moves on a day at a time.</p></div>
+        <div><h1 className="pg-title">{tr("Calendar")}</h1><p className="pg-sub">{tr("Your fixtures and the dates that matter. Continue moves on a day at a time.")}</p></div>
         <div className="pg-row" style={{ gap: 8 }}>
-          <button type="button" className="fd-btn fd-btn--secondary fd-btn--sm" onClick={() => shift(-1)} aria-label="Previous month">‹</button>
+          <button type="button" className="fd-btn fd-btn--secondary fd-btn--sm" onClick={() => shift(-1)} aria-label={tr("Previous month")}>‹</button>
           <strong className="cal-month">{MONTHS[ym.m]} {ym.y}</strong>
-          <button type="button" className="fd-btn fd-btn--secondary fd-btn--sm" onClick={() => shift(1)} aria-label="Next month">›</button>
-          <button type="button" className="pg-link" onClick={() => setYm({ y: Number(now.slice(0, 4)), m: Number(now.slice(5, 7)) - 1 })}>Today</button>
+          <button type="button" className="fd-btn fd-btn--secondary fd-btn--sm" onClick={() => shift(1)} aria-label={tr("Next month")}>›</button>
+          <button type="button" className="pg-link" onClick={() => setYm({ y: Number(now.slice(0, 4)), m: Number(now.slice(5, 7)) - 1 })}>{tr("Today")}</button>
         </div>
       </div>
       <div className="cal" role="group" aria-label={`${MONTHS[ym.m]} ${ym.y}`}>
@@ -58,7 +59,7 @@ export default function Calendar({ g, go, notes = [] }: { g: GameState; go: (s: 
           const ns = noteBy.get(date) ?? [];
           return (
             <div key={i} className={'cal__cell' + (date === now ? ' is-today' : '') + (date < now ? ' is-past' : '')} role="group" aria-label={new Date(date + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })}>
-              <span className="cal__day">{d}{date === now ? <span className="cal__today">Today</span> : null}</span>
+              <span className="cal__day">{d}{date === now ? <span className="cal__today">{tr("Today")}</span> : null}</span>
               {fx.map((f) => {
                 const home = f.homeId === us, opp = g.clubs[home ? f.awayId : f.homeId];
                 return (
@@ -66,11 +67,11 @@ export default function Calendar({ g, go, notes = [] }: { g: GameState; go: (s: 
                     <img className="club-badge" src={badgeUrl(opp)} alt="" />
                     <span className="cal__opp">{opp.short} <span className="fd-muted">({home ? 'H' : 'A'})</span></span>
                     {res(f)}
-                    <span className="cal__comp">{f.comp === 'friendly' ? 'Friendly' : compInfo(g, f.comp).short}</span>
+                    <span className="cal__comp">{f.comp === 'friendly' ? tr("Friendly") : compInfo(g, f.comp).short}</span>
                   </button>
                 );
               })}
-              {ns.map((n, j) => <span key={j} className={`cal__note cal__note--${n.tone ?? 'teal'}`}>{n.text}</span>)}
+              {ns.map((n, j) => <span key={j} className={`cal__note cal__note--${n.tone ?? 'teal'}`}>{tr(n.text)}</span>)}
             </div>
           );
         })}

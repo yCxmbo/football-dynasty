@@ -3,6 +3,7 @@ import { FD } from '../ds';
 import { available, fitFor, FORMATION_LAYOUT, shapeMap, slotsOf, type Formation } from '../engine/match';
 import { DUTY_NAME, fixRoles, PLAYER_INSTR, ROLE_BY_ID, roleStars, rolesFor, type Duty, type PlayerInstr, type SlotRole } from '../engine/roles';
 import type { Player } from '../engine/types';
+import { tr } from '../i18n';
 
 export const LAYOUT = FORMATION_LAYOUT;
 export const FORMATION_LIST = Object.keys(LAYOUT) as Formation[];
@@ -47,12 +48,12 @@ export default function TacticsBoard({ formation, defFormation, roles, xi, bench
     <div className="tb">
       <div className="tb__pitchcol">
       {defFormation && defFormation !== formation ? (
-        <div className="fd-seg tb__view" role="tablist" aria-label="Shape shown">
-          <button type="button" role="tab" aria-selected={!outView} className={'fd-seg__opt' + (!outView ? ' is-on' : '')} onClick={() => setView('in')}>In possession · {formation}</button>
-          <button type="button" role="tab" aria-selected={outView} className={'fd-seg__opt' + (outView ? ' is-on' : '')} onClick={() => setView('out')}>Out of possession · {defFormation}</button>
+        <div className="fd-seg tb__view" role="tablist" aria-label={tr("Shape shown")}>
+          <button type="button" role="tab" aria-selected={!outView} className={'fd-seg__opt' + (!outView ? ' is-on' : '')} onClick={() => setView('in')}>{tr("In possession · ")}{formation}</button>
+          <button type="button" role="tab" aria-selected={outView} className={'fd-seg__opt' + (outView ? ' is-on' : '')} onClick={() => setView('out')}>{tr("Out of possession · ")}{defFormation}</button>
         </div>
       ) : null}
-      <div className="fd-pitch tb__pitch" role="group" aria-label={`Starting eleven, ${outView ? defFormation + ' without the ball' : formation}`}>
+      <div className="fd-pitch tb__pitch" role="group" aria-label={tr("Starting eleven, {0}", { 0: outView ? defFormation + ' without the ball' : formation })}>
         <svg className="fd-pitch__lines" viewBox="0 0 100 140" preserveAspectRatio="none" aria-hidden="true">
           <rect x="3" y="3" width="94" height="134" /><line x1="3" y1="70" x2="97" y2="70" /><circle cx="50" cy="70" r="11" />
           <rect x="24" y="3" width="52" height="20" /><rect x="38" y="3" width="24" height="7" /><rect x="24" y="117" width="52" height="20" /><rect x="38" y="130" width="24" height="7" />
@@ -65,24 +66,24 @@ export default function TacticsBoard({ formation, defFormation, roles, xi, bench
               aria-pressed={sel === i} aria-label={`${s}: ${p ? p.name : 'empty'}, ${ROLE_BY_ID[r.role]?.name} (${DUTY_NAME[r.duty]})`} onClick={() => pickSlot(i)}>
               <span className="fd-slot__disc">{p ? p.number : '+'}</span>
               <span className="fd-slot__name">{p ? surname(p.name) : s}</span>
-              <span className="fd-slot__pos">{outView ? shown : `${ROLE_BY_ID[r.role]?.short}-${r.duty}${r.pi && Object.keys(r.pi).length ? ` +${Object.keys(r.pi).length}` : ''}`}{p && !available(p) ? ' · out' : ''}</span>
+              <span className="fd-slot__pos">{outView ? shown : `${ROLE_BY_ID[r.role]?.short}-${r.duty}${r.pi && Object.keys(r.pi).length ? ` +${Object.keys(r.pi).length}` : ''}`}{p && !available(p) ? tr(" · out") : ''}</span>
               {p && !outView ? <span className={'tb__stars tb__stars--' + (st >= 3.5 ? 'good' : st >= 2 ? 'ok' : 'poor')} aria-hidden="true">{'★'.repeat(Math.round(st))}</span> : null}
             </button>
           );
         })}
       </div>
-      {outView ? <p className="hm-note" style={{ margin: '6px 0 0' }}>Where each player goes without the ball. Colours show how well he fits that position; roles and swaps work as usual.</p> : null}
+      {outView ? <p className="hm-note" style={{ margin: '6px 0 0' }}>{tr("Where each player goes without the ball. Colours show how well he fits that position; roles and swaps work as usual.")}</p> : null}
       </div>
       <div className="tb__side">
         {cur && def ? (
           <section className="pg-card tb__role">
-            <div className="aw-head"><h3 className="pg-h" style={{ margin: 0 }}>{cur.slot} · {cur.p?.name ?? 'Empty'}</h3><button type="button" className="pg-link" onClick={() => setSel(null)}>Done</button></div>
-            <label className="sp-field"><span className="fd-label">Role</span>
-              <select className="fd-input" value={cur.r.role} aria-label="Role" onChange={(e) => { const d = ROLE_BY_ID[e.target.value]; onRole(sel!, { role: d.id, duty: d.duties.includes(cur.r.duty) ? cur.r.duty : d.duties[0] }); }}>
+            <div className="aw-head"><h3 className="pg-h" style={{ margin: 0 }}>{cur.slot} · {cur.p?.name ?? tr("Empty")}</h3><button type="button" className="pg-link" onClick={() => setSel(null)}>{tr("Done")}</button></div>
+            <label className="sp-field"><span className="fd-label">{tr("Role")}</span>
+              <select className="fd-input" value={cur.r.role} aria-label={tr("Role")} onChange={(e) => { const d = ROLE_BY_ID[e.target.value]; onRole(sel!, { role: d.id, duty: d.duties.includes(cur.r.duty) ? cur.r.duty : d.duties[0] }); }}>
                 {rolesFor(cur.slot).map((r) => <option key={r.id} value={r.id}>{r.name}{cur.p ? ` · ${roleStars(cur.p, r.id)}★` : ''}</option>)}
               </select>
             </label>
-            <div className="fd-seg" role="radiogroup" aria-label="Duty" style={{ marginTop: 8 }}>
+            <div className="fd-seg" role="radiogroup" aria-label={tr("Duty")} style={{ marginTop: 8 }}>
               {(['D', 'S', 'A'] as Duty[]).map((d) => (
                 <button key={d} type="button" role="radio" aria-checked={cur.r.duty === d} disabled={!def.duties.includes(d)} className={'fd-seg__opt' + (cur.r.duty === d ? ' is-on' : '')} onClick={() => onRole(sel!, { role: cur.r.role, duty: d })}>{DUTY_NAME[d]}</button>
               ))}
@@ -90,12 +91,12 @@ export default function TacticsBoard({ formation, defFormation, roles, xi, bench
             <p className="hm-note" style={{ margin: '8px 0 4px' }}>{def.desc}</p>
             {cur.p ? (
               <>
-                <p className="hm-note" style={{ margin: 0 }}>Suitability: <FD.StarRating value={roleStars(cur.p, def.id)} size={13} /></p>
+                <p className="hm-note" style={{ margin: 0 }}>{tr("Suitability: ")}<FD.StarRating value={roleStars(cur.p, def.id)} size={13} /></p>
                 <p className="hm-note tb__keys">{def.keys.map((k) => <span key={k}>{k} <strong>{cur.p!.attributes[k] ?? '–'}</strong></span>)}</p>
               </>
             ) : null}
             <details className="tb__pi" open={!!cur.r.pi && Object.keys(cur.r.pi).length > 0}>
-              <summary className="fd-label">Player instructions{cur.r.pi && Object.keys(cur.r.pi).length ? ` (${Object.keys(cur.r.pi).length})` : ''}</summary>
+              <summary className="fd-label">{tr("Player instructions")}{cur.r.pi && Object.keys(cur.r.pi).length ? ` (${Object.keys(cur.r.pi).length})` : ''}</summary>
               {PLAYER_INSTR.map((o) => {
                 const val = cur.r.pi?.[o.key];
                 const skill = cur.p ? o.attr.reduce((x, k) => x + (cur.p!.attributes[k] ?? 10), 0) / o.attr.length : 10;
@@ -105,22 +106,22 @@ export default function TacticsBoard({ formation, defFormation, roles, xi, bench
                   onRole(sel!, { role: cur.r.role, duty: cur.r.duty, ...(Object.keys(pi).length ? { pi } : {}) });
                 };
                 return (
-                  <div key={o.key} className="tb__pirow" title={o.desc}>
-                    <span className="tb__pilabel">{o.label}</span>
-                    <div className="fd-seg" role="radiogroup" aria-label={o.label}>
-                      <button type="button" role="radio" aria-checked={!val} className={'fd-seg__opt' + (!val ? ' is-on' : '')} onClick={() => set()}>Normal</button>
-                      {o.options.map((x) => <button key={x.value} type="button" role="radio" aria-checked={val === x.value} className={'fd-seg__opt' + (val === x.value ? ' is-on' : '')} onClick={() => set(x.value)}>{x.label}</button>)}
+                  <div key={o.key} className="tb__pirow" title={tr(o.desc)}>
+                    <span className="tb__pilabel">{tr(o.label)}</span>
+                    <div className="fd-seg" role="radiogroup" aria-label={tr(o.label)}>
+                      <button type="button" role="radio" aria-checked={!val} className={'fd-seg__opt' + (!val ? ' is-on' : '')} onClick={() => set()}>{tr("Normal")}</button>
+                      {o.options.map((x) => <button key={x.value} type="button" role="radio" aria-checked={val === x.value} className={'fd-seg__opt' + (val === x.value ? ' is-on' : '')} onClick={() => set(x.value)}>{tr(x.label)}</button>)}
                     </div>
-                    {cur.p ? <span className={'tb__pihint ' + (skill >= 13 ? 'pred-up' : skill < 12 ? 'pred-down' : 'fd-muted')}>{o.attr.map((k) => `${k} ${cur.p!.attributes[k] ?? '–'}`).join(', ')}{skill >= 13 ? ' · suits him' : skill < 12 ? ' · not his strength' : ''}</span> : null}
+                    {cur.p ? <span className={'tb__pihint ' + (skill >= 13 ? 'pred-up' : skill < 12 ? 'pred-down' : 'fd-muted')}>{o.attr.map((k) => `${k} ${cur.p!.attributes[k] ?? '–'}`).join(', ')}{skill >= 13 ? tr(" · suits him") : skill < 12 ? tr(" · not his strength") : ''}</span> : null}
                   </div>
                 );
               })}
             </details>
-            <p className="hm-note" style={{ margin: '6px 0 0' }}>Pick another slot or a substitute to swap him.</p>
+            <p className="hm-note" style={{ margin: '6px 0 0' }}>{tr("Pick another slot or a substitute to swap him.")}</p>
           </section>
-        ) : <p className="hm-note" style={{ margin: '0 0 8px' }}>Pick a player on the pitch to set his role and duty, or to swap him.</p>}
+        ) : <p className="hm-note" style={{ margin: '0 0 8px' }}>{tr("Pick a player on the pitch to set his role and duty, or to swap him.")}</p>}
         <div className="fd-bench">
-          <h4 className="fd-label">Substitutes</h4>
+          <h4 className="fd-label">{tr("Substitutes")}</h4>
           {bench.map((p) => (
             <button key={p.id} type="button" className="fd-bench__row" disabled={sel === null} onClick={() => pickBench(p)}>
               <span className="fd-bench__num">{p.number}</span>

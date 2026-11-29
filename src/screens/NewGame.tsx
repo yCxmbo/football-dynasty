@@ -8,6 +8,7 @@ import { STYLES, type ManagerStyle } from '../engine/style';
 import { SCENARIOS, type ScenarioId } from '../engine/scenarios';
 import Careers from './Careers';
 import type { Career } from '../store';
+import { LANGS, tr, useLang, type Lang } from '../i18n';
 
 type Source = 'real' | 'builtin' | 'import';
 export interface StartOpts { clubId: string; name: string; currency: Currency; world: WorldDef; source: Source; style: ManagerStyle; scenario?: ScenarioId }
@@ -32,11 +33,11 @@ function expectation(l: LeagueDef, rank: number, size: number, world: WorldDef) 
     if (rank < 2) return 'Title favourites';
     if (cont && rank < cont) return 'Expected: continental places';
     if (rank < size / 2) return 'Expected: top half';
-    return l.relegate ? 'Expected: avoid relegation' : 'Expected: lower half';
+    return l.relegate ? tr("Expected: avoid relegation") : tr("Expected: lower half");
   }
   if (rank < l.promote) return 'Expected: promotion';
   if (l.playoff && rank < l.playoff[1]) return 'Expected: play-offs';
-  return l.relegate ? 'Expected: avoid relegation' : 'Expected: build for the future';
+  return l.relegate ? tr("Expected: avoid relegation") : tr("Expected: build for the future");
 }
 
 const stars = (rep: number) => Math.max(0.5, Math.min(5, Math.round(((rep - 30) / 60) * 10) / 2));
@@ -93,46 +94,49 @@ export default function NewGame({ onStart, oldSave, careers = [], onLoad, onDele
       }
     } catch {
       setImported(null);
-      setImportError(`"${f.name}" isn't a readable JSON file.`);
+      setImportError(tr("\"{0}\" isn't a readable JSON file.", { 0: f.name }));
     }
   }
 
   return (
     <main className="ng">
-      <img className="ng__crest" src={`${import.meta.env.BASE_URL}crest-512.png`} alt="Football Dynasty" />
+      <img className="ng__crest" src={`${import.meta.env.BASE_URL}crest-512.png`} alt={tr("Football Dynasty")} />
       {onLoad && onDelete && onImport && (careers.length > 0) && (
         <section className="ng__card pg-card">
-          <h1 className="pg-title">Continue a career</h1>
+          <h1 className="pg-title">{tr("Continue a career")}</h1>
           <Careers careers={careers} onLoad={onLoad} onDelete={onDelete} onImport={onImport} />
         </section>
       )}
       <section className="ng__card pg-card">
-        <h1 className="pg-title">Start your dynasty</h1>
-        {oldSave && <p className="fd-warn" role="status">Your previous save was from an older version and couldn't be loaded. Start a new career below.</p>}
+        <div className="pg-row" style={{ justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: 8 }}>
+          <h1 className="pg-title">{tr("Start your dynasty")}</h1>
+          <LangSwitch />
+        </div>
+        {oldSave && <p className="fd-warn" role="status">{tr("Your previous save was from an older version and couldn't be loaded. Start a new career below.")}</p>}
         <div className="fd-grid2">
-          <FD.Field label="Your name"><div className="fd-input"><input value={name} onChange={(e) => setName(e.target.value)} placeholder="Manager name" aria-label="Your name" maxLength={40} /></div></FD.Field>
-          <FD.Field label="Currency"><FD.CurrencyToggle value={currency} onChange={setCurrency} /></FD.Field>
+          <FD.Field label={tr("Your name")}><div className="fd-input"><input value={name} onChange={(e) => setName(e.target.value)} placeholder={tr("Manager name")} aria-label={tr("Your name")} maxLength={40} /></div></FD.Field>
+          <FD.Field label={tr("Currency")}><FD.CurrencyToggle value={currency} onChange={setCurrency} /></FD.Field>
         </div>
 
-        <h2 className="pg-h">Your style</h2>
-        <div className="fd-seg" role="radiogroup" aria-label="Coaching style" style={{ alignSelf: 'flex-start', flexWrap: 'wrap' }}>
-          {STYLES.map((st) => <button key={st.id} type="button" role="radio" aria-checked={style === st.id} className={'fd-seg__opt' + (style === st.id ? ' is-on' : '')} onClick={() => setStyleChoice(st.id)}>{st.title}</button>)}
+        <h2 className="pg-h">{tr("Your style")}</h2>
+        <div className="fd-seg" role="radiogroup" aria-label={tr("Coaching style")} style={{ alignSelf: 'flex-start', flexWrap: 'wrap' }}>
+          {STYLES.map((st) => <button key={st.id} type="button" role="radio" aria-checked={style === st.id} className={'fd-seg__opt' + (style === st.id ? ' is-on' : '')} onClick={() => setStyleChoice(st.id)}>{tr(st.title)}</button>)}
         </div>
-        <p className="hm-note" style={{ marginTop: 0 }}>{STYLES.find((x) => x.id === style)!.text} You can change it once a season.</p>
+        <p className="hm-note" style={{ marginTop: 0 }}>{STYLES.find((x) => x.id === style)!.text}{tr(" You can change it once a season.")}</p>
 
-        <h2 className="pg-h">Challenge (optional)</h2>
-        <div className="fd-seg" role="radiogroup" aria-label="Challenge" style={{ alignSelf: 'flex-start', flexWrap: 'wrap' }}>
-          <button type="button" role="radio" aria-checked={!scenario} className={'fd-seg__opt' + (!scenario ? ' is-on' : '')} onClick={() => setScenario('')}>None</button>
-          {SCENARIOS.map((sc) => <button key={sc.id} type="button" role="radio" aria-checked={scenario === sc.id} className={'fd-seg__opt' + (scenario === sc.id ? ' is-on' : '')} onClick={() => setScenario(sc.id)}>{sc.title}</button>)}
+        <h2 className="pg-h">{tr("Challenge (optional)")}</h2>
+        <div className="fd-seg" role="radiogroup" aria-label={tr("Challenge")} style={{ alignSelf: 'flex-start', flexWrap: 'wrap' }}>
+          <button type="button" role="radio" aria-checked={!scenario} className={'fd-seg__opt' + (!scenario ? ' is-on' : '')} onClick={() => setScenario('')}>{tr("None")}</button>
+          {SCENARIOS.map((sc) => <button key={sc.id} type="button" role="radio" aria-checked={scenario === sc.id} className={'fd-seg__opt' + (scenario === sc.id ? ' is-on' : '')} onClick={() => setScenario(sc.id)}>{tr(sc.title)}</button>)}
         </div>
-        <p className="hm-note" style={{ marginTop: 0 }}>{scenario ? `${SCENARIOS.find((x) => x.id === scenario)!.desc} You get a grade from A to E when it is decided.` : 'A normal career. Or pick a challenge with a goal and a grade.'}</p>
+        <p className="hm-note" style={{ marginTop: 0 }}>{scenario ? tr("{0} You get a grade from A to E when it is decided.", { 0: SCENARIOS.find((x) => x.id === scenario)!.desc }) : 'A normal career. Or pick a challenge with a goal and a grade.'}</p>
 
-        <h2 className="pg-h">Choose a world</h2>
-        <div className="ng__worlds" role="radiogroup" aria-label="World">
+        <h2 className="pg-h">{tr("Choose a world")}</h2>
+        <div className="ng__worlds" role="radiogroup" aria-label={tr("World")}>
           {SOURCES.map(([id, label, text]) => (
             <button key={id} type="button" role="radio" aria-checked={source === id} className={'ng__world' + (source === id ? ' is-on' : '')}
               onClick={() => { setSource(id); if (id !== 'import') pickCountry('eng'); }}>
-              <strong>{label}</strong><span>{text}</span>
+              <strong>{tr(label)}</strong><span>{tr(text)}</span>
             </button>
           ))}
         </div>
@@ -141,15 +145,15 @@ export default function NewGame({ onStart, oldSave, careers = [], onLoad, onDele
           <div className="ng__import">
             <input ref={fileRef} type="file" accept=".json,application/json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void readFile(f); e.target.value = ''; }} />
             <div className="pg-row" style={{ flexWrap: 'wrap', gap: 'var(--space-2)' }}>
-              <FD.Button onClick={() => fileRef.current?.click()}>Choose world file…</FD.Button>
-              <FD.Button variant="secondary" onClick={() => download('football-dynasty-template.json', templateWorld())}>Download template</FD.Button>
-              <FD.Button variant="secondary" onClick={() => { void import('../data/real').then((m) => download('football-dynasty-real-world.json', m.realWorld())); }}>Download real world to edit</FD.Button>
+              <FD.Button onClick={() => fileRef.current?.click()}>{tr("Choose world file…")}</FD.Button>
+              <FD.Button variant="secondary" onClick={() => download('football-dynasty-template.json', templateWorld())}>{tr("Download template")}</FD.Button>
+              <FD.Button variant="secondary" onClick={() => { void import('../data/real').then((m) => download('football-dynasty-real-world.json', m.realWorld())); }}>{tr("Download real world to edit")}</FD.Button>
             </div>
-            <p className="hm-note">A world file lists countries, leagues, cups, continental competitions, clubs and (optionally) players. Clubs without enough players get generated ones. Only import names and data you have the right to use.</p>
+            <p className="hm-note">{tr("A world file lists countries, leagues, cups, continental competitions, clubs and (optionally) players. Clubs without enough players get generated ones. Only import names and data you have the right to use.")}</p>
             {importError && <p className="fd-warn" role="alert">{importError}</p>}
             {imported && (
               <div className={'ng__check' + (imported.check.ok ? ' is-ok' : ' is-bad')} role="status">
-                <strong>{imported.file}: {imported.check.ok ? 'ready to play' : `${imported.check.errors.length} problem${imported.check.errors.length === 1 ? '' : 's'} to fix`}</strong>
+                <strong>{imported.file}: {imported.check.ok ? 'ready to play' : tr("{0} problem{1} to fix", { 0: imported.check.errors.length, 1: imported.check.errors.length === 1 ? '' : 's' })}</strong>
                 {imported.check.summary && <span>{imported.check.summary}</span>}
                 {imported.check.errors.length > 0 && <ul>{imported.check.errors.slice(0, 12).map((e) => <li key={e}>{e}</li>)}</ul>}
                 {imported.check.warnings.length > 0 && <ul className="ng__warn">{imported.check.warnings.slice(0, 6).map((e) => <li key={e}>{e}</li>)}</ul>}
@@ -159,22 +163,22 @@ export default function NewGame({ onStart, oldSave, careers = [], onLoad, onDele
         )}
 
         {source === 'real' && !real && (realError
-          ? <p className="fd-warn" role="alert">The real-world database didn’t load. Check your connection, then <button type="button" className="pg-link" onClick={() => { setRealError(false); setSource('builtin'); setTimeout(() => setSource('real'), 0); }}>try again</button>.</p>
-          : <p className="hm-note" role="status">Loading the real-world database…</p>)}
+          ? <p className="fd-warn" role="alert">{tr("The real-world database didn’t load. Check your connection, then ")}<button type="button" className="pg-link" onClick={() => { setRealError(false); setSource('builtin'); setTimeout(() => setSource('real'), 0); }}>{tr("try again")}</button>.</p>
+          : <p className="hm-note" role="status">{tr("Loading the real-world database…")}</p>)}
 
         {world && countryId && lg && (
           <>
-            <h2 className="pg-h">Choose your club</h2>
+            <h2 className="pg-h">{tr("Choose your club")}</h2>
             <div className="ng__pick">
-              <FD.Field label="Country"><FD.Select value={countryId} label="Country" options={playable.map((k) => ({ value: k.id, label: k.name }))} onChange={(v: string) => pickCountry(v)} /></FD.Field>
+              <FD.Field label={tr("Country")}><FD.Select value={countryId} label={tr("Country")} options={playable.map((k) => ({ value: k.id, label: k.name }))} onChange={(v: string) => pickCountry(v)} /></FD.Field>
               {leagues.length > 1 && (
-                <div className="fd-seg" role="radiogroup" aria-label="League" style={{ alignSelf: 'flex-end' }}>
+                <div className="fd-seg" role="radiogroup" aria-label={tr("League")} style={{ alignSelf: 'flex-end' }}>
                   {leagues.map((l) => <button key={l.id} type="button" role="radio" aria-checked={lg.id === l.id} className={'fd-seg__opt' + (lg.id === l.id ? ' is-on' : '')} onClick={() => setLeague(l.id)}>{l.short ?? l.name}</button>)}
                 </div>
               )}
             </div>
-            <p className="hm-note">{lg.name}: {clubs.length} clubs{lg.promote ? `, ${lg.promote} promoted` : ''}{lg.playoff ? ', play-offs for one more place' : ''}{lg.relegate ? `, ${lg.relegate} relegated` : ''}.</p>
-            <div className="ng__clubs" role="radiogroup" aria-label="Club">
+            <p className="hm-note">{lg.name}: {clubs.length} clubs{lg.promote ? `, ${lg.promote} promoted` : ''}{lg.playoff ? tr(", play-offs for one more place") : ''}{lg.relegate ? `, ${lg.relegate} relegated` : ''}.</p>
+            <div className="ng__clubs" role="radiogroup" aria-label={tr("Club")}>
               {clubs.map((c, i) => (
                 <button key={c.id} type="button" role="radio" aria-checked={clubId === c.id} className={'ng__club' + (clubId === c.id ? ' is-on' : '')} onClick={() => setClub(c.id)}>
                   <span className="ng__clubhead"><img className="club-badge" src={badgeUrl({ id: c.id, short: c.short ?? c.name.slice(0, 3), colours: c.colours })} alt="" /><strong>{c.name}</strong></span>
@@ -184,12 +188,21 @@ export default function NewGame({ onStart, oldSave, careers = [], onLoad, onDele
               ))}
             </div>
             <div className="pg-row" style={{ justifyContent: 'flex-end' }}>
-              {busy && <span className="hm-note" role="status">Building the world and its squads…</span>}
-              <FD.Button icon="play" disabled={!clubId || busy} onClick={() => { if (!clubId) return; setBusy(true); setTimeout(() => onStart({ clubId, name: name.trim() || 'The Boss', currency, world, source, style, ...(scenario ? { scenario } : {}) }), 30); }}>Start career</FD.Button>
+              {busy && <span className="hm-note" role="status">{tr("Building the world and its squads…")}</span>}
+              <FD.Button icon="play" disabled={!clubId || busy} onClick={() => { if (!clubId) return; setBusy(true); setTimeout(() => onStart({ clubId, name: name.trim() || 'The Boss', currency, world, source, style, ...(scenario ? { scenario } : {}) }), 30); }}>{tr("Start career")}</FD.Button>
             </div>
           </>
         )}
       </section>
     </main>
+  );
+}
+
+function LangSwitch() {
+  const { lang, change } = useLang();
+  return (
+    <select className="fd-input ng__lang" style={{ width: 'auto' }} aria-label={tr('Language')} value={lang} onChange={(e) => change(e.target.value as Lang)}>
+      {LANGS.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+    </select>
   );
 }

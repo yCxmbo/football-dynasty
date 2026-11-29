@@ -6,6 +6,7 @@ import { bestRoleOf } from '../engine/roles';
 import type { GameState, Player } from '../engine/types';
 import { toCur } from '../store';
 import { seasonLabel } from '../engine/types';
+import { tr } from '../i18n';
 
 const kept: Record<string, unknown> = {};
 function useKept<T>(k: string, init: T): [T, (v: T | ((x: T) => T)) => void] {
@@ -45,66 +46,66 @@ export default function SquadTable({ g, players, scale, youth, onSelect }: { g: 
 
   const base: Col[] = [
     { key: 'num', label: '#', num: true, sort: (p) => p.number, cell: (p) => <span className="fd-muted">{p.number}</span> },
-    { key: 'name', label: 'Player', sort: (p) => p.name, cell: (p) => (
+    { key: 'name', label: tr("Player"), sort: (p) => p.name, cell: (p) => (
       <span className="sq-name">
         <strong>{p.name}</strong>
-        {p.captain ? <span className="sq-c" title="Captain">C</span> : null}
-        {!youth && xi.has(p.id) ? <span className="sq-xi" title="In your starting eleven">XI</span> : null}
-        {p.injuredFor > 0 ? <span className="fd-tag fd-tag--loss" title={`Out for ${p.injuredFor} matches`}>Inj {p.injuredFor}</span> : null}
-        {p.suspendedFor > 0 ? <span className="fd-tag fd-tag--loss">Sus {p.suspendedFor}</span> : null}
-        {p.loan ? <span className="fd-tag">Loan</span> : null}
-        {listed.has(p.id) ? <span className="fd-tag fd-tag--warn">Listed</span> : null}
-        {!youth && p.contractEnd <= g.year ? <span className="fd-tag fd-tag--warn" title="Contract ends this season">Expiring</span> : null}
+        {p.captain ? <span className="sq-c" title={tr("Captain")}>C</span> : null}
+        {!youth && xi.has(p.id) ? <span className="sq-xi" title={tr("In your starting eleven")}>{tr("XI")}</span> : null}
+        {p.injuredFor > 0 ? <span className="fd-tag fd-tag--loss" title={tr("Out for {0} matches", { 0: p.injuredFor })}>{tr("Inj ")}{p.injuredFor}</span> : null}
+        {p.suspendedFor > 0 ? <span className="fd-tag fd-tag--loss">{tr("Sus ")}{p.suspendedFor}</span> : null}
+        {p.loan ? <span className="fd-tag">{tr("Loan")}</span> : null}
+        {listed.has(p.id) ? <span className="fd-tag fd-tag--warn">{tr("Listed")}</span> : null}
+        {!youth && p.contractEnd <= g.year ? <span className="fd-tag fd-tag--warn" title={tr("Contract ends this season")}>{tr("Expiring")}</span> : null}
       </span>) },
-    { key: 'pos', label: 'Pos', sort: (p) => POS_ORDER[p.pos] ?? 99, cell: (p) => {
+    { key: 'pos', label: tr("Pos"), sort: (p) => POS_ORDER[p.pos] ?? 99, cell: (p) => {
       const others = Object.entries(p.positions).filter(([k, v]) => k !== p.pos && (v === 'natural' || v === 'accomplished')).map(([k]) => k);
       return <span className="sq-pos"><span className="fd-pos">{p.pos}</span>{others.length ? <span className="fd-muted sq-pos__alt">{others.slice(0, 3).join(' ')}</span> : null}</span>;
     } },
-    { key: 'age', label: 'Age', num: true, sort: (p) => p.age, cell: (p) => p.age },
+    { key: 'age', label: tr("Age"), num: true, sort: (p) => p.age, cell: (p) => p.age },
   ];
   const cond = (p: Player) => Math.round(p.condition ?? 100);
   const views: Record<SquadView, Col[]> = {
     Overview: [
-      { key: 'ca', label: 'Ability', sort: (p) => p.ability, cell: (p) => <FD.StarRating ability={p.ability} scale={scale} youth={youth} size={13} /> },
-      { key: 'pa', label: 'Potential', sort: (p) => p.potential, cell: (p) => <FD.StarRating ability={p.potential} scale={scale} youth={youth} potential size={13} /> },
-      { key: 'cond', label: 'Fitness', title: 'Match fitness', sort: (p) => cond(p), cell: (p) => (
+      { key: 'ca', label: tr("Ability"), sort: (p) => p.ability, cell: (p) => <FD.StarRating ability={p.ability} scale={scale} youth={youth} size={13} /> },
+      { key: 'pa', label: tr("Potential"), sort: (p) => p.potential, cell: (p) => <FD.StarRating ability={p.potential} scale={scale} youth={youth} potential size={13} /> },
+      { key: 'cond', label: tr("Fitness"), title: tr("Match fitness"), sort: (p) => cond(p), cell: (p) => (
         <span className="sub-cond"><span className="fd-meter"><span className={`fd-meter__bar fd-meter__bar--${cond(p) >= 75 ? 'low' : cond(p) >= 60 ? 'medium' : 'high'}`} style={{ width: cond(p) + '%' }} /></span><span className="fd-muted">{cond(p)}%</span></span>) },
-      { key: 'morale', label: 'Morale', sort: (p) => ({ high: 2, ok: 1, low: 0 })[p.morale], cell: (p) => <span className={`sq-morale sq-morale--${p.morale}`}><FD.Icon name={p.morale === 'high' ? 'morale' : p.morale === 'ok' ? 'morale-ok' : 'morale-low'} size={14} /> {p.morale === 'high' ? 'Good' : p.morale === 'ok' ? 'Okay' : 'Low'}</span> },
-      { key: 'apps', label: 'Apps', num: true, sort: (p) => p.current.apps, cell: (p) => p.current.apps },
-      { key: 'rat', label: 'Av rat', num: true, title: 'Average match rating this season', sort: (p) => rating(p), cell: (p) => (p.current.apps ? rating(p).toFixed(2) : '—') },
-      { key: 'value', label: 'Value', num: true, sort: (p) => p.value, cell: (p) => money(p.value) },
+      { key: 'morale', label: tr("Morale"), sort: (p) => ({ high: 2, ok: 1, low: 0 })[p.morale], cell: (p) => <span className={`sq-morale sq-morale--${p.morale}`}><FD.Icon name={p.morale === 'high' ? 'morale' : p.morale === 'ok' ? 'morale-ok' : 'morale-low'} size={14} /> {p.morale === 'high' ? tr("Good") : p.morale === 'ok' ? tr("Okay") : tr("Low")}</span> },
+      { key: 'apps', label: tr("Apps"), num: true, sort: (p) => p.current.apps, cell: (p) => p.current.apps },
+      { key: 'rat', label: tr("Av rat"), num: true, title: tr("Average match rating this season"), sort: (p) => rating(p), cell: (p) => (p.current.apps ? rating(p).toFixed(2) : '—') },
+      { key: 'value', label: tr("Value"), num: true, sort: (p) => p.value, cell: (p) => money(p.value) },
     ],
     Performance: [
-      { key: 'apps', label: 'Apps', num: true, sort: (p) => p.current.apps, cell: (p) => p.current.apps },
-      { key: 'gls', label: 'Gls', num: true, sort: (p) => p.current.goals, cell: (p) => p.current.goals },
-      { key: 'ast', label: 'Ast', num: true, sort: (p) => p.current.assists, cell: (p) => p.current.assists },
-      { key: 'ga', label: 'G+A / game', num: true, sort: (p) => (p.current.apps ? (p.current.goals + p.current.assists) / p.current.apps : 0), cell: (p) => (p.current.apps ? ((p.current.goals + p.current.assists) / p.current.apps).toFixed(2) : '—') },
-      { key: 'cs', label: 'Clean sh', num: true, sort: (p) => p.current.cleanSheets ?? 0, cell: (p) => (p.pos === 'GK' || p.current.cleanSheets ? p.current.cleanSheets ?? 0 : '—') },
-      { key: 'potm', label: 'PoM', num: true, title: 'Player of the match awards', sort: (p) => p.current.potm ?? 0, cell: (p) => p.current.potm ?? 0 },
-      { key: 'rat', label: 'Av rat', num: true, sort: (p) => rating(p), cell: (p) => (p.current.apps ? <span className={rating(p) >= 7.2 ? 'sq-good' : rating(p) < 6.4 ? 'fd-money--neg' : ''}>{rating(p).toFixed(2)}</span> : '—') },
-      { key: 'yc', label: 'Yel', num: true, title: 'Yellow cards', sort: (p) => p.yellowCards, cell: (p) => p.yellowCards },
-      { key: 'dev', label: 'Progress', num: true, title: 'Change in ability since the start of the season', sort: (p) => p.ability - (p.caStart ?? p.ability), cell: (p) => {
+      { key: 'apps', label: tr("Apps"), num: true, sort: (p) => p.current.apps, cell: (p) => p.current.apps },
+      { key: 'gls', label: tr("Gls"), num: true, sort: (p) => p.current.goals, cell: (p) => p.current.goals },
+      { key: 'ast', label: tr("Ast"), num: true, sort: (p) => p.current.assists, cell: (p) => p.current.assists },
+      { key: 'ga', label: tr("G+A / game"), num: true, sort: (p) => (p.current.apps ? (p.current.goals + p.current.assists) / p.current.apps : 0), cell: (p) => (p.current.apps ? ((p.current.goals + p.current.assists) / p.current.apps).toFixed(2) : '—') },
+      { key: 'cs', label: tr("Clean sh"), num: true, sort: (p) => p.current.cleanSheets ?? 0, cell: (p) => (p.pos === 'GK' || p.current.cleanSheets ? p.current.cleanSheets ?? 0 : '—') },
+      { key: 'potm', label: tr("PoM"), num: true, title: tr("Player of the match awards"), sort: (p) => p.current.potm ?? 0, cell: (p) => p.current.potm ?? 0 },
+      { key: 'rat', label: tr("Av rat"), num: true, sort: (p) => rating(p), cell: (p) => (p.current.apps ? <span className={rating(p) >= 7.2 ? 'sq-good' : rating(p) < 6.4 ? 'fd-money--neg' : ''}>{rating(p).toFixed(2)}</span> : '—') },
+      { key: 'yc', label: tr("Yel"), num: true, title: tr("Yellow cards"), sort: (p) => p.yellowCards, cell: (p) => p.yellowCards },
+      { key: 'dev', label: tr("Progress"), num: true, title: tr("Change in ability since the start of the season"), sort: (p) => p.ability - (p.caStart ?? p.ability), cell: (p) => {
         const d = p.ability - (p.caStart ?? p.ability);
         return d ? <span className={d > 0 ? 'sq-good' : 'fd-money--neg'}>{d > 0 ? '▲' : '▼'} {Math.abs(d)}</span> : <span className="fd-muted">–</span>;
       } },
     ],
     Contracts: [
-      { key: 'wage', label: 'Wage / wk', num: true, sort: (p) => p.wage, cell: (p) => money(p.wage) },
-      { key: 'end', label: 'Expires', num: true, sort: (p) => p.contractEnd, cell: (p) => <span className={p.contractEnd <= g.year ? 'fd-warn' : ''}>{seasonLabel(p.contractEnd)}</span> },
-      { key: 'type', label: 'Type', sort: (p) => p.contractType, cell: (p) => (p.loan ? 'Loan' : p.contractType === 'youth' ? 'Youth' : 'Full-time') },
-      { key: 'value', label: 'Value', num: true, sort: (p) => p.value, cell: (p) => money(p.value) },
-      { key: 'rc', label: 'Release clause', num: true, sort: (p) => p.releaseClause ?? 0, cell: (p) => (p.releaseClause ? money(p.releaseClause) : <span className="fd-muted">None</span>) },
-      { key: 'joined', label: 'Joined', num: true, sort: (p) => p.joined ?? 0, cell: (p) => (p.joined ? seasonLabel(p.joined) : '—') },
-      { key: 'nat', label: 'Nat', sort: (p) => p.nationality, cell: (p) => <span className="fd-muted">{p.nationality}</span> },
+      { key: 'wage', label: tr("Wage / wk"), num: true, sort: (p) => p.wage, cell: (p) => money(p.wage) },
+      { key: 'end', label: tr("Expires"), num: true, sort: (p) => p.contractEnd, cell: (p) => <span className={p.contractEnd <= g.year ? 'fd-warn' : ''}>{seasonLabel(p.contractEnd)}</span> },
+      { key: 'type', label: tr("Type"), sort: (p) => p.contractType, cell: (p) => (p.loan ? tr("Loan") : p.contractType === 'youth' ? tr("Youth") : tr("Full-time")) },
+      { key: 'value', label: tr("Value"), num: true, sort: (p) => p.value, cell: (p) => money(p.value) },
+      { key: 'rc', label: tr("Release clause"), num: true, sort: (p) => p.releaseClause ?? 0, cell: (p) => (p.releaseClause ? money(p.releaseClause) : <span className="fd-muted">{tr("None")}</span>) },
+      { key: 'joined', label: tr("Joined"), num: true, sort: (p) => p.joined ?? 0, cell: (p) => (p.joined ? seasonLabel(p.joined) : '—') },
+      { key: 'nat', label: tr("Nat"), sort: (p) => p.nationality, cell: (p) => <span className="fd-muted">{p.nationality}</span> },
     ],
     Attributes: [
-      { key: 'tec', label: 'Technical', num: true, sort: (p) => avgOf(p, p.pos === 'GK' ? ATTRIBUTE_GROUPS.Goalkeeping : ATTRIBUTE_GROUPS.Technical), cell: (p) => <Bar v={avgOf(p, p.pos === 'GK' ? ATTRIBUTE_GROUPS.Goalkeeping : ATTRIBUTE_GROUPS.Technical)} /> },
-      { key: 'men', label: 'Mental', num: true, sort: (p) => avgOf(p, ATTRIBUTE_GROUPS.Mental), cell: (p) => <Bar v={avgOf(p, ATTRIBUTE_GROUPS.Mental)} /> },
-      { key: 'phy', label: 'Physical', num: true, sort: (p) => avgOf(p, ATTRIBUTE_GROUPS.Physical), cell: (p) => <Bar v={avgOf(p, ATTRIBUTE_GROUPS.Physical)} /> },
-      { key: 'pace', label: 'Pace', num: true, sort: (p) => p.attributes.Pace ?? 0, cell: (p) => <Att v={p.attributes.Pace} /> },
-      { key: 'det', label: 'Determ', num: true, title: 'Determination', sort: (p) => p.attributes.Determination ?? 0, cell: (p) => <Att v={p.attributes.Determination} /> },
-      { key: 'lead', label: 'Leader', num: true, title: 'Leadership', sort: (p) => p.attributes.Leadership ?? 0, cell: (p) => <Att v={p.attributes.Leadership} /> },
-      { key: 'role', label: 'Best role', sort: (p) => bestRole(p).name, cell: (p) => { const r = bestRole(p); return <span>{r.name} <FD.StarRating value={r.stars} size={11} /></span>; } },
+      { key: 'tec', label: tr("Technical"), num: true, sort: (p) => avgOf(p, p.pos === 'GK' ? ATTRIBUTE_GROUPS.Goalkeeping : ATTRIBUTE_GROUPS.Technical), cell: (p) => <Bar v={avgOf(p, p.pos === 'GK' ? ATTRIBUTE_GROUPS.Goalkeeping : ATTRIBUTE_GROUPS.Technical)} /> },
+      { key: 'men', label: tr("Mental"), num: true, sort: (p) => avgOf(p, ATTRIBUTE_GROUPS.Mental), cell: (p) => <Bar v={avgOf(p, ATTRIBUTE_GROUPS.Mental)} /> },
+      { key: 'phy', label: tr("Physical"), num: true, sort: (p) => avgOf(p, ATTRIBUTE_GROUPS.Physical), cell: (p) => <Bar v={avgOf(p, ATTRIBUTE_GROUPS.Physical)} /> },
+      { key: 'pace', label: tr("Pace"), num: true, sort: (p) => p.attributes.Pace ?? 0, cell: (p) => <Att v={p.attributes.Pace} /> },
+      { key: 'det', label: tr("Determ"), num: true, title: tr("Determination"), sort: (p) => p.attributes.Determination ?? 0, cell: (p) => <Att v={p.attributes.Determination} /> },
+      { key: 'lead', label: tr("Leader"), num: true, title: tr("Leadership"), sort: (p) => p.attributes.Leadership ?? 0, cell: (p) => <Att v={p.attributes.Leadership} /> },
+      { key: 'role', label: tr("Best role"), sort: (p) => bestRole(p).name, cell: (p) => { const r = bestRole(p); return <span>{r.name} <FD.StarRating value={r.stars} size={11} /></span>; } },
     ],
   };
   const cols = [...base, ...views[view]];
@@ -124,14 +125,14 @@ export default function SquadTable({ g, players, scale, youth, onSelect }: { g: 
   return (
     <div className="sq">
       <div className="sq-bar">
-        <div className="fd-seg" role="tablist" aria-label="Table view">
-          {(Object.keys(views) as SquadView[]).map((v) => <button key={v} type="button" role="tab" aria-selected={view === v} className={'fd-seg__opt' + (view === v ? ' is-on' : '')} onClick={() => setView(v)}>{v}</button>)}
+        <div className="fd-seg" role="tablist" aria-label={tr("Table view")}>
+          {(Object.keys(views) as SquadView[]).map((v) => <button key={v} type="button" role="tab" aria-selected={view === v} className={'fd-seg__opt' + (view === v ? ' is-on' : '')} onClick={() => setView(v)}>{tr(v)}</button>)}
         </div>
-        <div className="fd-chips" aria-label="Filter by position">
-          {GROUPS.map(([k, l, f]) => <button key={k} type="button" className={'fd-chip' + (group === k ? ' is-on' : '')} aria-pressed={group === k} onClick={() => setGroup(k)}>{l}<span className="fd-chip__n">{players.filter(f).length}</span></button>)}
+        <div className="fd-chips" aria-label={tr("Filter by position")}>
+          {GROUPS.map(([k, l, f]) => <button key={k} type="button" className={'fd-chip' + (group === k ? ' is-on' : '')} aria-pressed={group === k} onClick={() => setGroup(k)}>{tr(l)}<span className="fd-chip__n">{players.filter(f).length}</span></button>)}
         </div>
-        <label className="tr-check"><input type="checkbox" checked={onlyFit} onChange={(e) => setOnlyFit(e.target.checked)} /> Available only</label>
-        <input className="fd-input sq-search" type="search" placeholder="Find a player" aria-label="Find a player" value={q} onChange={(e) => setQ(e.target.value)} />
+        <label className="tr-check"><input type="checkbox" checked={onlyFit} onChange={(e) => setOnlyFit(e.target.checked)} />{tr(" Available only")}</label>
+        <input className="fd-input sq-search" type="search" placeholder={tr("Find a player")} aria-label={tr("Find a player")} value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
       <div className="fd-table-wrap">
         <table className="fd-table sq-table">
@@ -139,8 +140,8 @@ export default function SquadTable({ g, players, scale, youth, onSelect }: { g: 
             {cols.map((c) => {
               const on = sort.key === c.key;
               return (
-                <th key={c.key} scope="col" className={c.num ? 'fd-num' : undefined} aria-sort={on ? (sort.dir > 0 ? 'ascending' : 'descending') : 'none'} title={c.title}>
-                  <button type="button" className={'fd-th' + (on ? ' is-on' : '')} onClick={() => toggle(c.key, c.num)}>{c.label}{on ? (sort.dir > 0 ? ' ▲' : ' ▼') : ''}</button>
+                <th key={c.key} scope="col" className={c.num ? 'fd-num' : undefined} aria-sort={on ? (sort.dir > 0 ? 'ascending' : 'descending') : 'none'} title={tr(c.title)}>
+                  <button type="button" className={'fd-th' + (on ? ' is-on' : '')} onClick={() => toggle(c.key, c.num)}>{tr(c.label)}{on ? (sort.dir > 0 ? ' ▲' : ' ▼') : ''}</button>
                 </th>
               );
             })}
@@ -151,7 +152,7 @@ export default function SquadTable({ g, players, scale, youth, onSelect }: { g: 
                 {cols.map((c) => <td key={c.key} className={c.num ? 'fd-num' : undefined}>{c.cell(p)}</td>)}
               </tr>
             ))}
-            {!rows.length ? <tr><td colSpan={cols.length} className="fd-muted" style={{ padding: 12 }}>No players match.</td></tr> : null}
+            {!rows.length ? <tr><td colSpan={cols.length} className="fd-muted" style={{ padding: 12 }}>{tr("No players match.")}</td></tr> : null}
           </tbody>
         </table>
       </div>

@@ -15,6 +15,7 @@ import { seasonLabel, type GameState } from '../engine/types';
 import { badgeUrl } from './badge';
 import type { Screen } from './shared';
 import { tr } from '../i18n';
+import { RivalsCard } from './Rivals';
 
 const stars = (rep: number) => Math.max(0.5, Math.min(5, Math.round(((rep - 30) / 60) * 10) / 2));
 const LEFT: Record<string, string> = { sacked: 'Sacked', resigned: 'Resigned', moved: 'Moved on' };
@@ -96,6 +97,7 @@ export default function Career({ g, go, update }: { g: GameState; go: (s: Screen
       {g.scenario ? <ScenarioCard g={g} /> : null}
       <ProfileCard g={g} update={update} />
 
+      {!g.career?.sacked ? <RivalsCard g={g} go={go} /> : null}
       <section className="pg-card">
         <h2 className="pg-h">{tr("Coaching style")}</h2>
         <div className="fd-seg" role="radiogroup" aria-label={tr("Coaching style")} style={{ flexWrap: 'wrap' }}>

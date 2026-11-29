@@ -101,6 +101,22 @@ function Game({ lang }: { lang: Lang }) {
   const backRef = useRef<() => void>(() => {});
   // keyboard shortcuts: the listener calls the latest handler (set each render, below)
   const keysRef = useRef<(e: KeyboardEvent) => void>(() => {});
+  // on a phone, wide tables scroll sideways: make each one reachable by keyboard (checked after every render)
+  useEffect(() => {
+    let frame = 0;
+    const check = () => {
+      frame = 0;
+      document.querySelectorAll<HTMLElement>('.fd-main table, .fd-main .fd-table').forEach((t) => {
+        if (t.scrollWidth > t.clientWidth + 1) { if (t.tabIndex < 0) t.tabIndex = 0; } else if (t.getAttribute('tabindex') === '0' && !t.dataset.keepTab) t.removeAttribute('tabindex');
+      });
+    };
+    const schedule = () => { if (!frame) frame = requestAnimationFrame(check); };
+    const mo = new MutationObserver(schedule);
+    mo.observe(document.body, { childList: true, subtree: true });
+    window.addEventListener('resize', schedule);
+    schedule();
+    return () => { mo.disconnect(); window.removeEventListener('resize', schedule); if (frame) cancelAnimationFrame(frame); };
+  }, []);
   const [help, setHelp] = useState(false);
   useEffect(() => {
     const on = (e: KeyboardEvent) => keysRef.current(e);

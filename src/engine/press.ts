@@ -8,8 +8,9 @@ import { fansOf } from './fans';
 import { formatDate } from './fixtures';
 import { dateOf } from './windows';
 import type { Fixture, GameState, Morale, Player } from './types';
+import { answerRival, rivalQuestion } from './rivals';
 
-export interface PressEffect { team?: number; player?: number; fans?: number; board?: number; text: string }
+export interface PressEffect { team?: number; player?: number; fans?: number; board?: number; /** Grudge with a rival manager. */ rival?: number; /** That rival's side's motivation in this match. */ edge?: number; text: string }
 export interface PressOption { text: string; effect: PressEffect }
 export interface PressQuestion { id: string; text: string; playerId?: string; options: PressOption[] }
 export interface PressConference { fixtureId: string; kind: 'pre' | 'post'; date: string; opp: string; questions: PressQuestion[]; answers: Array<number | null>; done?: boolean; skipped?: boolean }
@@ -68,6 +69,7 @@ export function preMatchConference(s: GameState, f: Fixture, derby: string | und
     { text: '“To meet the board’s target, and beat it if we can.”', effect: { board: 1, text: 'Exactly what the board wanted to hear.' } },
     { text: '“To win every game. Nothing less.”', effect: { fans: 2, board: -1, text: 'The supporters love it; the board worries about expectations.' } },
     { text: '“One game at a time.”', effect: { text: 'Nothing to report.' } }] });
+  { const rq = rivalQuestion(s, f); if (rq) qs.splice(1, 0, rq); }
   return { fixtureId: f.id, kind: 'pre', date: dateOf(s), opp: opp.name, questions: qs.slice(0, 3), answers: [null, null, null].slice(0, Math.min(3, qs.length)) };
 }
 
@@ -122,6 +124,7 @@ export function answerPress(s: GameState, qIndex: number, option: number): strin
   if (e.player && q.playerId && s.players[q.playerId]) { const p = s.players[q.playerId]; p.morale = e.player > 0 ? (p.morale === 'low' ? 'ok' : 'high') : down(p.morale); }
   if (e.fans) { const f = fansOf(s); f.mood = Math.max(0, Math.min(100, f.mood + e.fans)); }
   if (e.board && s.career) s.career.trust = Math.max(0, Math.min(100, s.career.trust + e.board));
+  if (e.rival || e.edge) answerRival(s, c.fixtureId, e);
   if (c.answers.every((a) => a !== null)) c.done = true;
   return e.text;
 }

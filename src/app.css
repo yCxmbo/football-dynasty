@@ -766,3 +766,10 @@ kbd { display: inline-block; padding: 1px 6px; border: 1px solid var(--line-stro
 .md-meter { display: inline-block; width: 70px; height: 6px; border-radius: 3px; background: var(--surface-sunken); overflow: hidden; vertical-align: middle; }
 .md-meter span { display: block; height: 100%; background: var(--teal); }
 .md-meter--wide { width: 100%; max-width: 360px; height: 8px; }
+
+/* rivals */
+.rv-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.rv-item { display: grid; gap: 4px; padding-top: 10px; border-top: 1px solid var(--line); }
+.rv-item:first-child { border-top: 0; padding-top: 0; }
+.rv-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14px; }
+.rv-tag { margin-left: 6px; }

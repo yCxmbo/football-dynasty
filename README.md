@@ -148,6 +148,11 @@ The sidebar is grouped into sections: Team (squad, tactics, training, academy, s
     - a broken promise makes him unhappy and costs you at the next negotiation.
 - **Scouting network** (Scouting screen): send scouts on assignments for 4, 8 or 12 weeks: a country, a league, or a brief (position, maximum age, maximum asking price). You can run two to four at once, depending on your chief scout. Each reports weekly with the players who stood out, graded against your squad at their position (A: would walk into the team or a real prospect; B: would compete or one for the future; C: depth) and partly scouted. A better chief scout judges more accurately. Shortlist, scout fully or dismiss each one.
 - **Press conferences** (the press room, linked from the inbox and Home): the day before each competitive match and straight after it, up to three questions picked for the moment: the opponent (favourites or underdogs), a derby, a bad run, a player in form, an injury, a transfer rumour about one of your players, the result, the referee after a red card or penalty, or a teenager's debut. Each answer moves the squad's or a player's morale, the supporters' mood or the board's trust, often trading one against another. You can send your assistant instead.
+- **Rival managers** (Career): up to three, picked each season and after a change of job. Your derby rivals' managers come first, then those of the clubs closest to you in the league (closest in size before a ball is kicked).
+  - Each has a grudge from 0 to 100 (respect, needle, bad blood, feud) and a head-to-head record.
+  - Before you meet one, the press ask about him. Praise cools things, and his players have less to prove (−0.5%). A jibe pleases the fans and fires up your squad, but his side gets up to +1% on the day.
+  - Results move the grudge, heavy ones and derbies most. He has his say in the news afterwards, and when it's bitter the match report ends with a touchline moment.
+  - Fixtures against his side are tagged.
 - **Legends:**
   - **Farewells:** your players who retire after 100+ games for you, or with an individual award, get a farewell and become club legends.
   - **Back as staff:** from the following summer, legends appear first in the staff market as a coach, scout, youth coach or assistant. The role is judged from how they played (leadership and determination for a coach, vision for a scout), and the rating from their experience. Hiring one lifts the supporters' mood.
@@ -333,6 +338,7 @@ src/
     competitions.ts data-driven calendar, leagues, cups, continental groups, knockouts, play-offs, promotion/relegation, qualification
     game.ts        game state: playing calendar slots, season end, development, youth, promotion
     matchday.ts    ticket prices per home game, demand, crowds and the atmosphere lift
+    rivals.ts      rival managers: picks, grudges, press questions, their side's motivation, reactions
     seasoncard.ts  what goes on a shareable season card (screens/shareCard.ts draws it on a canvas)
     youthleague.ts U21 and U18 leagues among your league's clubs: fixtures, quick results, tables, development from games
     deadline.ts    deadline day, hour by hour: the league's deals, late bids, agents' calls, the close

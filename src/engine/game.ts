@@ -3,6 +3,7 @@ import { windowsFor } from './windows';
 import { prepFor } from './opposition';
 import { fansAfterMatch, fansNewSeason } from './fans';
 import { atmosphereLift } from './matchday';
+import { afterRivalMatch, rivalEdge, rivalsOf } from './rivals';
 import { recordInjury, relapses } from './medical';
 import { payAddOns } from './deals';
 import { applyScenario, scenarioRollover, scenarioSeasonEnd } from './scenarios';
@@ -339,7 +340,7 @@ function setupFor(state: GameState, f: Fixture) {
   // how well the squad knows the tactic (computer-run sides play theirs every week)
   const fam = uh || ua ? familiarityFactor(familiarity(state)) * atmosphereFactor(atmosphere(state)) : 1, aiFam = familiarityFactor(90);
   const conditions = forecast(state, f);
-  const mods: MatchMods = { conditions, derby, homeBoost: uh ? te.matchBoost * sharp * plan * fam : managerBoost(state, f.homeId) * aiFam, awayBoost: ua ? te.matchBoost * sharp * plan * fam : managerBoost(state, f.awayId) * aiFam, homeInjury: uh ? te.injury : 1, awayInjury: ua ? te.injury : 1, neutral: f.neutral, knockout: f.ko };
+  const mods: MatchMods = { conditions, derby, homeBoost: uh ? te.matchBoost * sharp * plan * fam : managerBoost(state, f.homeId) * aiFam * rivalEdge(state, f, f.homeId), awayBoost: ua ? te.matchBoost * sharp * plan * fam : managerBoost(state, f.awayId) * aiFam * rivalEdge(state, f, f.awayId), homeInjury: uh ? te.injury : 1, awayInjury: ua ? te.injury : 1, neutral: f.neutral, knockout: f.ko };
   return {
     home: { xi: hx, bench: benchFor(state, f.homeId, hx), formation: hs.formation, roles: hr, name: H.name, user: uh, captain: captainOf(state, f.homeId)?.id, ...(ua && prep.marked ? { marked: prep.marked } : {}), ...(uh ? { tilt, takers: takersOf(state), instr: withDefaults(state.instructions), defFormation: state.defFormation, ...(state.routines ? { routines: state.routines } : {}) } : {}) },
     away: { xi: ax, bench: benchFor(state, f.awayId, ax), formation: aw.formation, roles: ar, name: A.name, user: ua, captain: captainOf(state, f.awayId)?.id, ...(uh && prep.marked ? { marked: prep.marked } : {}), ...(ua ? { tilt, takers: takersOf(state), instr: withDefaults(state.instructions), defFormation: state.defFormation, ...(state.routines ? { routines: state.routines } : {}) } : {}) },
@@ -417,6 +418,7 @@ function playSlot(state: GameState, live?: { fixtureId: string; lm: LiveMatch })
       const won = result.winnerId ? result.winnerId === state.userClubId : uh ? result.score[0] > result.score[1] : result.score[1] > result.score[0];
       managerExperience(state, won, mine.filter((x) => x.minutes > 0 && (state.players[x.playerId]?.age ?? 99) <= 21).length, mine.filter((x) => x.card).length);
     }
+    if ((uh || ua) && f.comp !== 'friendly') { const rv = afterRivalMatch(state, f); if (rv) { addMessage(state, { category: 'media', from: 'Football news', subject: rv.subject, body: rv.body }); if (rv.touchline) result.events.push({ minute: 90, order: (result.events[result.events.length - 1]?.order ?? 0) + 1, type: 'whistle', text: rv.touchline }); } }
     if ((uh || ua) && f.comp !== 'friendly') for (const m of fansAfterMatch(state, f, derbyName(state, f.homeId, f.awayId), standingOf(state))) addMessage(state, { category: 'media', from: 'Supporters', ...m });
     if (derbyName(state, f.homeId, f.awayId)) derbyHomes.add(f.homeId);
     if (compInfo(state, f.comp).kind === 'league') homeIds.add(f.homeId); else if (f.comp !== 'friendly') cupGate(state, f);
@@ -592,6 +594,7 @@ function newDay(state: GameState) {
     if (country === us.country) marketNews(state, 'January', deals.map((p) => p.id));
   }
   if (d.endsWith('-01') && us.league && once(`loanrep-${d.slice(0, 7)}`)) monthlyLoanReports(state);
+  rivalsOf(state); // a new season or a new club brings new rivals
   for (const n of youthNews(state, youthDay(state))) addMessage(state, { category: 'youth', from: 'Head of youth development', ...n, link: { screen: 'youth', label: 'Academy' } });
   const fmt = (iso: string) => new Date(iso + 'T12:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' });
   for (const w of windowsFor(us.country, year)) {

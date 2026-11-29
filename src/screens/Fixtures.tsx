@@ -7,6 +7,7 @@ import type { GameState } from '../engine/types';
 import { seasonLabel } from '../engine/types';
 import type { Screen } from './shared';
 import { tr } from '../i18n';
+import { RivalTag } from './Rivals';
 
 export default function Fixtures({ g, go }: { g: GameState; go: (s: Screen, id?: string) => void }) {
   const mine = g.fixtures.filter((f) => f.homeId === g.userClubId || f.awayId === g.userClubId).sort((a, b) => a.matchday - b.matchday);
@@ -28,7 +29,7 @@ export default function Fixtures({ g, go }: { g: GameState; go: (s: Screen, id?:
               return (
                 <tr key={f.id} className={(f === next ? 'fx-next ' : '') + (r ? 'fx-click' : '')} onClick={r ? () => go('match', f.id) : undefined}>
                   <td>{formatDate(f.date)}</td>
-                  <td><span className={compInfo(g, f.comp).kind === 'league' ? '' : 'fd-gold'}>{compInfo(g, f.comp).name}</span>{derbyName(g, f.homeId, f.awayId) ? <span className="derby-tag">{derbyName(g, f.homeId, f.awayId)}</span> : null}</td>
+                  <td><span className={compInfo(g, f.comp).kind === 'league' ? '' : 'fd-gold'}>{compInfo(g, f.comp).name}</span>{derbyName(g, f.homeId, f.awayId) ? <span className="derby-tag">{derbyName(g, f.homeId, f.awayId)}</span> : null}<RivalTag g={g} clubId={opp.id} /></td>
                   <td className="fd-muted">{f.round}</td>
                   <td><span className="club-cell"><img className="club-badge" src={badgeUrl(opp)} alt="" /><button type="button" className="pg-link club-name" onClick={(e) => { e.stopPropagation(); go('club', opp.id); }}><strong>{opp.name}</strong></button>{opp.country !== g.clubs[g.userClubId].country ? <span className="fd-muted"> · {g.world.countries.find((c) => c.id === opp.country)?.name}</span> : null}</span></td>
                   <td className="fd-muted">{f.neutral ? tr("Neutral") : home ? tr("Home") : tr("Away")}</td>

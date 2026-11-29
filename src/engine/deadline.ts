@@ -9,11 +9,13 @@ import { createRng } from './rng';
 import { blockedSigning } from './scenarios';
 import { bidLines, inbox, newBid } from './transfers';
 import { FREE_AGENT, seasonLabel, type GameState, type Player } from './types';
-import { dateOf as today, windowsFor, type WindowDates } from './windows';
+import { dateOf as today, openWindow, windowsFor, type WindowDates } from './windows';
 
 export const OPEN = 9, CLOSE = 23;
+/** Summer deadline: each club's chance of doing late business (more than January's). */
+const SUMMER_CHANCE = 0.3;
 export type TickerKind = 'info' | 'deal' | 'bid' | 'approach' | 'in' | 'out' | 'lapsed';
-export interface TickerItem { hour: number; kind: TickerKind; text: string; playerId?: string; bidId?: string; fee?: number }
+export interface TickerItem { hour: number; kind: TickerKind; text: string; playerId?: string; bidId?: string; fee?: number; /** A deal in another country. */ abroad?: boolean }
 export interface DeadlineState { date: string; window: 'Summer' | 'Winter'; hour: number; ticker: TickerItem[]; bidUntil: Record<string, number>; squad: string[]; done: boolean }
 
 const m1 = (v: number) => `${Math.round(v / 1e5) / 10}M`;
@@ -81,12 +83,14 @@ function hourEvents(s: GameState) {
     if (b?.status === 'open' && until <= h) { b.status = 'expired'; dl.ticker.push({ hour: h, kind: 'lapsed', text: `${s.clubs[b.fromClubId]?.name} withdraw their offer for ${s.players[b.playerId]?.name}.`, playerId: b.playerId }); }
   }
   // computer clubs' business: each club in its hour
-  const deals = runMarket(s, rng, dl.window === 'Winter' ? 'January' : 'Summer', seasonLabel(s.year), country, { buyer: (id) => hourOf(id, dl.date) === h, keepRumours: h < CLOSE, light: dl.window === 'Summer' });
+  const deals = runMarket(s, rng, dl.window === 'Winter' ? 'January' : 'Summer', seasonLabel(s.year), country, { buyer: (id) => hourOf(id, dl.date) === h, keepRumours: h < CLOSE, light: dl.window === 'Summer', chance: SUMMER_CHANCE });
   for (const p of deals) {
     const t = s.records?.deals?.find((x) => x.playerId === p.id); // the deal just recorded (fee and seller)
     const fee = t?.fee ?? marketFee(s, p), from = t?.from ?? '';
     dl.ticker.push({ hour: h, kind: 'deal', text: `${s.clubs[p.clubId].name} sign ${p.name}${from ? ` from ${from}` : ''} for ${m1(fee)}.`, playerId: p.id, fee });
   }
+  // summer: a deal abroad, from a country whose window is still open
+  if (dl.window === 'Summer' && rng.chance(0.3)) abroad(s, rng, h);
   // a late bid for one of your players: likelier as the clock runs down
   if (rng.chance(0.04 + 0.015 * (h - OPEN))) {
     const mine = squadOf(s, s.userClubId).filter((p) => p.squad === 'First team' && !p.loan && p.injuredFor <= 0 && p.age <= 31 && !s.bids.some((b) => b.playerId === p.id && b.status === 'open'))
@@ -117,6 +121,22 @@ function hourEvents(s: GameState) {
   dl.squad = [...now];
 }
 
+/** One deal in another country whose summer window is still open today (a big club there buys). */
+function abroad(s: GameState, rng: ReturnType<typeof createRng>, h: number) {
+  const dl = s.deadline!, mine = userCountry(s);
+  const open = s.world.countries.filter((c) => c.id !== mine && openWindow(s, c.id)?.name === 'Summer');
+  if (!open.length) return;
+  const country = open[rng.int(0, open.length - 1)];
+  const buyers = Object.values(s.clubs).filter((c) => c.country === country.id && c.league && c.reputation >= 60);
+  if (!buyers.length) return;
+  const buyer = buyers[rng.int(0, buyers.length - 1)].id;
+  for (const p of runMarket(s, rng, 'Summer', seasonLabel(s.year), country.id, { buyer: (id) => id === buyer, keepRumours: true, light: true, chance: 1 })) {
+    const t = s.records?.deals?.find((x) => x.playerId === p.id);
+    const fee = t?.fee ?? marketFee(s, p);
+    dl.ticker.push({ hour: h, kind: 'deal', text: `Abroad · ${country.name}: ${s.clubs[p.clubId].name} sign ${p.name}${t?.from ? ` from ${t.from}` : ''} for ${m1(fee)}.`, playerId: p.id, fee, abroad: true });
+  }
+}
+
 /** A player an agent might offer: would get into your squad, at a fee you could just about manage. */
 function approach(s: GameState, rng: ReturnType<typeof createRng>): Player | undefined {
   const us = s.clubs[s.userClubId];
@@ -135,7 +155,7 @@ function closeDeadline(s: GameState) {
   for (const id of Object.keys(dl.bidUntil)) { const b = s.bids.find((x) => x.id === id); if (b?.status === 'open') b.status = 'expired'; }
   dl.ticker.push({ hour: 24, kind: 'info', text: 'Midnight: the window has shut.' });
   dl.done = true;
-  const deals = dl.ticker.filter((t) => t.kind === 'deal').sort((a, b) => (b.fee ?? 0) - (a.fee ?? 0));
+  const deals = dl.ticker.filter((t) => t.kind === 'deal' && !t.abroad).sort((a, b) => (b.fee ?? 0) - (a.fee ?? 0));
   const ins = dl.ticker.filter((t) => t.kind === 'in'), outs = dl.ticker.filter((t) => t.kind === 'out');
   const bids = dl.ticker.filter((t) => t.kind === 'bid');
   const country = s.world.countries.find((k) => k.id === userCountry(s))?.name ?? 'the league';

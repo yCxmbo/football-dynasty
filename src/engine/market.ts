@@ -82,7 +82,7 @@ export const spendable = (s: GameState, clubId: string) => {
 };
 
 /** Options for running part of a window's business (deadline day runs it an hour at a time). */
-export interface MarketOpts { /** Only these clubs buy. */ buyer?: (clubId: string) => boolean; /** Leave the window's rumours for a later call. */ keepRumours?: boolean; /** January-sized business whatever the window (late summer deals). */ light?: boolean }
+export interface MarketOpts { /** Only these clubs buy. */ buyer?: (clubId: string) => boolean; /** Leave the window's rumours for a later call. */ keepRumours?: boolean; /** January-sized business whatever the window (late summer deals). */ light?: boolean; /** With `light`: each club's chance of trying a deal (default 0.25). */ chance?: number }
 
 /** A window's business, biggest clubs first, rumoured deals tried first (`country`: only that country's clubs buy,
     when its own window closes). Returns the deals done. */
@@ -93,7 +93,7 @@ export function runMarket(s: GameState, rng: Rng, window: 'Summer' | 'January', 
   const light = window === 'January' || opts.light;
   const perClub = light ? 1 : 2;
   for (const c of buyers) {
-    if (light && !rng.chance(0.25)) continue;
+    if (light && !rng.chance(opts.chance ?? 0.25)) continue;
     let budget = spendable(s, c.id);
     for (let i = 0; i < perClub && budget > 0; i++) {
       // a rumoured target first, if he's still there and affordable

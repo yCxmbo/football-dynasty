@@ -96,7 +96,7 @@ export default function Deadline({ g, go, update, onDone }: { g: GameState; go: 
           <h2 className="pg-h">Live</h2>
           <ol className="dl-ticker" aria-live="polite" aria-relevant="additions" tabIndex={0} aria-label="Deadline day news, latest first">
             {items.map((t, i) => (
-              <li key={dl.ticker.length - i} className={`dl-item dl-item--${t.kind}`}>
+              <li key={dl.ticker.length - i} className={`dl-item dl-item--${t.kind}${t.abroad ? " dl-item--abroad" : ""}`}>
                 <span className="dl-item__time">{clock(t.hour)}</span>
                 <span className="dl-item__kind">{KIND[t.kind]}</span>
                 <span className="dl-item__text">{t.text}</span>

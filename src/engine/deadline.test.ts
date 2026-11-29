@@ -38,6 +38,22 @@ describe('deadline day', () => {
     for (const id of Object.keys(s.deadline!.bidUntil)) expect(s.bids.find((b) => b.id === id)!.status).not.toBe('open');
   });
 
+  it('summer deadline day is busy: several deals at home, and some abroad', () => {
+    let home = 0, away = 0;
+    const seeds = [51, 52, 53, 54];
+    for (const seed of seeds) {
+      const s = atDeadline(seed);
+      startDeadline(s); finishDeadline(s);
+      home += s.deadline!.ticker.filter((t) => t.kind === 'deal' && !t.abroad).length;
+      away += s.deadline!.ticker.filter((t) => t.abroad).length;
+      // the summary counts only your country's deals
+      const n = s.deadline!.ticker.filter((t) => t.kind === 'deal' && !t.abroad).length;
+      expect(s.inbox.find((m) => /^Deadline day: \d+ deals? in/.test(m.subject))!.subject).toContain(`${n} deal`);
+    }
+    expect(home / seeds.length).toBeGreaterThanOrEqual(3);
+    expect(away).toBeGreaterThan(0);
+  });
+
   it('is the same day for the same game: deals, bids and calls are seeded', () => {
     const run = () => { const s = atDeadline(22); startDeadline(s); finishDeadline(s); return s.deadline!.ticker.map((t) => `${t.hour} ${t.text}`); };
     const a = run();

@@ -732,3 +732,4 @@ kbd { display: inline-block; padding: 1px 6px; border: 1px solid var(--line-stro
   .dl-ticker { max-height: none; }
 }
 @media (prefers-reduced-motion: reduce) { .dl-clock__bar span { transition: none; } }
+.dl-item--abroad .dl-item__text { color: var(--ink-muted); }

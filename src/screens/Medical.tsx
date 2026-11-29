@@ -46,7 +46,7 @@ export default function Medical({ g, go, update }: { g: GameState; go: (s: Scree
           <tbody>{r.fit.map(({ p, risk, advice }) => (
             <tr key={p.id}>
               <td>{name(p.id, p.name)} <span className="fd-pos">{p.pos}</span></td>
-              <td><span className="sub-cond"><span className="fd-meter"><span className={`fd-meter__bar fd-meter__bar--${risk >= 60 ? 'high' : risk >= 38 ? 'medium' : 'low'}`} style={{ width: risk + '%' }} /></span><span className={risk >= 60 ? 'fd-money--neg' : risk >= 38 ? 'fd-warn' : 'fd-muted'}>{riskWord(risk)}</span></span></td>
+              <td><span className="sub-cond"><span className="fd-meter"><span className={`fd-meter__bar fd-meter__bar--${risk >= 60 ? 'high' : risk >= 38 ? 'medium' : 'low'}`} style={{ width: risk + '%' }} /></span><span className={risk >= 60 ? 'fd-money--neg' : risk >= 38 ? 'fd-warn' : 'fd-muted'}>{tr(riskWord(risk))}</span></span></td>
               <td className="fd-num">{Math.round(p.condition ?? 100)}%</td>
               <td className={advice ? '' : 'fd-muted'}>{advice ?? tr("Fine to play")}</td>
             </tr>

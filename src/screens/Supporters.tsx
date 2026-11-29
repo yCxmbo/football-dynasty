@@ -12,7 +12,7 @@ export default function Supporters({ g, update }: { g: GameState; update: (fn: (
     <section className="pg-card fans" aria-labelledby="fans-h">
       <div className="talk__head">
         <h2 className="pg-h" id="fans-h" style={{ margin: 0 }}>{tr("Supporters")}</h2>
-        <span className="fd-muted talk__meta">{fanWord(m)} · {m}/100</span>
+        <span className="fd-muted talk__meta">{tr(fanWord(m))} · {m}/100</span>
       </div>
       <div className="fans__grid">
         <div>

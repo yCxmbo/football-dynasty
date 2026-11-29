@@ -163,7 +163,7 @@ export default function International({ g, go, update }: { g: GameState; go: (s:
       <div>
         <h1 className="pg-title">{tr("International football")}</h1>
         <p className="hm-note" style={{ margin: 0 }}>
-          Next: {nextLabel}{tr(", in the summer after the ")}{next.year - 1}/{String(next.year).slice(2)} season. National teams pick the best players of their nationality in the world, wherever they play.
+          {tr('Next:')} {nextLabel}{tr(", in the summer after the ")}{next.year - 1}/{String(next.year).slice(2)} season. National teams pick the best players of their nationality in the world, wherever they play.
           {ours.length ? tr(" {0} of our players would be called up today.", { 0: ours.length }) : ''}
         </p>
       </div>

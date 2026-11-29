@@ -1,7 +1,22 @@
 /* @ds-bundle: {"format":4,"namespace":"FootballDynasty","components":[{"name":"AppFrame"},{"name":"Button"},{"name":"CurrencyToggle"},{"name":"Money"},{"name":"StarRating"},{"name":"AttributeRating"},{"name":"AttributePanel"},{"name":"SquadTable"},{"name":"FixtureCard"},{"name":"PlayerProfile"},{"name":"FormationBoard"},{"name":"LeagueTable"},{"name":"TransferOffer"},{"name":"Inbox"},{"name":"MatchDay"},{"name":"MatchScoreboard"},{"name":"Commentary"},{"name":"MatchStats"},{"name":"MatchRatings"},{"name":"TrainingSchedule"},{"name":"DevelopmentCard"},{"name":"YouthAcademy"},{"name":"TrophyCabinet"},{"name":"SeasonHistory"},{"name":"HallOfFame"},{"name":"ClubRecords"},{"name":"ManagerCareer"},{"name":"MoneyInput"},{"name":"Icon"}]} */
 (function () {
   var React = window.React;
-  var h = React.createElement;
+  // LOCAL PATCH (football-dynasty): interface text goes through window.__fdLabel (the game's translations)
+  var LABEL_PROPS = ['title', 'aria-label', 'placeholder', 'alt'];
+  var tl = function (x) { var f = window.__fdLabel; return f && typeof x === 'string' && /[A-Za-z]{2}/.test(x) ? f(x) : x; };
+  var h = function (type, props) {
+    var args = Array.prototype.slice.call(arguments);
+    if (props && typeof type === 'string') {
+      var copy = null;
+      for (var i = 0; i < LABEL_PROPS.length; i++) { var k = LABEL_PROPS[i]; if (typeof props[k] === 'string') { copy = copy || Object.assign({}, props); copy[k] = tl(props[k]); } }
+      if (copy) args[1] = copy;
+    }
+    for (var j = 2; j < args.length; j++) {
+      if (typeof args[j] === 'string') args[j] = tl(args[j]);
+      else if (Array.isArray(args[j])) args[j] = args[j].map(tl);
+    }
+    return React.createElement.apply(React, args);
+  };
   var useState = React.useState;
 
   /* ---------- icons (same drawings as assets/Icons) ---------- */

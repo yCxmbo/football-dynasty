@@ -41,8 +41,8 @@ export default function SeasonReview({ g, go }: { g: GameState; go: (s: Screen, 
         <div className="hm-stat"><span className="fd-label">{current && !over ? tr("Position") : tr("Finished")}</span><strong>{ordinal(r.pos)}</strong><span className="fd-muted">of {r.of}</span></div>
         <div className="hm-stat"><span className="fd-label">{tr("Points")}</span><strong>{r.pts}</strong><span className="fd-muted">{r.w}{tr(" won · ")}{r.d}{tr(" drawn · ")}{r.l} lost</span></div>
         <div className="hm-stat"><span className="fd-label">{tr("Goals")}</span><strong>{r.gf}–{r.ga}</strong><span className="fd-muted">difference {r.gf - r.ga > 0 ? '+' : ''}{r.gf - r.ga}</span></div>
-        <div className="hm-stat"><span className="fd-label">{tr("Board")}</span><strong>{confidenceWord(r.board)}</strong><span className="fd-muted">confidence {r.board}/100</span></div>
-        <div className="hm-stat"><span className="fd-label">{tr("Supporters")}</span><strong>{r.fans !== undefined ? fanWord(r.fans) : '—'}</strong><span className="fd-muted">{r.fans !== undefined ? `mood ${Math.round(r.fans)}/100` : 'not tracked then'}</span></div>
+        <div className="hm-stat"><span className="fd-label">{tr("Board")}</span><strong>{tr(confidenceWord(r.board))}</strong><span className="fd-muted">confidence {r.board}/100</span></div>
+        <div className="hm-stat"><span className="fd-label">{tr("Supporters")}</span><strong>{r.fans !== undefined ? tr(fanWord(r.fans)) : '—'}</strong><span className="fd-muted">{r.fans !== undefined ? `mood ${Math.round(r.fans)}/100` : 'not tracked then'}</span></div>
       </div>
       {r.course.length > 1 ? <Course course={r.course} of={r.of} /> : null}
       <div className="sr-grid">

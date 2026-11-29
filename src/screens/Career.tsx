@@ -81,7 +81,7 @@ export default function Career({ g, go, update }: { g: GameState; go: (s: Screen
           <div style={{ flex: 1 }}>
             <p className="pg-h" style={{ margin: 0 }}>{tr("Manager since ")}{seasonLabel(spell.from)}</p>
             <h2 className="pg-title" style={{ margin: '2px 0' }}>{club.name}</h2>
-            <p className="hm-note" style={{ margin: 0 }}>{clubLine(g, club.id).league} · {spell.w}–{spell.d}–{spell.l} · {spell.trophies}{tr(" trophies here · Board: ")}{confidenceWord(conf)}</p>
+            <p className="hm-note" style={{ margin: 0 }}>{clubLine(g, club.id).league} · {spell.w}–{spell.d}–{spell.l} · {spell.trophies}{tr(" trophies here · Board: ")}{tr(confidenceWord(conf))}</p>
             <p className="hm-note" style={{ margin: '4px 0 0' }}>{tr("Contract: ")}{c.contract ? `${wk(c.contract.wage)} until ${seasonLabel(c.contract.until)}` : '—'}{tr(" · career earnings ")}{money(c.earnings ?? 0)}
               {' '}<button type="button" className="pg-link" onClick={askContract}>{tr("Ask for a new contract")}</button></p>
             {contractNote ? <p className="fd-warn" role="status" style={{ margin: '4px 0 0' }}>{contractNote}</p> : null}

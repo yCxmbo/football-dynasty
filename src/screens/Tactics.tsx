@@ -76,13 +76,13 @@ export default function Tactics({ g, go, update, onChange, onAutoRotate, liveNot
         ) : <button type="button" className="pg-link" onClick={() => setRenaming(true)}>{tr("Rename")}</button>}
         <label className="tac-field"><span className="fd-label">{tr("Formation")}</span>
           <select className="fd-input" value={g.formation} aria-label={tr("Formation")} onChange={(e) => { const f = e.target.value as Formation; onChange(f, bestLineup(g, f)); }}>
-            {FORMATION_LIST.map((f) => <option key={f} value={f}>{f} · {famWord(formationFamiliarity(g, f))}</option>)}
+            {FORMATION_LIST.map((f) => <option key={f} value={f}>{f} · {tr(famWord(formationFamiliarity(g, f)))}</option>)}
           </select>
         </label>
         <label className="tac-field"><span className="fd-label">{tr("Without the ball")}</span>
           <select className="fd-input" value={g.defFormation ?? ''} aria-label={tr("Shape without the ball")} onChange={(e) => { const f = e.target.value as Formation | ''; update((d) => setDefFormation(d, f || null)); }}>
             <option value="">{tr("Same shape")}</option>
-            {FORMATION_LIST.filter((f) => f !== g.formation).map((f) => <option key={f} value={f}>{f} · {famWord(formationFamiliarity(g, f))}</option>)}
+            {FORMATION_LIST.filter((f) => f !== g.formation).map((f) => <option key={f} value={f}>{f} · {tr(famWord(formationFamiliarity(g, f)))}</option>)}
           </select>
         </label>
         <label className="tac-field"><span className="fd-label">{tr("Start from a style")}</span>
@@ -95,7 +95,7 @@ export default function Tactics({ g, go, update, onChange, onAutoRotate, liveNot
           </select>
         </label>
         <div className="tac-fam" title={tr("A new shape or big changes to the instructions cost a little on the pitch until the squad has played them a few times.")}>
-          <span className="fd-label">{tr("Familiarity · ")}{famWord(fam)}</span>
+          <span className="fd-label">{tr("Familiarity · ")}{tr(famWord(fam))}</span>
           <span className="fd-meter fd-meter--wide"><span className={`fd-meter__bar fd-meter__bar--${fam >= 70 ? 'low' : fam >= 50 ? 'medium' : 'high'}`} style={{ width: fam + '%' }} /></span>
         </div>
       </section>
@@ -139,11 +139,11 @@ function TacticOverview({ g, xi }: { g: GameState; xi: Player[] }) {
       <div className="tac-review__grid">
         <div>
           <span className="fd-label">{tr("Where the work goes")}</span>
-          <div className="tac-balance" role="img" aria-label={units.map(([k, v]) => `${k} ${v}%`).join(', ')}>
-            {units.map(([k, v]) => <span key={k} className={`tac-balance__seg tac-balance__seg--${k.toLowerCase()}`} style={{ flexGrow: v }} title={`${k} ${v}%`} />)}
+          <div className="tac-balance" role="img" aria-label={units.map(([k, v]) => `${tr(k)} ${v}%`).join(', ')}>
+            {units.map(([k, v]) => <span key={k} className={`tac-balance__seg tac-balance__seg--${k.toLowerCase()}`} style={{ flexGrow: v }} title={`${tr(k)} ${v}%`} />)}
           </div>
-          <div className="tac-balance__legend">{units.map(([k, v]) => <span key={k}><i className={`tac-balance__key tac-balance__seg--${k.toLowerCase()}`} />{k} <strong>{v}%</strong></span>)}</div>
-          <p className="hm-note">{tr("Role fit: ")}<strong>{r.fit.toFixed(1)}</strong>{tr(" of 5 stars on average. Mentality: ")}<strong>{(g.instructions?.mentality ?? 'balanced').replace(/^./, (c) => c.toUpperCase())}</strong>.</p>
+          <div className="tac-balance__legend">{units.map(([k, v]) => <span key={k}><i className={`tac-balance__key tac-balance__seg--${k.toLowerCase()}`} />{tr(k)} <strong>{v}%</strong></span>)}</div>
+          <p className="hm-note">{tr("Role fit: ")}<strong>{r.fit.toFixed(1)}</strong>{tr(" of 5 stars on average. Mentality: ")}<strong>{tr((g.instructions?.mentality ?? 'balanced').replace(/^./, (c) => c.toUpperCase()))}</strong>.</p>
         </div>
         <ul className="tac-notes">
           {r.good.map((t) => <li key={t} className="tac-notes__good"><span className="tac-notes__mark" aria-hidden>+</span><span className="sr-only">{tr("Strength: ")}</span>{t}</li>)}

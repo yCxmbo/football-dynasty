@@ -5,8 +5,10 @@ import type { Fixture, GameState } from '../engine/types';
 import { badgeUrl } from './badge';
 import type { Screen } from './shared';
 import { tr } from '../i18n';
+import { getLocale } from '../engine/locale';
 
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+/** A month's name in the interface language. */
+const monthName = (m: number) => new Date(Date.UTC(2025, m, 15)).toLocaleDateString(getLocale(), { month: 'long', timeZone: 'UTC' });
 const iso = (y: number, m: number, d: number) => `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 
 export interface CalendarNote { date: string; text: string; tone?: 'gold' | 'teal' | 'warn' }
@@ -45,12 +47,12 @@ export default function Calendar({ g, go, notes = [] }: { g: GameState; go: (s: 
         <div><h1 className="pg-title">{tr("Calendar")}</h1><p className="pg-sub">{tr("Your fixtures and the dates that matter. Continue moves on a day at a time.")}</p></div>
         <div className="pg-row" style={{ gap: 8 }}>
           <button type="button" className="fd-btn fd-btn--secondary fd-btn--sm" onClick={() => shift(-1)} aria-label={tr("Previous month")}>‹</button>
-          <strong className="cal-month">{MONTHS[ym.m]} {ym.y}</strong>
+          <strong className="cal-month">{monthName(ym.m)} {ym.y}</strong>
           <button type="button" className="fd-btn fd-btn--secondary fd-btn--sm" onClick={() => shift(1)} aria-label={tr("Next month")}>›</button>
           <button type="button" className="pg-link" onClick={() => setYm({ y: Number(now.slice(0, 4)), m: Number(now.slice(5, 7)) - 1 })}>{tr("Today")}</button>
         </div>
       </div>
-      <div className="cal" role="group" aria-label={`${MONTHS[ym.m]} ${ym.y}`}>
+      <div className="cal" role="group" aria-label={`${monthName(ym.m)} ${ym.y}`}>
         {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => <div key={d} className="cal__dow" aria-hidden="true">{d}</div>)}
         {cells.map((d, i) => {
           if (!d) return <div key={i} className="cal__cell cal__cell--empty" />;
@@ -58,7 +60,7 @@ export default function Calendar({ g, go, notes = [] }: { g: GameState; go: (s: 
           const fx = mine.get(date) ?? [];
           const ns = noteBy.get(date) ?? [];
           return (
-            <div key={i} className={'cal__cell' + (date === now ? ' is-today' : '') + (date < now ? ' is-past' : '')} role="group" aria-label={new Date(date + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })}>
+            <div key={i} className={'cal__cell' + (date === now ? ' is-today' : '') + (date < now ? ' is-past' : '')} role="group" aria-label={new Date(date + 'T12:00:00Z').toLocaleDateString(getLocale(), { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })}>
               <span className="cal__day">{d}{date === now ? <span className="cal__today">{tr("Today")}</span> : null}</span>
               {fx.map((f) => {
                 const home = f.homeId === us, opp = g.clubs[home ? f.awayId : f.homeId];

@@ -53,7 +53,7 @@ export default function InboxScreen({ g, selectedId, onOpen, onBid, onAnswer, go
           <div className="fd-chips" role="tablist" aria-label={tr("Filter messages")}>
             {cats.map((c) => {
               const n = msgs.filter((m) => (c === 'all' || m.category === c) && m.unread).length;
-              return <button key={c} type="button" role="tab" aria-selected={filter === c} className={'fd-chip' + (filter === c ? ' is-on' : '')} onClick={() => setFilter(c)}>{c === 'all' ? tr("All") : CATEGORY[c][1]}{n ? <span className="fd-chip__n">{n}</span> : null}</button>;
+              return <button key={c} type="button" role="tab" aria-selected={filter === c} className={'fd-chip' + (filter === c ? ' is-on' : '')} onClick={() => setFilter(c)}>{c === 'all' ? tr("All") : tr(CATEGORY[c][1])}{n ? <span className="fd-chip__n">{n}</span> : null}</button>;
             })}
             {decisions ? <button type="button" className={'fd-chip' + (pending ? ' is-on' : '')} aria-pressed={pending} onClick={() => setPending((v) => !v)}>{tr("Needs a decision")}<span className="fd-chip__n">{decisions}</span></button> : null}
           </div>
@@ -77,7 +77,7 @@ export default function InboxScreen({ g, selectedId, onOpen, onBid, onAnswer, go
           {cur ? (
             <>
               <header className="fd-read__head">
-                <span className="fd-label"><FD.Icon name={icon(cur.category)} size={14} /> {(CATEGORY[cur.category] ?? CATEGORY.media)[1]}</span>
+                <span className="fd-label"><FD.Icon name={icon(cur.category)} size={14} /> {tr((CATEGORY[cur.category] ?? CATEGORY.media)[1])}</span>
                 <h2 className="fd-read__subject">{cur.subject}</h2>
                 <span className="fd-read__meta">{cur.from}{cur.role ? `, ${cur.role}` : ''} · {cur.date}</span>
               </header>

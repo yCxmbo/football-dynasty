@@ -15,6 +15,17 @@ function literals() {
   return [...out].filter((k) => k && /[A-Za-z]{2}/.test(k) && !LEAVE.has(k));
 }
 
+/** The design system's own labels (translated through window.__fdLabel, see the patch in src/ds/bundle.js). */
+function bundleLabels() {
+  const b = Object.values(import.meta.glob('../ds/bundle.js', { query: '?raw', import: 'default', eager: true }))[0] as string;
+  const out = new Set<string>();
+  for (const m of b.matchAll(/'([A-Z][A-Za-z ,’.:()&/%+-]{1,70})'/g)) {
+    const x = m[1].trim();
+    if (/[a-z]{2}/.test(x) && !/^[A-Z][a-z]+[A-Z]\w*$/.test(x) && !['FootballDynasty', 'Barlow', 'Barlow Condensed', 'Football Dynasty'].includes(x)) out.add(x);
+  }
+  return [...out];
+}
+
 describe('translations', () => {
   it('Spanish and Portuguese cover the same keys, with no empty text', () => {
     expect(Object.keys(es).sort()).toEqual(Object.keys(pt).sort());
@@ -27,7 +38,7 @@ describe('translations', () => {
     }
   });
   it('every text the screens ask to translate has a Spanish and a Portuguese version', () => {
-    const missing = literals().filter((k) => !(k in es) || !(k in pt));
+    const missing = [...literals(), ...bundleLabels()].filter((k) => !(k in es) || !(k in pt));
     expect(missing).toEqual([]);
   });
 });

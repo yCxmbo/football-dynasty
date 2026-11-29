@@ -29,7 +29,7 @@ export default function SquadDynamics({ g, go, update }: { g: GameState; go: (s:
       <TeamMeeting g={g} update={update} />
       <section className="pg-card">
         <div className="aw-head">
-          <h2 className="pg-h" style={{ margin: 0 }}>{tr("Dressing-room atmosphere · ")}{atmosphereWord(atm)}</h2>
+          <h2 className="pg-h" style={{ margin: 0 }}>{tr("Dressing-room atmosphere · ")}{tr(atmosphereWord(atm))}</h2>
           <span className="hm-note" style={{ margin: 0 }}>{atm}/100</span>
         </div>
         <span className="fd-meter fd-meter--wide"><span className={`fd-meter__bar fd-meter__bar--${atm >= 60 ? 'low' : atm >= 40 ? 'medium' : 'high'}`} style={{ width: atm + '%' }} /></span>

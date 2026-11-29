@@ -16,7 +16,7 @@ export default function Fixtures({ g, go }: { g: GameState; go: (s: Screen, id?:
       <div className="pg-head"><div><h1 className="pg-title">{tr("Fixtures")}</h1><p className="pg-sub">{seasonLabel(g.year)}{tr(" · all competitions · cup ties appear once they're drawn · click a result for the match report")}</p></div></div>
       <div className="fd-table-wrap">
         <table className="fd-table">
-          <thead><tr>{['Date', 'Competition', 'Round', 'Opponent', 'Venue', 'Result'].map((c) => <th key={c} scope="col"><span className="fd-th">{c}</span></th>)}</tr></thead>
+          <thead><tr>{['Date', 'Competition', 'Round', 'Opponent', 'Venue', 'Result'].map((c) => <th key={c} scope="col"><span className="fd-th">{tr(c)}</span></th>)}</tr></thead>
           <tbody>
             {mine.map((f) => {
               const home = f.homeId === g.userClubId;

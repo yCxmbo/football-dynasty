@@ -40,19 +40,19 @@ export default function Home({ g, go, onPlay, onSimNext, update }: { g: GameStat
   void topLeague;
   const over = seasonOver(g);
   const conf = boardConfidence(g, target);
-  const confWord = confidenceWord(conf);
+  const confWord = tr(confidenceWord(conf));
   const mine = Object.values(g.players).filter((p) => p.clubId === g.userClubId);
   const alerts = [
     ...(g.press && !g.press.done ? [{ icon: 'inbox', tone: 'fd-warn', t: tr("{0} press conference", { 0: g.press.kind === 'pre' ? tr("Pre-match") : tr("Post-match") }), s: tr("{0} questions about {1}", { 0: g.press.questions.length, 1: g.press.opp }), id: '', screen: 'press' as Screen }] : []),
-    ...bidsFor(g).map(({ b, p }) => ({ icon: 'transfers', tone: 'fd-ok', t: tr("Bid for {0}", { 0: p.name }), s: `${g.clubs[b.fromClubId].name} offer ${FD.formatMoney(toCur(b.fee, cur), cur)}`, id: p.id, screen: 'scouting' as Screen })),
-    ...g.lineup.map((id) => g.players[id]).filter((p) => p && (p.condition ?? 100) < 70).map((p) => ({ icon: 'training', tone: 'fd-warn', t: `${p.name}: tired (${Math.round(p.condition ?? 100)}%)`, s: g.autoRotate !== false ? tr("Will be rested if a fresh player is available") : tr("Consider resting this player"), id: p.id, screen: 'tactics' as Screen })),
-    ...mine.filter((p) => p.injuredFor > 0).map((p) => ({ icon: 'injury', tone: 'fd-money--neg', t: `${p.name}: ${p.injury?.type.toLowerCase() ?? 'injured'}`, s: `Out ${p.injuredFor} more ${p.injuredFor === 1 ? 'match' : 'matches'}`, id: p.id, screen: 'medical' as Screen })),
-    ...mine.filter((p) => p.suspendedFor > 0).map((p) => ({ icon: 'booking', tone: 'fd-money--neg', t: `${p.name}: suspended`, s: 'Misses the next match', id: p.id })),
-    ...mine.filter((p) => p.squad === 'First team' && p.contractEnd <= g.year).map((p) => ({ icon: 'contract', tone: 'fd-warn', t: tr("{0}: contract expiring", { 0: p.name }), s: 'Ends this summer', id: p.id })),
-    ...mine.filter((p) => p.squad === 'First team' && p.morale === 'low').map((p) => ({ icon: 'morale-low', tone: 'fd-warn', t: `${p.name}: unhappy`, s: 'Low morale', id: p.id })),
+    ...bidsFor(g).map(({ b, p }) => ({ icon: 'transfers', tone: 'fd-ok', t: tr("Bid for {0}", { 0: p.name }), s: tr('{0} offer {1}', { 0: g.clubs[b.fromClubId].name, 1: FD.formatMoney(toCur(b.fee, cur), cur) }), id: p.id, screen: 'scouting' as Screen })),
+    ...g.lineup.map((id) => g.players[id]).filter((p) => p && (p.condition ?? 100) < 70).map((p) => ({ icon: 'training', tone: 'fd-warn', t: tr('{0}: tired ({1}%)', { 0: p.name, 1: Math.round(p.condition ?? 100) }), s: g.autoRotate !== false ? tr("Will be rested if a fresh player is available") : tr("Consider resting this player"), id: p.id, screen: 'tactics' as Screen })),
+    ...mine.filter((p) => p.injuredFor > 0).map((p) => ({ icon: 'injury', tone: 'fd-money--neg', t: `${p.name}: ${p.injury?.type.toLowerCase() ?? tr('injured')}`, s: tr(p.injuredFor === 1 ? 'Out {0} more match' : 'Out {0} more matches', { 0: p.injuredFor }), id: p.id, screen: 'medical' as Screen })),
+    ...mine.filter((p) => p.suspendedFor > 0).map((p) => ({ icon: 'booking', tone: 'fd-money--neg', t: tr('{0}: suspended', { 0: p.name }), s: tr('Misses the next match'), id: p.id })),
+    ...mine.filter((p) => p.squad === 'First team' && p.contractEnd <= g.year).map((p) => ({ icon: 'contract', tone: 'fd-warn', t: tr("{0}: contract expiring", { 0: p.name }), s: tr('Ends this summer'), id: p.id })),
+    ...mine.filter((p) => p.squad === 'First team' && p.morale === 'low').map((p) => ({ icon: 'morale-low', tone: 'fd-warn', t: tr('{0}: unhappy', { 0: p.name }), s: tr('Low morale'), id: p.id })),
   ].slice(0, 5);
   const unread = g.inbox.filter((m) => m.unread).slice(0, 3);
-  const greeting = over ? tr("The season is over") : pos === 1 && played > 0 ? 'Top of the league, boss' : tr("Good morning, {0}", { 0: g.managerName.startsWith('The ') ? g.managerName.toLowerCase() : g.managerName.split(' ')[0] });
+  const greeting = over ? tr("The season is over") : pos === 1 && played > 0 ? tr('Top of the league, boss') : tr("Good morning, {0}", { 0: g.managerName.startsWith('The ') ? g.managerName.toLowerCase() : g.managerName.split(' ')[0] });
   const lead = played === 0 ? tr("A new season in {0} starts {1}. The board wants {2}.", { 0: withThe(leagueLabel(g, club.league)), 1: seasonStart(g), 2: target.text })
     : over ? tr("You finished {0}. Read the board's review, then start the new season.", { 0: ordinal(pos) })
     : `${ordinal(pos)} after ${played} ${played === 1 ? 'match' : 'matches'}, ${pos === 1 ? `${table[0].pts - table[1].pts} ${table[0].pts - table[1].pts === 1 ? 'point' : 'points'} clear` : `${table[0].pts - table[pos - 1].pts} points off the top`}.`;
@@ -79,8 +79,8 @@ export default function Home({ g, go, onPlay, onSimNext, update }: { g: GameStat
       <div className="hm-strip">
         <div className="hm-stat"><span className="fd-label">{tr("Form")}</span><span className="hm-form">{form.length ? form.map((f, i) => <span key={i} className={`fd-form fd-form--${f}`}>{f}</span>) : <span className="fd-muted">{tr("No games yet")}</span>}</span></div>
         <div className="hm-stat"><span className="fd-label">{tr("League")}</span><strong>{played ? ordinal(pos) : '—'}</strong><span className="fd-muted">target {target.text}</span></div>
-        <button type="button" className="hm-stat hm-stat--btn" onClick={() => go('squad')}><span className="fd-label">{tr("Dressing room")}</span><strong>{atmosphereWord(atm)}</strong><span className="fd-muted">{mine.filter((p) => p.morale === 'low' && p.squad === 'First team').length} unhappy</span></button>
-        <button type="button" className="hm-stat hm-stat--btn" onClick={() => go('finances')}><span className="fd-label">{tr("Supporters")}</span><strong>{fanWord(g.fans?.mood ?? 60)}</strong><span className="fd-muted">{g.fans?.notes[0] ?? tr("Ticket prices on Finances")}</span></button>
+        <button type="button" className="hm-stat hm-stat--btn" onClick={() => go('squad')}><span className="fd-label">{tr("Dressing room")}</span><strong>{tr(atmosphereWord(atm))}</strong><span className="fd-muted">{mine.filter((p) => p.morale === 'low' && p.squad === 'First team').length} {tr('unhappy')}</span></button>
+        <button type="button" className="hm-stat hm-stat--btn" onClick={() => go('finances')}><span className="fd-label">{tr("Supporters")}</span><strong>{tr(fanWord(g.fans?.mood ?? 60))}</strong><span className="fd-muted">{g.fans?.notes[0] ?? tr("Ticket prices on Finances")}</span></button>
         <button type="button" className={'hm-stat hm-stat--btn' + (decisions ? ' is-alert' : '')} onClick={() => go('inbox')}><span className="fd-label">{tr("Decisions waiting")}</span><strong>{decisions}</strong><span className="fd-muted">{decisions ? tr("Bids and questions in your inbox") : tr("Nothing needs you")}</span></button>
       </div>
       <div className="hm-grid">

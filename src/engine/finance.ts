@@ -29,6 +29,7 @@ import { staffWageBill } from './staff';
 import { fanBase, upkeepPerWeek } from './facilities';
 import { gateFactors } from './fans';
 import { repayLoans, sponsorshipWeek } from './sponsors';
+import { expectedGate } from './matchday';
 
 /** One league round of money for clubs in the leagues playing this slot. Each round carries 52 / rounds weeks of costs. */
 export function financeWeek(s: GameState, leagueIds: Set<string>, homeIds: Set<string>, positions: Record<string, number>, derbyHomes: Set<string> = new Set()) {
@@ -40,8 +41,11 @@ export function financeWeek(s: GameState, leagueIds: Set<string>, homeIds: Set<s
     // a derby sells out (as far as the fan base allows)
     const gf = c.id === s.userClubId ? gateFactors(s) : { price: 1, fill: 0 };
     const crowd = derbyHomes.has(c.id) ? Math.min(c.capacity, Math.round(fanBase(c) * 1.25)) : Math.min(c.capacity, Math.round(attendance(c, positions[c.id] ?? n, n) * (1 + gf.fill)));
-    const gate = homeIds.has(c.id) ? Math.round(crowd * ticketPrice(c) * gf.price) : 0;
+    let gate = homeIds.has(c.id) ? Math.round(crowd * ticketPrice(c) * gf.price) : 0;
     const mine = c.id === s.userClubId;
+    // your home game: the matchday model (its price, demand and crowd), kept on the fixture
+    const fx = mine && homeIds.has(c.id) ? s.fixtures.find((f) => f.matchday === s.matchday && f.homeId === c.id && leagueIds.has(f.comp)) : undefined;
+    if (fx) { const g = expectedGate(s, fx); gate = g.income; fx.gate = { crowd: g.crowd, capacity: g.capacity, income: g.income }; if (s.matchPricing) delete s.matchPricing[fx.id]; }
     const income = { gate, tv: l.tv, sponsorship: Math.round((mine ? sponsorshipWeek(s, sponsorshipPerWeek(c)) : sponsorshipPerWeek(c)) * w), merchandise: Math.round(merchandisePerWeek(c) * w) };
     if (mine && s.loans?.length) repayLoans(s, w);
     // your own backroom staff are on the books by name; other clubs' staff are a cost by reputation
@@ -78,6 +82,7 @@ export function cupGate(s: GameState, f: Fixture) {
     if (c.id === s.userClubId) s.ledger.income[kind] += amount;
   };
   if (f.neutral) { const half = Math.round((60000 * 45) / 2); book(H, half, 'gate'); book(A, half, 'gate'); }
+  else if (H.id === s.userClubId) { const g = expectedGate(s, f); book(H, g.income, 'gate'); f.gate = { crowd: g.crowd, capacity: g.capacity, income: g.income }; if (s.matchPricing) delete s.matchPricing[f.id]; }
   else book(H, Math.round(H.capacity * 0.85) * ticketPrice(H), 'gate');
   if (compInfo(s, f.comp).kind === 'continental') { const tv = 1_000_000 / (compInfo(s, f.comp).rank ?? 1); book(H, tv, 'tv'); book(A, tv, 'tv'); }
 }

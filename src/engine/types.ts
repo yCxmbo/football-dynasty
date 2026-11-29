@@ -133,6 +133,8 @@ export interface Fixture {
   neutral?: boolean;
   group?: number;
   result?: MatchResult;
+  /** Your home games: the crowd, the seats and the gate. */
+  gate?: { crowd: number; capacity: number; income: number };
 }
 
 export type EventType = 'goal' | 'penalty' | 'owngoal' | 'yellow' | 'red' | 'sub' | 'injury' | 'chance' | 'save' | 'whistle';
@@ -223,6 +225,8 @@ export interface GameState {
   deductions?: Record<string, number>;
   /** Country coefficients: points per season from continental results, the last five seasons (oldest first). */
   coefficients?: Record<string, number[]>;
+  /** Ticket prices set for particular home games (fixture id → price). */
+  matchPricing?: Record<string, import('./matchday').MatchPrice>;
   /** Youth and reserve leagues among your league's clubs, this season. */
   youthLeagues?: import('./youthleague').YouthState;
   /** Deadline day, live (the last day of your transfer window). */

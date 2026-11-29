@@ -1,7 +1,8 @@
 import { makeRumours, runMarket } from './market';
 import { windowsFor } from './windows';
 import { prepFor } from './opposition';
-import { fansAfterMatch, fansNewSeason, homeLift } from './fans';
+import { fansAfterMatch, fansNewSeason } from './fans';
+import { atmosphereLift } from './matchday';
 import { recordInjury, relapses } from './medical';
 import { payAddOns } from './deals';
 import { applyScenario, scenarioRollover, scenarioSeasonEnd } from './scenarios';
@@ -334,7 +335,7 @@ function setupFor(state: GameState, f: Fixture) {
   const derby = derbyName(state, f.homeId, f.awayId);
   // following the assistant's suggested formation gives a small edge
   const prep = (uh || ua) && f.comp !== 'friendly' ? prepFor(state, f) : { boost: 1, marked: undefined };
-  const plan = prep.boost * (uh ? homeLift(state) : 1);
+  const plan = prep.boost * (uh ? atmosphereLift(state, f) : 1);
   // how well the squad knows the tactic (computer-run sides play theirs every week)
   const fam = uh || ua ? familiarityFactor(familiarity(state)) * atmosphereFactor(atmosphere(state)) : 1, aiFam = familiarityFactor(90);
   const conditions = forecast(state, f);
@@ -874,7 +875,7 @@ function rollover(state: GameState) {
   state.preseason = 0; state.friendlyFees = {};
   makeFriendlyOffers(state, rng);
   const opened = finishBuilding(state);
-  if (opened) addMessage(state, { category: 'board', from: 'The board', role: state.clubs[state.userClubId].name, subject: 'The new stands are open', body: [opened] });
+  if (opened) addMessage(state, { category: 'board', from: 'The board', role: state.clubs[state.userClubId].name, subject: opened.startsWith('The move') ? 'Our new ground is open' : opened.includes(' done. ') ? 'The new ground: building work' : 'The new stands are open', body: [opened] });
   state.qualified = nextQualified;
   buildComps(state);
   state.calendar = makeCalendar(state, state.year);

@@ -42,7 +42,7 @@ export function fansAfterMatch(s: GameState, f: Fixture, derby?: string, standin
   d += won ? 1.2 : lost ? -1 : 0; // fans like winning, whatever the odds said
   if (won && gf - ga >= 3) d += 2;
   if (lost && ga - gf >= 3) d -= 3;
-  if (home) d += TICKETS.find((x) => x.id === fans.ticket)!.mood;
+  if (home && !f.neutral) d += (s.matchPricing?.[f.id] === 'premium' ? -0.8 : TICKETS.find((x) => x.id === (s.matchPricing?.[f.id] ?? fans.ticket))?.mood ?? 0);
   // moods settle over time, towards where the club stands against what it should achieve
   const settle = standing ? Math.max(35, Math.min(82, 58 + (standing.target - standing.pos) * 3)) : 58;
   d += (settle - fans.mood) * 0.08;

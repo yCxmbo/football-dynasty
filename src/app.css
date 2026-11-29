@@ -751,12 +751,18 @@ kbd { display: inline-block; padding: 1px 6px; border: 1px solid var(--line-stro
 @media (max-width: 860px) { .yl-grid { grid-template-columns: 1fr; } }
 @media (max-width: 480px) { .yl-table .yl-opt { display: none; } }
 /* these sit in their own scrolling wrapper (.cr-wrap), so they stay real tables and keep their columns aligned */
-@media (max-width: 860px) { .fd-main table.yl-table, .fd-main table.ln-table, .fd-main table.cr-table { display: table; width: 100%; overflow: visible; } }
+@media (max-width: 860px) { .fd-main table.yl-table, .fd-main table.ln-table, .fd-main table.cr-table, .fd-main table.md-table { display: table; width: 100%; overflow: visible; } }
 @media (max-width: 860px) {
-  .fd-main table.yl-table > thead, .fd-main table.ln-table > thead, .fd-main table.cr-table > thead { display: table-header-group; min-width: 0; }
-  .fd-main table.yl-table > tbody, .fd-main table.ln-table > tbody, .fd-main table.cr-table > tbody { display: table-row-group; min-width: 0; }
+  .fd-main table.yl-table > thead, .fd-main table.ln-table > thead, .fd-main table.cr-table > thead, .fd-main table.md-table > thead { display: table-header-group; min-width: 0; }
+  .fd-main table.yl-table > tbody, .fd-main table.ln-table > tbody, .fd-main table.cr-table > tbody, .fd-main table.md-table > tbody { display: table-row-group; min-width: 0; }
 }
 
 /* season card preview */
 .sc-card-dialog .kb-help__box { max-width: min(520px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
 .sc-card-img { width: 100%; height: auto; border-radius: 8px; border: 1px solid var(--line); }
+
+/* matchday */
+.md-prices { flex-wrap: wrap; }
+.md-meter { display: inline-block; width: 70px; height: 6px; border-radius: 3px; background: var(--surface-sunken); overflow: hidden; vertical-align: middle; }
+.md-meter span { display: block; height: 100%; background: var(--teal); }
+.md-meter--wide { width: 100%; max-width: 360px; height: 8px; }

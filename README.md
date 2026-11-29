@@ -117,6 +117,14 @@ The sidebar is grouped into sections: Team (squad, tactics, training, academy, s
   - **Sponsorship offers:** shirt sponsor, kit supplier and stadium naming rights, from made-up brands. Each offer has a yearly fee, a length of one to four seasons, and a bonus if you meet the board's target. New offers come when a deal is about to end. Naming rights rename your ground, and kinds you haven't signed keep paying the standard rate's share.
   - **Bank loans:** borrow up to a limit set by your club's size, over one to five seasons, at interest. Loans are repaid weekly, 80% of the money goes into your transfer budget, and you can repay early. Heavy debt costs some of the board's trust at season end.
 - **Supporters** (Finances screen, and a tile on Home): their mood (0–100) moves after every competitive match with the result against the pundits' expectations (derbies count double, thrashings either way count extra), when you sign or sell one of your best five players, and with ticket prices (cheap: fuller ground, happier fans, less per ticket; expensive: the reverse). Moods drift back towards normal and reset halfway each summer. Happy fans (75+) fill more seats and give a small lift at home; the board's trust drifts with the stands. Below 30 the supporters' trust writes to the club; below 15 they protest and the board's confidence drops.
+- **Matchday:** a card on Home sets the ticket price for your next home game: Cheap, Normal, Expensive, or Premium for big games. Premium is half as much again per ticket, but it only sells out when demand is far above capacity, and the fans grumble a little.
+  - Demand comes from the club's size and league position, the fans' mood, the opponent (bigger clubs draw more), derbies and semi-finals or finals.
+  - The crowd, the seats and the gate are kept on each home game: shown on Fixtures, and listed under *Home crowds* on Finances with the season's average.
+  - A full, happy ground lifts the side a little (between −0.5% and +1%), in place of the old flat bonus for happy fans.
+- **A new ground** (Facilities): choose 40,000–90,000 seats and a name.
+  - The board has to trust you (55 or more), and a third of the cost must be in the bank (a loan can help).
+  - Another third is paid in each of the next two summers, and the club moves in at the start of the third season after. The fans love it.
+  - You can't extend the old ground while building the new one.
 - **Affiliate clubs** (Club section):
   - **Feeder clubs**, up to two:
     - smaller clubs, at home or abroad, offered as a spread of sizes;
@@ -324,6 +332,7 @@ src/
     coefficients.ts country rankings from continental results; continental places that move with them
     competitions.ts data-driven calendar, leagues, cups, continental groups, knockouts, play-offs, promotion/relegation, qualification
     game.ts        game state: playing calendar slots, season end, development, youth, promotion
+    matchday.ts    ticket prices per home game, demand, crowds and the atmosphere lift
     seasoncard.ts  what goes on a shareable season card (screens/shareCard.ts draws it on a canvas)
     youthleague.ts U21 and U18 leagues among your league's clubs: fixtures, quick results, tables, development from games
     deadline.ts    deadline day, hour by hour: the league's deals, late bids, agents' calls, the close

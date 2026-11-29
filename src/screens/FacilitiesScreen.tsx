@@ -5,6 +5,7 @@ import { attendance } from '../engine/finance';
 import type { GameState } from '../engine/types';
 import { toCur } from '../store';
 import { tr } from '../i18n';
+import { NewGroundCard } from './Matchday';
 
 function Pips({ level }: { level: number }) {
   return <span className="fac-pips" role="img" aria-label={`Level ${level} of ${MAX_LEVEL}`}>{Array.from({ length: MAX_LEVEL }, (_, i) => <span key={i} className={i < level ? 'is-on' : ''} />)}</span>;
@@ -48,6 +49,7 @@ export default function FacilitiesScreen({ g, update }: { g: GameState; update: 
           </div>
         )}
       </section>
+      <NewGroundCard g={g} update={update} />
       <div className="fac-grid">
         {card('training', 'Training ground', 'Better pitches, gym and analysis help every player develop.', `development ${trainingFacilityBoost(g) >= 1 ? '+' : ''}${Math.round((trainingFacilityBoost(g) - 1) * 100)}%`)}
         {card('youth', 'Youth academy', 'Better coaching and recruitment bring better youngsters each summer.', tr("intake potential {0}{1}", { 0: youthFacilityBonus(g) >= 0 ? '+' : '', 1: youthFacilityBonus(g) }))}

@@ -8,6 +8,7 @@ import Supporters from './Supporters';
 import Sponsors from './Sponsors';
 import { clauseLines } from '../engine/deals';
 import { tr } from '../i18n';
+import { Attendances } from './Matchday';
 
 const INCOME: Array<[keyof Ledger['income'], string]> = [['gate', 'Gate receipts'], ['tv', 'TV money'], ['sponsorship', 'Sponsorship'], ['merchandise', 'Merchandise'], ['prize', 'Prize money'], ['sales', 'Player sales']];
 const EXPENSES: Array<[keyof Ledger['expenses'], string]> = [['wages', 'Player wages'], ['staff', 'Staff and upkeep'], ['facilities', 'Building work'], ['transfers', 'Transfer fees']];
@@ -53,6 +54,7 @@ export default function Finances({ g, update }: { g: GameState; update: (fn: (d:
       <Supporters g={g} update={update} />
       <Sponsors g={g} update={update} />
       <Deals g={g} />
+      <Attendances g={g} />
       <div className="fn-grid">
         <Breakdown title={tr("Income")} rows={INCOME.map(([k, l]) => [l, L.income[k]])} cur={cur} />
         <Breakdown title={tr("Expenses")} rows={EXPENSES.map(([k, l]) => [l, L.expenses[k] ?? 0])} cur={cur} />

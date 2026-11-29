@@ -18,6 +18,7 @@ import { today } from '../engine/game';
 import { badgeUrl } from './badge';
 import type { Fixture } from '../engine/types';
 import { tr } from '../i18n';
+import { MatchdayCard } from './Matchday';
 
 /** Date of your first competitive game (friendlies come before it). */
 function seasonStart(g: GameState) {
@@ -89,6 +90,7 @@ export default function Home({ g, go, onPlay, onSimNext, update }: { g: GameStat
           {next ? <FD.FixtureCard {...fixtureCardProps(g, next)} action={isNow ? <FD.Button size="sm" icon="play" onClick={onPlay}>{tr("Play match")}</FD.Button> : <FD.Button size="sm" variant="secondary" icon="sim" onClick={onSimNext}>{daysAway ? `In ${daysAway} ${daysAway === 1 ? 'day' : 'days'} · go to it` : tr("Go to it")}</FD.Button>} />
             : <div className="pg-card hm-note">{over ? tr("No more league matches this season.") : tr("No match this week.")}</div>}
           {next && next.comp !== 'friendly' ? <OppReport g={g} f={next} go={go} compact /> : null}
+          <MatchdayCard g={g} update={update} />
           {g.matchday === 1 && ((g.friendlyOffers?.length ?? 0) > 0 || friendliesArranged(g).length > 0) && <>
             <h2 className="pg-h">{tr("Pre-season friendlies")}</h2>
             <div className="pg-card hm-pre">

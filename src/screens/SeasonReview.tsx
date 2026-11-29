@@ -1,4 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { FD } from '../ds';
+import { seasonCardData, type SeasonCard } from '../engine/seasoncard';
+import { canShareFiles, downloadCard, drawSeasonCard, shareCard } from './shareCard';
 import { boardTarget, ordinal, seasonOver } from '../engine/game';
 import { fanWord } from '../engine/fans';
 import { confidenceWord } from '../engine/career';
@@ -11,6 +14,7 @@ export default function SeasonReview({ g, go }: { g: GameState; go: (s: Screen, 
   const live = buildReview(g, g.clubs[g.userClubId]?.league ? boardTarget(g, g.userClubId).text : undefined);
   const all: Array<{ r: Review; current: boolean }> = [...(live && live.course.length ? [{ r: live, current: true }] : []), ...(g.reviews ?? []).map((r) => ({ r, current: false }))];
   const [i, setI] = useState(0);
+  const [card, setCard] = useState<SeasonCard | null>(null);
   if (!all.length) return <div className="pg-stack"><div className="pg-head"><div><h1 className="pg-title">Season review</h1><p className="pg-sub">Play a few league weeks and the review fills in.</p></div></div></div>;
   const { r, current } = all[Math.min(i, all.length - 1)];
   const over = current && seasonOver(g);
@@ -22,12 +26,16 @@ export default function SeasonReview({ g, go }: { g: GameState; go: (s: Screen, 
           <h1 className="pg-title">{r.season} in review</h1>
           <p className="pg-sub">{r.club} · {r.league}{current && !over ? ' · so far' : ''}{r.target ? ` · the board wanted ${r.target}` : ''}</p>
         </div>
+        <div className="pg-row" style={{ gap: 8, flexWrap: 'wrap' }}>
+        <FD.Button variant="secondary" onClick={() => setCard(seasonCardData(g, r, current, seasonOver(g)))}>Season card</FD.Button>
         {all.length > 1 ? (
           <select className="fd-input" value={i} aria-label="Season" onChange={(e) => setI(Number(e.target.value))} style={{ width: 'auto' }}>
             {all.map((x, k) => <option key={k} value={k}>{x.r.season}{x.current ? (seasonOver(g) ? ' (just finished)' : ' (so far)') : ''} · {x.r.club}</option>)}
           </select>
         ) : null}
+        </div>
       </div>
+      {card ? <CardDialog card={card} onClose={() => setCard(null)} /> : null}
       <div className="hm-strip sr-strip">
         <div className="hm-stat"><span className="fd-label">{current && !over ? 'Position' : 'Finished'}</span><strong>{ordinal(r.pos)}</strong><span className="fd-muted">of {r.of}</span></div>
         <div className="hm-stat"><span className="fd-label">Points</span><strong>{r.pts}</strong><span className="fd-muted">{r.w} won · {r.d} drawn · {r.l} lost</span></div>
@@ -43,6 +51,35 @@ export default function SeasonReview({ g, go }: { g: GameState; go: (s: Screen, 
         <List title="Young players" empty="No player aged 21 or under played five games." rows={r.youngsters.map((x) => [player(x.id, x.name), `${x.age} · ${x.apps} apps`])} />
         <List title="Cups" empty="No cup runs." rows={r.cups.map((c) => [<strong key={c.name}>{c.name}</strong>, c.result])} />
         <List title="Awards" empty={current ? 'Awards are announced when the season turns.' : 'No awards this season.'} rows={r.awards.map((a, k) => [<span key={k}>{a}</span>, ''])} />
+      </div>
+    </div>
+  );
+}
+
+/** A preview of the season card, to download or share. */
+function CardDialog({ card, onClose }: { card: SeasonCard; onClose: () => void }) {
+  const [src, setSrc] = useState<string>();
+  const [msg, setMsg] = useState('');
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    let live = true;
+    void drawSeasonCard(card).then((c) => { if (live) setSrc(c.toDataURL('image/png')); });
+    box.current?.querySelector<HTMLElement>('button')?.focus();
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', esc);
+    return () => { live = false; window.removeEventListener('keydown', esc); };
+  }, [card, onClose]);
+  return (
+    <div className="kb-help sc-card-dialog" role="dialog" aria-modal="true" aria-labelledby="card-h" onClick={onClose}>
+      <div className="kb-help__box pg-card" ref={box} onClick={(e) => e.stopPropagation()}>
+        <h2 className="pg-h" id="card-h">Season card · {card.club.name} {card.season}</h2>
+        {src ? <img className="sc-card-img" src={src} alt={`Season card: ${card.club.name}, ${card.season}, finished ${card.pos} of ${card.of} with ${card.pts} points.`} /> : <p className="hm-note" role="status">Drawing the card…</p>}
+        {msg ? <p className="fd-warn" role="status">{msg}</p> : null}
+        <div className="pg-row" style={{ gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+          <FD.Button variant="ghost" onClick={onClose}>Close</FD.Button>
+          {canShareFiles() ? <FD.Button variant="secondary" onClick={() => { shareCard(card).catch((e: Error) => { if (e.name !== 'AbortError') setMsg('Sharing didn\'t work here. Download the card instead.'); }); }}>Share</FD.Button> : null}
+          <FD.Button onClick={() => { downloadCard(card).catch(() => setMsg('The card couldn\'t be saved.')); }}>Download</FD.Button>
+        </div>
       </div>
     </div>
   );

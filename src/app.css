@@ -756,3 +756,7 @@ kbd { display: inline-block; padding: 1px 6px; border: 1px solid var(--line-stro
   .fd-main table.yl-table > thead, .fd-main table.ln-table > thead, .fd-main table.cr-table > thead { display: table-header-group; min-width: 0; }
   .fd-main table.yl-table > tbody, .fd-main table.ln-table > tbody, .fd-main table.cr-table > tbody { display: table-row-group; min-width: 0; }
 }
+
+/* season card preview */
+.sc-card-dialog .kb-help__box { max-width: min(520px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+.sc-card-img { width: 100%; height: auto; border-radius: 8px; border: 1px solid var(--line); }

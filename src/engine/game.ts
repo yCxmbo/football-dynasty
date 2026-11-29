@@ -631,7 +631,7 @@ function seasonEndMessage(state: GameState) {
   addMessage(state, { category: 'board', from: 'The board', role: us.name, subject: champion ? `Champions! ${l?.titlePlayoff ? `You won the ${l.titlePlayoff.trophy}. ` : ''}The board is overjoyed` : mv?.dir === 'promoted' ? 'Promoted! The board is delighted' : mv?.dir === 'relegated' ? 'Relegated. A painful day for the club' : ok ? 'Season review: target met' : 'Season review: below expectations',
     body: [`We finished ${ordinal(pos)} in ${withThe(leagueName(state, us.league))}. The target was ${target.text}.${predictedPos(state, us.id) ? ` The pundits had us down for ${ordinal(predictedPos(state, us.id)!)}.` : ''}`,
       mv ? `Next season we play in ${withThe(leagueName(state, mv.to))}.${mv.dir === 'relegated' ? ' The board expects an immediate return.' : ''}` : ok ? 'The board is pleased with your work.' : 'The board expects improvement next season.',
-      'Start the new season from the home screen when you are ready.'] });
+      'Start the new season from the home screen when you are ready.'], link: { screen: 'review', label: 'Season review and card' } });
 }
 
 /** News of continental places changing hands; your own country's change comes from the board. */

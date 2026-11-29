@@ -17,7 +17,7 @@ import { dismissGuide, guideSteps, guideVisible } from '../engine/guide';
 import { today } from '../engine/game';
 import { badgeUrl } from './badge';
 import type { Fixture } from '../engine/types';
-import { tr } from '../i18n';
+import { tr, trDate, trMsg } from '../i18n';
 import { MatchdayCard } from './Matchday';
 
 /** Date of your first competitive game (friendlies come before it). */
@@ -157,7 +157,7 @@ export default function Home({ g, go, onPlay, onSimNext, update }: { g: GameStat
             {unread.length ? unread.map((m) => (
               <li key={m.id} className="hm-item"><button onClick={() => go('inbox', m.id)}>
                 <span className="hm-item__icon"><FD.Icon name={m.category === 'board' ? 'crown' : m.category === 'medical' ? 'injury' : m.category === 'youth' ? 'youth' : m.category === 'transfers' ? 'transfers' : 'inbox'} size={18} /></span>
-                <span className="hm-item__text"><strong>{m.subject}</strong><span className="fd-muted">{m.from} · {m.date}</span></span>
+                <span className="hm-item__text"><strong>{trMsg(m.subject)}</strong><span className="fd-muted">{trMsg(m.from)} · {trDate(m.date)}</span></span>
               </button></li>)) : <li className="hm-item hm-note">{tr("No unread messages.")}</li>}
           </ul>
           <h2 className="pg-h">{tr("Squad alerts")}</h2>

@@ -14,7 +14,7 @@ import { describeInstructions, withDefaults } from '../engine/instructions';
 import { bestLineup, recoveryPerDay, squadOf, userLineup } from '../engine/game';
 import { EQUIVALENT } from '../engine/world';
 import type { GameState, Player } from '../engine/types';
-import { tr } from '../i18n';
+import { tr, trMsg } from '../i18n';
 
 /** Saves made before wide-position equivalents existed still show LW→LM etc. as accomplished. */
 const withEquivalents = (p: Player): Player => {
@@ -66,7 +66,7 @@ export default function Tactics({ g, go, update, onChange, onAutoRotate, liveNot
       <section className="pg-card tac-bar">
         <div className="fd-seg" role="tablist" aria-label={tr("Saved tactics")}>
           {ts.slots.map((t, i) => (
-            <button key={i} type="button" role="tab" aria-selected={ts.active === i} className={'fd-seg__opt' + (ts.active === i ? ' is-on' : '')} onClick={() => update((d) => useTactic(d, i))}>{t.name} · {t.formation}{t.defFormation ? `/${t.defFormation}` : ''}</button>
+            <button key={i} type="button" role="tab" aria-selected={ts.active === i} className={'fd-seg__opt' + (ts.active === i ? ' is-on' : '')} onClick={() => update((d) => useTactic(d, i))}>{trMsg(t.name)} · {t.formation}{t.defFormation ? `/${t.defFormation}` : ''}</button>
           ))}
         </div>
         {renaming ? (

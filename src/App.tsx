@@ -58,7 +58,7 @@ import { isTyping, shortcutAction, SHORTCUT_HELP } from './screens/shortcuts';
 /** Screens that don't depend on having a club, still open while you're out of work. */
 const OPEN_WHEN_OUT = new Set<string>(['career', 'inbox', 'table', 'stats', 'records', 'settings', 'review']);
 import { NAV, type Screen, NAV_LABEL } from './screens/shared';
-import { getLang, LangContext, loadLang, setLang, tr, type Lang } from './i18n';
+import { getLang, LangContext, loadLang, setLang, tr, type Lang, trMsg } from './i18n';
 
 /** Shown while a screen's code downloads (first visit only; it's cached after). */
 /** If a screen's code can't be fetched (offline before it was cached, or an old copy after an update), offer a reload
@@ -277,7 +277,7 @@ function Game({ lang }: { lang: Lang }) {
 
   const club = g.clubs[g.userClubId];
   const shownFx = liveFx0(g, live) ?? todaysFixture(g);
-  const slotLabel = over ? (g.summer ? tr('Summer · {0}', { 0: summerLabel(g) }) : tr("Season finished")) : shownFx ? (shownFx.comp === 'friendly' ? tr('Pre-season · {0}', { 0: tr(shownFx.round) }) : `${compInfo(g, shownFx.comp).name}, ${shownFx.round}`) : currentSlot(g).week === 0 ? tr('Pre-season') : tr('Week {0}', { 0: currentSlot(g).week });
+  const slotLabel = over ? (g.summer ? tr('Summer · {0}', { 0: summerLabel(g) }) : tr("Season finished")) : shownFx ? (shownFx.comp === 'friendly' ? tr('Pre-season · {0}', { 0: tr(shownFx.round) }) : `${compInfo(g, shownFx.comp).name}, ${trMsg(shownFx.round)}`) : currentSlot(g).week === 0 ? tr('Pre-season') : tr('Week {0}', { 0: currentSlot(g).week });
   const liveFx = liveFx0(g, live);
   const unread = g.inbox.filter((m) => m.unread).length;
   const navActive = screen === 'nationalMatch' ? 'international' : screen === 'player' ? (param && g.players[param]?.clubId !== g.userClubId ? 'transfers' : 'squad') : screen === 'match' ? 'fixtures' : screen === 'offer' || screen === 'deadline' ? 'transfers' : screen === 'club' ? (param === g.userClubId ? 'history' : 'table') : screen === 'contract' ? 'squad' : screen;

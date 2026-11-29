@@ -5,7 +5,7 @@ import { respondToBid } from '../engine/transfers';
 import type { GameState } from '../engine/types';
 import { toCur } from '../store';
 import type { Screen } from './shared';
-import { tr } from '../i18n';
+import { tr, trMsg } from '../i18n';
 
 const KIND: Record<TickerItem['kind'], string> = { info: 'News', deal: 'Deal', bid: 'Bid', approach: 'Call', in: 'Signed', out: 'Sold', lapsed: 'Lapsed' };
 const SPEEDS = [{ ms: 2200, label: tr("Slow") }, { ms: 1100, label: tr("Normal") }, { ms: 450, label: tr("Fast") }];
@@ -100,7 +100,7 @@ export default function Deadline({ g, go, update, onDone }: { g: GameState; go: 
               <li key={dl.ticker.length - i} className={`dl-item dl-item--${t.kind}${t.abroad ? " dl-item--abroad" : ""}`}>
                 <span className="dl-item__time">{clock(t.hour)}</span>
                 <span className="dl-item__kind">{KIND[t.kind]}</span>
-                <span className="dl-item__text">{t.text}</span>
+                <span className="dl-item__text">{trMsg(t.text)}</span>
               </li>
             ))}
           </ol>

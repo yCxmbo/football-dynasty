@@ -8,5 +8,5 @@ w.React = React;
 w.ReactDOM = ReactDOM;
 
 // the design system's own labels are translated through the game's dictionary (see the patch in bundle.js)
-import { tr } from '../i18n';
-(window as unknown as { __fdLabel?: (s: string) => string }).__fdLabel = (s: string) => tr(s);
+import { trMsg } from "../i18n";
+(window as unknown as { __fdLabel?: (s: string) => string }).__fdLabel = (s: string) => trMsg(s);

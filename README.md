@@ -8,9 +8,9 @@ A browser soccer management game: run a club season after season, develop youth 
 
 **Install it as an app:** in Settings, use Install (or your browser's "Install app" / "Add to Home Screen"). It opens full screen, and once loaded it plays offline; saves stay in your browser either way.
 
-**Language:** English, Spanish or Portuguese (Brazilian usage), chosen in Settings or at the top of the new-game screen. The choice is kept in this browser for every career, and the first visit follows the browser's language. Screens, menus, buttons, tables, tips and dates are translated. Player, club and competition names stay as they are, and so does generated text: inbox messages, news, press questions and match commentary. The design system's own labels (the training week grid, attributes, table headings, contract terms) are translated too, through one hook in its element factory. Each language's dictionary is a separate download (about 31 KB gzipped), fetched only when chosen.
+**Language:** English, Spanish or Portuguese (Brazilian usage), chosen in Settings or at the top of the new-game screen. The choice is kept in this browser for every career, and the first visit follows the browser's language. Screens, menus, buttons, tables, tips and dates are translated. Generated text is translated as well: inbox messages, senders and dates, press questions and answers, player talks, deadline-day news and live match commentary. These are still stored in English (so old saves read fine in any language) and translated when shown: every message template in the engine is a dictionary entry with numbered blanks (`Bid for {0}: {1}M`), a message is matched against them, and blanks that are themselves known text (an injury, a round, "(4–5 on penalties)") are translated too; anything unknown stays in English. Player, club and competition names stay as they are. The design system's own labels (the training week grid, attributes, table headings, contract terms) are translated too, through one hook in its element factory. Each language's dictionary is a separate download (about 70 KB gzipped), fetched only when chosen.
 
-**Loading:** the first screen needs only the main script (about 140 KB gzipped), React and the design system, which have their own long-cached files. The new-game screen and the real-world database (about 45 KB gzipped) download alongside it, and every other screen is fetched the first time you open it. If a screen can't be fetched (offline before it was cached, or an old copy after an update), you get a Reload button rather than a blank page.
+**Loading:** the first screen needs only the main script (about 140 KB gzipped), React and the design system, which have their own long-cached files. The new-game screen and the real-world database (about 70 KB gzipped) download alongside it, and every other screen is fetched the first time you open it. If a screen can't be fetched (offline before it was cached, or an old copy after an update), you get a Reload button rather than a blank page.
 
 Every push to `main` runs the tests, builds the game and redeploys it with GitHub Actions (`.github/workflows/deploy.yml`). Saves live in your browser, so each browser or device has its own career.
 
@@ -378,11 +378,12 @@ Wrap interface text in `tr('English text')`, with `{0}`-style placeholders for v
 
 - `node scripts/i18n-leftovers.cjs` lists JSX text that isn't wrapped yet;
 - `npx vite-node scripts/i18n-keys.ts` prints every key, including labels from engine lists rendered through `tr()`;
+- `src/i18n/messages.test.ts` plays a few weeks and a handful of live matches and fails if more than 5% of the inbox and commentary lines come out untranslated.
 - `src/i18n/i18n.test.ts` fails if a literal `tr()` key in the screens, or a label in the design-system bundle, has no Spanish or Portuguese version, or if a translation uses a placeholder the English doesn't have.
 
 ### Updating the design system
 
-Local patches to `src/ds/bundle.js` to re-apply after an update: its element factory (`var h = …`) passes string children and the `title`, `aria-label`, `placeholder` and `alt` props through `window.__fdLabel` (set to `tr` in `src/ds/setup.ts`), so the design system's own labels are translated; the form badges in the fixture card and the league table carry `role: 'group'` (so their `aria-label` is allowed), and say "No games yet" when empty.
+Local patches to `src/ds/bundle.js` to re-apply after an update: its element factory (`var h = …`) passes string children and the `title`, `aria-label`, `placeholder` and `alt` props through `window.__fdLabel` (set to `trMsg` in `src/ds/setup.ts`), so the design system's own labels are translated, and the commentary's goal label goes through it too; the form badges in the fixture card and the league table carry `role: 'group'` (so their `aria-label` is allowed), and say "No games yet" when empty.
 
 `src/ds/bundle.js`, `bundle.css` and `tokens.json` are copied from the published design system. Replace them with newer versions, then regenerate `tokens.css` from `tokens.json`. Don't edit them by hand here: change the design system and copy them again.
 

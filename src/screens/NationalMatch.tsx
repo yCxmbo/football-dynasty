@@ -65,7 +65,7 @@ export default function NationalMatch({ g, go, update }: { g: GameState; go: (s:
       {talk && (
         <div className="sub-backdrop" role="dialog" aria-modal="true" aria-label={tr("Team talk")}>
           <div className="pg-card talk-panel">
-            <h2 className="pg-title" style={{ fontSize: 24, lineHeight: '28px', margin: 0 }}>{talk === 'pre' ? 'Team talk before kickoff' : tr("Half-time team talk · {0}–{1}", { 0: lm.score[0], 1: lm.score[1] })}</h2>
+            <h2 className="pg-title" style={{ fontSize: 24, lineHeight: '28px', margin: 0 }}>{talk === 'pre' ? tr('Team talk before kickoff') : tr("Half-time team talk · {0}–{1}", { 0: lm.score[0], 1: lm.score[1] })}</h2>
             <p className="hm-note" style={{ margin: 0 }}>{tr("Keep calm when you're on top, demand more when you're behind, encourage when it's even.")}</p>
             <div className="talk-options">
               {TALKS.map((t) => <FD.Button key={t.tone} variant="secondary" onClick={() => setLm((prev) => { const next = structuredClone(prev!); teamTalk(next, key, t.tone); return next; })}>{t.label}</FD.Button>)}

@@ -81,7 +81,7 @@ function SimPrefs({ g, update }: { g: GameState; update: (fn: (d: GameState) => 
 export function LanguageRow() {
   const { lang, change } = useLang();
   return (
-    <div className="st__row"><div><strong>{tr('Language')}</strong><p>{tr('Screens, menus and buttons. Names, news and match commentary stay in English.')}</p></div>
+    <div className="st__row"><div><strong>{tr('Language')}</strong><p>{tr('Screens, messages, press conferences and match commentary. Names stay as they are.')}</p></div>
       <select className="fd-input" style={{ width: 'auto' }} aria-label={tr('Language')} value={lang} onChange={(e) => change(e.target.value as Lang)}>
         {LANGS.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
       </select>

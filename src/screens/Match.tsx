@@ -10,7 +10,7 @@ import { tacticsOf } from '../engine/tactics';
 import { slotsOf } from '../engine/match';
 import type { GameState, MatchStats } from '../engine/types';
 import type { Screen } from './shared';
-import { tr } from '../i18n';
+import { tr, trMsg } from '../i18n';
 
 export const TICK_MS: Record<string, number> = { '1': 700, '2': 320, '4': 120 };
 
@@ -47,7 +47,7 @@ export default function Match({ g, id, live, setLive, go, onFinish }: {
     const H = g.clubs[f.homeId], A = g.clubs[f.awayId];
     const userHome = f.homeId === g.userClubId;
     const base = {
-      competition: `${compInfo(g, f.comp).name} · ${f.round}`, venue: f.neutral ? tr("Neutral venue") : H.stadium,
+      competition: `${compInfo(g, f.comp).name} · ${trMsg(f.round)}`, venue: f.neutral ? tr("Neutral venue") : H.stadium,
       home: { name: H.name, short: H.short, isUser: userHome }, away: { name: A.name, short: A.short, isUser: !userHome },
     };
     if (isLive && lm) {
@@ -97,7 +97,7 @@ export default function Match({ g, id, live, setLive, go, onFinish }: {
                     const next = structuredClone(prev.lm);
                     changeTactic(next, view.key as 'home' | 'away', { formation: tc.formation, defFormation: tc.defFormation, roles: tc.roles, instr: tc.instr, name: tc.name });
                     return { ...prev, lm: next };
-                  })}>{tc.name} · {tc.formation}</button>
+                  })}>{trMsg(tc.name)} · {tc.formation}</button>
               ))}
             </div>
             <span className="hm-note" style={{ margin: 0 }}>{tr("Now: ")}{side.formation}{side.defFormation ? tr(" ({0} without the ball)", { 0: side.defFormation }) : ''}</span>
@@ -137,7 +137,7 @@ export default function Match({ g, id, live, setLive, go, onFinish }: {
       {talk && isLive && lm && (
         <div className="sub-backdrop" role="dialog" aria-modal="true" aria-label={tr("Team talk")}>
           <div className="pg-card talk-panel">
-            <h2 className="pg-title" style={{ fontSize: 24, lineHeight: '28px', margin: 0 }}>{talk === 'pre' ? 'Team talk before kickoff' : tr("Half-time team talk · {0}–{1}", { 0: lm.score[0], 1: lm.score[1] })}</h2>
+            <h2 className="pg-title" style={{ fontSize: 24, lineHeight: '28px', margin: 0 }}>{talk === 'pre' ? tr('Team talk before kickoff') : tr("Half-time team talk · {0}–{1}", { 0: lm.score[0], 1: lm.score[1] })}</h2>
             <p className="hm-note" style={{ margin: 0 }}>{tr("What works depends on the moment: keep calm when you're on top, demand more when you're behind, encourage when it's even. The players' reaction shows in the commentary.")}</p>
             <div className="talk-options">
               {TALKS.map((t) => (
@@ -238,7 +238,7 @@ function Touchline({ lm, sideKey, setLive }: { lm: LiveMatch; sideKey: 'home' | 
         <div className="touch__btns">
           {SHOUTS.map((x) => <button key={x.kind} type="button" className={'fd-seg__opt touch__btn' + (us.shout?.kind === x.kind ? ' is-on' : '')} disabled={cd > 0} title={tr(x.desc)} onClick={() => change((n) => { shout(n, sideKey, x.kind); })}>{tr(x.label)}</button>)}
         </div>
-        <span className="hm-note" style={{ margin: 0 }}>{us.shout ? `${SHOUTS.find((x) => x.kind === us.shout!.kind)!.label} until ${us.shout.until}′. ` : ''}{cd ? tr("Next shout in {0}′.", { 0: cd }) : tr("Ready.")}</span>
+        <span className="hm-note" style={{ margin: 0 }}>{us.shout ? tr('{0} until {1}′. ', { 0: tr(SHOUTS.find((x) => x.kind === us.shout!.kind)!.label), 1: us.shout.until }) : ''}{cd ? tr("Next shout in {0}′.", { 0: cd }) : tr("Ready.")}</span>
       </div>
       <div className="touch__row">
         <span className="pg-h" style={{ margin: 0 }}>{tr("Their players")}</span>

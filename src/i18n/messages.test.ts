@@ -1,0 +1,41 @@
+import { beforeAll, describe, expect, it } from 'vitest';
+import { builtinWorld } from '../engine/builtin';
+import { newGame, playMatchday } from '../engine/game';
+import { squadOf } from '../engine/index';
+import { createLive, runToEnd } from '../engine/live';
+import { pickLineup } from '../engine/match';
+import { loadLang, setLang, trDate, trMsg } from '.';
+
+describe('generated messages in Spanish and Portuguese', () => {
+  beforeAll(async () => { await loadLang('es'); await loadLang('pt'); });
+
+  it('fills a template’s blanks, translating the ones that are known text too', () => {
+    setLang('es');
+    expect(trMsg('Premier Division, Matchday 4: Ashford United beat Carrow City 2–1.')).toBe('Premier Division, Jornada 4: Ashford United ganó a Carrow City por 2–1.');
+    expect(trMsg('Tom Holmes: sprained ankle, out 3 matches')).toBe('Tom Holmes: esguince de tobillo, baja 3 partidos');
+    expect(trMsg('Frustration after 0–0 (4–5 on penalties) defeat at Old Castle')).toBe('Frustración tras la derrota por 0–0 (4–5 en los penaltis) en el campo de Old Castle');
+    expect(trDate('Wed 20 Aug')).toBe('mié 20 ago');
+    setLang('pt');
+    expect(trMsg('Bid for Lewis Morris: 28M')).toBe('Proposta por Lewis Morris: 28M');
+    // unknown text, names and English stay as they are
+    expect(trMsg('Ashford United')).toBe('Ashford United');
+    setLang('en');
+    expect(trMsg('Bid for Lewis Morris: 28M')).toBe('Bid for Lewis Morris: 28M');
+  });
+
+  it('almost every inbox line and commentary line from a few weeks of play is translated', () => {
+    const w = builtinWorld();
+    const s = newGame({ seed: 5, userClubId: w.clubs.find((c) => c.league === 'eng1')!.id, managerName: 'T', currency: 'EUR', world: w, source: 'builtin' });
+    for (let g = 0; g < 8; g++) playMatchday(s);
+    const lines = s.inbox.flatMap((m) => [m.subject, ...m.body]);
+    const clubs = Object.values(s.clubs).filter((c) => c.league === 'eng1');
+    const side = (id: string) => { const sq = squadOf(s, id); const xi = pickLineup(sq, '4-3-3').map((x) => s.players[x]); return { xi, bench: sq.filter((p) => !xi.includes(p)).slice(0, 7), formation: '4-3-3' as const, name: s.clubs[id].name, user: true }; };
+    for (let i = 0; i < 4; i++) { const lm = createLive(50 + i, side(clubs[i].id), side(clubs[10 + i].id), 'Ground'); runToEnd(lm); lines.push(...lm.events.map((e) => e.text).filter(Boolean)); }
+    for (const lang of ['es', 'pt'] as const) {
+      setLang(lang);
+      const missed = lines.filter((l) => trMsg(l) === l);
+      expect(missed.length / lines.length, missed.slice(0, 5).join(' | ')).toBeLessThan(0.05);
+    }
+    setLang('en');
+  }, 60000);
+});

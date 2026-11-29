@@ -760,7 +760,7 @@
       return h('li', { key: i, className: cx('fd-comm__row', ev[2], big && 'is-big', e.side && 'fd-comm__row--' + e.side, e.isUser && 'is-user') },
         h('span', { className: 'fd-comm__min' }, e.minute + '′'),
         h('span', { className: 'fd-comm__icon' }, e.type === 'yellow' || e.type === 'red' ? h('span', { className: 'fd-card fd-card--' + e.type, 'aria-label': ev[1] }) : h(Icon, { name: ev[0], size: 16, label: ev[1] || undefined })),
-        h('span', { className: 'fd-comm__text' }, big ? h('strong', { className: 'fd-comm__goal' }, ev[1].toUpperCase() + (e.score ? ' ' + e.score[0] + '–' + e.score[1] : '') + '. ') : null, e.text));
+        h('span', { className: 'fd-comm__text' }, big ? h('strong', { className: 'fd-comm__goal' }, tl(ev[1]).toUpperCase() + (e.score ? ' ' + e.score[0] + '–' + e.score[1] : '') + '. ') : null, e.text));
     }));
   }
 

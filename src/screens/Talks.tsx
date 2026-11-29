@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { boardTarget } from '../engine/game';
 import { MEETING_TOPICS, meetingCooldown, TALK_TOPICS, talkBlocked, talkTo, teamMeeting, type MeetingTopic, type Reaction, type TalkTopic } from '../engine/talks';
 import type { GameState, Player } from '../engine/types';
-import { tr } from '../i18n';
+import { tr, trMsg } from '../i18n';
 
 const WORD: Record<Reaction, string> = { good: 'Responded well', neutral: 'No real change', bad: 'Reacted badly' };
 const fmt = (iso: string) => new Date(iso + 'T12:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
@@ -34,7 +34,7 @@ export function PlayerTalk({ g, p, update }: { g: GameState; p: Player; update: 
           );
         })}
       </div>
-      {reply ? <p className={`talk__reply talk__reply--${reply.reaction}`} role="status">{reply.topic !== 'mood' ? <strong>{WORD[reply.reaction]}. </strong> : null}{reply.text}</p> : null}
+      {reply ? <p className={`talk__reply talk__reply--${reply.reaction}`} role="status">{reply.topic !== 'mood' ? <strong>{WORD[reply.reaction]}. </strong> : null}{trMsg(reply.text)}</p> : null}
     </section>
   );
 }
@@ -62,7 +62,7 @@ export function TeamMeeting({ g, update }: { g: GameState; update: (fn: (d: Game
           </button>
         ))}
       </div>
-      {reply ? <p className={`talk__reply talk__reply--${reply.reaction}`} role="status"><strong>{WORD[reply.reaction]}. </strong>{reply.text}</p> : null}
+      {reply ? <p className={`talk__reply talk__reply--${reply.reaction}`} role="status"><strong>{WORD[reply.reaction]}. </strong>{trMsg(reply.text)}</p> : null}
     </section>
   );
 }

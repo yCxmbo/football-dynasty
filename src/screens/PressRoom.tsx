@@ -3,7 +3,7 @@ import { FD } from '../ds';
 import { answerPress, pressTitle, skipPress } from '../engine/press';
 import type { GameState } from '../engine/types';
 import type { Screen } from './shared';
-import { tr } from '../i18n';
+import { tr, trMsg } from '../i18n';
 
 /** The press room: answer the questions one by one, and see what each answer did. */
 export default function PressRoom({ g, go, update }: { g: GameState; go: (s: Screen, id?: string) => void; update: (fn: (d: GameState) => void) => void }) {
@@ -28,15 +28,15 @@ export default function PressRoom({ g, go, update }: { g: GameState; go: (s: Scr
         return (
           <section key={q.id} className="pg-card press-q" aria-labelledby={`pq-${qi}`}>
             <span className="fd-label">{tr("Question ")}{qi + 1} of {c.questions.length}{q.playerId ? <>{tr(" · about ")}{subject(q.playerId)}</> : null}</span>
-            <h2 className="press-q__text" id={`pq-${qi}`}>“{q.text}”</h2>
+            <h2 className="press-q__text" id={`pq-${qi}`}>“{trMsg(q.text)}”</h2>
             <div className="press-q__opts">
               {q.options.map((o, oi) => (
                 <button key={oi} type="button" className={'talk__opt' + (a === oi ? ' is-chosen' : '')} disabled={a !== null || !!c.done} aria-pressed={a === oi} onClick={() => say(qi, oi)}>
-                  <strong>{tr(o.text)}</strong>
+                  <strong>{trMsg(o.text)}</strong>
                 </button>
               ))}
             </div>
-            {a !== null ? <p className="talk__reply" role="status">{said[qi] ?? q.options[a].effect.text}</p> : null}
+            {a !== null ? <p className="talk__reply" role="status">{trMsg(said[qi] ?? q.options[a].effect.text)}</p> : null}
           </section>
         );
       })}

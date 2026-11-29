@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { FD } from '../ds';
 import type { GameState, InboxMessage } from '../engine/types';
 import type { Screen } from './shared';
-import { tr } from '../i18n';
+import { tr, trDate, trMsg } from '../i18n';
 
 const CATEGORY: Record<string, [string, string]> = {
   board: ['crown', 'Board'], transfers: ['transfers', 'Transfers'], scouting: ['scouting', 'Scouting'], medical: ['injury', 'Medical'],
@@ -46,7 +46,7 @@ export default function InboxScreen({ g, selectedId, onOpen, onBid, onAnswer, go
   return (
     <div>
       <div className="pg-head">
-        <div><h1 className="pg-title">{tr("Inbox")}</h1><p className="pg-sub">{msgs.filter((m) => m.unread).length} unread{decisions ? tr(" · {0} waiting for a decision", { 0: decisions }) : ''}</p></div>
+        <div><h1 className="pg-title">{tr("Inbox")}</h1><p className="pg-sub">{tr("{0} unread", { 0: msgs.filter((m) => m.unread).length })}{decisions ? tr(" · {0} waiting for a decision", { 0: decisions }) : ''}</p></div>
       </div>
       <div className="fd-inbox">
         <div className="fd-inbox__list">
@@ -63,8 +63,8 @@ export default function InboxScreen({ g, selectedId, onOpen, onBid, onAnswer, go
                 <button type="button" className={'fd-msg' + (m.id === sel ? ' is-on' : '') + (m.unread ? ' is-unread' : '')} onClick={() => onOpen(m.id)} aria-current={m.id === sel || undefined}>
                   <span className="fd-msg__icon"><FD.Icon name={icon(m.category)} size={18} /></span>
                   <span className="fd-msg__main">
-                    <span className="fd-msg__top"><span className="fd-msg__from">{m.from}</span><span className="fd-msg__date">{m.date}</span></span>
-                    <span className="fd-msg__subject">{m.unread ? <span className="fd-dot" aria-label={tr("Unread")} /> : null}{m.subject}</span>
+                    <span className="fd-msg__top"><span className="fd-msg__from">{trMsg(m.from)}</span><span className="fd-msg__date">{trDate(m.date)}</span></span>
+                    <span className="fd-msg__subject">{m.unread ? <span className="fd-dot" aria-label={tr("Unread")} /> : null}{trMsg(m.subject)}</span>
                     {needsDecision(m) ? <span className="fd-tag fd-tag--warn">{tr("Needs a decision")}</span> : null}
                   </span>
                 </button>
@@ -78,12 +78,12 @@ export default function InboxScreen({ g, selectedId, onOpen, onBid, onAnswer, go
             <>
               <header className="fd-read__head">
                 <span className="fd-label"><FD.Icon name={icon(cur.category)} size={14} /> {tr((CATEGORY[cur.category] ?? CATEGORY.media)[1])}</span>
-                <h2 className="fd-read__subject">{cur.subject}</h2>
-                <span className="fd-read__meta">{cur.from}{cur.role ? `, ${cur.role}` : ''} · {cur.date}</span>
+                <h2 className="fd-read__subject">{trMsg(cur.subject)}</h2>
+                <span className="fd-read__meta">{trMsg(cur.from)}{cur.role ? `, ${trMsg(cur.role)}` : ''} · {trDate(cur.date)}</span>
               </header>
               {curActions && curActions.out.length ? <div className="fd-read__actions inbox-actions">{curActions.out}</div> : null}
               <div className="fd-read__body">
-                {cur.body.map((para, i) => <p key={i}>{para}</p>)}
+                {cur.body.map((para, i) => <p key={i}>{trMsg(para)}</p>)}
                 {curActions?.status ? <p className="fd-muted">{curActions.status}</p> : null}
               </div>
             </>

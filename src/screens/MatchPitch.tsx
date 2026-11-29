@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { FORMATION_LAYOUT, type Formation } from '../engine/match';
 import type { LiveMatch } from '../engine/live';
 import type { MatchEvent } from '../engine/types';
-import { tr } from '../i18n';
+import { tr, trMsg } from '../i18n';
 
 /* A top-down view of the live match. The engine plays minute by minute and reports events, not positions, so this
    is a picture of the match rather than a simulation: both shapes (from their formations) slide up and down the
@@ -96,7 +96,7 @@ export default function MatchPitch({ lm, userSide, speed, names }: { lm: LiveMat
         <span className="mp__score">{lm.minute}′ · {lm.score[0]}–{lm.score[1]}</span>
       </div>
       {lm.cond ? <p className="mp__cond">{describeWeather(lm.cond)}</p> : null}
-      <p className="mp__ticker" aria-live="polite">{last ? <><strong>{last.minute}′</strong> {last.text}</> : tr("Kick-off.")}</p>
+      <p className="mp__ticker" aria-live="polite">{last ? <><strong>{last.minute}′</strong> {trMsg(last.text)}</> : tr("Kick-off.")}</p>
     </section>
   );
 }

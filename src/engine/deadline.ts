@@ -10,6 +10,7 @@ import { blockedSigning } from './scenarios';
 import { bidLines, inbox, newBid } from './transfers';
 import { FREE_AGENT, seasonLabel, type GameState, type Player } from './types';
 import { dateOf as today, openWindow, windowsFor, type WindowDates } from './windows';
+import { agentOf } from './agents';
 
 export const OPEN = 9, CLOSE = 23;
 /** Summer deadline: each club's chance of doing late business (more than January's). */
@@ -112,7 +113,7 @@ function hourEvents(s: GameState) {
   // an agent calls with a player you could still sign
   if ([11, 14, 17, 20].includes(h) && rng.chance(0.6)) {
     const p = approach(s, rng);
-    if (p) dl.ticker.push({ hour: h, kind: 'approach', text: `An agent calls: ${p.name} (${p.pos}, ${p.age}) could leave ${s.clubs[p.clubId]?.name ?? 'his club'} tonight for around ${m1(marketFee(s, p))}.`, playerId: p.id, fee: marketFee(s, p) });
+    if (p) dl.ticker.push({ hour: h, kind: 'approach', text: `${agentOf(s, p).name} call: ${p.name} (${p.pos}, ${p.age}) could leave ${s.clubs[p.clubId]?.name ?? 'his club'} tonight for around ${m1(marketFee(s, p))}.`, playerId: p.id, fee: marketFee(s, p) });
   }
   // your own business since the last hour
   const now = new Set(squadOf(s, s.userClubId).map((p) => p.id)), before = new Set(dl.squad);

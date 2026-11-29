@@ -225,6 +225,8 @@ export interface GameState {
   deductions?: Record<string, number>;
   /** Country coefficients: points per season from continental results, the last five seasons (oldest first). */
   coefficients?: Record<string, number[]>;
+  /** Your relationship with each players' agency (agency id → 0–100; 50 when missing). */
+  agents?: Record<string, number>;
   /** Your rival managers this season. */
   rivals?: import('./rivals').RivalsState;
   /** Ticket prices set for particular home games (fixture id → price). */

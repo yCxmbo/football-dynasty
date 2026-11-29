@@ -9,6 +9,7 @@ import type { Screen } from './shared';
 import { nationName } from '../engine/nations';
 import type { SearchFilters } from '../engine/search';
 import { tr } from '../i18n';
+import { AgentsCard } from './Agents';
 
 const POSITIONS = ['All', 'GK', 'CB', 'LB', 'RB', 'DM', 'CM', 'AM', 'LW', 'RW', 'ST'];
 
@@ -193,6 +194,7 @@ function TransferNews({ g, go }: { g: GameState; go: (s: Screen, id?: string) =>
   const playerLink = (id: string | undefined, name: string) => (id && g.players[id] ? <button type="button" className="pg-link club-name" onClick={() => go('player', id)}><strong>{name}</strong></button> : <strong>{name}</strong>);
   return (
     <>
+      <AgentsCard g={g} />
       <section className="pg-card">
         <h2 className="pg-h">{tr("Rumours")}</h2>
         {rumours.length ? (

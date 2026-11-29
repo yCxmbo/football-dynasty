@@ -15,6 +15,7 @@ import type { GameState } from '../engine/types';
 import { profileData, type Screen } from './shared';
 import { nationName } from '../engine/nations';
 import { tr } from '../i18n';
+import { AgentLine } from './Agents';
 
 export interface PlayerActions { promote: (id: string) => void; scout: (id: string) => void; shortlist: (id: string) => void; transferList: (id: string) => void }
 
@@ -65,6 +66,7 @@ export default function PlayerScreen({ g, id, go, act, update }: { g: GameState;
       {p.loan && (
         <p className="pg-card loan-note">{ours ? tr("On loan at {0} until the summer · {1} apps, {2} goals this season", { 0: g.clubs[p.clubId].name, 1: p.current.apps, 2: p.current.goals }) : tr("On loan from {0} until the summer", { 0: g.clubs[p.loan.from]?.name ?? 'another club' })}</p>
       )}
+      {g.clubs[p.clubId] || p.clubId === 'free' ? <AgentLine g={g} p={p} /> : null}
       {(p.releaseClause || p.preContract || (mine && wantsOut(g, p))) && (
         <p className="pg-card loan-note">
           {p.releaseClause ? tr("Release clause: {0}{1}. ", { 0: FD.formatMoney(toCur(p.releaseClause, g.currency), g.currency), 1: mine ? tr(" (any club paying it in full can take him)") : tr(" (pay it in full, up front, and his club cannot refuse)") }) : ''}

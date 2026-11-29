@@ -148,6 +148,12 @@ The sidebar is grouped into sections: Team (squad, tactics, training, academy, s
     - a broken promise makes him unhappy and costs you at the next negotiation.
 - **Scouting network** (Scouting screen): send scouts on assignments for 4, 8 or 12 weeks: a country, a league, or a brief (position, maximum age, maximum asking price). You can run two to four at once, depending on your chief scout. Each reports weekly with the players who stood out, graded against your squad at their position (A: would walk into the team or a real prospect; B: would compete or one for the future; C: depth) and partly scouted. A better chief scout judges more accurately. Shortlist, scout fully or dismiss each one.
 - **Press conferences** (the press room, linked from the inbox and Home): the day before each competitive match and straight after it, up to three questions picked for the moment: the opponent (favourites or underdogs), a derby, a bad run, a player in form, an injury, a transfer rumour about one of your players, the result, the referee after a red card or penalty, or a teenager's debut. Each answer moves the squad's or a player's morale, the supporters' mood or the board's trust, often trading one against another. You can send your assistant instead.
+- **Player agents:** every player is represented by one of 28 fictional agencies, fixed for the game, each with a style: greedy, loyal to his clients' clubs, likes a big move, or reasonable. Your relationship with each starts at 50.
+  - It moves with signings (+6, +3 more if you pay the fee he asks, −5 if you pay under half), contract renewals, sales (a mover likes them, a loyal agent doesn't) and promises kept or broken (−8).
+  - Style and relationship shift wage demands, agent fees and asking prices, by about ±10% at the extremes.
+  - A mover's unhappy client asks to leave sooner.
+  - Agents you get on with (60+) offer you clients during a window, and the calls on deadline day come from named agencies.
+  - The player profile shows his agent; *Transfer news* lists the agencies you deal with most.
 - **Rival managers** (Career): up to three, picked each season and after a change of job. Your derby rivals' managers come first, then those of the clubs closest to you in the league (closest in size before a ball is kicked).
   - Each has a grudge from 0 to 100 (respect, needle, bad blood, feud) and a head-to-head record.
   - Before you meet one, the press ask about him. Praise cools things, and his players have less to prove (−0.5%). A jibe pleases the fans and fires up your squad, but his side gets up to +1% on the day.
@@ -338,6 +344,7 @@ src/
     competitions.ts data-driven calendar, leagues, cups, continental groups, knockouts, play-offs, promotion/relegation, qualification
     game.ts        game state: playing calendar slots, season end, development, youth, promotion
     matchday.ts    ticket prices per home game, demand, crowds and the atmosphere lift
+    agents.ts      agencies, their styles and your relationships; effects on wages, fees and prices
     rivals.ts      rival managers: picks, grudges, press questions, their side's motivation, reactions
     seasoncard.ts  what goes on a shareable season card (screens/shareCard.ts draws it on a canvas)
     youthleague.ts U21 and U18 leagues among your league's clubs: fixtures, quick results, tables, development from games

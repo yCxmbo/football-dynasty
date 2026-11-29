@@ -4,6 +4,7 @@
 import type { GameState, Player } from './types';
 import { dateOf } from './windows';
 import { formatDate } from './fixtures';
+import { agentFeeFactor } from './agents';
 
 export type Clause =
   | { kind: 'sellOn'; playerId: string; holderId: string; pct: number }
@@ -67,10 +68,11 @@ export function payAddOns(s: GameState, ratings: Array<{ playerId: string; goals
 
 /** What his agent wants for the deal: a share of the fee (or a year's wages for a free agent). Some agents are
     greedier than others. */
-export function agentDemand(p: Player, fee: number) {
-  const greedy = hash(p.id + 'agent') % 4 === 0;
+export function agentDemand(p: Player, fee: number, s?: GameState) {
+  // the agency's style and your relationship with it (see agents.ts); without a game, the old rough guess
+  const factor = s ? agentFeeFactor(s, p) : hash(p.id + 'agent') % 4 === 0 ? 1.6 : 1;
   const base = fee > 0 ? fee * 0.05 : p.wage * 26;
-  return Math.round((base * (greedy ? 1.6 : 1)) / 50_000) * 50_000;
+  return Math.round((base * factor) / 50_000) * 50_000;
 }
 export const greedyAgent = (p: Player) => hash(p.id + 'agent') % 4 === 0;
 

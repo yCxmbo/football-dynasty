@@ -16,6 +16,7 @@ import { createRng } from './rng';
 import { FREE_AGENT, type Bid, type GameState, type OfferResponse, type Player } from './types';
 import { seasonLabel } from './types';
 import { wageFor } from './world';
+import { adjustRelationship, agentOf, agentOffer, agentPriceFactor, agentWageFactor } from './agents';
 
 export const MAX_SCOUTING = 5;
 export const SCOUT_PER_MATCHDAY = 25;
@@ -75,7 +76,7 @@ export function wageDemand(s: GameState, p: Player, renewing = false) {
   if (!renewing) w *= 1.1;
   if (renewing && p.morale === 'low') w *= 1.15;
   if (p.age >= 32) w *= 0.85;
-  w *= wageFactor(s);
+  w *= wageFactor(s) * agentWageFactor(s, p, renewing);
   return Math.max(p.wage * (renewing ? 1.05 : 1.15), Math.round(w / 500) * 500);
 }
 
@@ -87,7 +88,7 @@ export function askingPrice(s: GameState, p: Player) {
   if (p.squad !== 'First team') m = 1.2;
   if (p.contractEnd <= s.year) m *= 0.6; // contract ends this summer
   if (s.transferListedAI?.includes(p.id)) m *= 0.8;
-  return Math.max(100000, Math.round((p.value * m * priceFactor(s) * feederPrice(s, p)) / 100000) * 100000);
+  return Math.max(100000, Math.round((p.value * m * priceFactor(s) * feederPrice(s, p) * agentPriceFactor(s, p)) / 100000) * 100000);
 }
 
 /* ---------- scouting ---------- */
@@ -150,7 +151,7 @@ export function makeOffer(s: GameState, playerId: string, o: OfferTerms): OfferO
   // 2. the player
   const want = wageDemand(s, p);
   // an agent paid what he asks talks his client into a little less
-  const effWage = (o.wage + o.signingBonus / (52 * o.years)) * (o.agentFee >= agentDemand(p, o.fee) ? 1.1 : 1);
+  const effWage = (o.wage + o.signingBonus / (52 * o.years)) * (o.agentFee >= agentDemand(p, o.fee, s) ? 1.1 : 1);
   const expected = expectedRole(s, p);
   const roleGap = SQUAD_ROLES.indexOf(o.role) - SQUAD_ROLES.indexOf(expected);
   if (o.contractType === 'youth' && p.age > 19) return save(neg, { status: 'rejected', message: `${p.name} is ${p.age}: youth contracts are only for players aged 19 or under.` });
@@ -174,6 +175,10 @@ function freeNumber(s: GameState, clubId: string) {
 }
 
 export function completeTransfer(s: GameState, p: Player, o: OfferTerms) {
+  { // his agent: a deal done, and was the fee paid?
+    const want = agentDemand(p, o.fee, s), ag = agentOf(s, p).id;
+    adjustRelationship(s, ag, 6 + (o.agentFee >= want ? 3 : want > 0 && o.agentFee < want * 0.5 ? -5 : 0));
+  }
   const club = s.clubs[s.userClubId];
   const from = p.clubId;
   const upfront = Math.round((o.fee * o.upfront) / 100);
@@ -254,6 +259,12 @@ export function aiBids(s: GameState, seed: number) {
     const bid = newBid(s, p, c.id, fee);
     inbox(s, { category: 'transfers', from: c.name, role: 'Sporting director', subject: `Bid for ${p.name}: ${Math.round(fee / 1e5) / 10}M`, body: [`${c.name} offer ${Math.round(fee / 1e5) / 10}M for ${p.name}. His value is about ${Math.round(p.value / 1e5) / 10}M.`, ...bidLines(bid), 'The offer stands until the transfer window closes.'], bidId: bid.id, playerId: p.id });
   }
+  // an agent you get on with offers you a client now and then
+  if (rng.chance(0.12)) {
+    const o = agentOffer(s, rng);
+    if (o) inbox(s, { category: 'transfers', from: o.agency.name, role: 'Agent', subject: `${o.agency.name} offer you ${o.player.name}`, playerId: o.player.id,
+      body: [`We represent ${o.player.name} (${o.player.pos}, ${o.player.age}) at ${clubName(s, o.player.clubId)}. We think he'd suit you, and his club would listen to offers.`, 'Make an offer from his profile while the window is open. A good relationship with us makes talks easier.'] });
+  }
 }
 
 export function newBid(s: GameState, p: Player, clubId: string, fee: number): Bid {
@@ -302,6 +313,7 @@ export function respondToBid(s: GameState, bidId: string, accept: boolean) {
   if (!accept || !p || p.clubId !== s.userClubId) { b.status = 'rejected'; return; }
   const buyer = s.clubs[b.fromClubId], club = s.clubs[s.userClubId];
   b.status = 'accepted';
+  { const a = agentOf(s, p); adjustRelationship(s, a.id, a.style === 'mover' ? 4 : a.style === 'loyal' ? -6 : 1); } // selling his client
   fansOnTransfer(s, p, false);
   afterTransfer(s, b.fee, true);
   recordTransfer(s, p.name, club.name, buyer.name, b.fee, seasonLabel(s.year), { playerId: p.id, fromId: club.id, toId: buyer.id });
@@ -337,6 +349,7 @@ export function renewContract(s: GameState, playerId: string, wage: number, year
   if (p.contractType === 'youth' && p.squad === 'First team') p.contractType = 'full-time';
   if (p.morale === 'low') p.morale = 'ok';
   inbox(s, { category: 'transfers', from: 'Director of football', subject: `${p.name} signs a new contract`, body: [`${p.name} has agreed a new deal until June ${p.contractEnd + 1} at ${Math.round(wage / 1000)}k a week.`] });
+  adjustRelationship(s, agentOf(s, p).id, 2);
   return null;
 }
 

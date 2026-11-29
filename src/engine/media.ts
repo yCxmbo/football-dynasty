@@ -4,6 +4,7 @@ import { career } from './career';
 import { squadOf } from './index';
 import { createRng, type Rng } from './rng';
 import type { Fixture, GameState, InboxMessage, Player } from './types';
+import { adjustRelationship, agentOf, agentUnrest } from './agents';
 
 export interface Choice {
   kind: 'press' | 'request';
@@ -61,9 +62,11 @@ export function weeklyMood(s: GameState, rng: Rng, week: number) {
     s.promises = s.promises!.filter((x) => x !== pr);
     if (p.current.apps - pr.apps >= 3) {
       nudge(p, true);
+      adjustRelationship(s, agentOf(s, p).id, 3);
       ask(s, { category: 'media', from: p.name, subject: `${p.name} is happy again`, body: [`You kept your promise: ${p.name} has been playing and is settled.`], playerId: p.id });
     } else {
       p.morale = 'low';
+      adjustRelationship(s, agentOf(s, p).id, -8); // his agent remembers
       if (!s.transferListed.includes(p.id)) s.transferListed.push(p.id);
       for (const q of ft.filter((x) => x.id !== p.id && rng.chance(0.15))) nudge(q, false);
       ask(s, { category: 'media', from: p.name, subject: `${p.name}: “You broke your promise”`, body: [`${p.name} hasn't played as promised. He has gone public, and the club has put him on the transfer list. Some of his team-mates side with him.`], playerId: p.id });
@@ -73,7 +76,7 @@ export function weeklyMood(s: GameState, rng: Rng, week: number) {
   const asked = new Set((s.inbox ?? []).filter((m) => m.choice?.kind === 'request' && m.choice.question === 'leave').map((m) => m.choice!.playerId));
   const ranked = ft.slice().sort((a, b) => b.ability - a.ability);
   const unhappy = ranked.slice(0, 16).filter((p) => p.morale === 'low' && p.current.apps < games * 0.35 && !p.loan && !asked.has(p.id) && !s.transferListed.includes(p.id) && !(s.promises ?? []).some((x) => x.playerId === p.id));
-  if (!unhappy.length || !rng.chance(0.35)) return;
+  if (!unhappy.length || !rng.chance(Math.min(0.9, 0.35 * agentUnrest(s, unhappy[0])))) return;
   const p = unhappy[0];
   ask(s, { category: 'transfers', from: p.name, subject: `${p.name} asks to leave`, playerId: p.id,
     body: [`${p.name} has started only ${p.current.apps} of ${games} matches and wants to talk about his future. He feels he should be playing, or moving on.`],

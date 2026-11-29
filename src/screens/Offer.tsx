@@ -21,7 +21,7 @@ export default function Offer({ g, id, go, submit }: { g: GameState; id?: string
   const ask = askingPrice(g, p);
   const [lo, hi] = seenRange(p.ability, k);
   const c = (n: number) => toCur(n, cur);
-  const agent = agentDemand(p, ask);
+  const agent = agentDemand(p, ask, g);
   const free = !g.clubs[p.clubId];
   const swapOptions = free ? [] : squadOf(g, g.userClubId).filter((x) => x.squad === 'First team' && !x.loan && x.injuredFor <= 0 && swapValue(g, x.id, p.clubId) > 0).sort((a, b) => b.value - a.value);
   const swapWorth = swap ? swapValue(g, swap, p.clubId) : 0;

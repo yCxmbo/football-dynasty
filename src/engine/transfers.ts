@@ -256,7 +256,7 @@ export function aiBids(s: GameState, seed: number) {
   }
 }
 
-function newBid(s: GameState, p: Player, clubId: string, fee: number): Bid {
+export function newBid(s: GameState, p: Player, clubId: string, fee: number): Bid {
   const id = `b${s.nextId++}`;
   const terms = bidTerms(s, id, p, fee);
   const bid: Bid = { id, playerId: p.id, fromClubId: clubId, fee, status: 'open', ...(terms.upfront < 100 ? { upfront: terms.upfront } : {}), ...(terms.sellOn ? { sellOn: terms.sellOn } : {}), ...(terms.buyBack ? { buyBack: terms.buyBack } : {}) };

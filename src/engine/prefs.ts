@@ -2,15 +2,16 @@
    want at all. Messages that need a decision or open a screen are never muted. */
 import type { GameState, InboxMessage } from './types';
 
-export type StopKind = 'bid' | 'decision' | 'injury' | 'press' | 'window' | 'youth' | 'scouting';
+export type StopKind = 'bid' | 'decision' | 'injury' | 'deadline' | 'press' | 'window' | 'youth' | 'scouting';
 export interface Prefs { stop: Record<StopKind, boolean>; mute: Partial<Record<InboxMessage['category'], boolean>> }
-export const DEFAULT_PREFS: Prefs = { stop: { bid: true, decision: true, injury: true, press: false, window: false, youth: false, scouting: false }, mute: {} };
+export const DEFAULT_PREFS: Prefs = { stop: { bid: true, decision: true, injury: true, deadline: true, press: false, window: false, youth: false, scouting: false }, mute: {} };
 export const STOP_LABELS: Array<{ k: StopKind; label: string }> = [
   { k: 'bid', label: 'A bid for one of your players' },
   { k: 'decision', label: 'A question waiting for an answer (a player asks to leave, the press)' },
   { k: 'injury', label: 'An injury in your squad' },
+  { k: 'deadline', label: 'Deadline day, to follow it live' },
   { k: 'press', label: 'A press conference' },
-  { k: 'window', label: 'A transfer window opening, closing, or deadline day' },
+  { k: 'window', label: 'A transfer window opening or closing' },
   { k: 'youth', label: 'Youth intake news' },
   { k: 'scouting', label: 'Scouting reports' },
 ];
@@ -33,6 +34,7 @@ export function stopReason(s: GameState, m: InboxMessage): string | undefined {
   if (p.bid && m.bidId) return 'a bid arrived';
   if (p.decision && m.choice && m.choice.answered === undefined) return 'a question needs an answer';
   if (p.injury && m.category === 'medical' && /injur|out \d|broken down|relapse|strain|ligament|knock/i.test(m.subject)) return 'an injury';
+  if (p.deadline && m.link?.screen === 'deadline') return 'it\'s deadline day';
   if (p.press && m.link?.screen === 'press') return 'a press conference';
   if (p.window && m.category === 'transfers' && /window is open|window has closed|Deadline day/i.test(m.subject)) return 'transfer window news';
   if (p.youth && m.category === 'youth') return 'youth news';

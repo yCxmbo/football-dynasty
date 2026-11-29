@@ -81,22 +81,26 @@ export const spendable = (s: GameState, clubId: string) => {
   return Math.max(0, (c.balance - c.reputation * c.reputation * 5000) * 0.5, Math.min(c.transferBudget, c.balance + c.reputation * 1_000_000));
 };
 
-/** A window's business: biggest clubs first, rumoured deals tried first. Returns the deals done. */
-/** A window's business (`country`: only that country's clubs buy, when its own window closes). */
-export function runMarket(s: GameState, rng: Rng, window: 'Summer' | 'January', season: string, country?: string) {
+/** Options for running part of a window's business (deadline day runs it an hour at a time). */
+export interface MarketOpts { /** Only these clubs buy. */ buyer?: (clubId: string) => boolean; /** Leave the window's rumours for a later call. */ keepRumours?: boolean; /** January-sized business whatever the window (late summer deals). */ light?: boolean }
+
+/** A window's business, biggest clubs first, rumoured deals tried first (`country`: only that country's clubs buy,
+    when its own window closes). Returns the deals done. */
+export function runMarket(s: GameState, rng: Rng, window: 'Summer' | 'January', season: string, country?: string, opts: MarketOpts = {}) {
   const pool = marketPool(s);
   const done: Player[] = [];
-  const buyers = Object.values(s.clubs).filter((c) => c.id !== s.userClubId && c.league && c.reputation >= 45 && (!country || c.country === country)).sort((a, b) => b.reputation - a.reputation);
-  const perClub = window === 'Summer' ? 2 : 1;
+  const buyers = Object.values(s.clubs).filter((c) => c.id !== s.userClubId && c.league && c.reputation >= 45 && (!country || c.country === country) && (!opts.buyer || opts.buyer(c.id))).sort((a, b) => b.reputation - a.reputation);
+  const light = window === 'January' || opts.light;
+  const perClub = light ? 1 : 2;
   for (const c of buyers) {
-    if (window === 'January' && !rng.chance(0.25)) continue;
+    if (light && !rng.chance(0.25)) continue;
     let budget = spendable(s, c.id);
     for (let i = 0; i < perClub && budget > 0; i++) {
       // a rumoured target first, if he's still there and affordable
       const r = (s.rumours ?? []).find((x) => x.toId === c.id && x.window === window && s.players[x.playerId]?.clubId === x.fromId && x.fromId !== s.userClubId);
       let p = r && rng.chance(0.45 + r.heat * 0.15) ? s.players[r.playerId] : undefined;
       if (p && marketFee(s, p) > budget * 1.5) p = undefined;
-      p ??= rng.chance(window === 'Summer' ? 0.7 : 0.5) ? findTarget(s, rng, c.id, pool, budget) : undefined;
+      p ??= rng.chance(light ? 0.5 : 0.7) ? findTarget(s, rng, c.id, pool, budget) : undefined;
       if (!p) break;
       const fee = marketFee(s, p);
       completeDeal(s, p, c.id, fee, season, !!r && r.playerId === p.id);
@@ -106,7 +110,7 @@ export function runMarket(s: GameState, rng: Rng, window: 'Summer' | 'January', 
     }
   }
   // rumours about your players stay: they turn into bids once the window is open (see aiBids)
-  s.rumours = (s.rumours ?? []).filter((x) => x.window !== window || x.fromId === s.userClubId || (country && s.clubs[x.toId]?.country !== country));
+  if (!opts.keepRumours) s.rumours = (s.rumours ?? []).filter((x) => x.window !== window || x.fromId === s.userClubId || (country && s.clubs[x.toId]?.country !== country));
   return done;
 }
 

@@ -223,6 +223,8 @@ export interface GameState {
   deductions?: Record<string, number>;
   /** Country coefficients: points per season from continental results, the last five seasons (oldest first). */
   coefficients?: Record<string, number[]>;
+  /** Deadline day, live (the last day of your transfer window). */
+  deadline?: import('./deadline').DeadlineState;
   /** Continental places that moved at the last season's turn. */
   coefMoves?: import('./coefficients').CoefMove[];
   /** The challenge scenario you're playing, if any. */

@@ -12,6 +12,7 @@ describe('sim stops and inbox prefs', () => {
     expect(stopReason(s, msg({ bidId: 'b1', category: 'transfers' }))).toMatch(/bid/);
     expect(stopReason(s, msg({ category: 'medical', subject: 'Saka: hamstring strain, out 3 matches' }))).toMatch(/injury/);
     expect(stopReason(s, msg({ link: { screen: 'press', label: '' } }))).toBeUndefined();
+    expect(stopReason(s, msg({ category: 'transfers', subject: 'Deadline day: the summer window closes tonight', link: { screen: 'deadline', label: '' } }))).toMatch(/deadline day/);
     setStop(s, 'press', true);
     expect(stopReason(s, msg({ link: { screen: 'press', label: '' } }))).toMatch(/press/);
     setMute(s, 'media', true);

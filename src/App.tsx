@@ -31,6 +31,7 @@ const PressRoom = lazy(() => import('./screens/PressRoom'));
 const Affiliates = lazy(() => import('./screens/Affiliates'));
 const DataHub = lazy(() => import('./screens/DataHub'));
 const Editor = lazy(() => import('./screens/Editor'));
+const Deadline = lazy(() => import('./screens/Deadline'));
 const ClubScreen = lazy(() => import('./screens/ClubScreen'));
 const StatsHub = lazy(() => import('./screens/StatsHub'));
 const Calendar = lazy(() => import('./screens/Calendar'));
@@ -52,6 +53,7 @@ const Tactics = lazy(() => import('./screens/Tactics'));
 const Youth = lazy(() => import('./screens/Youth'));
 import Frame from './screens/Frame';
 import { noteVisit } from './engine/guide';
+import { deadlinePending } from './engine/deadline';
 import { isTyping, shortcutAction, SHORTCUT_HELP } from './screens/shortcuts';
 /** Screens that don't depend on having a club, still open while you're out of work. */
 const OPEN_WHEN_OUT = new Set<string>(['career', 'inbox', 'table', 'stats', 'records', 'settings', 'review']);
@@ -153,6 +155,7 @@ export default function App() {
       if (lm) { setLive({ fixtureId: fx.id, lm }); setScreen('match'); setParam(fx.id); }
       return;
     }
+    if (deadlinePending(g)) { go('deadline'); return; } // the last day of the window is played out live
     update((d) => advanceDay(d));
   };
 
@@ -167,7 +170,11 @@ export default function App() {
     try { d = await run.result; } catch { setSim(null); return; }
     setGame(d);
     setSim(null);
-    if (d.simStop && !d.career?.sacked) { setStopNote(`The sim stopped early: ${d.simStop.reason}.`); go('inbox', d.simStop.messageId); return; }
+    if (d.simStop && !d.career?.sacked) {
+      const stop = d.simStop;
+      if (d.inbox.find((m) => m.id === stop.messageId)?.link?.screen === 'deadline') { setStopNote(''); go('deadline'); return; } // straight to the live day
+      setStopNote(`The sim stopped early: ${stop.reason}.`); go('inbox', stop.messageId); return;
+    }
     setStopNote('');
     go(d.career?.sacked ? 'career' : 'home');
   };
@@ -186,6 +193,7 @@ export default function App() {
   const over = seasonOver(g);
   const summerReq = g.summer ? summerStep(g)?.request : undefined;
   const hasMatch = !!todaysFixture(g);
+  const deadline = !hasMatch && deadlinePending(g);
   keysRef.current = (e: KeyboardEvent) => {
     if (help && e.key === 'Escape') { setHelp(false); e.preventDefault(); return; }
     const a = shortcutAction(e.key, { pendingG: Date.now() - pendingG.current < 1500, typing: isTyping(e.target), modifier: e.ctrlKey || e.metaKey || e.altKey });
@@ -235,7 +243,7 @@ export default function App() {
             </div>
           )}
         </div>
-        <FD.Button icon={hasMatch ? 'play' : 'sim'} onClick={play} title={hasMatch ? undefined : 'Move on one day'}>{hasMatch ? 'Play match' : 'Continue'}</FD.Button>
+        <FD.Button icon={hasMatch ? 'play' : 'sim'} onClick={play} title={hasMatch ? undefined : 'Move on one day'}>{hasMatch ? 'Play match' : deadline ? 'Deadline day' : 'Continue'}</FD.Button>
       </div>
     );
 
@@ -244,7 +252,7 @@ export default function App() {
   const slotLabel = over ? (g.summer ? `Summer · ${summerLabel(g)}` : 'Season finished') : shownFx ? (shownFx.comp === 'friendly' ? `Pre-season · ${shownFx.round}` : `${compInfo(g, shownFx.comp).name}, ${shownFx.round}`) : currentSlot(g).week === 0 ? 'Pre-season' : `Week ${currentSlot(g).week}`;
   const liveFx = liveFx0(g, live);
   const unread = g.inbox.filter((m) => m.unread).length;
-  const navActive = screen === 'nationalMatch' ? 'international' : screen === 'player' ? (param && g.players[param]?.clubId !== g.userClubId ? 'transfers' : 'squad') : screen === 'match' ? 'fixtures' : screen === 'offer' ? 'transfers' : screen === 'club' ? (param === g.userClubId ? 'history' : 'table') : screen === 'contract' ? 'squad' : screen;
+  const navActive = screen === 'nationalMatch' ? 'international' : screen === 'player' ? (param && g.players[param]?.clubId !== g.userClubId ? 'transfers' : 'squad') : screen === 'match' ? 'fixtures' : screen === 'offer' || screen === 'deadline' ? 'transfers' : screen === 'club' ? (param === g.userClubId ? 'history' : 'table') : screen === 'contract' ? 'squad' : screen;
 
   let body: JSX.Element;
   switch (screen) {
@@ -256,6 +264,7 @@ export default function App() {
     case 'transfers': body = <Transfers g={g} go={go} update={update} />; break;
     case 'scouting': body = <Scouting g={g} go={go} update={update} />; break;
     case 'offer': body = <Offer g={g} id={param} go={go} submit={(id: string, o: OfferTerms) => update((d) => { makeOffer(d, id, o); })} />; break;
+    case 'deadline': body = <Deadline g={g} go={go} update={update} onDone={() => { update((d) => advanceDay(d)); go('home'); }} />; break;
     case 'training': body = <Training g={g} update={update} />; break;
     case 'finances': body = <Finances g={g} update={update} />; break;
     case 'contract': body = <Contract key={param} g={g} id={param} go={go} update={update} />; break;

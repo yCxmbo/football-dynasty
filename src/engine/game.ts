@@ -7,6 +7,7 @@ import { payAddOns } from './deals';
 import { applyScenario, scenarioRollover, scenarioSeasonEnd } from './scenarios';
 import { debt, sponsorSeasonEnd, stadiumName } from './sponsors';
 import { ensureCoefficients, updateCoefficients } from './coefficients';
+import { finishDeadline } from './deadline';
 import { conditionsFor } from './weather';
 import { startGuide } from './guide';
 import { keepMessage } from './prefs';
@@ -169,6 +170,7 @@ export function todaysFixture(state: GameState) { return fixturesToday(state) ? 
 /** Moves the game on by one day: today's fixtures (yours included, simulated) are played first. */
 export function advanceDay(state: GameState) {
   if (seasonOver(state) || state.career?.sacked) return;
+  if (state.deadline && !state.deadline.done && state.deadline.date === today(state)) finishDeadline(state); // moving on shuts the window
   if (fixturesToday(state)) playMatchday(state);
   else { state.today = addDays(today(state), 1); withSquadIndex(state, () => newDay(state)); }
 }
@@ -590,7 +592,7 @@ function newDay(state: GameState) {
         ...(w.name === 'Winter' ? [expiring.length ? `${expiring.length} ${expiring.length === 1 ? 'player\'s contract ends' : 'players\' contracts end'} this summer: ${expiring.map((p) => p.name).join(', ')}. Renew them from their profiles or they will leave for free.` : 'No contracts run out this summer.'] : []),
       ] });
     }
-    if (d === w.to && once(`deadline-${w.name}`)) addMessage(state, { category: 'transfers', from: 'Director of football', subject: `Deadline day: the ${w.label} closes tonight`, body: ['Any deal still to be done has to be done today.'] });
+    if (d === w.to && once(`deadline-${w.name}`)) addMessage(state, { category: 'transfers', from: 'Director of football', subject: `Deadline day: the ${w.label} closes tonight`, body: ['Any deal still to be done has to be done today. Follow the day live: late bids for our players, agents calling, and every deal around the league as it happens.'], link: { screen: 'deadline', label: 'Follow deadline day live' } });
     if (d > w.to && once(`closed-${w.name}`)) {
       state.negotiations = {};
       addMessage(state, { category: 'transfers', from: 'Director of football', subject: `The ${w.label} has closed`, body: ['No more signings until the next window. Bids still open have lapsed.'] });

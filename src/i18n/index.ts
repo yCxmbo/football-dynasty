@@ -1,4 +1,4 @@
-/* The interface in English, Spanish or Portuguese. Screens wrap their text in tr('English text'): the English is
+/* The interface in English, Spanish, Portuguese, French or German. Screens wrap their text in tr('English text'): the English is
    the key, so anything without a translation simply shows in English. Generated messages (inbox, press, talks,
    commentary) are stored in English and translated when shown, by trMsg: each message template in the engine is a
    dictionary key with {0}, {1}... for its blanks. Names stay as they are. The language is kept per browser, not in
@@ -6,17 +6,21 @@
 import { createContext, useContext } from 'react';
 import { setLocale } from '../engine/locale';
 
-export type Lang = 'en' | 'es' | 'pt';
+export type Lang = 'en' | 'es' | 'pt' | 'fr' | 'de';
 export const LANGS: Array<{ id: Lang; name: string; locale: string }> = [
   { id: 'en', name: 'English', locale: 'en-GB' },
   { id: 'es', name: 'Español', locale: 'es-ES' },
   { id: 'pt', name: 'Português (Brasil)', locale: 'pt-BR' },
+  { id: 'fr', name: 'Français', locale: 'fr-FR' },
+  { id: 'de', name: 'Deutsch', locale: 'de-DE' },
 ];
 // each language's dictionary is its own download, fetched when chosen (English needs none)
 const DICTS: Partial<Record<Lang, Record<string, string>>> = { en: {} };
 const LOADERS: Record<Exclude<Lang, 'en'>, () => Promise<Record<string, string>>> = {
   es: () => import('./es').then((m) => m.es),
   pt: () => import('./pt').then((m) => m.pt),
+  fr: () => import('./fr').then((m) => m.fr),
+  de: () => import('./de').then((m) => m.de),
 };
 /** Fetches a language's dictionary (once). */
 export async function loadLang(l: Lang) {
@@ -26,9 +30,9 @@ export async function loadLang(l: Lang) {
 const KEY = 'fd-lang';
 
 function initial(): Lang {
-  try { const v = localStorage.getItem(KEY); if (v === 'en' || v === 'es' || v === 'pt') return v; } catch { /* storage blocked */ }
+  try { const v = localStorage.getItem(KEY); if (LANGS.some((l) => l.id === v)) return v as Lang; } catch { /* storage blocked */ }
   const nav = typeof navigator !== 'undefined' ? (navigator.language || '').slice(0, 2).toLowerCase() : '';
-  return nav === 'es' ? 'es' : nav === 'pt' ? 'pt' : 'en';
+  return LANGS.some((l) => l.id === nav) ? (nav as Lang) : 'en';
 }
 let lang: Lang = typeof window === 'undefined' ? 'en' : initial();
 setLocale(LANGS.find((l) => l.id === lang)!.locale);
@@ -42,6 +46,9 @@ export function setLang(l: Lang) {
 }
 if (typeof document !== 'undefined') document.documentElement.lang = lang;
 
+/** German dates end with a full stop ("9. Aug."): don't double it when one ends a sentence. */
+const tidy = (s: string) => (lang === 'de' && s.includes('..') ? s.replace(/(?<!\.)\.\.(?!\.)/g, '.') : s);
+
 /** Translates a piece of interface text. Spaces around it are kept; {name} placeholders are filled from vars. */
 export function tr(text: string | undefined, vars?: Record<string, string | number | undefined>): string {
   if (!text) return text ?? '';
@@ -49,7 +56,7 @@ export function tr(text: string | undefined, vars?: Record<string, string | numb
   let out = core ? (DICTS[lang]?.[core] ?? core) : text;
   if (core && core !== text) out = text.slice(0, text.indexOf(core)) + out + text.slice(text.indexOf(core) + core.length);
   if (vars) out = out.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k] ?? "") : m));
-  return out;
+  return tidy(out);
 }
 
 // trMsg: generated text matched against the dictionary's templates (keys with {0}-style blanks)
@@ -81,8 +88,8 @@ function templates(l: Lang): Template[] {
   return list;
 }
 /** A filled-in blank, translated too where it is itself known text (keeping its spaces and brackets). */
-const ORD: Partial<Record<Lang, (n: string) => string>> = { es: (n) => `${n}.º`, pt: (n) => `${n}º` };
-const AND: Partial<Record<Lang, string>> = { es: 'y', pt: 'e' };
+const ORD: Partial<Record<Lang, (n: string) => string>> = { es: (n) => `${n}.º`, pt: (n) => `${n}º`, fr: (n) => (n === '1' ? '1er' : `${n}e`), de: (n) => `${n}.` };
+const AND: Partial<Record<Lang, string>> = { es: 'y', pt: 'e', fr: 'et', de: 'und' };
 /** A position (3rd) in the chosen language. */
 export function ordinalFor(n: number): string {
   const f = ORD[lang];
@@ -138,9 +145,10 @@ export function trMsg(text: string | undefined): string {
     out = parts.length > 1 ? parts.map((p) => matchMsg(lang, p, 0) ?? p).join(' ') : core;
   }
   if (core !== text) out = text.slice(0, text.indexOf(core)) + out + text.slice(text.indexOf(core) + core.length);
+  out = tidy(out!);
   if (cache.size > 5000) cache.clear();
-  cache.set(text, out!);
-  return out!;
+  cache.set(text, out);
+  return out;
 }
 
 const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], MO = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];

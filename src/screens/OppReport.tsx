@@ -5,7 +5,7 @@ import { FORMATION_LAYOUT } from '../engine/match';
 import type { Fixture, GameState } from '../engine/types';
 import { badgeUrl } from './badge';
 import type { Screen } from './shared';
-import { tr } from '../i18n';
+import { tr, trMsg } from '../i18n';
 
 /** The assistant's report on the next opponent. `compact` shows the essentials only (Home). */
 export default function OppReport({ g, f, go, compact, update }: { g: GameState; f: Fixture; go: (s: Screen, id?: string) => void; compact?: boolean; update?: (fn: (d: GameState) => void) => void }) {
@@ -22,18 +22,18 @@ export default function OppReport({ g, f, go, compact, update }: { g: GameState;
         <button type="button" className="pg-link club-cell" onClick={() => go('club', opp.id)}><img className="club-badge" src={badgeUrl(opp)} alt="" />{opp.name}</button>
       </div>
       <p className="hm-note" style={{ margin: '0 0 6px' }}>
-        {tr('Form:')} {r.form.length ? <span className="opp__form">{r.form.map((x, i) => <span key={i} className={`fd-form fd-form--${x}`}>{x}</span>)}</span> : 'no games yet'}
+        {tr('Form:')} {r.form.length ? <span className="opp__form">{r.form.map((x, i) => <span key={i} className={`fd-form fd-form--${x}`}>{x}</span>)}</span> : tr('no games yet')}
         {' '}{tr("· Pundits: win ")}{r.odds.win}{tr("% · draw ")}{r.odds.draw}{tr("% · loss ")}{r.odds.loss}%
       </p>
-      <p className="hm-note" style={{ margin: '0 0 6px' }}>{tr("Forecast: ")}{describeWeather(forecast(g, f))}</p>
+      <p className="hm-note" style={{ margin: '0 0 6px' }}>{tr("Forecast: ")}{trMsg(describeWeather(forecast(g, f)))}</p>
       <p className="hm-note" style={{ margin: '0 0 6px' }}>{tr("Our edge: attack v their defence ")}{edge(r.edges.attack)}{tr(" · midfield ")}{edge(r.edges.midfield)}{tr(" · defence v their attack ")}{edge(r.edges.defence)}</p>
-      <ul className="opp__advice">{r.advice.map((a, i) => <li key={i}>{a}</li>)}</ul>
+      <ul className="opp__advice">{r.advice.map((a, i) => <li key={i}>{trMsg(a)}</li>)}</ul>
       <p className="hm-note" style={{ margin: '6px 0 0' }}>
-        Suggested formation: <strong>{r.suggested}</strong> {following ? <span className="pred-up">{tr("(you're using it: a small edge on the day)")}</span> : <span className="fd-muted">(you're in {g.formation}; {compact ? tr("switch on the Tactics screen") : tr("pick it below")} for a small edge)</span>}
+        {tr('Suggested formation: {0}', { 0: '' })}<strong>{r.suggested}</strong> {following ? <span className="pred-up">{tr("(you're using it: a small edge on the day)")}</span> : <span className="fd-muted">{tr("(you're in {0}; {1} for a small edge)", { 0: g.formation, 1: compact ? tr("switch on the Tactics screen") : tr("pick it below") })}</span>}
       </p>
       {!compact ? (
         <>
-          {r.danger.length ? <p className="hm-note" style={{ margin: '8px 0 0' }}>{tr("Danger men: ")}{r.danger.map((d, i) => <span key={d.id}>{i ? ', ' : ''}<button type="button" className="pg-link club-name" onClick={() => go('player', d.id)}><strong>{d.name}</strong></button> ({d.why})</span>)}</p> : null}
+          {r.danger.length ? <p className="hm-note" style={{ margin: '8px 0 0' }}>{tr("Danger men: ")}{r.danger.map((d, i) => <span key={d.id}>{i ? ', ' : ''}<button type="button" className="pg-link club-name" onClick={() => go('player', d.id)}><strong>{d.name}</strong></button> ({trMsg(d.why)})</span>)}</p> : null}
           {update ? <Prep g={g} f={f} r={r} update={update} /> : null}
           <div className="opp__xi">
             <span className="fd-label">{tr("Their likely eleven · ")}{r.formation}</span>

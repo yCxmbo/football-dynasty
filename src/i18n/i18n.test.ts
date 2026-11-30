@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { es } from './es';
 import { pt } from './pt';
+import { fr } from './fr';
+import { de } from './de';
 
 /** Literal interface strings that are deliberately left as they are (fonts, key names, fragments). */
 const LEAVE = new Set(['Barlow, Arial, sans-serif', 'Spacebar', 'Tab', 'The', 'The Boss']);
@@ -27,18 +29,18 @@ function bundleLabels() {
 }
 
 describe('translations', () => {
-  it('Spanish and Portuguese cover the same keys, with no empty text', () => {
-    expect(Object.keys(es).sort()).toEqual(Object.keys(pt).sort());
-    for (const d of [es, pt]) for (const [k, v] of Object.entries(d)) { expect(v.trim(), k).not.toBe(''); }
+  it('Spanish, Portuguese, French and German cover the same keys, with no empty text', () => {
+    for (const d of [pt, fr, de]) expect(Object.keys(d).sort()).toEqual(Object.keys(es).sort());
+    for (const d of [es, pt, fr, de]) for (const [k, v] of Object.entries(d)) { expect(v.trim(), k).not.toBe(''); }
   });
   it('placeholders in a translation all exist in the English', () => {
-    for (const d of [es, pt]) for (const [k, v] of Object.entries(d)) {
+    for (const d of [es, pt, fr, de]) for (const [k, v] of Object.entries(d)) {
       const have = new Set(k.match(/\{\w+\}/g) ?? []);
       for (const p of v.match(/\{\w+\}/g) ?? []) expect(have.has(p), `${k} → ${v}`).toBe(true);
     }
   });
-  it('every text the screens ask to translate has a Spanish and a Portuguese version', () => {
-    const missing = [...literals(), ...bundleLabels()].filter((k) => !(k in es) || !(k in pt));
+  it('every text the screens ask to translate has a version in each language', () => {
+    const missing = [...literals(), ...bundleLabels()].filter((k) => [es, pt, fr, de].some((d) => !(k in d)));
     expect(missing).toEqual([]);
   });
 });

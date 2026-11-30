@@ -95,7 +95,7 @@ export default function MatchPitch({ lm, userSide, speed, names }: { lm: LiveMat
         {label ? <span className={`mp__flash mp__flash--${goalMoment ? 'goal' : 'event'}`} key={active!.step}>{tr(label)}</span> : null}
         <span className="mp__score">{lm.minute}′ · {lm.score[0]}–{lm.score[1]}</span>
       </div>
-      {lm.cond ? <p className="mp__cond">{describeWeather(lm.cond)}</p> : null}
+      {lm.cond ? <p className="mp__cond">{trMsg(describeWeather(lm.cond))}</p> : null}
       <p className="mp__ticker" aria-live="polite">{last ? <><strong>{minuteLabel(last.minute)}′</strong> {trMsg(last.text)}</> : tr("Kick-off.")}</p>
     </section>
   );

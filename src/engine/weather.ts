@@ -57,5 +57,5 @@ export const styleFactor = (e: WeatherEffect, i?: Partial<Instructions>) => (i?.
 export const WEATHER_WORD: Record<Weather, string> = { clear: 'Clear', cloudy: 'Cloudy', rain: 'Rain', 'heavy rain': 'Heavy rain', snow: 'Snow', heat: 'Hot', wind: 'Windy' };
 export function describe(c: Conditions) {
   const tip = c.weather === 'heat' ? 'players will tire faster: consider fresh legs' : c.weather === 'heavy rain' || c.weather === 'snow' ? 'short passing will struggle, and goals will be harder to come by' : c.weather === 'rain' ? 'a slick surface: neat passing a little harder, more fouls' : c.weather === 'wind' ? 'set pieces and long balls will be harder to judge' : c.pitch === 'poor' ? 'a bumpy pitch spoils passing football' : '';
-  return `${WEATHER_WORD[c.weather]}, ${c.temp}°C · ${c.pitch} pitch${tip ? ` · ${tip}` : ''}`;
+  return `${WEATHER_WORD[c.weather]}, ${c.temp}°C · ${c.pitch} pitch${tip ? ` · ${tip}` : ''}`; // translated as a template (see i18n)
 }

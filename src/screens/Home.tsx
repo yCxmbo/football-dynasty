@@ -18,7 +18,7 @@ import { dismissGuide, guideSteps, guideVisible } from '../engine/guide';
 import { today } from '../engine/game';
 import { badgeUrl } from './badge';
 import type { Fixture } from '../engine/types';
-import { tr, trDate, trMsg, ordinalFor as ordinal } from '../i18n';
+import { getLang, tr, trDate, trMsg, ordinalFor as ordinal } from '../i18n';
 import { MatchdayCard } from './Matchday';
 import { StoryCard } from './Stories';
 
@@ -56,7 +56,7 @@ export default function Home({ g, go, onPlay, onSimNext, update }: { g: GameStat
   ].slice(0, 5);
   const unread = g.inbox.filter((m) => m.unread).slice(0, 3);
   const greeting = over ? tr("The season is over") : pos === 1 && played > 0 ? tr('Top of the league, boss') : tr("Good morning, {0}", { 0: g.managerName.startsWith('The ') ? g.managerName.toLowerCase() : g.managerName.split(' ')[0] });
-  const lead = played === 0 ? tr("A new season in {0} starts {1}. The board wants {2}.", { 0: withThe(leagueLabel(g, club.league)), 1: seasonStart(g), 2: trMsg(target.text) })
+  const lead = played === 0 ? tr("A new season in {0} starts {1}. The board wants {2}.", { 0: getLang() === 'en' ? withThe(leagueLabel(g, club.league)) : leagueLabel(g, club.league), 1: seasonStart(g), 2: trMsg(target.text) })
     : over ? tr("You finished {0}. Read the board's review, then start the new season.", { 0: ordinal(pos) })
     : tr(played === 1 ? '{0} after {1} match, {2}.' : '{0} after {1} matches, {2}.', { 0: ordinal(pos), 1: played, 2: pos === 1 ? tr(table[0].pts - table[1].pts === 1 ? '{0} point clear' : '{0} points clear', { 0: table[0].pts - table[1].pts }) : tr('{0} points off the top', { 0: table[0].pts - table[pos - 1].pts }) });
 

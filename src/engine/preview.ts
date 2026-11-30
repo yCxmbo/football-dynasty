@@ -1,5 +1,6 @@
 /* What the pundits think: predicted league tables before each season (from squad strength and the manager),
    players to watch, and win/draw/loss odds for a match. */
+import { pName } from './namesakes';
 import { clubsInLeague } from './competitions';
 import { squadOf } from './index';
 import { managerOf } from './managers';
@@ -63,7 +64,7 @@ export function previewMessage(s: GameState): { subject: string; body: string[] 
     ...(dark && dark.gain >= 2 ? [`Dark horse: ${name(dark.id)}, tipped to finish ${ord(t.indexOf(dark.id) + 1)}.`] : []),
     ...(down.length ? [`Tipped to go down: ${down.map(name).join(', ')}.`] : []),
     `${us.name}: predicted ${ord(mine)} of ${n}.${mine <= 1 ? ' Everyone expects you to win it.' : mine > n - (l.relegate || 0) ? ' Few give you much hope.' : ''}`,
-    `Players to watch: ${stars.map((p) => `${p.name} (${s.clubs[p.clubId]?.short})`).join(', ')}${kid ? `; the young talent to follow is ${kid.name} (${s.clubs[kid.clubId]?.short}, ${kid.age})` : ''}.`,
+    `Players to watch: ${stars.map((p) => `${pName(p)} (${s.clubs[p.clubId]?.short})`).join(', ')}${kid ? `; the young talent to follow is ${kid.name} (${s.clubs[kid.clubId]?.short}, ${kid.age})` : ''}.`,
     'The predicted table is on the Competitions screen, next to how things stand.',
   ];
   return { subject: `${l.name} ${seasonLabel(s.year)} preview: ${name(t[0])} the favourites, ${us.name} tipped ${ord(mine)}`, body };

@@ -1,6 +1,7 @@
 /* Your supporters: their mood (0–100) rises and falls with results against what was expected (derbies count
    double), with signings and sales of stars, and with ticket prices. Happy fans fill the ground and give a small
    lift at home; unhappy ones stay away, write to the club and, at worst, protest, and the board notices. */
+import { pName } from './namesakes';
 import { matchOdds } from './preview';
 import { squadOf } from './index';
 import type { Fixture, GameState, Player } from './types';
@@ -80,7 +81,7 @@ export function fansOnTransfer(s: GameState, p: Player, incoming: boolean) {
   if (rank > 5) return;
   const d = (incoming ? 1 : -1) * (rank <= 2 ? 6 : 3);
   fans.mood = clamp(fans.mood + d);
-  note(fans, incoming ? `Signed ${p.name}` : `Sold ${p.name}`);
+  note(fans, incoming ? `Signed ${pName(p)}` : `Sold ${pName(p)}`);
 }
 
 export function setTicketPrice(s: GameState, t: TicketPrice) { fansOf(s).ticket = t; }

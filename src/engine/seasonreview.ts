@@ -1,6 +1,7 @@
 /* The season in review for your club: where you finished and how you got there (your league position week by
    week), results, your best players and signings, cups, awards, and what the board and the fans made of it.
    Built live while the season is on (or just over), and archived at each season's turn. */
+import { pName } from './namesakes';
 import { compInfo, cupResult, leagueTableOf } from './competitions';
 import { squadOf } from './index';
 import { seasonLabel, type GameState } from './types';
@@ -47,7 +48,7 @@ export function buildReview(s: GameState, target?: string): SeasonReview | undef
     signings: ft.filter((p) => p.joined === s.year && p.current.apps >= 3).sort((a, b) => avg(b) - avg(a)).slice(0, 4).map((p) => ({ id: p.id, name: p.name, rating: Math.round(avg(p) * 100) / 100, apps: p.current.apps, goals: p.current.goals })),
     youngsters: ft.filter((p) => p.age <= 21 && p.current.apps >= 5).sort((a, b) => b.current.apps - a.current.apps).slice(0, 4).map((p) => ({ id: p.id, name: p.name, age: p.age, apps: p.current.apps })),
     cups,
-    awards: squadOf(s, us.id).flatMap((p) => (p.awards ?? []).filter((a) => a.endsWith(label)).map((a) => `${p.name}: ${a.replace(` ${label}`, '')}`))
+    awards: squadOf(s, us.id).flatMap((p) => (p.awards ?? []).filter((a) => a.endsWith(label)).map((a) => `${pName(p)}: ${a.replace(` ${label}`, '')}`))
       .concat((s.manager.awards ?? []).filter((a) => a.endsWith(label)).map((a) => `You: ${a.replace(` ${label}`, '')}`)),
     board: Math.round(s.career?.trust ?? 50), fans: s.fans?.mood, target,
   };

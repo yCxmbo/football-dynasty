@@ -1,4 +1,5 @@
 import { effectOf, styleFactor, WEATHER_WORD, type Conditions } from './weather';
+import { pName } from './namesakes';
 import { aerial, cornerFactor, counterRisk, freeKickFactor, type Routines } from './routines';
 import { fixRoles, instrEffect, ROLE_BY_ID, roleFactor, roleStars, slotShape, type SlotRole } from './roles';
 import { aiInstructions, instructionEffects, type Instructions } from './instructions';
@@ -96,6 +97,9 @@ export function createLive(seed: number, home: { xi: Player[]; bench: Player[]; 
   for (const p of home.bench) { players[p.id] = withForm(p); sideOf[p.id] = 'home'; }
   for (const p of away.xi) { players[p.id] = withForm(p); sideOf[p.id] = 'away'; }
   for (const p of away.bench) { players[p.id] = withForm(p); sideOf[p.id] = 'away'; }
+  // two players with the same name in this match: commentary and the report tell them apart ("Suárez (URU)")
+  const all = [...home.xi, ...home.bench, ...away.xi, ...away.bench];
+  for (const p of all) if (p.tag && all.some((q) => q !== p && q.name === p.name)) players[p.id].name = pName(p);
   for (const p of home.xi) perf[p.id] = { base: 6.3 + rng.normal(0, 0.3), goals: 0, assists: 0, saves: 0, onAt: 0 };
   for (const p of away.xi) perf[p.id] = { base: 6.3 + rng.normal(0, 0.3), goals: 0, assists: 0, saves: 0, onAt: 0 };
   const side = (s: typeof home, boost = 1, injury = 1): LiveSide => ({ formation: s.formation, xi: s.xi.map((p) => p.id), bench: s.bench.map((p) => p.id), subsUsed: 0, boost, injury, user: !!s.user, name: s.name, ...(s.resolve ? { resolve: s.resolve } : {}), ...(s.tilt ? { atk: s.tilt.atk, def: s.tilt.def, talk: s.tilt.talk } : {}), ...(s.captain ? { captain: s.captain } : {}), ...(s.takers ? { takers: s.takers } : {}), ...(s.instr ? { instr: { ...s.instr } } : {}), roles: fixRoles(s.formation, s.roles), ...(s.defFormation && s.defFormation !== s.formation ? { defFormation: s.defFormation } : {}), ...(s.marked ? { marked: s.marked } : {}), ...(s.routines ? { routines: s.routines } : {}) });

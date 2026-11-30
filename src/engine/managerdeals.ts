@@ -3,6 +3,7 @@
    asking price goes back to you to pay or walk away. When a deal is agreed it goes through at once, with each
    club's money, ledger and squad updated, as long as your window is open and you can still afford it.
    The player agrees to his usual wage demand. */
+import { pName } from './namesakes';
 import { formatDate } from './fixtures';
 import { asClub, hotSeat, isHuman } from './humans';
 import { takeOnLoan } from './loans';
@@ -47,9 +48,9 @@ export function offerToManager(s: GameState, playerId: string, kind: 'transfer' 
   const o: ManagerOffer = { id: `mo${s.nextId++}`, kind, playerId, buyerId: s.userClubId, sellerId: p.clubId, fee, swapPlayerId, status: 'open' };
   list.push(o);
   const swap = swapPlayerId ? s.players[swapPlayerId] : undefined;
-  post(s, o.sellerId, { playerId, subject: kind === 'loan' ? `${s.managerName} asks to borrow ${p.name}` : `${s.managerName} bids ${m1(fee)} for ${p.name}`,
-    body: [kind === 'loan' ? `${s.managerName} (${s.clubs[o.buyerId].name}) would like ${p.name} on loan until the end of the season, for a fee of ${m1(fee)}.`
-      : `${s.managerName} (${s.clubs[o.buyerId].name}) offers ${m1(fee)} for ${p.name}${swap ? `, with ${swap.name} coming the other way` : ''}.`],
+  post(s, o.sellerId, { playerId, subject: kind === 'loan' ? `${s.managerName} asks to borrow ${pName(p)}` : `${s.managerName} bids ${m1(fee)} for ${pName(p)}`,
+    body: [kind === 'loan' ? `${s.managerName} (${s.clubs[o.buyerId].name}) would like ${pName(p)} on loan until the end of the season, for a fee of ${m1(fee)}.`
+      : `${s.managerName} (${s.clubs[o.buyerId].name}) offers ${m1(fee)} for ${pName(p)}${swap ? `, with ${swap.name} coming the other way` : ''}.`],
     choice: { kind: 'deal', question: o.id, options: [`Accept (${m1(fee)})`, 'Reject', `Ask for ${m1(Math.round(fee * 1.25))}`] } });
   return null;
 }
@@ -104,7 +105,7 @@ function complete(s: GameState, o: ManagerOffer): string {
     }
   });
   const what = o.kind === 'loan' ? `on loan (${m1(o.fee)})` : `for ${m1(o.fee)}`;
-  post(s, o.buyerId, { playerId: p.id, subject: `Deal done: ${p.name} joins ${o.kind === 'loan' ? 'on loan' : 'us'}`, body: [`${managerOf(s, o.sellerId)} has agreed: ${p.name} joins ${buyer.name} ${what}.`] });
-  post(s, o.sellerId, { subject: `${p.name} leaves for ${buyer.name}`, body: [`${p.name} joins ${buyer.name} ${what}.`] });
+  post(s, o.buyerId, { playerId: p.id, subject: `Deal done: ${pName(p)} joins ${o.kind === 'loan' ? 'on loan' : 'us'}`, body: [`${managerOf(s, o.sellerId)} has agreed: ${pName(p)} joins ${buyer.name} ${what}.`] });
+  post(s, o.sellerId, { subject: `${pName(p)} leaves for ${buyer.name}`, body: [`${pName(p)} joins ${buyer.name} ${what}.`] });
   return 'Deal agreed.';
 }

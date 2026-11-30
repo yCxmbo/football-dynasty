@@ -1,4 +1,5 @@
 /* Training: the user's weekly plan changes development speed, injury risk, morale and match sharpness. */
+import { pName } from './namesakes';
 import { recordInjury } from './medical';
 import { ROLE_BY_ID } from './roles';
 import { ATTRIBUTE_GROUPS, POS_GROUP, POSITION_WEIGHTS, abilityTracker, clamp } from './ratings';
@@ -92,11 +93,11 @@ export function trainingWeek(rng: Rng, s: GameState, squad: Player[]): string[] 
     const p = rng.weighted(fit, (x) => x.hidden.injuryProneness);
     p.injuredFor = rng.int(1, 3);
     recordInjury(s, p, 'training');
-    out.push(`${p.name} picked up a knock in training and will miss ${p.injuredFor} ${p.injuredFor === 1 ? 'match' : 'matches'}.`);
+    out.push(`${pName(p)} picked up a knock in training and will miss ${p.injuredFor} ${p.injuredFor === 1 ? 'match' : 'matches'}.`);
   }
   if (e.restDays === 0 && rng.chance(0.4) && fit.length) {
     const p = rng.pick(fit);
-    if (p.morale !== 'low') { p.morale = p.morale === 'high' ? 'ok' : 'low'; out.push(`${p.name} is tired of training without a day off.`); }
+    if (p.morale !== 'low') { p.morale = p.morale === 'high' ? 'ok' : 'low'; out.push(`${pName(p)} is tired of training without a day off.`); }
   } else if (e.restDays >= 2 && rng.chance(0.3) && fit.length) {
     const p = rng.pick(fit.filter((x) => x.morale === 'low').concat(fit).slice(0, 1));
     if (p.morale === 'low') p.morale = 'ok';
@@ -127,8 +128,8 @@ export function positionTrainingWeek(s: GameState): string[] {
       l.progress = 0;
       const next = LEVELS[i + 1];
       p.positions = { ...p.positions, [l.pos]: next as Player['positions'][string] };
-      out.push(`${p.name} is now ${next} at ${l.pos}.`);
-      if (i + 1 >= 3) { delete learn[id]; out.push(`${p.name} has learned the ${l.pos} role as far as training can take him.`); }
+      out.push(`${pName(p)} is now ${next} at ${l.pos}.`);
+      if (i + 1 >= 3) { delete learn[id]; out.push(`${pName(p)} has learned the ${l.pos} role as far as training can take him.`); }
     }
   }
   s.training.learn = learn;

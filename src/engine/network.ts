@@ -2,6 +2,7 @@
    under 10M") for a few weeks. Each week an assignment recommends the players who stood out, graded against your
    squad, and the scout's watching makes them partly known. Better chief scouts run more assignments and judge
    more accurately. */
+import { pName } from './namesakes';
 import { squadOf } from './index';
 import { staffRating } from './staff';
 import { askingPrice, BASE_KNOWLEDGE } from './transfers';
@@ -91,7 +92,7 @@ export function scoutingNetworkDay(s: GameState): string[] {
       known.add(p.id);
       a.found++;
     }
-    if (picks.length) out.push(`${picks.map(({ p, j }) => `${p.name} (${p.pos}, ${p.age}, ${s.clubs[p.clubId]?.name ?? 'free agent'}): grade ${j.grade}`).join('; ')}.`);
+    if (picks.length) out.push(`${picks.map(({ p, j }) => `${pName(p)} (${p.pos}, ${p.age}, ${s.clubs[p.clubId]?.name ?? 'free agent'}): grade ${j.grade}`).join('; ')}.`);
     if (today >= a.until) endAssignment(s, a.id);
   }
   n.recs = n.recs.slice(0, 40);

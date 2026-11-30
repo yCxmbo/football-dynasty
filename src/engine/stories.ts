@@ -6,6 +6,7 @@
      takeover      a consortium approaches the club
      breakthrough  a youngster turns heads
    Their randomness comes from the seed and the date, never the game's own sequence, so match results are unchanged. */
+import { pName } from './namesakes';
 import { career } from './career';
 import { formatDate } from './fixtures';
 import { squadOf } from './index';
@@ -146,7 +147,7 @@ export function storyAnswer(s: GameState, option: number, today: string, auto = 
   if (st.id === 'clique') {
     if (st.step === 1) {
       if (option === 0) { ps.forEach(up); for (const q of ft) if (q.morale === 'low' && rng.chance(0.4)) up(q); out = 'The air is cleared. The group listens, for now.'; st.flag = 'calm'; }
-      else if (option === 1) { if (p && rng.chance(0.6)) { up(p); out = `${p.name} hears you out. The others follow his lead.`; st.flag = 'calm'; } else { if (p) down(p); out = 'The talk goes badly; word gets round.'; st.flag = 'worse'; } }
+      else if (option === 1) { if (p && rng.chance(0.6)) { up(p); out = `${pName(p)} hears you out. The others follow his lead.`; st.flag = 'calm'; } else { if (p) down(p); out = 'The talk goes badly; word gets round.'; st.flag = 'worse'; } }
       else { ps.forEach(down); for (const q of ft) if (q.age <= 23 && rng.chance(0.3)) down(q); out = 'Left alone, the group grows.'; st.flag = 'worse'; }
       then(14);
     } else {

@@ -1,6 +1,7 @@
 /* Retirements, remembered. Your long-serving or decorated players get a proper farewell and become club legends;
    legends can come back as staff (a coach, scout, youth coach or assistant, judged from how they played the game),
    which the fans love. Elsewhere, respected former players move into management. */
+import { pName } from './namesakes';
 import type { StaffMember, StaffRole } from './staff';
 import type { GameState, Player } from './types';
 
@@ -17,11 +18,11 @@ export function farewell(s: GameState, p: Player): { subject: string; body: stri
   if (apps >= 100 || awards >= 1) {
     (s.legends ??= []).unshift({ name: p.name, nationality: p.nationality, clubId: p.clubId, club, apps, goals, retired: s.year, awards, attrs: { ...p.attributes } });
     if (s.legends.length > 30) s.legends.length = 30;
-    return { subject: `${p.name} retires: a club legend`, body: [
-      `${p.name} has hung up his boots after ${total} appearances, ${apps} of them for ${club}${goals ? `, scoring ${goals} goals` : ''}${awards ? `, with ${awards} individual ${awards === 1 ? 'award' : 'awards'}` : ''}.`,
+    return { subject: `${pName(p)} retires: a club legend`, body: [
+      `${pName(p)} has hung up his boots after ${total} appearances, ${apps} of them for ${club}${goals ? `, scoring ${goals} goals` : ''}${awards ? `, with ${awards} individual ${awards === 1 ? 'award' : 'awards'}` : ''}.`,
       'The supporters gave him a standing ovation in his last game. He is now one of the club\'s legends, and may one day come back to work for us.'] };
   }
-  return { subject: `${p.name} retires`, body: [`${p.name} has retired after ${total} appearances.`] };
+  return { subject: `${pName(p)} retires`, body: [`${pName(p)} has retired after ${total} appearances.`] };
 }
 
 const avg = (a: Record<string, number>, ks: string[]) => ks.reduce((t, k) => t + (a[k] ?? 10), 0) / ks.length;

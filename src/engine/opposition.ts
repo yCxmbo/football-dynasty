@@ -1,5 +1,6 @@
 /* The assistant's opposition report: the opponent's likely eleven, form, danger men and absentees, where the
    game will be won or lost unit by unit, and a suggested formation (lining up in it gives a small edge). */
+import { pName } from './namesakes';
 import { squadOf } from './index';
 import { pickLineup, ROLE, slotsOf, type Formation } from './match';
 import { matchOdds } from './preview';
@@ -64,7 +65,7 @@ export function oppositionReport(s: GameState, f: Fixture): OppReport | undefine
   const star = first.slice().sort((a, b) => b.value - a.value).find((p) => !danger.some((d) => d.id === p.id));
   if (star && danger.length < 3) danger.push({ id: star.id, name: star.name, why: 'their most valuable player' });
   const key = first.slice().sort((a, b) => b.value - a.value).slice(0, 14);
-  const missing = key.filter((p) => p.injuredFor > 0 || p.suspendedFor > 0).map((p) => `${p.name} (${p.injuredFor > 0 ? 'injured' : 'suspended'})`);
+  const missing = key.filter((p) => p.injuredFor > 0 || p.suspendedFor > 0).map((p) => `${pName(p)} (${p.injuredFor > 0 ? 'injured' : 'suspended'})`);
 
   // the plan: press the biggest edge, or protect against the biggest danger
   const advice: string[] = [];

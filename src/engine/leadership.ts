@@ -1,6 +1,7 @@
 /* The captain and set-piece takers. A strong captain lifts the side (more so when it's behind); naming a weak
    or very young one, or stripping a respected leader of the armband, upsets the dressing room. Takers decide
    who steps up for penalties, free kicks and corners; the best available player takes them otherwise. */
+import { pName } from './namesakes';
 import { squadOf } from './index';
 import type { SetPieceTakers } from './live';
 import type { GameState, Player } from './types';
@@ -45,7 +46,7 @@ export function setViceCaptains(s: GameState, ids: string[]): string {
     const p = s.players[id];
     if (lead(p) < 10 || p.age < 21 || p.morale === 'low') {
       const senior = firstTeam(s, s.userClubId).filter((x) => x.id !== p.id && !list.includes(x.id) && !x.captain && x.age >= 28).sort((a, b) => lead(b) - lead(a))[0];
-      if (senior) { senior.morale = down(senior.morale); notes.push(`${senior.name} feels overlooked: he expected to be asked before ${p.name}.`); }
+      if (senior) { senior.morale = down(senior.morale); notes.push(`${senior.name} feels overlooked: he expected to be asked before ${pName(p)}.`); }
     } else if (p.morale !== 'high') p.morale = 'high';
   }
   return [list.length ? `Vice-captains: ${list.map((id) => s.players[id].name).join(' and ')}.` : 'No vice-captains.', ...notes].join(' ');
@@ -56,11 +57,11 @@ export function setCaptain(s: GameState, playerId: string): string {
   const p = s.players[playerId];
   if (!p || p.clubId !== s.userClubId) return '';
   const old = firstTeam(s, s.userClubId).find((x) => x.captain);
-  if (old?.id === p.id) return `${p.name} is already captain.`;
+  if (old?.id === p.id) return `${pName(p)} is already captain.`;
   for (const x of firstTeam(s, s.userClubId)) x.captain = false;
   p.captain = true;
   p.morale = 'high';
-  const notes = [`${p.name} is the new captain.`];
+  const notes = [`${pName(p)} is the new captain.`];
   if (old && lead(old) >= 14) { old.morale = 'low'; notes.push(`${old.name} is hurt to lose the armband.`); }
   else if (old) notes.push(`${old.name} takes it well.`);
   if (lead(p) < 12 || p.age < 22) {

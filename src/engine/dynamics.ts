@@ -1,6 +1,7 @@
 /* Squad dynamics for your club: who has influence in the dressing room, who is happy and why, the groups that
    form, and mentoring. The atmosphere this adds up to nudges performances; unhappy leaders and groups spread
    their mood. */
+import { pName } from './namesakes';
 import { leaderGroup, STRONG_LEADER, strongLeaders } from './leadership';
 import { squadOf } from './index';
 import { createRng, type Rng } from './rng';
@@ -97,7 +98,7 @@ export function canMentor(s: GameState, mentorId: string, pupilId: string): stri
   if (p.age > 21) return 'Only players aged 21 or under can be mentored.';
   if (list.length >= MAX_MENTORING) return `You can run up to ${MAX_MENTORING} mentoring pairs.`;
   if (list.some((x) => x.mentor === mentorId)) return `${m.name} already mentors someone.`;
-  if (list.some((x) => x.pupil === pupilId)) return `${p.name} already has a mentor.`;
+  if (list.some((x) => x.pupil === pupilId)) return `${pName(p)} already has a mentor.`;
   return null;
 }
 export function startMentoring(s: GameState, mentorId: string, pupilId: string) {
@@ -117,7 +118,7 @@ export function weeklyDynamics(s: GameState, week: number): string[] {
   for (const x of s.mentoring) {
     const m = s.players[x.mentor], p = s.players[x.pupil];
     if (rng.chance(0.25)) developStep(rng, p, 0.08, 1);
-    if (m.hidden.professionalism > p.hidden.professionalism && rng.chance(0.05)) { p.hidden.professionalism++; news.push(`${p.name} is picking up ${m.name}'s professional habits.`); }
+    if (m.hidden.professionalism > p.hidden.professionalism && rng.chance(0.05)) { p.hidden.professionalism++; news.push(`${pName(p)} is picking up ${m.name}'s professional habits.`); }
     if ((m.attributes.Determination ?? 10) > (p.attributes.Determination ?? 10) && rng.chance(0.05)) p.attributes.Determination = (p.attributes.Determination ?? 10) + 1;
     if ((m.attributes.Leadership ?? 10) >= 15 && (p.attributes.Leadership ?? 10) < (m.attributes.Leadership ?? 10) && rng.chance(0.03)) p.attributes.Leadership = (p.attributes.Leadership ?? 10) + 1;
   }

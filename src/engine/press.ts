@@ -2,6 +2,7 @@
    your form, a player in form, an injury, a transfer rumour, the result, the referee, a young debutant). Each
    answer moves something: the squad’s or one player’s morale, the supporters, the board. You can always send
    your assistant instead. */
+import { pName } from './namesakes';
 import { squadOf } from './index';
 import { createRng } from './rng';
 import { fansOf } from './fans';
@@ -57,7 +58,7 @@ export function preMatchConference(s: GameState, f: Fixture, derby: string | und
     { text: '“He’s working hard, like the whole squad.”', effect: { team: 0.15, text: 'Credit shared around the dressing room.' } },
     { text: '“He can do even better.”', effect: { player: -1, board: 1, text: `${sur(inForm)} wanted more praise than that.` } }] });
   const rumour = (s.rumours ?? []).find((r) => r.fromId === us && s.players[r.playerId]?.clubId === us);
-  if (rumour) { const p = s.players[rumour.playerId]; qs.push({ id: 'rumour', playerId: p.id, text: `${s.clubs[rumour.toId]?.name} are said to want ${p.name}. Is he for sale?`, options: [
+  if (rumour) { const p = s.players[rumour.playerId]; qs.push({ id: 'rumour', playerId: p.id, text: `${s.clubs[rumour.toId]?.name} are said to want ${pName(p)}. Is he for sale?`, options: [
     { text: '“He’s not for sale. End of story.”', effect: { player: 1, fans: 2, text: `${sur(p)} feels wanted, and the supporters cheer.` } },
     { text: '“Every player has a price.”', effect: { player: -1, fans: -2, board: 1, text: `${sur(p)} is unsettled; the board likes the business sense.` } },
     { text: '“I don’t talk about other clubs’ interest.”', effect: { text: 'A straight bat. Nothing changes.' } }] }); }

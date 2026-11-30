@@ -1,5 +1,6 @@
 /* Press conferences after some matches, and players asking to leave when they're unhappy and not playing.
    Both arrive in the inbox as a question with answers; each answer has a consequence. */
+import { pName } from './namesakes';
 import { career } from './career';
 import { squadOf } from './index';
 import { createRng, type Rng } from './rng';
@@ -65,13 +66,13 @@ export function weeklyMood(s: GameState, rng: Rng, week: number) {
     if (p.current.apps - pr.apps >= 3) {
       nudge(p, true);
       adjustRelationship(s, agentOf(s, p).id, 3);
-      ask(s, { category: 'media', from: p.name, subject: `${p.name} is happy again`, body: [`You kept your promise: ${p.name} has been playing and is settled.`], playerId: p.id });
+      ask(s, { category: 'media', from: p.name, subject: `${pName(p)} is happy again`, body: [`You kept your promise: ${pName(p)} has been playing and is settled.`], playerId: p.id });
     } else {
       p.morale = 'low';
       adjustRelationship(s, agentOf(s, p).id, -8); // his agent remembers
       if (!s.transferListed.includes(p.id)) s.transferListed.push(p.id);
       for (const q of ft.filter((x) => x.id !== p.id && rng.chance(0.15))) nudge(q, false);
-      ask(s, { category: 'media', from: p.name, subject: `${p.name}: “You broke your promise”`, body: [`${p.name} hasn't played as promised. He has gone public, and the club has put him on the transfer list. Some of his team-mates side with him.`], playerId: p.id });
+      ask(s, { category: 'media', from: p.name, subject: `${pName(p)}: “You broke your promise”`, body: [`${pName(p)} hasn't played as promised. He has gone public, and the club has put him on the transfer list. Some of his team-mates side with him.`], playerId: p.id });
     }
   }
   if (games < 6) return;
@@ -80,8 +81,8 @@ export function weeklyMood(s: GameState, rng: Rng, week: number) {
   const unhappy = ranked.slice(0, 16).filter((p) => p.morale === 'low' && p.current.apps < games * 0.35 && !p.loan && !asked.has(p.id) && !s.transferListed.includes(p.id) && !(s.promises ?? []).some((x) => x.playerId === p.id));
   if (!unhappy.length || !rng.chance(Math.min(0.9, 0.35 * agentUnrest(s, unhappy[0])))) return;
   const p = unhappy[0];
-  ask(s, { category: 'transfers', from: p.name, subject: `${p.name} asks to leave`, playerId: p.id,
-    body: [`${p.name} has started only ${p.current.apps} of ${games} matches and wants to talk about his future. He feels he should be playing, or moving on.`],
+  ask(s, { category: 'transfers', from: p.name, subject: `${pName(p)} asks to leave`, playerId: p.id,
+    body: [`${pName(p)} has started only ${p.current.apps} of ${games} matches and wants to talk about his future. He feels he should be playing, or moving on.`],
     choice: { kind: 'request', question: 'leave', playerId: p.id, options: ['Promise him more games', 'Agree and put him on the transfer list', 'Tell him to fight for his place'] } });
 }
 
@@ -116,9 +117,9 @@ export function answer(s: GameState, messageId: string, option: number): string 
   } else if (c.question === 'leave' && c.playerId) {
     const p = s.players[c.playerId];
     if (p) {
-      if (option === 0) { p.morale = 'ok'; (s.promises ??= []).push({ playerId: p.id, apps: p.current.apps, byWeek: currentLeagueWeek(s) + 6 }); outcome = `${p.name} accepts. He expects at least three games in the next six weeks.`; }
-      if (option === 1) { p.morale = 'ok'; if (!s.transferListed.includes(p.id)) s.transferListed.push(p.id); outcome = `${p.name} is on the transfer list and grateful to you.`; }
-      if (option === 2) { p.morale = 'low'; for (const q of ft.filter((x) => x.id !== p.id && rng.next() < 0.1)) nudge(q, false); outcome = `${p.name} is unhappy, and some team-mates have noticed.`; }
+      if (option === 0) { p.morale = 'ok'; (s.promises ??= []).push({ playerId: p.id, apps: p.current.apps, byWeek: currentLeagueWeek(s) + 6 }); outcome = `${pName(p)} accepts. He expects at least three games in the next six weeks.`; }
+      if (option === 1) { p.morale = 'ok'; if (!s.transferListed.includes(p.id)) s.transferListed.push(p.id); outcome = `${pName(p)} is on the transfer list and grateful to you.`; }
+      if (option === 2) { p.morale = 'low'; for (const q of ft.filter((x) => x.id !== p.id && rng.next() < 0.1)) nudge(q, false); outcome = `${pName(p)} is unhappy, and some team-mates have noticed.`; }
     }
   }
   m.body = [...m.body, `You answered: ${c.options[option]}`, outcome];

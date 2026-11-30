@@ -1,3 +1,4 @@
+import { pName } from './namesakes';
 import { maybeContest, raiseInContest } from './contests';
 import { goalWageFactor } from './goals';
 import { isHuman } from './humans';
@@ -132,7 +133,7 @@ export function makeOffer(s: GameState, playerId: string, o: OfferTerms): OfferO
   if (isHuman(s, p.clubId)) return { status: 'rejected', message: 'He plays for the other manager: make your offer to them from his profile.' };
   if (!windowOpen(s)) return { status: 'rejected', message: windowLabel(s) };
   { const b = signingBlocked(s, p.age); if (b) return { status: 'rejected', message: b }; }
-  if (p.loan) return { status: 'rejected', message: `${p.name} is on loan at ${clubName(s, p.clubId)} from ${clubName(s, p.loan.from)}. Try again when he returns.` };
+  if (p.loan) return { status: 'rejected', message: `${pName(p)} is on loan at ${clubName(s, p.clubId)} from ${clubName(s, p.loan.from)}. Try again when he returns.` };
   const neg = (s.negotiations[playerId] ??= { attempts: 0 });
   if (neg.blockedUntilWindow) return { status: 'rejected', message: `${clubName(s, p.clubId)} have ended talks until the next window.` };
   const club = s.clubs[s.userClubId];
@@ -143,7 +144,7 @@ export function makeOffer(s: GameState, playerId: string, o: OfferTerms): OfferO
 
   // 1. selling club (a release clause paid in full, up front, can't be refused)
   const clauseMet = !!p.releaseClause && o.fee >= p.releaseClause && o.upfront >= 100;
-  if (p.preContract) return save(neg, { status: 'rejected', message: `${p.name} has already agreed to join ${clubName(s, p.preContract)} in the summer.` });
+  if (p.preContract) return save(neg, { status: 'rejected', message: `${pName(p)} has already agreed to join ${clubName(s, p.preContract)} in the summer.` });
   if (!isFree(p) && !clauseMet) {
     neg.attempts++;
     const ask = askingPrice(s, p);
@@ -161,21 +162,21 @@ export function makeOffer(s: GameState, playerId: string, o: OfferTerms): OfferO
   const effWage = (o.wage + o.signingBonus / (52 * o.years)) * (o.agentFee >= agentDemand(p, o.fee, s) ? 1.1 : 1);
   const expected = expectedRole(s, p);
   const roleGap = SQUAD_ROLES.indexOf(o.role) - SQUAD_ROLES.indexOf(expected);
-  if (o.contractType === 'youth' && p.age > 19) return save(neg, { status: 'rejected', message: `${p.name} is ${p.age}: youth contracts are only for players aged 19 or under.` });
-  if (p.age >= 32 && o.years > 2) return save(neg, { status: 'rejected', message: `${p.name} only wants a contract of up to 2 years at this age.` });
-  if (roleGap >= 2 && o.role !== 'Hot prospect' && o.role !== 'Youngster') return save(neg, { status: 'rejected', message: `${p.name} expects to be a ${expected.toLowerCase()} and won't accept a smaller role.` });
-  if (effWage < want * 0.95) return save(neg, { status: 'rejected', message: `${p.name} turns down the contract. His agent wants about ${Math.round(want / 1000)}k a week.` });
+  if (o.contractType === 'youth' && p.age > 19) return save(neg, { status: 'rejected', message: `${pName(p)} is ${p.age}: youth contracts are only for players aged 19 or under.` });
+  if (p.age >= 32 && o.years > 2) return save(neg, { status: 'rejected', message: `${pName(p)} only wants a contract of up to 2 years at this age.` });
+  if (roleGap >= 2 && o.role !== 'Hot prospect' && o.role !== 'Youngster') return save(neg, { status: 'rejected', message: `${pName(p)} expects to be a ${expected.toLowerCase()} and won't accept a smaller role.` });
+  if (effWage < want * 0.95) return save(neg, { status: 'rejected', message: `${pName(p)} turns down the contract. His agent wants about ${Math.round(want / 1000)}k a week.` });
 
   // a bidding war: other clubs match your bid for a sought-after player (contests.ts)
   const war = s.contests?.[playerId];
   if (war) {
     raiseInContest(s, war, o);
-    return save(neg, { status: 'counter', counter: Math.max(...war.rivals.map((r) => r.fee)), message: `Bidding war: your offer is in. ${p.name} decides on ${war.until}.` });
+    return save(neg, { status: 'counter', counter: Math.max(...war.rivals.map((r) => r.fee)), message: `Bidding war: your offer is in. ${pName(p)} decides on ${war.until}.` });
   }
   const started = !isFree(p) ? maybeContest(s, p, o, askingPrice(s, p)) : undefined;
   if (started) return save(neg, { status: 'counter', counter: Math.max(...started.rivals.map((r) => r.fee)), message: `Bidding war: ${started.rivals.map((r) => clubName(s, r.clubId)).join(' and ')} have also bid. Improve your offer by ${started.until}, or wait for his decision.` })
   completeTransfer(s, p, o);
-  return save(neg, { status: 'accepted', message: `${p.name} has signed until June ${s.year + o.years}.`, done: true });
+  return save(neg, { status: 'accepted', message: `${pName(p)} has signed until June ${s.year + o.years}.`, done: true });
 }
 
 function save(neg: { lastResponse?: OfferResponse }, r: OfferOutcome): OfferOutcome {
@@ -232,7 +233,7 @@ export function completeTransfer(s: GameState, p: Player, o: OfferTerms) {
   s.shortlist = s.shortlist.filter((id) => id !== p.id);
   delete s.knowledge[p.id];
   const fee = o.fee ? `${Math.round(o.fee / 1e5) / 10}M` : 'a free transfer';
-  inbox(s, { category: 'transfers', from: 'Director of football', subject: `${p.name} signs for ${club.name}`, body: [`${p.name} (${p.pos}, ${p.age}) joins from ${clubName(s, from)} for ${fee}.`, `Contract until June ${p.contractEnd + 1}, ${Math.round(o.wage / 1000)}k a week, as a ${o.role.toLowerCase()}.`], playerId: p.id });
+  inbox(s, { category: 'transfers', from: 'Director of football', subject: `${pName(p)} signs for ${club.name}`, body: [`${pName(p)} (${p.pos}, ${p.age}) joins from ${clubName(s, from)} for ${fee}.`, `Contract until June ${p.contractEnd + 1}, ${Math.round(o.wage / 1000)}k a week, as a ${o.role.toLowerCase()}.`], playerId: p.id });
 }
 
 /* ---------- selling ---------- */
@@ -259,7 +260,7 @@ export function aiBids(s: GameState, seed: number) {
     const fee = Math.round((marketFee(s, p) * (0.95 + rng.next() * 0.3)) / 100000) * 100000;
     const bid = newBid(s, p, c.id, fee);
     s.rumours = s.rumours!.filter((x) => x !== r);
-    inbox(s, { category: 'transfers', from: c.name, role: 'Sporting director', subject: `Bid for ${p.name}: ${Math.round(fee / 1e5) / 10}M`, body: [`The rumours were true: ${c.name} offer ${Math.round(fee / 1e5) / 10}M for ${p.name}. His value is about ${Math.round(p.value / 1e5) / 10}M.`, ...bidLines(bid), 'The offer stands until the transfer window closes.'], bidId: bid.id, playerId: p.id });
+    inbox(s, { category: 'transfers', from: c.name, role: 'Sporting director', subject: `Bid for ${pName(p)}: ${Math.round(fee / 1e5) / 10}M`, body: [`The rumours were true: ${c.name} offer ${Math.round(fee / 1e5) / 10}M for ${pName(p)}. His value is about ${Math.round(p.value / 1e5) / 10}M.`, ...bidLines(bid), 'The offer stands until the transfer window closes.'], bidId: bid.id, playerId: p.id });
   }
   triggerClauses(s, rng);
   if (openWindow(s, s.clubs[s.userClubId]?.country)?.name === 'Winter') preContracts(s, rng);
@@ -272,11 +273,11 @@ export function aiBids(s: GameState, seed: number) {
     const c = rng.pick(buyers);
     const fee = Math.round((p.value * (listed ? rng.next() * 0.3 + 0.75 : rng.next() * 0.35 + 1.0)) / 100000) * 100000;
     const bid = newBid(s, p, c.id, fee);
-    inbox(s, { category: 'transfers', from: c.name, role: 'Sporting director', subject: `Bid for ${p.name}: ${Math.round(fee / 1e5) / 10}M`, body: [`${c.name} offer ${Math.round(fee / 1e5) / 10}M for ${p.name}. His value is about ${Math.round(p.value / 1e5) / 10}M.`, ...bidLines(bid), 'The offer stands until the transfer window closes.'], bidId: bid.id, playerId: p.id });
+    inbox(s, { category: 'transfers', from: c.name, role: 'Sporting director', subject: `Bid for ${pName(p)}: ${Math.round(fee / 1e5) / 10}M`, body: [`${c.name} offer ${Math.round(fee / 1e5) / 10}M for ${pName(p)}. His value is about ${Math.round(p.value / 1e5) / 10}M.`, ...bidLines(bid), 'The offer stands until the transfer window closes.'], bidId: bid.id, playerId: p.id });
     // now and then a second club joins in for the same player (accepting one turns down the other)
     { const r2 = createRng((s.seed ^ hashText(p.id + dateOf(s))) >>> 0); const rest = buyers.filter((x) => x.id !== c.id);
       if (rest.length && p.value >= 5_000_000 && r2.chance(0.3)) { const c2 = rest[r2.int(0, rest.length - 1)]; const fee2 = Math.round((fee * (0.95 + r2.next() * 0.15)) / 100000) * 100000; const b2 = newBid(s, p, c2.id, fee2);
-        inbox(s, { category: 'transfers', from: c2.name, role: 'Sporting director', subject: `Bid for ${p.name}: ${Math.round(fee2 / 1e5) / 10}M`, body: [`${c2.name} offer ${Math.round(fee2 / 1e5) / 10}M for ${p.name}, competing with ${c.name}. His value is about ${Math.round(p.value / 1e5) / 10}M.`, ...bidLines(b2), 'Accepting one bid turns down the other.'], bidId: b2.id, playerId: p.id }); } }
+        inbox(s, { category: 'transfers', from: c2.name, role: 'Sporting director', subject: `Bid for ${pName(p)}: ${Math.round(fee2 / 1e5) / 10}M`, body: [`${c2.name} offer ${Math.round(fee2 / 1e5) / 10}M for ${pName(p)}, competing with ${c.name}. His value is about ${Math.round(p.value / 1e5) / 10}M.`, ...bidLines(b2), 'Accepting one bid turns down the other.'], bidId: b2.id, playerId: p.id }); } }
   }
   // an agent you get on with offers you a client now and then
   if (rng.chance(0.12)) {
@@ -349,7 +350,7 @@ export function respondToBid(s: GameState, bidId: string, accept: boolean) {
   s.lineup = s.lineup.filter((id) => id !== p.id);
   s.transferListed = s.transferListed.filter((id) => id !== p.id);
   for (const o of s.bids) if (o.playerId === p.id && o.status === 'open') o.status = 'expired';
-  inbox(s, { category: 'transfers', from: 'Director of football', subject: `${p.name} sold to ${buyer.name}`, body: [`${p.name} has joined ${buyer.name} for ${Math.round(b.fee / 1e5) / 10}M. 60% of the fee goes into your transfer budget.`] });
+  inbox(s, { category: 'transfers', from: 'Director of football', subject: `${pName(p)} sold to ${buyer.name}`, body: [`${pName(p)} has joined ${buyer.name} for ${Math.round(b.fee / 1e5) / 10}M. 60% of the fee goes into your transfer budget.`] });
 }
 
 /* ---------- contracts ---------- */
@@ -357,18 +358,18 @@ export function respondToBid(s: GameState, bidId: string, accept: boolean) {
 export function renewContract(s: GameState, playerId: string, wage: number, years: number): string | null {
   const p = s.players[playerId];
   if (!p || p.clubId !== s.userClubId) return 'Not your player.';
-  if (p.age >= 32 && years > 2) return `${p.name} only wants up to 2 years at this age.`;
-  if (p.preContract) return `${p.name} has signed a pre-contract with ${clubName(s, p.preContract)} and is leaving in the summer.`;
-  if (wantsOut(s, p)) return `${p.name} won't sign. He wants to see out his contract and move on${p.morale === 'low' ? ': he is unhappy here' : ' to a bigger club'}.`;
+  if (p.age >= 32 && years > 2) return `${pName(p)} only wants up to 2 years at this age.`;
+  if (p.preContract) return `${pName(p)} has signed a pre-contract with ${clubName(s, p.preContract)} and is leaving in the summer.`;
+  if (wantsOut(s, p)) return `${pName(p)} won't sign. He wants to see out his contract and move on${p.morale === 'low' ? ': he is unhappy here' : ' to a bigger club'}.`;
   const want = wageDemand(s, p, true);
   const club = s.clubs[s.userClubId];
   if (wage - p.wage > club.wageBudget - wageBill(s)) return 'The board refuses: the raise would take you over the wage budget.';
-  if (wage < want * 0.95) return `${p.name} turns it down. He wants about ${Math.round(want / 1000)}k a week.`;
+  if (wage < want * 0.95) return `${pName(p)} turns it down. He wants about ${Math.round(want / 1000)}k a week.`;
   const over = s.matchday > s.calendar.length;
   p.wage = wage; p.contractEnd = s.year + years - (over ? 0 : 1);
   if (p.contractType === 'youth' && p.squad === 'First team') p.contractType = 'full-time';
   if (p.morale === 'low') p.morale = 'ok';
-  inbox(s, { category: 'transfers', from: 'Director of football', subject: `${p.name} signs a new contract`, body: [`${p.name} has agreed a new deal until June ${p.contractEnd + 1} at ${Math.round(wage / 1000)}k a week.`] });
+  inbox(s, { category: 'transfers', from: 'Director of football', subject: `${pName(p)} signs a new contract`, body: [`${pName(p)} has agreed a new deal until June ${p.contractEnd + 1} at ${Math.round(wage / 1000)}k a week.`] });
   adjustRelationship(s, agentOf(s, p).id, 2);
   return null;
 }
@@ -386,11 +387,11 @@ export function expireContracts(s: GameState) {
       const r = rankAt(s, p, p.clubId);
       if (r <= 16 && p.age <= 32) { p.contractEnd = s.year + (p.age >= 30 ? 1 : 3); continue; }
     } else if (honourPreContract(s, p)) {
-      inbox(s, { category: 'transfers', from: 'Director of football', subject: `${p.name} joins ${clubName(s, p.clubId)}`, body: [`${p.name}'s contract has run out and he has joined ${clubName(s, p.clubId)} on the pre-contract he signed.`] });
+      inbox(s, { category: 'transfers', from: 'Director of football', subject: `${pName(p)} joins ${clubName(s, p.clubId)}`, body: [`${pName(p)}'s contract has run out and he has joined ${clubName(s, p.clubId)} on the pre-contract he signed.`] });
       s.lineup = s.lineup.filter((id) => id !== p.id);
       continue;
     } else {
-      inbox(s, { category: 'transfers', from: 'Director of football', subject: `${p.name} leaves on a free transfer`, body: [`${p.name}'s contract has run out and he has left the club.`] });
+      inbox(s, { category: 'transfers', from: 'Director of football', subject: `${pName(p)} leaves on a free transfer`, body: [`${pName(p)}'s contract has run out and he has left the club.`] });
       s.lineup = s.lineup.filter((id) => id !== p.id);
     }
     p.clubId = FREE_AGENT; noteJoined(s, p); p.captain = false; p.squad = 'First team'; p.contractType = 'full-time';
@@ -417,7 +418,7 @@ export function scoutingTick(s: GameState) {
     s.knowledge[id] = k;
     if (k >= 100) {
       stopScouting(s, id);
-      inbox(s, { category: 'scouting', from: 'Chief scout', subject: `Full report: ${p.name} (${p.age}, ${p.pos}, ${clubName(s, p.clubId)})`, body: [`We now know everything about ${p.name}. His attributes and potential are fully scouted.`, `Asking price: about ${Math.round(askingPrice(s, p) / 1e5) / 10}M.`], playerId: p.id });
+      inbox(s, { category: 'scouting', from: 'Chief scout', subject: `Full report: ${pName(p)} (${p.age}, ${p.pos}, ${clubName(s, p.clubId)})`, body: [`We now know everything about ${pName(p)}. His attributes and potential are fully scouted.`, `Asking price: about ${Math.round(askingPrice(s, p) / 1e5) / 10}M.`], playerId: p.id });
     }
   }
 }

@@ -5,6 +5,7 @@
      wages offered against his demand · the role he'd have · the club's size · continental football · his agent
    (a "mover" likes bigger clubs). You're told who won and why. Randomness comes from the seed, the player and the
    date, never the game's own sequence. */
+import { pName } from './namesakes';
 import { agentOf } from './agents';
 import { formatDate } from './fixtures';
 import { isHuman } from './humans';
@@ -55,9 +56,9 @@ export function maybeContest(s: GameState, p: Player, o: OfferTerms, ask: number
   }
   const contest: Contest = { playerId: p.id, terms: o, rivals, until: addDays(today, 3), started: today };
   (s.contests ??= {})[p.id] = contest;
-  inbox(s, `Bidding war for ${p.name}`, [
+  inbox(s, `Bidding war for ${pName(p)}`, [
     ...rivals.map((r) => `${s.clubs[r.clubId].name} have also bid, about ${m1(r.fee)}.`),
-    `You can improve your offer until ${formatDate(contest.until)}. Then ${seller.name} take the bids that meet their price and ${p.name} chooses.`], p.id);
+    `You can improve your offer until ${formatDate(contest.until)}. Then ${seller.name} take the bids that meet their price and ${pName(p)} chooses.`], p.id);
   return contest;
 }
 
@@ -107,13 +108,13 @@ export function settleContests(s: GameState) {
     const best = options.sort((a, b) => b.score - a.score)[0];
     if (best.you) {
       completeTransfer(s, p, c.terms);
-      inbox(s, `${p.name} chooses ${us.name}`, [`${p.name} picked your offer over ${c.rivals.map((r) => s.clubs[r.clubId].name).join(' and ')}.`], p.id);
+      inbox(s, `${pName(p)} chooses ${us.name}`, [`${pName(p)} picked your offer over ${c.rivals.map((r) => s.clubs[r.clubId].name).join(' and ')}.`], p.id);
     } else {
       const them = s.clubs[best.clubId];
       const rival = c.rivals.find((r) => r.clubId === best.clubId)!;
       const why = them.reputation > us.reputation + 5 ? 'a bigger club' : rival.wage > c.terms.wage * 1.05 ? 'better wages' : SQUAD_ROLES.indexOf(roleAt(rankAt(s, p, them.id))) < SQUAD_ROLES.indexOf(c.terms.role) ? 'more football' : continental(s, them.id) && !continental(s, us.id) ? 'continental football' : 'a better overall offer';
       completeDeal(s, p, them.id, best.fee, seasonLabel(s.year));
-      inbox(s, `${p.name} chooses ${them.name}`, [`${p.name} has joined ${them.name} for about ${m1(best.fee)} from ${seller.name}. He chose them for ${why}.`], p.id);
+      inbox(s, `${pName(p)} chooses ${them.name}`, [`${pName(p)} has joined ${them.name} for about ${m1(best.fee)} from ${seller.name}. He chose them for ${why}.`], p.id);
     }
   }
 }

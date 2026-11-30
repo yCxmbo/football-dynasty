@@ -1,5 +1,6 @@
 /* Contract drama: release clauses (Spanish clubs have one for every player), players who won't renew,
    and pre-contracts with other clubs in the final six months. */
+import { pName } from './namesakes';
 import { noteJoined } from './index';
 import type { Rng } from './rng';
 import type { GameState, InboxMessage, Player } from './types';
@@ -50,8 +51,8 @@ export function triggerClauses(s: GameState, rng: Rng) {
     noteJoined(s, p);
     s.lineup = s.lineup.filter((id) => id !== p.id);
     s.transferListed = s.transferListed.filter((id) => id !== p.id);
-    message(s, { from: buyer.name, subject: `${buyer.name} trigger ${p.name}'s release clause`, playerId: p.id,
-      body: [`${buyer.name} have paid the ${Math.round(fee / 1e5) / 10}M release clause in ${p.name}'s contract. There was nothing we could do to stop it.`, 'Sixty per cent of the fee goes into the transfer budget.'] });
+    message(s, { from: buyer.name, subject: `${buyer.name} trigger ${pName(p)}'s release clause`, playerId: p.id,
+      body: [`${buyer.name} have paid the ${Math.round(fee / 1e5) / 10}M release clause in ${pName(p)}'s contract. There was nothing we could do to stop it.`, 'Sixty per cent of the fee goes into the transfer budget.'] });
     return p;
   }
   return undefined;
@@ -67,8 +68,8 @@ export function preContracts(s: GameState, rng: Rng) {
     if (!suitors.length) continue;
     const c = rng.pick(suitors);
     p.preContract = c.id;
-    message(s, { from: p.name, subject: `${p.name} agrees to join ${c.name} in the summer`, playerId: p.id,
-      body: [`With his contract running out, ${p.name} has signed a pre-contract with ${c.name}. He will leave on a free transfer when the season ends.`, 'He stays our player until then.'] });
+    message(s, { from: p.name, subject: `${pName(p)} agrees to join ${c.name} in the summer`, playerId: p.id,
+      body: [`With his contract running out, ${pName(p)} has signed a pre-contract with ${c.name}. He will leave on a free transfer when the season ends.`, 'He stays our player until then.'] });
   }
 }
 

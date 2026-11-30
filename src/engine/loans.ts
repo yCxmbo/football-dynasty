@@ -1,3 +1,4 @@
+import { pName } from './namesakes';
 import { isHuman } from './humans';
 import { signingBlocked } from './rules';
 import { isParent } from './affiliates';
@@ -67,7 +68,7 @@ export function loanOut(s: GameState, playerId: string, clubId: string): string 
   noteJoined(s, p);
   s.lineup = s.lineup.filter((id) => id !== p.id);
   s.transferListed = s.transferListed.filter((id) => id !== p.id);
-  message(s, { subject: `${p.name} joins ${s.clubs[clubId].name} on loan`, body: [`${p.name} will spend the rest of the season at ${s.clubs[clubId].name}, who pay his wages. He returns in the summer.`], playerId: p.id });
+  message(s, { subject: `${pName(p)} joins ${s.clubs[clubId].name} on loan`, body: [`${pName(p)} will spend the rest of the season at ${s.clubs[clubId].name}, who pay his wages. He returns in the summer.`], playerId: p.id });
   return null;
 }
 
@@ -77,7 +78,7 @@ export function recall(s: GameState, playerId: string): string | null {
   if (!p?.loan || p.loan.from !== s.userClubId) return 'He is not on loan from your club.';
   if (!windowOpen(s)) return 'Loans can only be ended while a transfer window is open.';
   endLoan(s, p);
-  message(s, { subject: `${p.name} recalled`, body: [`${p.name} is back from his loan.`], playerId: p.id });
+  message(s, { subject: `${pName(p)} recalled`, body: [`${pName(p)} is back from his loan.`], playerId: p.id });
   return null;
 }
 
@@ -107,7 +108,7 @@ export function loanIn(s: GameState, playerId: string): string | null {
   p.clubId = s.userClubId; p.squad = 'First team'; p.captain = false; p.morale = 'high';
   noteJoined(s, p);
   s.shortlist = s.shortlist.filter((id) => id !== p.id);
-  message(s, { subject: `${p.name} joins on loan`, body: [`${p.name} (${p.pos}, ${p.age}) joins on loan from ${s.clubs[from].name} until the end of the season. We pay his wages.`], playerId: p.id });
+  message(s, { subject: `${pName(p)} joins on loan`, body: [`${pName(p)} (${p.pos}, ${p.age}) joins on loan from ${s.clubs[from].name} until the end of the season. We pay his wages.`], playerId: p.id });
   return null;
 }
 
@@ -139,7 +140,7 @@ function makePermanent(s: GameState, p: Player) {
   const from = s.clubs[p.loan!.from], to = s.clubs[p.clubId];
   p.loan = undefined; p.joined = s.year + 1; p.contractEnd = Math.max(p.contractEnd, s.year + 4);
   recordTransfer(s, p.name, from.name, to.name, p.value, seasonLabel(s.year + 1), { playerId: p.id, fromId: from.id, toId: to.id });
-  if (isHuman(s, from.id) || isHuman(s, to.id)) message(s, { playerId: p.id, subject: `${p.name} joins ${to.name} permanently`, body: [`${p.name}'s loan at ${to.name} included an obligation to buy: the move from ${from.name} is now permanent.`] });
+  if (isHuman(s, from.id) || isHuman(s, to.id)) message(s, { playerId: p.id, subject: `${pName(p)} joins ${to.name} permanently`, body: [`${pName(p)}'s loan at ${to.name} included an obligation to buy: the move from ${from.name} is now permanent.`] });
 }
 
 /** Your players out on loan. */
@@ -174,7 +175,7 @@ export function monthlyLoanReports(s: GameState) {
     const club = s.clubs[p.clubId]?.name ?? 'his club';
     const stats = r.games ? `${r.apps} of ${r.games} games${r.goals || r.assists ? ` (${[r.goals ? `${r.goals} ${r.goals === 1 ? 'goal' : 'goals'}` : '', r.assists ? `${r.assists} ${r.assists === 1 ? 'assist' : 'assists'}` : ''].filter(Boolean).join(', ')})` : ''}${r.rating ? `, average rating ${r.rating.toFixed(1)}` : ''}` : 'no games yet';
     const dev = r.abilityChange ? `; he has ${r.abilityChange > 0 ? 'improved' : 'gone backwards'} since joining` : '';
-    return `${p.name} at ${club}: ${r.verdict.toLowerCase()}, ${stats}${dev}.${r.suggestRecall ? ' He isn\'t getting games: consider recalling him when the window is open.' : ''}`;
+    return `${pName(p)} at ${club}: ${r.verdict.toLowerCase()}, ${stats}${dev}.${r.suggestRecall ? ' He isn\'t getting games: consider recalling him when the window is open.' : ''}`;
   });
   s.inbox.unshift({ id: `m${s.nextId++}`, category: 'transfers', from: 'Loans manager', date: s.calendar[Math.min(s.matchday, s.calendar.length) - 1]?.date ?? '', unread: true,
     subject: `Loan report: ${out.length} ${out.length === 1 ? 'player' : 'players'} out on loan`, body: lines, link: { screen: 'squad', id: 'Loans', label: 'See loans' } });

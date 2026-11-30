@@ -3,6 +3,7 @@
    late bids for your players that lapse after two hours, and agents call with players who could be signed before
    the close. In winter this is your country's January business, done during the day rather than after it; in summer
    it is a smaller wave of late deals. A summary goes to the inbox at midnight. Moving on (or simming) finishes the day. */
+import { pName } from './namesakes';
 import { isHuman } from './humans';
 import { squadOf } from './index';
 import { marketFee, runMarket, spendable } from './market';
@@ -89,7 +90,7 @@ function hourEvents(s: GameState) {
   for (const p of deals) {
     const t = s.records?.deals?.find((x) => x.playerId === p.id); // the deal just recorded (fee and seller)
     const fee = t?.fee ?? marketFee(s, p), from = t?.from ?? '';
-    dl.ticker.push({ hour: h, kind: 'deal', text: `${s.clubs[p.clubId].name} sign ${p.name}${from ? ` from ${from}` : ''} for ${m1(fee)}.`, playerId: p.id, fee });
+    dl.ticker.push({ hour: h, kind: 'deal', text: `${s.clubs[p.clubId].name} sign ${pName(p)}${from ? ` from ${from}` : ''} for ${m1(fee)}.`, playerId: p.id, fee });
   }
   // summer: a deal abroad, from a country whose window is still open
   if (dl.window === 'Summer' && rng.chance(0.3)) abroad(s, rng, h);
@@ -106,15 +107,15 @@ function hourEvents(s: GameState) {
         const bid = newBid(s, p, c.id, fee);
         const until = Math.min(h + 2, CLOSE + 1);
         dl.bidUntil[bid.id] = until;
-        dl.ticker.push({ hour: h, kind: 'bid', text: `${c.name} bid ${m1(fee)} for ${p.name}. They want an answer by ${until > CLOSE ? 'midnight' : `${until}:00`}.`, playerId: p.id, bidId: bid.id, fee });
-        inbox(s, { category: 'transfers', from: c.name, role: 'Sporting director', subject: `Deadline-day bid for ${p.name}: ${m1(fee)}`, body: [`A late move: ${c.name} offer ${m1(fee)} for ${p.name}. His value is about ${m1(p.value)}.`, ...bidLines(bid), `The offer stands until ${until > CLOSE ? 'the window closes' : `${until}:00`}.`], bidId: bid.id, playerId: p.id });
+        dl.ticker.push({ hour: h, kind: 'bid', text: `${c.name} bid ${m1(fee)} for ${pName(p)}. They want an answer by ${until > CLOSE ? 'midnight' : `${until}:00`}.`, playerId: p.id, bidId: bid.id, fee });
+        inbox(s, { category: 'transfers', from: c.name, role: 'Sporting director', subject: `Deadline-day bid for ${pName(p)}: ${m1(fee)}`, body: [`A late move: ${c.name} offer ${m1(fee)} for ${pName(p)}. His value is about ${m1(p.value)}.`, ...bidLines(bid), `The offer stands until ${until > CLOSE ? 'the window closes' : `${until}:00`}.`], bidId: bid.id, playerId: p.id });
       }
     }
   }
   // an agent calls with a player you could still sign
   if ([11, 14, 17, 20].includes(h) && rng.chance(0.6)) {
     const p = approach(s, rng);
-    if (p) dl.ticker.push({ hour: h, kind: 'approach', text: `${agentOf(s, p).name} call: ${p.name} (${p.pos}, ${p.age}) could leave ${s.clubs[p.clubId]?.name ?? 'his club'} tonight for around ${m1(marketFee(s, p))}.`, playerId: p.id, fee: marketFee(s, p) });
+    if (p) dl.ticker.push({ hour: h, kind: 'approach', text: `${agentOf(s, p).name} call: ${pName(p)} (${p.pos}, ${p.age}) could leave ${s.clubs[p.clubId]?.name ?? 'his club'} tonight for around ${m1(marketFee(s, p))}.`, playerId: p.id, fee: marketFee(s, p) });
   }
   // your own business since the last hour
   const now = new Set(squadOf(s, s.userClubId).map((p) => p.id)), before = new Set(dl.squad);
@@ -135,7 +136,7 @@ function abroad(s: GameState, rng: ReturnType<typeof createRng>, h: number) {
   for (const p of runMarket(s, rng, 'Summer', seasonLabel(s.year), country.id, { buyer: (id) => id === buyer, keepRumours: true, light: true, chance: 1 })) {
     const t = s.records?.deals?.find((x) => x.playerId === p.id);
     const fee = t?.fee ?? marketFee(s, p);
-    dl.ticker.push({ hour: h, kind: 'deal', text: `Abroad · ${country.name}: ${s.clubs[p.clubId].name} sign ${p.name}${t?.from ? ` from ${t.from}` : ''} for ${m1(fee)}.`, playerId: p.id, fee, abroad: true });
+    dl.ticker.push({ hour: h, kind: 'deal', text: `Abroad · ${country.name}: ${s.clubs[p.clubId].name} sign ${pName(p)}${t?.from ? ` from ${t.from}` : ''} for ${m1(fee)}.`, playerId: p.id, fee, abroad: true });
   }
 }
 

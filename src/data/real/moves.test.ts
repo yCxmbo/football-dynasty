@@ -4,6 +4,7 @@ import { LOANS, SALES } from './season2026';
 import { newGame } from '../../engine/game';
 import { returnLoans } from '../../engine/loans';
 import { pName } from '../../engine/namesakes';
+import { createLive } from '../../engine/live';
 
 describe('real world 2026/27', () => {
   const w = realWorld();
@@ -67,5 +68,12 @@ describe('real world 2026/27', () => {
     const ours = Object.values(s.players).find((p) => p.name === 'Luis Suárez' && p.clubId === 'usa-miami')!;
     expect(pName(ours)).toBe('Luis Suárez (URU)');
     expect(pName(Object.values(s.players).find((p) => p.name === 'Lionel Messi')!)).toBe('Lionel Messi');
+    // in a match with both, commentary and the report tell them apart; otherwise the plain name
+    const col = Object.values(s.players).find((p) => p.name === 'Luis Suárez' && p.nationality === 'COL')!;
+    const xi = (p: typeof ours) => [p, ...Object.values(s.players).filter((q) => q.clubId === p.clubId && q !== p).slice(0, 10)];
+    const both = createLive(1, { xi: xi(ours), bench: [], formation: '4-3-3', name: 'A' }, { xi: xi(col), bench: [], formation: '4-3-3', name: 'B' }, 'Ground');
+    expect([both.players[ours.id].name, both.players[col.id].name]).toEqual(['Luis Suárez (URU)', 'Luis Suárez (COL)']);
+    const one = createLive(1, { xi: xi(ours), bench: [], formation: '4-3-3', name: 'A' }, { xi: xi(Object.values(s.players).find((p) => p.name === 'Lionel Messi')!), bench: [], formation: '4-3-3', name: 'B' }, 'Ground');
+    expect(one.players[ours.id].name).toBe('Luis Suárez');
   });
 });

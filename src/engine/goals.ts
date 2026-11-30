@@ -4,6 +4,7 @@
    competitions. Met at the season's end: high morale, value up 8%, and he asks a little less when his contract is
    next renewed. Missed: morale drops (more for a big miss). You hear when a goal is met early, and three quarters
    of the way through the season about anyone far behind. */
+import { pName } from './namesakes';
 import { POS_GROUP } from './ratings';
 import { squadOf } from './index';
 import type { GameState, InboxMessage, Player } from './types';
@@ -78,11 +79,11 @@ export function goalsWeek(s: GameState, week: number): Msg[] {
     if (!p || p.clubId !== s.userClubId) continue;
     if (!g.notified && g.kind !== 'rating' && isMet(p, g)) {
       g.notified = true; p.morale = 'high';
-      out.push({ playerId: p.id, subject: `${p.name} reaches his goal for the season`, body: [`${p.name} set himself ${what(g)} this season and has got there already.`] });
+      out.push({ playerId: p.id, subject: `${pName(p)} reaches his goal for the season`, body: [`${pName(p)} set himself ${what(g)} this season and has got there already.`] });
     }
     if (!g.behindSaid && week === Math.round(s.leagueWeeks * 0.75) && !isMet(p, g) && share(p, g) < 0.5) {
       g.behindSaid = true;
-      out.push({ playerId: p.id, subject: `${p.name} is behind on his goal`, body: [`${p.name} set himself ${what(g)} and is well short with a quarter of the season left. A word from you might help (see his profile).`] });
+      out.push({ playerId: p.id, subject: `${pName(p)} is behind on his goal`, body: [`${pName(p)} set himself ${what(g)} and is well short with a quarter of the season left. A word from you might help (see his profile).`] });
     }
   }
   return out;
@@ -102,7 +103,7 @@ export function judgeGoals(s: GameState): Msg | undefined {
     if (ok) { met++; p.morale = 'high'; p.value = Math.round(p.value * 1.08); }
     else p.morale = share(p, g) < 0.5 ? 'low' : p.morale === 'high' ? 'ok' : p.morale;
     const value = g.kind === 'rating' ? progress(p, g).toFixed(2) : String(progress(p, g));
-    lines.push(`${p.name}: ${what(g)} (${value}), ${ok ? 'met' : 'missed'}.`);
+    lines.push(`${pName(p)}: ${what(g)} (${value}), ${ok ? 'met' : 'missed'}.`);
   }
   return { subject: `Players' goals: ${met} of ${now.length} met`, body: [...lines, 'Players who met their goals are happier, worth more and ask a little less at their next contract talks.'] };
 }

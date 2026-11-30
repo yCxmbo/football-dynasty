@@ -1,5 +1,5 @@
 import { makeRumours, runMarket } from './market';
-import { tagNamesakes } from './namesakes';
+import { pName, tagNamesakes } from './namesakes';
 import { costRatio, judgeSpending } from './rules';
 import { storyDay } from './stories';
 import { goalsWeek, judgeGoals, setGoals } from './goals';
@@ -477,7 +477,7 @@ function playSlot(state: GameState, live?: { fixtureId: string; lm: LiveMatch })
     const result = f.result!, uh = f.homeId === state.userClubId;
     if (f.comp !== 'friendly' && state.clauses?.length) payAddOns(state, uh ? result.ratings.home : result.ratings.away);
     for (const p of relapses(state, (uh ? result.ratings.home : result.ratings.away).filter((x) => x.minutes > 0).map((x) => x.playerId)))
-      addMessage(state, { category: 'medical', from: 'Medical team', role: 'Head physio', playerId: p.id, subject: `${p.name} has broken down again`, body: [`${p.name} came back early and the injury has flared up: ${p.injury?.type.toLowerCase()}. He's out for ${p.injuredFor} matches, longer than the first time.`] });
+      addMessage(state, { category: 'medical', from: 'Medical team', role: 'Head physio', playerId: p.id, subject: `${pName(p)} has broken down again`, body: [`${pName(p)} came back early and the injury has flared up: ${p.injury?.type.toLowerCase()}. He's out for ${p.injuredFor} matches, longer than the first time.`] });
     if (f.comp === 'friendly') return;
     const mine = uh ? result.ratings.home : result.ratings.away;
     const won = result.winnerId ? result.winnerId === state.userClubId : uh ? result.score[0] > result.score[1] : result.score[1] > result.score[0];
@@ -663,8 +663,8 @@ function postMatchMessages(state: GameState, f: Fixture) {
   const mine = userHome ? r.ratings.home : r.ratings.away;
   for (const pr of mine) {
     const p = state.players[pr.playerId];
-    if (pr.injured && p.injuredFor > 0) addMessage(state, { category: 'medical', from: 'Medical team', role: 'Head physio', playerId: p.id, subject: `${p.name}: ${(p.injury?.type ?? 'injured').toLowerCase()}, out ${p.injuredFor} ${p.injuredFor === 1 ? 'match' : 'matches'}`, body: [`${p.name} was hurt against ${them.name}${p.injury ? ` (${p.injury.type.toLowerCase()})` : ''} and should miss about ${p.injuredFor} ${p.injuredFor === 1 ? 'match' : 'matches'}.`, 'See the Medical screen for when he should be back, and whether to rush him.'] });
-    if (p.suspendedFor > 0 && (pr.card === 'red' || p.yellowCards % 5 === 0)) addMessage(state, { category: 'match', from: 'League office', subject: `${p.name} suspended for the next match`, body: [pr.card === 'red' ? `${p.name} was sent off and is banned for one match.` : `${p.name} has reached ${p.yellowCards} yellow cards and is banned for one match.`] });
+    if (pr.injured && p.injuredFor > 0) addMessage(state, { category: 'medical', from: 'Medical team', role: 'Head physio', playerId: p.id, subject: `${pName(p)}: ${(p.injury?.type ?? 'injured').toLowerCase()}, out ${p.injuredFor} ${p.injuredFor === 1 ? 'match' : 'matches'}`, body: [`${pName(p)} was hurt against ${them.name}${p.injury ? ` (${p.injury.type.toLowerCase()})` : ''} and should miss about ${p.injuredFor} ${p.injuredFor === 1 ? 'match' : 'matches'}.`, 'See the Medical screen for when he should be back, and whether to rush him.'] });
+    if (p.suspendedFor > 0 && (pr.card === 'red' || p.yellowCards % 5 === 0)) addMessage(state, { category: 'match', from: 'League office', subject: `${pName(p)} suspended for the next match`, body: [pr.card === 'red' ? `${pName(p)} was sent off and is banned for one match.` : `${pName(p)} has reached ${p.yellowCards} yellow cards and is banned for one match.`] });
   }
 }
 
@@ -701,8 +701,8 @@ function newDayFor(state: GameState) {
       addMessage(state, { category: 'youth', from: 'Head of youth development', subject: 'Next season\'s youth intake: choose who to sign', body: [...state.youth.comments, `There are ${state.youth.candidates.length} candidates. Pick up to ${MAX_SIGN} in the Academy; if you don't, I'll sign the best ${AUTO_SIGN} when the season turns.`], link: { screen: 'youth', label: 'See the candidates' } });
     }
   }
-  for (const { p, kept } of checkContractPromises(state)) addMessage(state, { category: 'media', from: p.name, role: 'Player', playerId: p.id, subject: kept ? `${p.name}: “You kept your word”` : `${p.name}: “You promised me a signing”`,
-    body: [kept ? `${p.name} is pleased: you promised a quality signing when he signed his contract, and one has arrived.` : `When ${p.name} signed his contract you promised a quality signing this window. None arrived. He is unhappy and will remember it the next time you talk contracts.`] });
+  for (const { p, kept } of checkContractPromises(state)) addMessage(state, { category: 'media', from: p.name, role: 'Player', playerId: p.id, subject: kept ? `${pName(p)}: “You kept your word”` : `${pName(p)}: “You promised me a signing”`,
+    body: [kept ? `${pName(p)} is pleased: you promised a quality signing when he signed his contract, and one has arrived.` : `When ${pName(p)} signed his contract you promised a quality signing this window. None arrived. He is unhappy and will remember it the next time you talk contracts.`] });
   { const found = scoutingNetworkDay(state); if (found.length) addMessage(state, { category: 'scouting', from: 'Chief scout', subject: `Scouting reports: ${found.length === 1 ? 'new recommendations' : `${found.length} assignments report`}`, body: [...found, 'They are on the Scouting screen, graded against our squad.'], link: { screen: 'scouting', label: 'See recommendations' } }); }
   { // the day before your match (or on the day): the pre-match press conference
     const nf = nextUserFixture(state);
@@ -974,8 +974,8 @@ function rollover(state: GameState) {
       .map((pid) => ({ id: pid, name: state.players[pid].name, nation: code, reached: run.reached[code] ?? 'Group stage' })));
     addMessage(state, { category: 'media', from: 'International desk', subject: `${NATION[t.winner].name} win the ${t.name}`, body: [
       ...run.messages,
-      ...(mine.length ? [`${mine.length} of our players went: ${mine.map((p) => `${p.name} (${NATION[p.nation].name}, ${p.reached.toLowerCase()})`).join(', ')}.`] : ['None of our players were called up.']),
-      ...mine.filter((p) => p.reached === 'Winners').map((p) => `${p.name} is a champion with ${NATION[p.nation].name}!`),
+      ...(mine.length ? [`${mine.length} of our players went: ${mine.map((p) => `${pName(p)} (${NATION[p.nation].name}, ${p.reached.toLowerCase()})`).join(', ')}.`] : ['None of our players were called up.']),
+      ...mine.filter((p) => p.reached === 'Winners').map((p) => `${pName(p)} is a champion with ${NATION[p.nation].name}!`),
     ] });
     });
     forEachHuman(state, () => {
@@ -1159,7 +1159,7 @@ function refillSquad(state: GameState, rng: ReturnType<typeof createRng>, c: Clu
       const ca = clamp(Math.round(rng.normal(60 + c.reputation * 1.1, 8)), 60, 185);
       const p = makePlayer(rng, { id: `p${state.nextId++}`, clubId: c.id, pos: pos as Player['pos'], ca, pa: ca + rng.int(0, 10), age, squad: 'First team', number: freeNumber(state, c.id), year: state.year, reputation: c.reputation, country: c.country });
       state.players[p.id] = p; noteJoined(state, p);
-      if (c.id === state.userClubId) addMessage(state, { category: 'transfers', from: 'Director of football', subject: `${p.name} (${p.pos}) joins on a free transfer`, body: [`To keep the squad at full strength, we have signed ${p.name}, ${p.age}, a ${p.pos}.`] });
+      if (c.id === state.userClubId) addMessage(state, { category: 'transfers', from: 'Director of football', subject: `${pName(p)} (${p.pos}) joins on a free transfer`, body: [`To keep the squad at full strength, we have signed ${pName(p)}, ${p.age}, a ${p.pos}.`] });
     }
   }
 }
@@ -1232,7 +1232,7 @@ function youthIntakeAt(state: GameState, rng: ReturnType<typeof createRng>, c: C
       const joined = signIntake(state, (p) => { const id = `p${state.nextId++}`; Object.assign(p, { id, clubId: c.id, number: freeNumber(state, c.id) }); state.players[id] = p; noteJoined(state, p); });
       const fee = regionFee(state) * (state.youthRegions?.length ?? 0);
       if (fee) { c.balance -= fee; state.ledger.expenses.staff += fee; }
-      addMessage(state, { category: 'youth', from: 'Head of youth development', subject: 'Youth intake has arrived', body: [`${joined.length} new players join the U18s: ${joined.map((p) => `${p.name} (${p.pos})`).join(', ')}.`, ...(fee ? [`Our youth scouting abroad cost ${Math.round(fee / 1e5) / 10}M this year.`] : []), 'Keep an eye on their development in the Academy.'] });
+      addMessage(state, { category: 'youth', from: 'Head of youth development', subject: 'Youth intake has arrived', body: [`${joined.length} new players join the U18s: ${joined.map((p) => `${pName(p)} (${p.pos})`).join(', ')}.`, ...(fee ? [`Our youth scouting abroad cost ${Math.round(fee / 1e5) / 10}M this year.`] : []), 'Keep an eye on their development in the Academy.'] });
       return;
     }
     const n = rng.int(3, 5);
@@ -1241,7 +1241,7 @@ function youthIntakeAt(state: GameState, rng: ReturnType<typeof createRng>, c: C
       const pos = rng.pick(['GK', 'CB', 'LB', 'RB', 'DM', 'CM', 'AM', 'LW', 'RW', 'ST'] as const);
       const pa = clamp(Math.round(rng.normal(115 + c.reputation * 0.35 + (c.id === state.userClubId ? youthPotentialBonus(state) + youthFacilityBonus(state) + youthIntakeBonus(state) : 0), 20)), 70, 195);
       const p = makePlayer(rng, { id: `p${state.nextId++}`, clubId: c.id, pos, ca: rng.int(40, 70), pa, age: rng.int(15, 16), squad: 'U18', number: freeNumber(state, c.id), year: state.year, reputation: c.reputation, country: c.country });
-      state.players[p.id] = p; noteJoined(state, p); names.push(`${p.name} (${p.pos})`);
+      state.players[p.id] = p; noteJoined(state, p); names.push(`${pName(p)} (${p.pos})`);
     }
     if (c.id === state.userClubId) addMessage(state, { category: 'youth', from: 'Head of youth development', subject: 'Youth intake has arrived', body: [`${n} new players join the U18s: ${names.join(', ')}.`, 'Keep an eye on their development in the Academy.'] });
   }
@@ -1254,7 +1254,7 @@ export function promote(state: GameState, playerId: string, notify = true) {
   p.squad = 'First team'; p.contractType = 'full-time';
   p.wage = wageFor(p.ability, state.clubs[p.clubId].reputation);
   p.contractEnd = state.year + 3;
-  if (notify) addMessage(state, { category: 'youth', from: 'Head of youth development', subject: `${p.name} promoted to the first team`, body: [`${p.name} has signed a professional contract until ${seasonLabel(p.contractEnd)} and joins the senior squad.`] });
+  if (notify) addMessage(state, { category: 'youth', from: 'Head of youth development', subject: `${pName(p)} promoted to the first team`, body: [`${pName(p)} has signed a professional contract until ${seasonLabel(p.contractEnd)} and joins the senior squad.`] });
 }
 
 /** Stars compare players with first-teamers in the user's division. */

@@ -3,6 +3,7 @@
    promises (the captaincy, a quality signing this window). Each term moves the wage he'll accept. Terms then
    play out: rises and clauses apply each summer, the role sets what he expects in the dressing room, and a
    broken promise is remembered the next time you sit down with him. */
+import { pName } from './namesakes';
 import { squadOf } from './index';
 import { expectedRole, SQUAD_ROLES, wageBill, wageDemand, type SquadRole } from './transfers';
 import { wantsOut } from './contracts';
@@ -40,7 +41,7 @@ export function askingWage(s: GameState, p: Player, o: Omit<Offer, 'wage'>) {
 /** Why a package won't work before wages are even discussed, or null. */
 export function blocked(s: GameState, p: Player, o: Omit<Offer, 'wage'>): string | null {
   const exp = SQUAD_ROLES.indexOf(expectedRole(s, p)), got = SQUAD_ROLES.indexOf(o.terms.role ?? expectedRole(s, p));
-  if (got - exp >= 2 && got < SQUAD_ROLES.indexOf('Hot prospect')) return `${p.name} expects to be a ${expectedRole(s, p).toLowerCase()} and won't accept a smaller role.`;
+  if (got - exp >= 2 && got < SQUAD_ROLES.indexOf('Hot prospect')) return `${pName(p)} expects to be a ${expectedRole(s, p).toLowerCase()} and won't accept a smaller role.`;
   if (o.promises.includes('signing') && !openWindow(s, s.clubs[s.userClubId]?.country) && !nextWindow(s, s.clubs[s.userClubId]?.country)) return 'There is no transfer window left this season to keep that promise in.';
   return null;
 }
@@ -49,15 +50,15 @@ export function blocked(s: GameState, p: Player, o: Omit<Offer, 'wage'>): string
 export function negotiate(s: GameState, playerId: string, o: Offer): string | null {
   const p = s.players[playerId];
   if (!p || p.clubId !== s.userClubId) return 'Not your player.';
-  if (p.age >= 32 && o.years > 2) return `${p.name} only wants up to 2 years at this age.`;
-  if (p.preContract) return `${p.name} has signed a pre-contract elsewhere and is leaving in the summer.`;
-  if (wantsOut(s, p)) return `${p.name} won't sign. He wants to see out his contract and move on.`;
+  if (p.age >= 32 && o.years > 2) return `${pName(p)} only wants up to 2 years at this age.`;
+  if (p.preContract) return `${pName(p)} has signed a pre-contract elsewhere and is leaving in the summer.`;
+  if (wantsOut(s, p)) return `${pName(p)} won't sign. He wants to see out his contract and move on.`;
   const why = blocked(s, p, o);
   if (why) return why;
   const club = s.clubs[s.userClubId];
   if (o.wage - p.wage > club.wageBudget - wageBill(s)) return 'The board refuses: the raise would take you over the wage budget.';
   const want = askingWage(s, p, o);
-  if (o.wage < want * 0.97) return `${p.name} turns it down. For this package he wants about ${Math.round(want / 1000)}k a week.`;
+  if (o.wage < want * 0.97) return `${pName(p)} turns it down. For this package he wants about ${Math.round(want / 1000)}k a week.`;
   const over = s.matchday > s.calendar.length;
   p.wage = o.wage; p.contractEnd = s.year + o.years - (over ? 0 : 1);
   if (p.contractType === 'youth' && p.squad === 'First team') p.contractType = 'full-time';

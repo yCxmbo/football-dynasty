@@ -22,7 +22,7 @@ export default function OppReport({ g, f, go, compact, update }: { g: GameState;
         <button type="button" className="pg-link club-cell" onClick={() => go('club', opp.id)}><img className="club-badge" src={badgeUrl(opp)} alt="" />{opp.name}</button>
       </div>
       <p className="hm-note" style={{ margin: '0 0 6px' }}>
-        {tr('Form:')} {r.form.length ? <span className="opp__form">{r.form.map((x, i) => <span key={i} className={`fd-form fd-form--${x}`}>{x}</span>)}</span> : tr('no games yet')}
+        {tr('Form:')} {r.form.length ? <span className="opp__form">{r.form.map((x, i) => <span key={i} className={`fd-form fd-form--${x}`}>{tr(x)}</span>)}</span> : tr('no games yet')}
         {' '}{tr("· Pundits: win ")}{r.odds.win}{tr("% · draw ")}{r.odds.draw}{tr("% · loss ")}{r.odds.loss}%
       </p>
       <p className="hm-note" style={{ margin: '0 0 6px' }}>{tr("Forecast: ")}{trMsg(describeWeather(forecast(g, f)))}</p>

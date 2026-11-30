@@ -24,6 +24,11 @@ for (const [lang, start, sim, week, inbox] of [
     await setLanguage(page, lang);
     await startCareer(page, start);
     for (const key of ['s', 't', 'n', 'r']) { await goTo(page, key); await w.assertClean(); }
+    // league table headings are translated too (no English P/W/D/L/Pts)
+    await goTo(page, 'l');
+    const heads = await page.locator('.fd-table--league th').first().locator('xpath=..').locator('th').allInnerTexts();
+    expect(heads.map((x) => x.trim())).not.toContain('W');
+    expect(heads.map((x) => x.trim())).not.toContain('Pts');
     await goTo(page, 'h');
     await page.getByRole('button', { name: sim, exact: true }).click();
     await page.getByRole('menuitem', { name: week }).click();

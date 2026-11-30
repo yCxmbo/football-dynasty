@@ -78,7 +78,7 @@ export default function ClubScreen({ g, id, go }: { g: GameState; id?: string; g
                 const [h, a] = f.result!.score;
                 const us = home ? h : a, them = home ? a : h;
                 const res = us > them || f.result!.winnerId === club.id ? 'W' : us < them || (f.result!.winnerId && f.result!.winnerId !== club.id) ? 'L' : 'D';
-                return <tr key={f.id}><td><span className={`fd-form fd-form--${res}`}>{res}</span></td><td>{link(opp(f).id)}</td><td className="fd-muted">{home ? 'H' : 'A'}</td><td className="fd-num">{us}–{them}</td><td className="fd-muted">{g.comps[f.comp]?.short ?? ''}</td></tr>;
+                return <tr key={f.id}><td><span className={`fd-form fd-form--${res}`}>{tr(res)}</span></td><td>{link(opp(f).id)}</td><td className="fd-muted">{tr(home ? 'H' : 'A')}</td><td className="fd-num">{us}–{them}</td><td className="fd-muted">{g.comps[f.comp]?.short ?? ''}</td></tr>;
               })}
             </tbody></table>
           ) : <p className="hm-note" style={{ margin: 0 }}>{tr("No matches played yet.")}</p>}

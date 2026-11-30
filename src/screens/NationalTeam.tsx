@@ -56,9 +56,9 @@ export default function NationalTeam({ g, go, update, ranking }: { g: GameState;
         <section className="pg-card">
           <h2 className="pg-h">{tr("Manage a national team")}</h2>
           <p className="hm-note" style={{ marginTop: 0 }}>
-            You can lead a nation at the {next.names.join(' and ') || 'next tournament'} alongside your club job: you pick the 26 and the formation, and the team plays the summer tournaments.
-            Federations hire on reputation. Yours is <strong>{rep}</strong>; the top five nations ask for {reputationNeeded(1)}{tr(", the top twelve ")}{reputationNeeded(6)}{tr(", the top 25 ")}{reputationNeeded(13)}.
-            Win trophies to raise it. A top nation that goes out in the group stage, or fails to qualify, will dismiss you.
+            {tr('You can lead a nation at the {0} alongside your club job: you pick the 26 and the formation, and the team plays the summer tournaments.', { 0: next.names.length ? next.names.map((x) => tr(x)).join(` ${tr('and')} `) : tr('next tournament') })}{' '}
+            {tr('Federations hire on reputation. Yours is {0}; the top five nations ask for {1}, the top twelve {2}, the top 25 {3}.', { 0: rep, 1: reputationNeeded(1), 2: reputationNeeded(6), 3: reputationNeeded(13) })}{' '}
+            {tr('Win trophies to raise it. A top nation that goes out in the group stage, or fails to qualify, will dismiss you.')}
           </p>
           {offers.length ? (
             <table className="fd-mini"><tbody>

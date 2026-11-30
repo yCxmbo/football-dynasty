@@ -7,6 +7,7 @@ const IGNORE = /^(GK|CB|LB|RB|DM|CM|AM|LW|RW|ST|U21|U18|xG|vs?|FD|W|D|L|P|GF|GA|
 let n = 0;
 for (const f of files) {
   const src = fs.readFileSync(f, 'utf8').split('\n');
+  let textLine = false; // the line before was JSX text, so this one may continue it
   src.forEach((line, i) => {
     for (const m of line.matchAll(/>([^<>{}]*[A-Za-z]{2}[^<>{}]*)</g)) {
       const prev = line[m.index - 1];
@@ -16,6 +17,11 @@ for (const f of files) {
       if (t.split(/\s+/).length < 2 && !/^[A-Z][a-z]+$/.test(t)) continue;
       console.log(`${path.relative(process.cwd(), f)}:${i + 1}: ${t}`); n++;
     }
+    // text that starts a line inside JSX ("Suggested formation: <strong>…"), right after an element's opening tag
+    const prev = (src[i - 1] ?? '').trim();
+    const lead = /^\s+([A-Z][a-z]+(?:[ ,]+[\w'’.:-]+)+)\s*(?:[<{]|$)/.exec(line);
+    textLine = !!lead && (textLine || /(^<[a-z][^>]*>|^<[a-z][^>]*[^/]>\s*$|>$)/.test(prev)) && !/[=;]|\b(const|let|return|if|else|import)\b/.test(lead[1]);
+    if (textLine) { console.log(`${path.relative(process.cwd(), f)}:${i + 1}: ${lead[1]}`); n++; }
   });
 }
 console.log(`${n} unwrapped`);

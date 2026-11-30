@@ -5,7 +5,7 @@
   var LABEL_PROPS = ['title', 'aria-label', 'placeholder', 'alt'];
   // LOCAL PATCH (football-dynasty): minutes in added time read 90+N
   var fmtMin = function (m) { return m > 90 ? '90+' + (m - 90) : m; };
-  var tl = function (x) { var f = window.__fdLabel; return f && typeof x === 'string' && /[A-Za-z]{2}/.test(x) ? f(x) : x; };
+  var tl = function (x) { var f = window.__fdLabel; return f && typeof x === 'string' && (/[A-Za-z]{2}/.test(x) || /^[PWDL]$/.test(x)) ? f(x) : x; }; // single letters: table headings and form (W/D/L)
   var h = function (type, props) {
     var args = Array.prototype.slice.call(arguments);
     if (props && typeof type === 'string') {

@@ -296,6 +296,11 @@ The sidebar is grouped into sections: Team (squad, tactics, training, academy, s
   - focus moves to each page's heading after navigation;
   - the phone More sheet keeps focus inside until closed;
   - every action has a keyboard path, with shortcuts listed under ?.
+- **Live matches:**
+  - a text-first view (Settings, or the toggle on the match screen) shows a large score, the minute and the latest key event instead of the pitch, with a summary on demand;
+  - screen readers hear only key events (goals, cards, substitutions, injuries, half time and full time), not every pass and shot;
+  - keys during a match: P to pause or play, 1, 2 or 4 for the speed, U for substitutions, K for a summary;
+  - team talks and substitutions take focus when they open (Escape closes substitutions), and focus returns to the match afterwards. A whole match can be played with the keyboard alone.
 - **Colour:** good and bad news never rely on colour alone (a marker or word goes with it), and text keeps at least 4.5:1 contrast.
 - **Motion:** if your system asks for reduced motion, the pitch view and tactics board stop animating.
 - **Known gaps:** charts give full detail in their table views rather than to screen readers directly, and the design system's own components were audited, not redesigned.

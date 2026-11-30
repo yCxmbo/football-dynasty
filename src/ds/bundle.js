@@ -754,7 +754,7 @@
 
   function Commentary(p) {
     var evs = (p.events || []).slice().sort(function (a, b) { return b.minute - a.minute || (b.order || 0) - (a.order || 0); });
-    return h('ol', { className: cx('fd-comm', p.className), 'aria-live': 'polite', 'aria-label': 'Match commentary' }, evs.map(function (e, i) {
+    return h('ol', { className: cx('fd-comm', p.className), 'aria-live': p.quiet ? 'off' : 'polite', 'aria-label': 'Match commentary' }, evs.map(function (e, i) {
       var ev = EVENT[e.type] || EVENT.chance;
       var big = e.type === 'goal' || e.type === 'penalty' || e.type === 'owngoal';
       return h('li', { key: i, className: cx('fd-comm__row', ev[2], big && 'is-big', e.side && 'fd-comm__row--' + e.side, e.isUser && 'is-user') },
@@ -819,7 +819,7 @@
         !final ? h(Button, { size: 'sm', variant: 'secondary', icon: 'tactics', onClick: p.onTactics }, 'Tactics') : null,
         !final ? h(Button, { size: 'sm', icon: 'transfers', onClick: p.onSubstitute, disabled: p.subsLeft === 0 }, 'Make substitution') : h(Button, { size: 'sm', icon: 'play', onClick: p.onContinue }, 'Continue')),
       h('div', { className: 'fd-matchday__grid' },
-        h('section', { className: 'fd-matchday__feed' }, h('h3', { className: 'fd-panel__title' }, 'Commentary'), h(Commentary, { events: p.match.events })),
+        h('section', { className: 'fd-matchday__feed' }, h('h3', { className: 'fd-panel__title' }, 'Commentary'), h(Commentary, { events: p.match.events, quiet: p.quietFeed })),
         h('section', { className: 'fd-matchday__side' },
           h('div', { className: 'fd-tabs', role: 'tablist' }, [['stats', 'Stats'], ['ratings', 'Ratings']].map(function (t) {
             return h('button', { key: t[0], type: 'button', role: 'tab', 'aria-selected': tab === t[0], className: cx('fd-tab', tab === t[0] && 'is-on'), onClick: function () { ts[1](t[0]); } }, t[1]);

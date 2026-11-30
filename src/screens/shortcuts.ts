@@ -15,6 +15,10 @@ export const SHORTCUT_HELP: Array<[string, string]> = [
   ['Esc', 'Back'],
   ...Object.entries(GO_KEYS).map(([k, [, l]]) => [`G then ${k.toUpperCase()}`, `Go to ${l}`] as [string, string]),
   ['?', 'Show this list'],
+  ['P', 'In a live match: pause or play'],
+  ['1 / 2 / 4', 'In a live match: speed'],
+  ['U', 'In a live match: substitutions'],
+  ['K', 'In a live match: a summary so far'],
 ];
 
 /** What a key press does. `pendingG`: "g" was pressed just before. `typing`: focus is in a text field. */

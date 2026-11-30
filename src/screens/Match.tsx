@@ -2,7 +2,8 @@ import MatchAnalysis from './MatchAnalysis';
 import MatchPitch from './MatchPitch';
 import InstructionsPanel from './InstructionsPanel';
 import { DEFAULT_INSTRUCTIONS } from '../engine/instructions';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { KeyEventAnnouncer, matchSummary, setTextMatch, TextMatch, textMatchOn } from './TextMatch';
 import { FD } from '../ds';
 import { compInfo } from '../engine/competitions';
 import { changeTactic, MAX_SUBS, OPP_INSTR, ratingOf, setOppInstr, shout, SHOUTS, shoutCooldown, substitute, tick, type LiveMatch, type OppInstr, TALKS, talkDue, teamTalk } from '../engine/live';
@@ -26,6 +27,10 @@ export default function Match({ g, id, live, setLive, go, onFinish }: {
   const [pitch, setPitchState] = useState(() => { try { return localStorage.getItem('fd-pitch') !== 'off'; } catch { return true; } });
   const setPitch = (v: boolean) => { setPitchState(v); try { localStorage.setItem('fd-pitch', v ? 'on' : 'off'); } catch { /* private mode */ } };
   const [subOpen, setSubOpen] = useState(false);
+  const [textMode, setTextModeState] = useState(textMatchOn);
+  const setTextMode = (v: boolean) => { setTextModeState(v); setTextMatch(v); };
+  const [summary, setSummary] = useState('');
+  const focusRef = useRef<HTMLHeadingElement>(null);
   const [allInstr, setAllInstr] = useState(false);
   const lm = live?.lm;
   const userKey = f && f.homeId === g.userClubId ? 'home' : 'away';
@@ -41,6 +46,29 @@ export default function Match({ g, id, live, setLive, go, onFinish }: {
     }), TICK_MS[speed] ?? 300);
     return () => clearTimeout(t);
   }, [isLive, lm, speed, subOpen, talk, setLive]);
+
+  // after a dialog (substitutions, a team talk) closes, focus goes back to the top of the match
+  const dialogOpen = !!(subOpen || talk);
+  const wasOpen = useRef(false);
+  useEffect(() => { if (wasOpen.current && !dialogOpen) focusRef.current?.focus(); wasOpen.current = dialogOpen; }, [dialogOpen]);
+
+  // keys during a live match: P pause or play, 1 / 2 / 4 speed, U substitutions, K a summary
+  const lastSpeed = useRef('2');
+  useEffect(() => {
+    if (!isLive || !lm) return;
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (e.ctrlKey || e.metaKey || e.altKey || (t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA' || t.isContentEditable))) return;
+      if (dialogOpen || lm.done) { if (e.key.toLowerCase() === 'k') { setSummary(matchSummary(lm, [g.clubs[f!.homeId].name, g.clubs[f!.awayId].name])); e.preventDefault(); } return; }
+      const k = e.key.toLowerCase();
+      if (k === 'p') { if (speed === 'pause') setSpeed(lastSpeed.current); else { lastSpeed.current = speed; setSpeed('pause'); } e.preventDefault(); }
+      else if (k === '1' || k === '2' || k === '4') { setSpeed(k); e.preventDefault(); }
+      else if (k === 'u') { setSubOpen(true); e.preventDefault(); }
+      else if (k === 'k') { setSummary(matchSummary(lm, [g.clubs[f!.homeId].name, g.clubs[f!.awayId].name])); e.preventDefault(); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isLive, lm, speed, dialogOpen, g.clubs, f]);
 
   const view = useMemo(() => {
     if (!f) return null;
@@ -115,13 +143,21 @@ export default function Match({ g, id, live, setLive, go, onFinish }: {
       {isLive && lm && side && !lm.done ? <Touchline lm={lm} sideKey={view.key as 'home' | 'away'} setLive={setLive} /> : null}
       {isLive && lm ? (
         <div className="mp-wrap">
-          <button type="button" className="pg-link mp-toggle" aria-pressed={pitch} onClick={() => setPitch(!pitch)}>{pitch ? tr("Hide pitch view") : tr("Show pitch view")}</button>
-          {pitch ? <MatchPitch lm={lm} userSide={view.key as 'home' | 'away'} speed={subOpen || talk ? 'pause' : speed} names={[g.clubs[f.homeId].short, g.clubs[f.awayId].short]} /> : null}
+          <h2 className="sr-only" tabIndex={-1} ref={focusRef}>{tr('Live match: {0} {1}–{2} {3}, minute {4}', { 0: g.clubs[f.homeId].name, 1: lm.score[0], 2: lm.score[1], 3: g.clubs[f.awayId].name, 4: lm.minute })}</h2>
+          <KeyEventAnnouncer lm={lm} />
+          <div className="pg-row mp-toggles">
+            <button type="button" className="pg-link mp-toggle" aria-pressed={textMode} onClick={() => setTextMode(!textMode)}>{textMode ? tr('Show the full match view') : tr('Text-first view')}</button>
+            {!textMode ? <button type="button" className="pg-link mp-toggle" aria-pressed={pitch} onClick={() => setPitch(!pitch)}>{pitch ? tr("Hide pitch view") : tr("Show pitch view")}</button> : null}
+            <span className="hm-note" style={{ margin: 0 }}>{tr('Keys: P pause, 1 2 4 speed, U substitutions, K summary')}</span>
+          </div>
+          {summary ? <p className="tm__summary pg-card" role="status">{summary}</p> : null}
+          {textMode ? <TextMatch lm={lm} names={[g.clubs[f.homeId].name, g.clubs[f.awayId].name]} onSummary={() => setSummary(matchSummary(lm, [g.clubs[f.homeId].name, g.clubs[f.awayId].name]))} /> : null}
+          {pitch && !textMode ? <MatchPitch lm={lm} userSide={view.key as 'home' | 'away'} speed={subOpen || talk ? 'pause' : speed} names={[g.clubs[f.homeId].short, g.clubs[f.awayId].short]} /> : null}
         </div>
       ) : null}
       <FD.MatchDay
         match={view.match} stats={view.stats} ratings={view.ratings}
-        speed={speed} onSpeedChange={setSpeed}
+        speed={speed} onSpeedChange={setSpeed} quietFeed={textMode}
         onSimToEnd={() => setLive((prev) => { if (!prev) return prev; const next = structuredClone(prev.lm); while (!next.done) tick(next); return { ...prev, lm: next }; })}
         onTactics={() => go('tactics')}
         subsLeft={side ? MAX_SUBS - side.subsUsed : undefined}
@@ -135,7 +171,7 @@ export default function Match({ g, id, live, setLive, go, onFinish }: {
         return <MatchAnalysis a={an} names={[g.clubs[f.homeId].name, g.clubs[f.awayId].name]} shorts={[g.clubs[f.homeId].short, g.clubs[f.awayId].short]} us={us} instr={(isLive && lm ? lm[us ? 'away' : 'home'].instr : undefined) ?? g.instructions} live={!!(isLive && lm && !lm.done)} />;
       })()}
       {talk && isLive && lm && (
-        <div className="sub-backdrop" role="dialog" aria-modal="true" aria-label={tr("Team talk")}>
+        <div className="sub-backdrop" role="dialog" aria-modal="true" aria-label={tr("Team talk")} ref={(el) => { if (el && !el.contains(document.activeElement)) el.querySelector<HTMLButtonElement>('button')?.focus(); }}>
           <div className="pg-card talk-panel">
             <h2 className="pg-title" style={{ fontSize: 24, lineHeight: '28px', margin: 0 }}>{talk === 'pre' ? tr('Team talk before kickoff') : tr("Half-time team talk · {0}–{1}", { 0: lm.score[0], 1: lm.score[1] })}</h2>
             <p className="hm-note" style={{ margin: 0 }}>{tr("What works depends on the moment: keep calm when you're on top, demand more when you're behind, encourage when it's even. The players' reaction shows in the commentary.")}</p>
@@ -182,9 +218,18 @@ export function SubPanel({ lm, sideKey, onSub, onClose }: { lm: LiveMatch; sideK
   const [err, setErr] = useState<string | null>(null);
   const left = MAX_SUBS - s.subsUsed;
   const bench = s.bench.filter((id) => !lm.perf[id]);
+  // keyboard: focus moves into the panel when it opens, and Escape closes it
+  const box = useRef<HTMLDivElement>(null);
+  const close = useRef(onClose); close.current = onClose;
+  useEffect(() => {
+    box.current?.querySelector<HTMLElement>('button, select, [tabindex]')?.focus();
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); close.current(); } };
+    window.addEventListener('keydown', esc);
+    return () => window.removeEventListener('keydown', esc);
+  }, []);
   return (
     <div className="sub-backdrop" role="dialog" aria-modal="true" aria-label={tr("Make a substitution")} onClick={onClose}>
-      <div className="sub-panel pg-card" onClick={(e) => e.stopPropagation()}>
+      <div className="sub-panel pg-card" ref={box} onClick={(e) => e.stopPropagation()}>
         <div className="pg-row" style={{ justifyContent: 'space-between' }}>
           <h2 className="pg-title" style={{ fontSize: 24, lineHeight: '28px' }}>{tr("Substitution · ")}{lm.minute}′</h2>
           <span className="fd-muted">{left} of {MAX_SUBS}{tr(" left · match paused")}</span>

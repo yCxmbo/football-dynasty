@@ -364,7 +364,7 @@ function Game({ lang }: { lang: Lang }) {
         <div className="kb-help" role="dialog" aria-modal="true" aria-labelledby="kb-h" onClick={() => setHelp(false)}>
           <div className="kb-help__box pg-card" onClick={(e) => e.stopPropagation()}>
             <h2 className="pg-h" id="kb-h">{tr("Keyboard shortcuts")}</h2>
-            <dl className="kb-help__list">{SHORTCUT_HELP.map(([k, d]) => <div key={k}><dt><kbd>{k}</kbd></dt><dd>{d}</dd></div>)}</dl>
+            <dl className="kb-help__list">{SHORTCUT_HELP.map(([k, d]) => <div key={k}><dt><kbd>{k}</kbd></dt><dd>{trMsg(d)}</dd></div>)}</dl>
             <FD.Button variant="secondary" onClick={() => setHelp(false)}>{tr("Close")}</FD.Button>
           </div>
         </div>

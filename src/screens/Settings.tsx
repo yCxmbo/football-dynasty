@@ -1,4 +1,5 @@
 import { HotSeatRow } from './HotSeat';
+import { setTextMatch, textMatchOn } from './TextMatch';
 import { useEffect, useState } from 'react';
 import { FD } from '../ds';
 import type { Currency, GameState } from '../engine/types';
@@ -25,6 +26,7 @@ export default function Settings({ g, theme, setTheme, setCurrency, onNewCareer,
         </div></div>
       <LanguageRow />
       <HotSeatRow g={g} update={update} />
+      <TextMatchRow />
       <div className="st__row"><div><strong>{tr('Match detail')}</strong><p>{tr('Matches between computer-run clubs in other countries’ leagues and cups can use a quick model fitted to the full engine (season sims are much faster), or be played minute by minute like everything else.')}</p></div>
         <div className="fd-seg" role="radiogroup" aria-label={tr('Match detail')}>
           {(['fast', 'full'] as const).map((d) => <button key={d} type="button" role="radio" aria-checked={(g.prefs?.detail ?? 'fast') === d} className={'fd-seg__opt' + ((g.prefs?.detail ?? 'fast') === d ? ' is-on' : '')} onClick={() => update((x) => setDetail(x, d))}>{d === 'fast' ? tr('Fast') : tr('Every league in full')}</button>)}
@@ -87,6 +89,16 @@ export function LanguageRow() {
       <select className="fd-input" style={{ width: 'auto' }} aria-label={tr('Language')} value={lang} onChange={(e) => change(e.target.value as Lang)}>
         {LANGS.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
       </select>
+    </div>
+  );
+}
+
+/** Live matches as text first (kept in this browser). */
+function TextMatchRow() {
+  const [on, setOn] = useState(textMatchOn);
+  return (
+    <div className="st__row"><div><strong>{tr('Text-first live match')}</strong><p>{tr('Live matches open with a large score, the minute and the latest key event instead of the pitch, with a summary on demand. Screen readers hear only goals, cards, substitutions, injuries, half time and full time.')}</p></div>
+      <label className="pg-row"><input type="checkbox" checked={on} onChange={(e) => { setOn(e.target.checked); setTextMatch(e.target.checked); }} /> {tr('On')}</label>
     </div>
   );
 }

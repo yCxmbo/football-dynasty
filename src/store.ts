@@ -45,6 +45,8 @@ async function migrateLegacy(): Promise<boolean> {
 }
 
 export let saveFailed = false;
+/** Writes any unsaved change now (the current career's). */
+export let flushSave: () => Promise<void> = () => Promise.resolve();
 
 /** Game state with copy-on-write updates, autosave and several careers. */
 export function useGame() {
@@ -70,14 +72,14 @@ export function useGame() {
   // Save once things are quiet, and always when the page is hidden.
   const latest = useRef(game);
   const dirty = useRef(false);
-  const save = useCallback(() => {
+  const save = useCallback((): Promise<void> => {
     const g = latest.current;
-    if (!dirty.current || !g) return;
+    if (!dirty.current || !g) return Promise.resolve();
     dirty.current = false;
     let id = activeId.current;
     if (!id) { id = `c${Date.now()}`; activeId.current = id; setActive(id); }
     const sid = id;
-    idbPut(sid, g).then(() => {
+    return idbPut(sid, g).then(() => {
       saveFailed = false;
       void autoBackup(sid, g).catch(() => undefined); // daily and season-start backups
       const list = [careerOf(sid, g), ...readCareers().filter((c) => c.id !== sid)];
@@ -92,7 +94,8 @@ export function useGame() {
     return () => clearTimeout(t);
   }, [game, save]);
   useEffect(() => {
-    const onVis = () => { if (document.visibilityState === 'hidden') save(); };
+    const onVis = () => { if (document.visibilityState === 'hidden') void save(); };
+    flushSave = save; // an update's reload saves first (see update.ts)
     window.addEventListener('pagehide', save);
     document.addEventListener('visibilitychange', onVis);
     return () => { window.removeEventListener('pagehide', save); document.removeEventListener('visibilitychange', onVis); };

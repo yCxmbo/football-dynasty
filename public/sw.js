@@ -1,5 +1,7 @@
 /* Football Dynasty service worker: makes the game work offline once loaded.
-   The page itself (index.html) is fetched fresh when online, so updates arrive; hashed assets are cache-first. */
+   The page itself (index.html) is fetched fresh when online; hashed assets are cache-first. A new version installs
+   alongside and waits: the page shows "A new version is ready" and asks it to take over (SKIP_WAITING) when you
+   reload, so an open game never switches files under you. The very first install takes over at once. */
 const VERSION = 'fd-__BUILD__';
 const BASE = new URL(self.registration.scope).pathname;
 
@@ -10,9 +12,11 @@ self.addEventListener('install', (e) => {
     try { files = await (await fetch(BASE + 'sw-manifest.json', { cache: 'no-store' })).json(); } catch { /* offline install: cache what we can */ }
     // one by one: a single missing file must not stop everything else being cached
     await Promise.all([BASE, ...files.map((f) => BASE + f)].map((u) => cache.add(u).catch(() => console.warn('offline cache: could not fetch', u))));
-    self.skipWaiting();
+    if (!self.registration.active) self.skipWaiting(); // first install; an update waits for the page to ask
   })());
 });
+
+self.addEventListener('message', (e) => { if (e.data === 'SKIP_WAITING') self.skipWaiting(); });
 
 self.addEventListener('activate', (e) => {
   e.waitUntil((async () => {

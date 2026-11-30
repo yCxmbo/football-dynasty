@@ -2891,4 +2891,6 @@ export const pt: Record<string, string> = {
   "Go to {0}": "Ir para {0}",
   "Live match: {0} {1}–{2} {3}, minute {4}": "Partida ao vivo: {0} {1}–{2} {3}, minuto {4}",
   "Minute {0}": "Minuto {0}",
+  "A new version of the game is ready.": "Uma nova versão do jogo está pronta.",
+  "Later": "Mais tarde",
 };

@@ -3,6 +3,7 @@ import { Component, lazy, Suspense, useEffect, useRef, useState, type ReactNode 
 import { FD } from './ds';
 import { endTurn, hotSeat, newTurns, stoppedFor } from './engine/humans';
 import { Handover, TurnChip } from './screens/HotSeat';
+import UpdateBanner from './screens/UpdateBanner';
 import { currentDate, markRead, newGame, playMatchday, promote, seasonOver, setAutoRotate, setTactics, startUserMatch, advanceDay, todaysFixture, daysToNextMatch } from './engine/game';
 import type { Formation } from './engine/match';
 import { formatDate } from './engine/fixtures';
@@ -367,6 +368,7 @@ function Game({ lang, first }: { lang: Lang; first?: FirstAction }) {
       onCurrencyChange={(c: 'EUR' | 'USD' | 'GBP') => update((d) => { d.currency = c; })}
       active={outOfWork && !live && !OPEN_WHEN_OUT.has(screen) ? 'career' : navActive} nav={outOfWork && !live ? NAV(unread).filter((n) => OPEN_WHEN_OUT.has(n.id as Screen)) : NAV(unread)} onNavigate={(id) => go(id as Screen)} primaryAction={primary}
     >
+      <UpdateBanner busy={!!live || !!sim} />
       {stopNote && screen === 'inbox' ? <p className="tr-window" role="status">{stopNote} <button type="button" className="pg-link" onClick={() => { setStopNote(''); go('settings'); }}>{tr("Change what stops a sim")}</button></p> : null}
       {hist.length && !(outOfWork && !live && !OPEN_WHEN_OUT.has(screen)) ? (
         <button type="button" className="nav-back" onClick={() => { try { window.history.back(); } catch { back(); } }} aria-label={NAV_LABEL[hist[hist.length - 1].s] ? tr('Back to {screen}', { screen: tr(NAV_LABEL[hist[hist.length - 1].s]) }) : tr('Back to the previous screen')}>

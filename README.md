@@ -10,6 +10,8 @@ A browser soccer management game: run a club season after season, develop youth 
 
 **Language:** English, Spanish or Portuguese (Brazilian usage), chosen in Settings or at the top of the new-game screen. The choice is kept in this browser for every career, and the first visit follows the browser's language. Screens, menus, buttons, tables, tips and dates are translated. Generated text is translated as well: inbox messages, senders and dates, press questions and answers, player talks, deadline-day news and live match commentary. These are still stored in English (so old saves read fine in any language) and translated when shown: every message template in the engine is a dictionary entry with numbered blanks (`Bid for {0}: {1}M`), a message is matched against them, and blanks that are themselves known text (an injury, a round, "(4–5 on penalties)") are translated too, as are positions (3rd becomes 3.º / 3º) and lists ("A and B"); anything unknown stays in English. Player, club and competition names stay as they are. The design system's own labels (the training week grid, attributes, table headings, contract terms) are translated too, through one hook in its element factory. Each language's dictionary is a separate download (about 70 KB gzipped), fetched only when chosen.
 
+**Updates:** a new version downloads in the background and waits. When it's ready, a notice offers to reload; Reload saves your career first, then switches over (`src/update.ts`, `public/sw.js`). The notice stays hidden during a live match or a sim, and Later hides it until the next update. Until you reload, the open game keeps running the version it started with.
+
 **Loading:** a first visit (no saved careers) gets the new-game screen on its own: about 165 KB of script gzipped, with React and the design system in their own long-cached files, the new-game screen and the real-world database. The rest of the game downloads in the background while you choose a club. A returning player's page fetches the game and its shared files straight away. Which one applies is decided by a small inline script in the page before anything else loads (`src/main.tsx`, `src/FirstRun.tsx` and `preloadStart` in `vite.config.ts`). Every other screen is fetched the first time you open it. On a throttled 4G phone profile (4 Mbit/s, 150 ms latency, CPU at quarter speed), the first visit's script fell from 781 KB to 467 KB uncompressed, and its first screen from 1.38 s to 1.05 s; a returning player's first screen is unchanged (about 2.2 s). If a screen can't be fetched (offline before it was cached, or an old copy after an update), you get a Reload button rather than a blank page.
 
 Every push to `main` runs the tests, builds the game and redeploys it with GitHub Actions (`.github/workflows/deploy.yml`). Saves live in your browser, so each browser or device has its own career.
@@ -32,6 +34,7 @@ The browser checks (`e2e/`) play the game in Chromium against `vite preview`:
 - a whole live match with the keyboard alone (and one on a phone);
 - two managers passing the device and doing a deal;
 - Spanish messages;
+- a new version arriving (two builds: the notice, then Reload switching over);
 - an axe accessibility check of the main screens.
 
 Each fails on a page error or horizontal overflow. They run on every push before the deploy; a failure keeps screenshots and a trace as a build artifact.
@@ -394,7 +397,7 @@ src/
   sim/             simulation jobs, run in a Web Worker (main-thread fallback)
   store.ts         careers and autosave (IndexedDB via idb.ts), save export/import, theme, currency conversion
 vite.config.ts     build: vendor and ds chunks, preload hints for the start screen, the offline file list
-public/            sw.js (offline cache, one file at a time, ignoring Vary), the game crest at several sizes and the title-screen background
+public/            sw.js (offline cache, one file at a time, ignoring Vary; updates wait for the page to ask), the game crest at several sizes and the title-screen background
 ```
 
 ### Translations

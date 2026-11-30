@@ -4,6 +4,7 @@ import './ds';
 import './app.css';
 import './install';
 import { langReady } from './i18n';
+import { registerWorker } from './update';
 
 /** A returning player (a saved career, or the old single save) goes straight to the game; a first visit gets the
     new-game screen alone, and the rest of the game loads while they choose (see FirstRun.tsx). */
@@ -18,5 +19,5 @@ void Promise.all([langReady, shell]).then(([, m]) => { const Root = m.default as
 
 // offline play once loaded (production builds only)
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
-  window.addEventListener('load', () => { navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => undefined); });
+  window.addEventListener('load', () => registerWorker(`${import.meta.env.BASE_URL}sw.js`));
 }

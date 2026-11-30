@@ -81,6 +81,7 @@ A league needs at least 4 clubs. An odd number works (one club has a bye each ro
 `{ "name", "club", "pos", "age", "nationality", "overall", "potential", "number", "wage", "contractEnd" }`
 
 - `pos`: GK, CB, LB, RB, DM, CM, AM, LW, RW or ST (common aliases such as CDM, CAM, LM, CF are accepted).
+- `wage` (optional): weekly, in euros. `contractEnd` (optional): the year the contract ends, in June (2029 means after the 2028/29 season). Without them the game estimates both.
 - Give one of `overall` (1–100), `ability` (the game's hidden 1–200 scale) or `attributes` (1–20 per attribute; missing ones are generated).
 - `potential` uses the same scale as the rating you gave. If left out, the game estimates it from age.
 - `loanFrom` (optional): the id of the club that owns a player who is on loan at `club` for the first season. He plays for `club`, shows as on loan, and goes back in the summer. Add `"loanObligation": true` if the loan includes an obligation to buy: the move then becomes permanent at the season's end. An unknown `loanFrom` is ignored.
@@ -93,6 +94,7 @@ Clubs with fewer than 22 first-team players get generated players to fill their 
 
 When you load a file, the start screen lists problems that stop it loading (for example promotion and relegation that don't balance) and notes on what will be filled in. Fix the file and load it again.
 - `manager` (optional): the club's head coach, `{ "name": "José Mourinho", "nationality": "POR", "age": 63 }`. Clubs without one get a generated coach.
+- `ownerFunding` (optional): owners' money for a state-backed club, euros a week, booked as sponsorship.
 
 ## First season's continental entrants
 

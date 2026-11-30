@@ -7,12 +7,24 @@ import { answer } from '../../engine/media';
 import { managers } from '../../engine/managers';
 import { pName } from '../../engine/namesakes';
 import { createLive } from '../../engine/live';
+import { costRatio } from '../../engine/rules';
 
 describe('real world 2026/27', () => {
   const w = realWorld();
   const players = w.players ?? [];
   it('applies every change it lists (names and clubs all known)', () => {
     expect(SEASON_PROBLEMS).toEqual([]);
+  });
+  it('gives named players their real contracts where public reports have them', () => {
+    const saka = players.find((p) => p.name === 'Bukayo Saka')!;
+    expect([saka.wage, saka.contractEnd]).toEqual([359_200, 2030]); // £300,000 a week to June 2030 (SalaryLeaks)
+    const s = newGame({ seed: 1, userClubId: 'eng-arsenal', managerName: 'T', currency: 'EUR', world: w, source: 'builtin' });
+    const p = Object.values(s.players).find((x) => x.name === 'Bukayo Saka')!;
+    expect([p.wage, p.contractEnd]).toEqual([359_200, 2029]); // the game's contractEnd is the season it ends: 2029/30
+    // with real wages, the elite's commercial income and the Saudi owners' money keep them within the spending limit
+    for (const id of ['esp-realmadrid', 'eng-mancity', 'eng-arsenal', 'ger-bayern', 'fra-psg', 'ksa-nassr', 'ksa-hilal']) {
+      expect([id, costRatio(s, id).ratio < costRatio(s, id).limit]).toEqual([id, true]);
+    }
   });
   it('starts in 2026/27', () => {
     expect(w.startYear).toBe(2026);

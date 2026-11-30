@@ -208,6 +208,13 @@ The sidebar is grouped into sections: Team (squad, tactics, training, academy, s
   - his agent (one who likes a big move favours bigger clubs).
 
   You're told who won and why. The offer screen shows the competing clubs. The other way round, a club bidding for one of your players is now and then joined by a second; accepting one turns down the other (`src/engine/contests.ts`).
+- **Assistant in the dugout:** during a live match your assistant suggests one change at a time, looked at again every five minutes. Take it with one tap or the A key, or dismiss it with D. The suggestions:
+  - substitute a tired player (the best fresh player for the position);
+  - take off a booked defender facing their best attacker late on;
+  - go more attacking when chasing late, or drop deeper to protect a narrow lead;
+  - man-mark their best player.
+
+  A better assistant (staff rating) spots things sooner and picks the right substitute; a poor one is slower and sometimes picks the second best. Suggestions can be switched off on the match screen. Simmed matches never ask him, so results don't change (`src/engine/assistant.ts`).
 - **Calendar:** dated slots for the whole season (league weekends, cup and continental midweeks, play-offs, finals). Shorter leagues are spread over the same season. Every match in the world is played, not just your league.
   - *Play match* plays your next game.
   - *Continue* skips days when you don't play.
@@ -329,7 +336,7 @@ The sidebar is grouped into sections: Team (squad, tactics, training, academy, s
 - **Live matches:**
   - a text-first view (Settings, or the toggle on the match screen) shows a large score, the minute and the latest key event instead of the pitch, with a summary on demand;
   - screen readers hear only key events (goals, cards, substitutions, injuries, half time and full time), not every pass and shot;
-  - keys during a match: P to pause or play, 1, 2 or 4 for the speed, U for substitutions, K for a summary;
+  - keys during a match: P to pause or play, 1, 2 or 4 for the speed, U for substitutions, K for a summary, A or D to take or dismiss the assistant's suggestion;
   - team talks and substitutions take focus when they open (Escape closes substitutions), and focus returns to the match afterwards. A whole match can be played with the keyboard alone.
 - **Colour:** good and bad news never rely on colour alone (a marker or word goes with it), and text keeps at least 4.5:1 contrast.
 - **Motion:** if your system asks for reduced motion, the pitch view and tactics board stop animating.
@@ -372,6 +379,7 @@ src/
     managerdeals.ts  deals between the two managers of a hot-seat save
     goals.ts       players' personal season goals
     contests.ts    bidding wars: rival bids for your targets, and the player's choice
+    assistant.ts   the assistant's suggestions during a live match
     rivalries.ts   named derbies, their effects and head-to-head records
     style.ts       coaching styles and their effects
     records.ts     all-time world records

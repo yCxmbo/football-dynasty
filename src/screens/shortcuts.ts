@@ -19,6 +19,7 @@ export const SHORTCUT_HELP: Array<[string, string]> = [
   ['1 / 2 / 4', 'In a live match: speed'],
   ['U', 'In a live match: substitutions'],
   ['K', 'In a live match: a summary so far'],
+  ['A / D', "In a live match: take or dismiss the assistant's suggestion"],
 ];
 
 /** What a key press does. `pendingG`: "g" was pressed just before. `typing`: focus is in a text field. */

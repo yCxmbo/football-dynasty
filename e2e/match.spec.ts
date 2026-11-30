@@ -31,8 +31,20 @@ test('a live match with the keyboard alone, in the text-first view', async ({ pa
   expect(await page.evaluate(() => document.activeElement?.textContent ?? '')).toMatch(/^Live match/);
   await page.keyboard.press('4');
   // half time talk, then full time
+  await expect(page.locator('.asst')).toBeVisible(); // the assistant's card
+  let advised = false;
   for (let i = 0; i < 90 && (await page.locator('.tm__min').innerText()) !== 'Full time'; i++) {
     if (await page.locator('[role=dialog][aria-label="Team talk"]').count()) await page.keyboard.press('Enter');
+    // a suggestion: pause, take it with the A key, play on
+    if (!advised && await page.locator('.asst').getByRole('button', { name: /Do it/ }).count()) {
+      await page.keyboard.press('p');
+      if (await page.locator('.asst').getByRole('button', { name: /Do it/ }).count()) {
+        await page.keyboard.press('a');
+        await expect(page.locator('.asst [role=status]')).toContainText(/Done|Two opposition|All \d+ substitutions/);
+        advised = true;
+      }
+      await page.keyboard.press('4');
+    }
     await page.waitForTimeout(1000);
   }
   await expect(page.locator('.tm__min')).toHaveText('Full time');

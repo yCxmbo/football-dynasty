@@ -827,3 +827,9 @@ kbd { display: inline-block; padding: 1px 6px; border: 1px solid var(--line-stro
 .gl-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .gl-list .gl { grid-template-columns: minmax(110px, 1fr) minmax(0, 2fr) minmax(60px, 1fr) auto; }
 @media (max-width: 640px) { .gl, .gl-list .gl { grid-template-columns: 1fr auto; } .gl .fd-meter { grid-column: 1 / -1; } }
+
+/* the assistant's suggestions (live match) */
+.asst { display: grid; gap: 8px; }
+.asst__head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.asst__body { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; }
+.asst__text { margin: 0; flex: 1 1 260px; }

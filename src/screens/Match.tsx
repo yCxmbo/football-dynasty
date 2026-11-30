@@ -3,6 +3,8 @@ import MatchPitch from './MatchPitch';
 import InstructionsPanel from './InstructionsPanel';
 import { DEFAULT_INSTRUCTIONS } from '../engine/instructions';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import AssistantCard from './Assistant';
+import { staffRating } from '../engine/staff';
 import { KeyEventAnnouncer, matchSummary, setTextMatch, TextMatch, textMatchOn } from './TextMatch';
 import { FD } from '../ds';
 import { compInfo } from '../engine/competitions';
@@ -141,6 +143,7 @@ export default function Match({ g, id, live, setLive, go, onFinish }: {
         </section>
       ) : null}
       {isLive && lm && side && !lm.done ? <Touchline lm={lm} sideKey={view.key as 'home' | 'away'} setLive={setLive} /> : null}
+      {isLive && lm && side && !lm.done ? <AssistantCard lm={lm} sideKey={view.key as 'home' | 'away'} quality={staffRating(g, 'assistant')} setLive={setLive} paused={!!(subOpen || talk)} /> : null}
       {isLive && lm ? (
         <div className="mp-wrap">
           <h2 className="sr-only" tabIndex={-1} ref={focusRef}>{tr('Live match: {0} {1}–{2} {3}, minute {4}', { 0: g.clubs[f.homeId].name, 1: lm.score[0], 2: lm.score[1], 3: g.clubs[f.awayId].name, 4: lm.minute })}</h2>

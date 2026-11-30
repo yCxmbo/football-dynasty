@@ -235,12 +235,12 @@ The sidebar is grouped into sections: Team (squad, tactics, training, academy, s
   - *Sim* plays ahead without watching: this match, four weeks, or the rest of the season (about 8 seconds for a whole season in the real world). Simulation runs in a background worker, so the page stays responsive; your matches use your current tactics, and a Stop button halts it.
 - **Prize money** for every competition, gate receipts for cup ties (split at neutral venues) and Continental Cup TV money.
 - Computer-run clubs spend surplus money on better players and sell their stars abroad when deep in debt.
-- **Simulation speed:** matches between computer-run clubs in other countries' leagues and cups use a quick model.
+- **Simulation speed:** matches between computer-run clubs in other countries' leagues and cups, and in your own country's other divisions, use a quick model.
   - The model takes the same elevens (ability, fit for their positions, fitness, the manager), home edge and weather as the engine.
   - From them it produces goals, scorers and assists, cards, injuries, substitutions, fatigue and ratings in one go.
   - Its numbers are fitted to the full engine's: goals, home wins, draws, cards, shots, injuries and top-scorer totals all within about a point.
-  - Your matches, your country's competitions and continental football are still played minute by minute. The rest of the computer-only games step three minutes at a time.
-  - A real-world season takes about 5 seconds in the browser on a desktop, against about 8 before.
+  - Your matches, your league, your country's cups and continental football are still played minute by minute (with two managers, both managers' leagues). The rest of the computer-only games step three minutes at a time.
+  - A season takes about 4.5 seconds in the browser on a desktop (about 7 before the quick model took over your country's other divisions, and squad lookups were kept from day to day).
   - *Settings → Match detail → Every league in full* plays everything minute by minute.
   - The same seed always plays out the same way (there's a test for it).
 - **Match day:** your match is simulated minute by minute as you watch (pause, 1×, 2×, 4×, sim to end), with commentary, stats, live ratings and each player's condition.

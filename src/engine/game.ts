@@ -68,7 +68,7 @@ import {
   advanceCups, buildComps, clubsInLeague, compInfo, cupResult, currentSlot, leagueDef, leagueTableOf, makeCalendar,
   promotionsAndRelegations, qualifiers, resetLeagueCache, setupSplit, isLeague, setupPlayoffs, setupSeason, winnerOf, type TableRow, withThe } from './competitions';
 import { buildWorld, type WorldDef } from './worlddef';
-import { noteJoined, squadOf, withSquadIndex } from './index';
+import { forEachPlayer, noteJoined, removePlayer, squadOf, withSquadIndex } from './index';
 import { builtinWorld } from './builtin';
 import { quickFor } from './prefs';
 
@@ -274,13 +274,16 @@ export function userLineup(state: GameState): string[] {
 /** Computer-run clubs' elevens and roles, remembered while nothing that decides them has changed: the shape, who
     is available, their ability and (below 85%) their exact fitness (picking is deterministic, so this never changes a result). */
 const aiPicks = new WeakMap<GameState, Map<string, { key: number; ids: string[]; roles?: SlotRole[] }>>();
+/** A number for each player id (the same id always gets the same number). */
+const idNumbers = new Map<string, number>();
+const idNumber = (id: string) => { let n = idNumbers.get(id); if (n === undefined) { n = 0; for (let i = 0; i < id.length; i++) n = Math.imul(n ^ id.charCodeAt(i), 16777619); idNumbers.set(id, n); } return n; };
 function aiPickKey(state: GameState, clubId: string, formation: Formation) {
   // a 32-bit hash of the same facts (building a long string for every club before every match was costly)
   let h = 2166136261;
   const mix = (n: number) => { h = Math.imul(h ^ n, 16777619); };
   for (let i = 0; i < formation.length; i++) mix(formation.charCodeAt(i));
   for (const p of squadOf(state, clubId)) if (p.squad === 'First team' && available(p)) {
-    for (let i = 0; i < p.id.length; i++) mix(p.id.charCodeAt(i));
+    mix(idNumber(p.id));
     const c = p.condition ?? 100;
     mix(p.ability); mix(c >= 85 ? -1 : c); mix(-7);
   }
@@ -422,11 +425,11 @@ export function startUserMatch(state: GameState): LiveMatch | undefined {
 
 /** Condition regained per day off: natural fitness helps, age and hard training slow it. */
 export function recoveryPerDay(state: GameState, p: Player) {
-  const base = 5.5 + (p.attributes['Natural Fitness'] - 10) * 0.35 - Math.max(0, p.age - 30) * 0.3;
-  const mine = p.clubId === state.userClubId;
-  const intensity = mine ? (state.training.intensity === 'high' ? -1.2 : state.training.intensity === 'low' ? 1.2 : 0) : 0;
-  return Math.max(2.5, base + intensity + (mine ? recoveryBonus(state) : 0));
+  return recoveryOf(p, p.clubId === state.userClubId ? recoveryExtra(state) : 0);
 }
+/** Your club's training intensity and fitness coach, in condition points per day. */
+const recoveryExtra = (state: GameState) => (state.training.intensity === 'high' ? -1.2 : state.training.intensity === 'low' ? 1.2 : 0) + recoveryBonus(state);
+const recoveryOf = (p: Player, extra: number) => Math.max(2.5, 5.5 + (p.attributes['Natural Fitness'] - 10) * 0.35 - Math.max(0, p.age - 30) * 0.3 + extra);
 
 /** Keeps full match detail only for the user's games so saves stay small. */
 function slim(f: Fixture) {
@@ -509,12 +512,12 @@ function playSlot(state: GameState, live?: { fixtureId: string; lm: LiveMatch })
   }
   if (state.pendingLive) delete state.pendingLive;
   const days = state.calendar[md] ? Math.round((Date.parse(state.calendar[md].date) - Date.parse(slot.date)) / 86400000) : 30;
-  for (const id in state.players) {
-    const p = state.players[id];
+  const myExtra = recoveryExtra(state);
+  forEachPlayer(state, (p) => {
     if (p.injuredFor > 0) { p.injuredFor--; if (!p.injuredFor && p.injury && !p.injury.rushed) delete p.injury; }
     if (p.suspendedFor > 0) p.suspendedFor--;
-    if (p.condition !== undefined && p.condition < 100) p.condition = Math.min(100, Math.round(p.condition + days * recoveryPerDay(state, p)));
-  }
+    if (p.condition !== undefined && p.condition < 100) p.condition = Math.min(100, Math.round(p.condition + days * recoveryOf(p, p.clubId === state.userClubId ? myExtra : 0)));
+  });
   const cupNews = advanceCups(state, rng, slot);
   for (const e of slot.entries) if (isLeague(state, e.comp)) setupSplit(state, e.comp, Number(e.round.replace('Matchday ', '')));
   if (leagueWeek) {
@@ -1010,7 +1013,7 @@ function rollover(state: GameState) {
       // a respected player may move into management
       const mat = managerMaterial(p);
       if (mat && rng.chance(0.5)) addFormerPlayer(state, p, p.career[0]?.club.replace(' (loan)', '') ?? state.clubs[p.clubId]?.name ?? 'his clubs', mat);
-      delete state.players[p.id];
+      removePlayer(state, p);
     }
   }
   // promotion and relegation
@@ -1124,6 +1127,7 @@ function refillSquad(state: GameState, rng: ReturnType<typeof createRng>, c: Clu
       const fa = at >= 0 ? list.splice(at, 1)[0] : undefined;
       if (fa) {
         Object.assign(fa, { clubId: c.id, number: freeNumber(state, c.id), wage: wageFor(fa.ability, c.reputation), contractEnd: state.year + 2, joined: state.year });
+        noteJoined(state, fa);
         continue;
       }
       const age = rng.int(22, 29);
@@ -1150,6 +1154,7 @@ function aiTransfers(state: GameState, rng: ReturnType<typeof createRng>) {
       const buyer = rng.pick(abroad);
       c.balance += star.value; c.transferBudget += Math.round(star.value * 0.5);
       Object.assign(star, { clubId: buyer.id, number: freeNumber(state, buyer.id), captain: false, joined: state.year });
+      noteJoined(state, star);
       recordTransfer(state, star.name, c.name, buyer.name, star.value, seasonLabel(state.year), { playerId: star.id, fromId: c.id, toId: buyer.id, distress: true });
       continue;
     }
@@ -1166,6 +1171,7 @@ function aiTransfers(state: GameState, rng: ReturnType<typeof createRng>) {
       p.joined = state.year;
       state.players[p.id] = p; noteJoined(state, p);
       Object.assign(weakest, { clubId: FREE_AGENT, captain: false });
+      noteJoined(state, weakest);
       c.balance -= fee; spend -= fee;
     }
   }
@@ -1174,7 +1180,7 @@ function aiTransfers(state: GameState, rng: ReturnType<typeof createRng>) {
 /** Keeps the free-agent pool to the 120 best players under 31. */
 function pruneFreeAgents(state: GameState) {
   const free = Object.values(state.players).filter((p) => p.clubId === FREE_AGENT).sort((a, b) => b.ability - a.ability);
-  free.forEach((p, i) => { if (i >= 120 || p.age >= 31) delete state.players[p.id]; });
+  free.forEach((p, i) => { if (i >= 120 || p.age >= 31) removePlayer(state, p); });
 }
 
 function freeNumber(state: GameState, clubId: string) {
@@ -1192,9 +1198,9 @@ function youthIntake(state: GameState, rng: ReturnType<typeof createRng>) {
 function youthIntakeAt(state: GameState, rng: ReturnType<typeof createRng>, c: Club) {
   {
     // U21 players who turn 22 leave if not promoted; U18 aged 18+ move up to U21
-    for (const p of squadOf(state, c.id)) {
+    for (const p of [...squadOf(state, c.id)]) {
       if (p.squad === 'U18' && p.age >= 18) p.squad = 'U21';
-      else if (p.squad === 'U21' && p.age >= 22) delete state.players[p.id];
+      else if (p.squad === 'U21' && p.age >= 22) removePlayer(state, p);
     }
     if (c.id === state.userClubId && state.youth) {
       // your chosen candidates join (the best four if you didn't choose)

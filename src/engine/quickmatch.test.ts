@@ -15,10 +15,14 @@ const game = () => {
 };
 
 describe('the quick model', () => {
-  it('plays only computer matches in other countries’ leagues and cups, unless you follow every league', () => {
+  it('plays only computer matches in other countries’ leagues and cups and your country’s other divisions, unless you follow every league', () => {
     const s = game();
     const comps = Object.values(s.comps);
-    const home = comps.find((c) => c.kind === 'league' && c.country === s.clubs[s.userClubId].country)!;
+    const home = comps.find((c) => c.id === s.clubs[s.userClubId].league)!;
+    const lower = comps.find((c) => c.kind === 'league' && c.country === s.clubs[s.userClubId].country && c.id !== home.id);
+    const cup = comps.find((c) => c.kind === 'cup' && c.country === s.clubs[s.userClubId].country);
+    if (lower) expect(quickFor(s, lower)).toBe(true);
+    if (cup) expect(quickFor(s, cup)).toBe(false);
     const abroad = comps.find((c) => c.kind === 'league' && c.country !== s.clubs[s.userClubId].country)!;
     const cont = comps.find((c) => c.kind === 'continental');
     expect(quickFor(s, home)).toBe(false);

@@ -71,7 +71,7 @@ export function completeDeal(s: GameState, p: Player, buyerId: string, fee: numb
   const ft = firstTeam(s, buyerId);
   if (ft.length > 25) {
     const out = ft.filter((x) => x.id !== p.id && x.pos === p.pos).sort((a, b) => a.ability - b.ability)[0] ?? ft.filter((x) => x.id !== p.id).sort((a, b) => a.ability - b.ability)[0];
-    if (out) Object.assign(out, { clubId: FREE_AGENT, captain: false });
+    if (out) { Object.assign(out, { clubId: FREE_AGENT, captain: false }); noteJoined(s, out); }
   }
   s.rumours = (s.rumours ?? []).filter((r) => r.playerId !== p.id);
 }

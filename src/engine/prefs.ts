@@ -21,11 +21,15 @@ export const MUTABLE: Array<{ c: InboxMessage['category']; label: string }> = [
 ];
 
 export const prefsOf = (s: GameState): Prefs => ({ stop: { ...DEFAULT_PREFS.stop, ...(s.prefs?.stop ?? {}) }, mute: { ...(s.prefs?.mute ?? {}) }, detail: s.prefs?.detail ?? 'fast' });
-/** Which matches the quick model plays: computer-only games in other countries' leagues and cups (unless every league is followed). */
-export function quickFor(s: GameState, comp: { kind: string; country?: string }) {
+/** Which matches the quick model plays: computer-only games in other countries' leagues and cups, and in your own
+    country's other divisions (unless every league is followed). Your league, your country's cups and continental
+    football stay minute by minute; with two managers, both managers' leagues do. */
+export function quickFor(s: GameState, comp: { id?: string; kind: string; country?: string }) {
   if (s.prefs?.detail === 'full') return false;
   if (comp.kind === 'continental' || comp.kind === 'friendly' || !comp.country) return false;
-  return comp.country !== s.clubs[s.userClubId]?.country;
+  if (comp.country !== s.clubs[s.userClubId]?.country) return true;
+  if (comp.kind !== 'league' || !comp.id) return false;
+  return comp.id !== s.clubs[s.userClubId]?.league && !(s.hotSeat?.humans ?? []).some((h) => s.clubs[h.clubId]?.league === comp.id);
 }
 export function setDetail(s: GameState, d: 'fast' | 'full') { s.prefs = { ...prefsOf(s), detail: d }; }
 

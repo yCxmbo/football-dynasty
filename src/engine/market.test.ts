@@ -23,7 +23,8 @@ describe('transfer market', () => {
     expect(deals.length).toBeGreaterThan(15);
     for (const d of deals) {
       expect(d.toId).not.toBe('eng-everton');
-      expect(s.clubs[d.toId!].reputation).toBeGreaterThanOrEqual(s.clubs[d.fromId!].reputation);
+      // a rumoured deal was lined up before the season's end moved reputations (by up to 4 each way)
+      expect(s.clubs[d.toId!].reputation).toBeGreaterThanOrEqual(s.clubs[d.fromId!].reputation - (d.rumoured ? 8 : 0));
       const p = s.players[d.playerId!];
       if (p) expect(p.clubId === d.toId || p.clubId === 'free' || before[p.id] !== d.fromId).toBe(true);
     }

@@ -187,10 +187,26 @@ function add(s: GameState, comp: CompId, round: string, home: string, away: stri
 
 export interface TableRow { clubId: string; club: string; p: number; w: number; d: number; l: number; gf: number; ga: number; pts: number; form: ('W' | 'D' | 'L')[]; isUser: boolean }
 
+/** Each competition's fixtures in matchday order (rebuilt when the fixture list changes size or is replaced). */
+const byComp = new WeakMap<Fixture[], { n: number; last?: string; map: Map<CompId, Fixture[]> }>();
+export function fixturesOf(s: GameState, comp: CompId): Fixture[] {
+  const list = s.fixtures;
+  let c = byComp.get(list);
+  if (!c || c.n !== list.length || c.last !== list[list.length - 1]?.id) {
+    const map = new Map<CompId, Fixture[]>();
+    for (const f of list) { const l = map.get(f.comp); if (l) l.push(f); else map.set(f.comp, [f]); }
+    for (const l of map.values()) l.sort((a, b) => a.matchday - b.matchday);
+    c = { n: list.length, last: list[list.length - 1]?.id, map };
+    byComp.set(list, c);
+  }
+  return c.map.get(comp) ?? [];
+}
+
 export function tableOf(s: GameState, comp: CompId, ids: string[], group?: number): TableRow[] {
   const rows: Record<string, TableRow> = {};
   for (const id of ids) rows[id] = { clubId: id, club: s.clubs[id].name, p: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0, pts: 0, form: [], isUser: id === s.userClubId };
-  for (const f of s.fixtures.filter((x) => x.comp === comp && x.result && (group === undefined || x.group === group)).sort((a, b) => a.matchday - b.matchday)) {
+  for (const f of fixturesOf(s, comp)) {
+    if (!f.result || (group !== undefined && f.group !== group)) continue;
     const H = rows[f.homeId], A = rows[f.awayId];
     if (!H || !A) continue;
     const [h, a] = f.result!.score;

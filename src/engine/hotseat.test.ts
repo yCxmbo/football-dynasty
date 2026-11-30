@@ -5,6 +5,7 @@ import { endTurn, hotSeat, isHuman, newTurns, stoppedFor, swapTo, USER_KEYS } fr
 import { DEFAULT_PREFS } from './prefs';
 import { runJob } from '../sim/jobs';
 import { managerOf } from './managers';
+import { heldByOther, jobOffers, takeJob } from './nationaljob';
 
 const game = () => {
   const w = builtinWorld();
@@ -92,4 +93,28 @@ describe('two managers, one save', () => {
     expect(s.inbox.some((m) => m.from === 'Transfer rumours')).toBe(true);
     bOf(s, () => expect(s.inbox.some((m) => m.from === 'Transfer rumours')).toBe(true));
   }, 60000);
+
+  it('both managers can run a national team: own picks, own tournament verdict and record, never the same nation', () => {
+    const w = builtinWorld();
+    const eng = w.clubs.filter((c) => c.league === 'eng1');
+    const s = newGame({ seed: 23, year: 2027, userClubId: eng[0].id, managerName: 'Ann', currency: 'EUR', world: w, source: 'builtin' }); // a Euro summer follows
+    addManager(s, eng[5].id, 'Ben');
+    takeJob(s, 'ENG');
+    swapTo(s, 1);
+    expect(heldByOther(s, 'ENG')).toBe(true);
+    takeJob(s, 'ENG'); // refused: Ann has England
+    expect(s.nationalJob).toBeUndefined();
+    expect(jobOffers(s, ['ENG', 'FRA', 'GER']).some((o) => o.code === 'ENG')).toBe(false);
+    takeJob(s, 'FRA');
+    swapTo(s, 0);
+    for (let g = 0; g < 400 && !seasonOver(s); g++) playMatchday(s);
+    startNewSeason(s);
+    const verdict = (x: typeof s) => x.inbox.find((m) => m.role === 'National team');
+    expect(verdict(s)?.from).toBe('England FA');
+    expect(s.nationalJob ? s.nationalJob.tournaments.length : 1).toBe(1);
+    bOf(s, () => {
+      expect(verdict(s)?.from).toBe('France FA');
+      if (s.nationalJob) expect(s.nationalJob.tournaments[0].name).toMatch(/Euro|European/);
+    });
+  }, 90000);
 });

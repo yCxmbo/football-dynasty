@@ -926,8 +926,9 @@ function rollover(state: GameState) {
       ...mine.filter((p) => p.reached === 'Winners').map((p) => `${p.name} is a champion with ${NATION[p.nation].name}!`),
     ] });
     });
-    const un = run.userNation;
-    if (un && state.nationalJob) {
+    forEachHuman(state, () => {
+    const un = run.userNations?.[state.userClubId] ?? run.userNation;
+    if (un && state.nationalJob && un.code === state.nationalJob.code) {
       const nation = NATION[un.code].name;
       if (un.reached === 'Winners') state.manager.trophies.push(t.name);
       afterTournament(state, t.name, un.reached);
@@ -946,8 +947,9 @@ function rollover(state: GameState) {
       ] });
       if (sacked) state.nationalJob = undefined;
     }
+    });
   }
-  tidySelection(state);
+  forEachHuman(state, () => tidySelection(state));
 
   recordSeason(state, label);
   {

@@ -1,5 +1,6 @@
 /* Managing a national team alongside your club: who would hire you, picking the squad and formation,
    and your record at tournaments. The tournaments themselves are played in international.ts. */
+import { hotSeat } from './humans';
 import type { Formation } from './match';
 import { NATION } from './nations';
 import type { GameState, Player } from './types';
@@ -27,12 +28,15 @@ export function reputationNeeded(rank: number) {
 export function jobOffers(s: GameState, ranking: string[]) {
   const rep = managerReputation(s);
   return ranking.map((code, i) => ({ code, rank: i + 1, needed: reputationNeeded(i + 1) }))
-    .filter((o) => o.needed <= rep && o.code !== s.nationalJob?.code)
+    .filter((o) => o.needed <= rep && o.code !== s.nationalJob?.code && !heldByOther(s, o.code))
     .slice(0, 6);
 }
 
+/** The other manager (two managers on one save) already runs this nation. */
+export const heldByOther = (s: GameState, code: string) => { const hs = hotSeat(s); return !!hs && hs.humans.some((h, i) => i !== hs.active && h.ctx?.nationalJob?.code === code); };
+
 export function takeJob(s: GameState, code: string) {
-  if (!NATION[code]) return;
+  if (!NATION[code] || heldByOther(s, code)) return;
   s.nationalJob = { code, since: s.year, formation: '4-3-3', squad: autoPick(s, code), w: 0, d: 0, l: 0, tournaments: [] };
 }
 

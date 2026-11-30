@@ -1,3 +1,4 @@
+import { hotSeat } from './humans';
 import { motivationFactor } from './manager';
 /* International football: national-team squads from the world's players, and the summer tournaments
    (World Cup, Euro, Copa América) played between seasons with the same match engine as club football. */
@@ -125,6 +126,7 @@ function bracket(n: number): number[] {
 export interface TournamentRun {
   tournament: Tournament; messages: string[]; /** How far each nation got. */ reached: Record<string, string>; userPlayers: Array<{ id: string; name: string; nation: string; reached: string }>;
   /** Your national team, if you manage one that could take part. */ userNation?: { code: string; reached: string };
+  /** Every manager's national team that could take part, by their club (two managers on one save). */ userNations?: Record<string, { code: string; reached: string }>;
   /** Caps and goals per player in the world, applied by applyTournament. */ caps: Record<string, { apps: number; goals: number }>;
 }
 
@@ -137,6 +139,15 @@ export interface UserMatchRequest {
 }
 
 /** Plays a whole tournament (no live matches). Doesn't change the game state: see applyTournament. */
+/** Every manager's national job, with their club (the active manager's, then the other's in a two-manager save). */
+export function nationalJobs(s: GameState): Array<{ clubId: string; job: NonNullable<GameState['nationalJob']> }> {
+  const out: Array<{ clubId: string; job: NonNullable<GameState['nationalJob']> }> = [];
+  if (s.nationalJob) out.push({ clubId: s.userClubId, job: s.nationalJob });
+  const hs = hotSeat(s);
+  if (hs) hs.humans.forEach((h, i) => { if (i !== hs.active && h.ctx?.nationalJob) out.push({ clubId: h.clubId, job: h.ctx.nationalJob }); });
+  return out;
+}
+
 export function playTournament(s: GameState, rng: Rng, id: TournamentId, year: number): TournamentRun {
   const gen = tournamentSteps(s, rng, id, year, false);
   let r = gen.next();
@@ -151,9 +162,11 @@ export function* tournamentSteps(s: GameState, rng: Rng, id: TournamentId, year:
   const pools = byNation(s);
   const squads = new Map<string, NationalSquad>();
   const job = s.nationalJob;
+  const jobs = nationalJobs(s); // every manager's: each picks their own squad and shape
   const squadOf = (code: string) => {
     let q = squads.get(code);
-    if (!q) { q = nationalSquad(code, pools.get(code) ?? [], rng, s.year, job?.code === code ? { ids: job.squad, formation: job.formation } : undefined); squads.set(code, q); }
+    const mine = jobs.find((x) => x.job.code === code)?.job;
+    if (!q) { q = nationalSquad(code, pools.get(code) ?? [], rng, s.year, mine ? { ids: mine.squad, formation: mine.formation } : undefined); squads.set(code, q); }
     return q;
   };
 
@@ -268,7 +281,9 @@ export function* tournamentSteps(s: GameState, rng: Rng, id: TournamentId, year:
   ];
   let userNation: TournamentRun['userNation'];
   if (job && spec.confeds[NATION[job.code].confed] !== undefined) userNation = { code: job.code, reached: reached.get(job.code) ?? 'Did not qualify' };
-  return { tournament: t, messages, reached: Object.fromEntries(field.map((c) => [c, reached.get(c) ?? 'Group stage'])), userPlayers, userNation, caps: Object.fromEntries(caps) };
+  const userNations: Record<string, { code: string; reached: string }> = {};
+  for (const x of jobs) if (spec.confeds[NATION[x.job.code].confed] !== undefined) userNations[x.clubId] = { code: x.job.code, reached: reached.get(x.job.code) ?? 'Did not qualify' };
+  return { tournament: t, messages, reached: Object.fromEntries(field.map((c) => [c, reached.get(c) ?? 'Group stage'])), userPlayers, userNation, userNations, caps: Object.fromEntries(caps) };
 }
 
 /** Applies a finished tournament to the world: caps, goals, titles and morale; your national team's record. */
@@ -282,14 +297,16 @@ export function applyTournament(s: GameState, run: TournamentRun) {
     if (c) { intl.caps += c.apps; intl.goals += c.goals; }
     if (code === t.winner) { intl.titles.push(t.name); p.morale = 'high'; }
   }
-  const job = s.nationalJob;
-  if (job && run.userNation && run.userNation.code === job.code) {
+  // each manager's national team record (the other manager's is kept in their own saved state)
+  for (const { clubId, job } of nationalJobs(s)) {
+    const un = run.userNations?.[clubId] ?? (clubId === s.userClubId ? run.userNation : undefined);
+    if (!un || un.code !== job.code) continue;
     for (const m of t.matches) {
       if (m.h !== job.code && m.a !== job.code) continue;
       const [us, them] = m.h === job.code ? m.s : [m.s[1], m.s[0]];
       if (us > them) job.w++; else if (us < them) job.l++; else job.d++;
     }
-    job.tournaments.push({ name: t.name, reached: run.userNation.reached });
+    job.tournaments.push({ name: t.name, reached: un.reached });
   }
   (s.internationals ??= []).push(t);
 }

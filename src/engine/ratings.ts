@@ -52,6 +52,24 @@ export function abilityFromAttributes(attributes: Record<string, number>, pos: s
   return clamp(Math.round(((sum / w - 1) / 19) * 199 + 1), 1, 200);
 }
 
+/** The weight an attribute has for a position (cached). */
+export function weightFor(attr: string, pos: string): number {
+  let table = WEIGHTS.get(pos);
+  if (!table) { table = new Map(); WEIGHTS.set(pos, table); }
+  let wt = table.get(attr);
+  if (wt === undefined) { wt = attributeWeight(attr, pos); table.set(attr, wt); }
+  return wt;
+}
+/** Ability kept up to date as attributes change one point at a time (the same result as abilityFromAttributes). */
+export function abilityTracker(attributes: Record<string, number>, pos: string) {
+  let sum = 0, w = 0;
+  for (const k in attributes) { const wt = weightFor(k, pos); sum += attributes[k] * wt; w += wt; }
+  return {
+    change(attr: string, by: number) { sum += by * weightFor(attr, pos); },
+    get ability() { return w ? clamp(Math.round(((sum / w - 1) / 19) * 199 + 1), 1, 200) : 1; },
+  };
+}
+
 export function clamp(n: number, lo: number, hi: number) { return Math.max(lo, Math.min(hi, n)); }
 
 /** Attribute level (1–20) that corresponds to an ability (1–200). */

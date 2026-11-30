@@ -1,7 +1,7 @@
 /* Training: the user's weekly plan changes development speed, injury risk, morale and match sharpness. */
 import { recordInjury } from './medical';
 import { ROLE_BY_ID } from './roles';
-import { ATTRIBUTE_GROUPS, POS_GROUP, POSITION_WEIGHTS, abilityFromAttributes, clamp } from './ratings';
+import { ATTRIBUTE_GROUPS, POS_GROUP, POSITION_WEIGHTS, abilityTracker, clamp } from './ratings';
 import type { Rng } from './rng';
 import { trainingInjuryFactor } from './staff';
 import type { Day, GameState, Intensity, Player, SessionType, Training } from './types';
@@ -71,15 +71,16 @@ export function developStep(rng: Rng, p: Player, share: number, factor: number, 
   const g = POSITION_WEIGHTS[POS_GROUP[p.pos]];
   const pool = [...g.key, ...g.key, ...g.imp, 'Decisions', 'Composure', 'Anticipation'];
   let guard = 0;
-  while (abilityFromAttributes(p.attributes, p.pos) < target && guard++ < 60) {
+  const ab = abilityTracker(p.attributes, p.pos);
+  while (ab.ability < target && guard++ < 60) {
     // a role focus works on that role's key attributes; an attribute focus on just that one
     const fa = focus?.startsWith('role:') ? rng.pick(ROLE_BY_ID[focus.slice(5)]?.keys ?? pool) : focus;
     const a = fa && p.attributes[fa] < 20 && rng.chance(0.45) ? fa : rng.pick(pool);
     if (p.attributes[a] >= 20) continue;
-    p.attributes[a]++;
+    p.attributes[a]++; ab.change(a, 1);
     (p.progress ??= {})[a] = (p.progress[a] ?? 0) + 1;
   }
-  p.ability = abilityFromAttributes(p.attributes, p.pos);
+  p.ability = ab.ability;
 }
 
 /** Weekly side effects of the user's plan: training injuries and morale. Returns messages. */

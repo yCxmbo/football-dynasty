@@ -39,7 +39,7 @@ import { formatDate } from './fixtures';
 import { available, fitFor, pickLineup, slotsOf, type Formation, type MatchMods } from './match';
 import { AI_STEP, createLive, runToEnd, toResult, type LiveMatch } from './live';
 import { quickResult } from './quickmatch';
-import { POS_GROUP, abilityFromAttributes, clamp, POSITION_WEIGHTS } from './ratings';
+import { POS_GROUP, abilityTracker, clamp, POSITION_WEIGHTS } from './ratings';
 import { nationRanking, playSummer } from './international';
 import { summerStep } from './summer';
 import { jobOffers, managerReputation, tidySelection } from './nationaljob';
@@ -1118,16 +1118,18 @@ export function develop(rng: ReturnType<typeof createRng>, p: Player, apps: numb
   const g = POSITION_WEIGHTS[POS_GROUP[p.pos]];
   const physical = ['Pace', 'Acceleration', 'Stamina', 'Agility', 'Natural Fitness'];
   let guard = 0;
-  while (abilityFromAttributes(p.attributes, p.pos) !== target && guard++ < 200) {
+  const ab = abilityTracker(p.attributes, p.pos);
+  while (ab.ability !== target && guard++ < 200) {
     const pool = step < 0 && p.age > 30 ? physical.concat(g.key) : g.key.concat(g.imp, ['Decisions', 'Composure']);
     const a = rng.pick(pool);
     const nv = clamp(p.attributes[a] + step, 1, 20);
     if (nv === p.attributes[a]) continue;
+    ab.change(a, nv - p.attributes[a]);
     p.attributes[a] = nv;
-    const ca = abilityFromAttributes(p.attributes, p.pos);
+    const ca = ab.ability;
     if ((step > 0 && ca > target) || (step < 0 && ca < target)) break;
   }
-  p.ability = abilityFromAttributes(p.attributes, p.pos);
+  p.ability = ab.ability;
   if (p.ability > p.potential) p.potential = p.ability;
 }
 

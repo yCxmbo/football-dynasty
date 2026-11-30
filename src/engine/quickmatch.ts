@@ -92,9 +92,10 @@ export function quickResult(rng: Rng, home: QuickSide, away: QuickSide, o: { neu
   sides.forEach((s, si) => {
     const gf = score[si], ga = score[1 - si];
     const slots = slotsOf(s.formation);
+    const xiAt = new Map(s.xi.map((p, k) => [p.id, k] as [string, number])), onBench = new Set(s.bench.map((b) => b.id));
     for (const r of Object.values(perf)) {
-      const i = s.xi.findIndex((p) => p.id === r.playerId);
-      const isSide = i >= 0 || s.bench.some((b) => b.id === r.playerId);
+      const i = xiAt.get(r.playerId) ?? -1;
+      const isSide = i >= 0 || onBench.has(r.playerId);
       if (!isSide) continue;
       const share = clamp(r.minutes / 90, 0, 1);
       let v = r.rating + r.goals * 1.1 + r.assists * 0.6 - (r.card === 'yellow' ? 0.2 : r.card === 'red' ? 1.2 : 0) + (gf > ga ? 0.35 : gf < ga ? -0.3 : 0) * share;
@@ -112,7 +113,7 @@ export function quickResult(rng: Rng, home: QuickSide, away: QuickSide, o: { neu
     winnerId = score[0] > score[1] || (pens && pens[0] > pens[1]) ? home.id : away.id;
   }
   const mid = clamp(50 + (th - ta) * 0.45, 25, 75);
-  const list = (s: QuickSide) => Object.values(perf).filter((r) => s.xi.some((p) => p.id === r.playerId) || s.bench.some((p) => p.id === r.playerId));
+  const list = (s: QuickSide) => { const ids = new Set([...s.xi, ...s.bench].map((p) => p.id)); return Object.values(perf).filter((r) => ids.has(r.playerId)); };
   return {
     result: { score, pens, winnerId, events, stats: { ...stats, possession: [Math.round(mid), 100 - Math.round(mid)], passAcc: [Math.round(clamp(72 + (th - 100) * 0.25, 55, 95)), Math.round(clamp(72 + (ta - 100) * 0.25, 55, 95))] }, ratings: { home: list(home), away: list(away) } },
     conditions,

@@ -202,7 +202,22 @@ export function fixturesOf(s: GameState, comp: CompId): Fixture[] {
   return c.map.get(comp) ?? [];
 }
 
+/** Tables, remembered until a result in the competition changes (copies are handed out). */
+const tables = new WeakMap<Fixture[], Map<string, { stamp: string; rows: TableRow[] }>>();
 export function tableOf(s: GameState, comp: CompId, ids: string[], group?: number): TableRow[] {
+  let played = 0;
+  for (const f of fixturesOf(s, comp)) if (f.result) played++;
+  const stamp = `${played}|${ids.length}|${ids[0] ?? ''}|${s.userClubId}|${s.deductions ? JSON.stringify(s.deductions) : ''}`;
+  let m = tables.get(s.fixtures);
+  if (!m) { m = new Map(); tables.set(s.fixtures, m); }
+  const key = `${comp}|${group ?? ''}`;
+  const hit = m.get(key);
+  if (hit && hit.stamp === stamp) return hit.rows.map((r) => ({ ...r, form: [...r.form] }));
+  const rows = computeTable(s, comp, ids, group);
+  m.set(key, { stamp, rows });
+  return rows.map((r) => ({ ...r, form: [...r.form] }));
+}
+function computeTable(s: GameState, comp: CompId, ids: string[], group?: number): TableRow[] {
   const rows: Record<string, TableRow> = {};
   for (const id of ids) rows[id] = { clubId: id, club: s.clubs[id].name, p: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0, pts: 0, form: [], isUser: id === s.userClubId };
   for (const f of fixturesOf(s, comp)) {

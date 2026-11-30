@@ -6,7 +6,7 @@
 import { formatDate } from './fixtures';
 import { asClub, hotSeat, isHuman } from './humans';
 import { takeOnLoan } from './loans';
-import { blockedSigning } from './scenarios';
+import { signingBlocked } from './rules';
 import { completeTransfer, expectedRole, wageDemand, windowOpen } from './transfers';
 import type { GameState, InboxMessage } from './types';
 
@@ -38,7 +38,7 @@ export function offerToManager(s: GameState, playerId: string, kind: 'transfer' 
   const p = s.players[playerId];
   if (!p || !otherManagersPlayer(s, playerId)) return 'That player is not the other manager’s.';
   if (!windowOpen(s)) return 'Deals can only be made while your transfer window is open.';
-  { const b = blockedSigning(s, p.age); if (b) return b; }
+  { const b = signingBlocked(s, p.age); if (b) return b; }
   if (fee < 0) return 'Choose an amount.';
   if (fee > s.clubs[s.userClubId].transferBudget) return 'That is more than your transfer budget.';
   if (swapPlayerId && s.players[swapPlayerId]?.clubId !== s.userClubId) return 'Both players must be at the club.';

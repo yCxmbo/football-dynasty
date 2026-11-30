@@ -11,7 +11,8 @@ import { clubsInLeague, leagueDef, leagueTableOf, roundsOf } from './competition
 import { attendance, merchandisePerWeek, sponsorshipPerWeek, ticketPrice } from './finance';
 import { wageBillOf } from './index';
 import type { GameState } from './types';
-import { windowsFor } from './windows';
+import { dateOf, windowsFor } from './windows';
+import { blockedSigning } from './scenarios';
 
 export const DEFAULT_COST_LIMIT = 0.9;
 export const DEDUCTION = 6;
@@ -74,3 +75,7 @@ export function judgeSpending(s: GameState): Verdict[] {
   }
   return out;
 }
+
+/** Why you may not sign or borrow a player of this age now (a scenario's rule, or a transfer ban), or null. */
+export const signingBlocked = (s: GameState, age: number) => blockedSigning(s, age)
+  ?? (transferBanned(s, s.userClubId, dateOf(s)) ? 'Transfer ban: the club broke the spending rules and may not sign or borrow players this window.' : null);

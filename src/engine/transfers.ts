@@ -4,7 +4,7 @@ import { marketFee } from './market';
 import { scoutPerMatchday } from './staff';
 import { afterTransfer } from './achievements';
 import { fansOnTransfer } from './fans';
-import { blockedSigning } from './scenarios';
+import { signingBlocked } from './rules';
 import { feederPrice } from './affiliates';
 import { dealExperience, priceFactor, wageFactor } from './manager';
 import { addClause, agentDemand, bidTerms, buyBackFor, settleSale } from './deals';
@@ -126,7 +126,7 @@ export function makeOffer(s: GameState, playerId: string, o: OfferTerms): OfferO
   if (!p || p.clubId === s.userClubId) return { status: 'rejected', message: 'This player is already at your club.' };
   if (isHuman(s, p.clubId)) return { status: 'rejected', message: 'He plays for the other manager: make your offer to them from his profile.' };
   if (!windowOpen(s)) return { status: 'rejected', message: windowLabel(s) };
-  { const b = blockedSigning(s, p.age); if (b) return { status: 'rejected', message: b }; }
+  { const b = signingBlocked(s, p.age); if (b) return { status: 'rejected', message: b }; }
   if (p.loan) return { status: 'rejected', message: `${p.name} is on loan at ${clubName(s, p.clubId)} from ${clubName(s, p.loan.from)}. Try again when he returns.` };
   const neg = (s.negotiations[playerId] ??= { attempts: 0 });
   if (neg.blockedUntilWindow) return { status: 'rejected', message: `${clubName(s, p.clubId)} have ended talks until the next window.` };

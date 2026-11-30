@@ -2,12 +2,19 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './ds';
 import './app.css';
-import App from './App';
 import './install';
 import { langReady } from './i18n';
 
+/** A returning player (a saved career, or the old single save) goes straight to the game; a first visit gets the
+    new-game screen alone, and the rest of the game loads while they choose (see FirstRun.tsx). */
+function returning() {
+  try { return JSON.parse(localStorage.getItem('football-dynasty:careers') ?? '[]').length > 0 || !!localStorage.getItem('football-dynasty:save:v1'); } catch { return true; }
+}
+const root = createRoot(document.getElementById('root')!);
+const shell = returning() ? import('./App') : import('./FirstRun');
+
 // a saved Spanish or Portuguese choice loads its dictionary first (English starts at once)
-void langReady.then(() => createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>));
+void Promise.all([langReady, shell]).then(([, m]) => { const Root = m.default as () => JSX.Element; root.render(<StrictMode><Root /></StrictMode>); });
 
 // offline play once loaded (production builds only)
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {

@@ -1,5 +1,5 @@
 import { isHuman } from './humans';
-import { blockedSigning } from './scenarios';
+import { signingBlocked } from './rules';
 import { isParent } from './affiliates';
 /* Loans: send young or fringe players out to play (the borrowing club pays the wages), or borrow other
    clubs' fringe players. Loans run to the end of the season; a window must be open to start or recall one. */
@@ -82,7 +82,7 @@ export function recall(s: GameState, playerId: string): string | null {
 
 /** Would the owning club lend this player to you? */
 export function loanInVerdict(s: GameState, p: Player): { ok: boolean; reason: string } {
-  { const b = blockedSigning(s, p.age); if (b) return { ok: false, reason: b }; }
+  { const b = signingBlocked(s, p.age); if (b) return { ok: false, reason: b }; }
   if (p.clubId === s.userClubId) return { ok: false, reason: 'He is already your player.' };
   if (isHuman(s, p.clubId)) return { ok: false, reason: 'He plays for the other manager: make your offer to them from his profile.' };
   if (p.loan) return { ok: false, reason: `He is already on loan at ${s.clubs[p.clubId]?.name}.` };

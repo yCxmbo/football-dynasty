@@ -7,7 +7,7 @@ import { isHuman } from './humans';
 import { squadOf } from './index';
 import { marketFee, runMarket, spendable } from './market';
 import { createRng } from './rng';
-import { blockedSigning } from './scenarios';
+import { signingBlocked } from './rules';
 import { bidLines, inbox, newBid } from './transfers';
 import { FREE_AGENT, seasonLabel, type GameState, type Player } from './types';
 import { dateOf as today, openWindow, windowsFor, type WindowDates } from './windows';
@@ -147,7 +147,7 @@ function approach(s: GameState, rng: ReturnType<typeof createRng>): Player | und
   const budget = us.transferBudget * 1.1;
   const options = Object.values(s.players).filter((p) => !isHuman(s, p.clubId) && p.clubId !== FREE_AGENT && s.clubs[p.clubId]?.league && !p.loan && !p.preContract
     && p.squad === 'First team' && p.age >= 18 && p.age <= 30 && p.ability >= bar && p.ability <= bar + 18 && s.clubs[p.clubId].reputation <= us.reputation + 5
-    && marketFee(s, p) <= budget && !blockedSigning(s, p.age) && !(s.deadline?.ticker.some((t) => t.playerId === p.id)));
+    && marketFee(s, p) <= budget && !signingBlocked(s, p.age) && !(s.deadline?.ticker.some((t) => t.playerId === p.id)));
   return options.length ? options[rng.int(0, options.length - 1)] : undefined;
 }
 

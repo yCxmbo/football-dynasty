@@ -1,3 +1,4 @@
+import type { StartOpts } from './screens/NewGame';
 import { Component, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { FD } from './ds';
 import { endTurn, hotSeat, newTurns, stoppedFor } from './engine/humans';
@@ -86,17 +87,30 @@ function liveFx0(g: NonNullable<ReturnType<typeof useGame>['game']>, live: LiveS
 }
 
 /** The language switch around the game: changing it re-renders every screen in the new language. */
-export default function App() {
+/** What a first visit asked for before the game had loaded (see FirstRun.tsx): a new career or an imported save. */
+export interface FirstAction { start?: StartOptions; importText?: string }
+export type StartOptions = StartOpts;
+
+export default function App({ first }: { first?: FirstAction }) {
   const [lang, setL] = useState<Lang>(getLang());
   const change = (l: Lang) => { void loadLang(l).then(() => { setLang(l); setL(l); }); };
-  return <LangContext.Provider value={{ lang, change }}><Game lang={lang} /></LangContext.Provider>;
+  return <LangContext.Provider value={{ lang, change }}><Game lang={lang} first={first} /></LangContext.Provider>;
 }
 
-function Game({ lang }: { lang: Lang }) {
+function Game({ lang, first }: { lang: Lang; first?: FirstAction }) {
   void lang; // a new language re-renders the game
   const { game: g, setGame, update, loading, oldSave, careers, activeId, leave, loadCareer, deleteCareer, importSave, restore } = useGame();
   const [theme, setTheme] = useTheme();
   const [screen, setScreen] = useState<Screen>('home');
+  const startCareer = ({ clubId, name, currency, world, source, style, scenario }: StartOptions) => { setGame(newGame({ seed: Math.floor(Math.random() * 2 ** 31), userClubId: clubId, managerName: name, currency, world, source, style, scenario })); setScreen('home'); };
+  // a first visit's choice, made on the new-game screen before the rest of the game had loaded
+  const firstDone = useRef(false);
+  useEffect(() => {
+    if (loading || firstDone.current || !first) return;
+    firstDone.current = true;
+    if (first.start) startCareer(first.start);
+    else if (first.importText) void importSave(first.importText).then((e) => { if (!e) setScreen('home'); });
+  }, [loading]); // eslint-disable-line react-hooks/exhaustive-deps
   const [param, setParam] = useState<string | undefined>();
   // where you came from, for the Back button (and the browser's back)
   const [hist, setHist] = useState<Array<{ s: Screen; p?: string }>>([]);
@@ -151,7 +165,7 @@ function Game({ lang }: { lang: Lang }) {
     return <main className="ng ng--loading"><img className="ng__crest" src={`${import.meta.env.BASE_URL}crest-512.png`} alt={tr("Football Dynasty")} /><p className="hm-note" role="status">{tr("Loading your career…")}</p></main>;
   }
   if (!g) {
-    return <ChunkBoundary screen="new"><Suspense fallback={<Loading />}><NewGame oldSave={oldSave} careers={careers} onLoad={(id) => { void loadCareer(id); setScreen('home'); }} onDelete={(id) => void deleteCareer(id)} onImport={async (t) => { const e = await importSave(t); if (!e) setScreen('home'); return e; }} onStart={({ clubId, name, currency, world, source, style, scenario }) => { setGame(newGame({ seed: Math.floor(Math.random() * 2 ** 31), userClubId: clubId, managerName: name, currency, world, source, style, scenario })); setScreen('home'); }} /></Suspense></ChunkBoundary>;
+    return <ChunkBoundary screen="new"><Suspense fallback={<Loading />}><NewGame oldSave={oldSave} careers={careers} onLoad={(id) => { void loadCareer(id); setScreen('home'); }} onDelete={(id) => void deleteCareer(id)} onImport={async (t) => { const e = await importSave(t); if (!e) setScreen('home'); return e; }} onStart={startCareer} /></Suspense></ChunkBoundary>;
   }
 
   const go = (s: Screen, id?: string) => {

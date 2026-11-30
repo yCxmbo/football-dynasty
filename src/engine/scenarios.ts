@@ -3,8 +3,6 @@
    - Great escape: a 15-point deduction; survive this season.
    - Underdog: win the league within three seasons (best with a club well short of the title).
    - Youth project: sign nobody over 21; finish in the top half within two seasons. */
-import { transferBanned } from './rules';
-import { dateOf } from './windows';
 import { leagueDef, leagueTableOf } from './competitions';
 import type { GameState } from './types';
 
@@ -31,8 +29,7 @@ export function applyScenario(s: GameState, id: ScenarioId) {
 }
 
 /** Youth project: signings and loans over 21 are not allowed. */
-export const blockedSigning = (s: GameState, age: number) => (s.scenario?.id === 'youth' && !s.scenario.grade && age > 21 ? 'Youth project: you may not sign or borrow players over 21.'
-  : transferBanned(s, s.userClubId, dateOf(s)) ? 'Transfer ban: the club broke the spending rules and may not sign or borrow players this window.' : null);
+export const blockedSigning = (s: GameState, age: number) => (s.scenario?.id === 'youth' && !s.scenario.grade && age > 21 ? 'Youth project: you may not sign or borrow players over 21.' : null);
 
 /** Season end (before the year rolls over): records the season and, once decided, grades it. Returns a message. */
 export function scenarioSeasonEnd(s: GameState): { subject: string; body: string[] } | undefined {

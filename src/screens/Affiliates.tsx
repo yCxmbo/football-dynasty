@@ -1,3 +1,4 @@
+import { pName } from '../engine/namesakes';
 import { useState } from 'react';
 import { FD } from '../ds';
 import { affiliateFee, affiliatesOf, candidates, endAffiliation, MAX_FEEDERS, propose, type AffKind } from '../engine/affiliates';
@@ -50,7 +51,7 @@ export default function Affiliates({ g, go, update }: { g: GameState; go: (s: Sc
             </tr>
           ))}</tbody></table>
         ) : <p className="hm-note" style={{ margin: 0 }}>{tr("No affiliate clubs yet. Propose one below.")}</p>}
-        {loanees.length ? <p className="hm-note" style={{ marginBottom: 0 }}>{tr("Developing at your partners: ")}{loanees.map((p, i) => <span key={p.id}>{i ? ', ' : ''}<button type="button" className="pg-link club-name" onClick={() => go('player', p.id)}>{p.name}</button> ({g.clubs[p.clubId].short})</span>)}.</p> : null}
+        {loanees.length ? <p className="hm-note" style={{ marginBottom: 0 }}>{tr("Developing at your partners: ")}{loanees.map((p, i) => <span key={p.id}>{i ? ', ' : ''}<button type="button" className="pg-link club-name" onClick={() => go('player', p.id)}>{pName(p)}</button> ({g.clubs[p.clubId].short})</span>)}.</p> : null}
       </section>
       <section className="pg-card">
         <h2 className="pg-h">Possible feeder clubs ({feeders}/{MAX_FEEDERS})</h2>

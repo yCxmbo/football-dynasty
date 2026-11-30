@@ -1,4 +1,5 @@
 /* The captaincy group on Squad → Dynamics: captain and two vice-captains, with their leadership and morale. */
+import { pName } from '../engine/namesakes';
 import { useState } from 'react';
 import { squadOf } from '../engine/index';
 import { captainOf, setCaptain, setViceCaptains, STRONG_LEADER, strongLeaders, vicesOf } from '../engine/leadership';
@@ -12,7 +13,7 @@ export function LeadersCard({ g, update }: { g: GameState; update: (fn: (d: Game
   const ft = squadOf(g, g.userClubId).filter((p) => p.squad === 'First team' && !p.loan).sort((a, b) => lead(b) - lead(a) || b.age - a.age);
   const cap = captainOf(g, g.userClubId);
   const vices = vicesOf(g);
-  const label = (p: Player) => `${p.name} · ${tr('leadership {0}', { 0: lead(p) })}${p.morale === 'low' ? ` · ${tr('unhappy')}` : ''}`;
+  const label = (p: Player) => `${pName(p)} · ${tr('leadership {0}', { 0: lead(p) })}${p.morale === 'low' ? ` · ${tr('unhappy')}` : ''}`;
   const pickCaptain = (id: string) => { let m = ''; update((d) => { m = setCaptain(d, id); setViceCaptains(d, vicesOf(d).filter((x) => x !== id)); }); setTimeout(() => setNote(trMsg(m)), 0); };
   const pickVice = (i: number, id: string) => {
     const next = [...vices]; next[i] = id;

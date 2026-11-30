@@ -1,3 +1,4 @@
+import { pName } from '../engine/namesakes';
 import type React from 'react';
 import { useState } from 'react';
 import { FD } from '../ds';
@@ -86,7 +87,7 @@ export default function Table({ g, go }: { g: GameState; go: (s: Screen, id?: st
           {list.length ? (
             <table className="fd-mini">
               <thead><tr><th>{tr("Player")}</th><th>{tr("Club")}</th><th className="fd-num">{tr("Apps")}</th><th className="fd-num">{tr("Gls")}</th></tr></thead>
-              <tbody>{list.map((p) => <tr key={p.id} className={p.clubId === g.userClubId ? 'fd-gold' : undefined}><td><button className="pg-link" onClick={() => go('player', p.id)}>{p.name}</button></td><td>{g.clubs[p.clubId].short}</td><td className="fd-num">{p.current.apps}</td><td className="fd-num"><strong>{p.current.goals}</strong></td></tr>)}</tbody>
+              <tbody>{list.map((p) => <tr key={p.id} className={p.clubId === g.userClubId ? 'fd-gold' : undefined}><td><button className="pg-link" onClick={() => go('player', p.id)}>{pName(p)}</button></td><td>{g.clubs[p.clubId].short}</td><td className="fd-num">{p.current.apps}</td><td className="fd-num"><strong>{p.current.goals}</strong></td></tr>)}</tbody>
             </table>) : <p className="hm-note">{tr("No goals yet this season.")}</p>}
         </section>
         <Predicted g={g} leagueId={active.id} go={go} />

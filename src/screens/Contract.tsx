@@ -1,3 +1,4 @@
+import { pName } from '../engine/namesakes';
 import { useState } from 'react';
 import { FD } from '../ds';
 import { askingWage, blocked, negotiate, ROLE_SHARE, type ContractTerms, type PromiseKind } from '../engine/negotiation';
@@ -49,7 +50,7 @@ export default function Contract({ g, id, go, update }: { g: GameState; id?: str
   );
   return (
     <div className="pg-stack" style={{ maxWidth: 760 }}>
-      <div><h1 className="pg-title">{tr("New contract: ")}{p.name}</h1>
+      <div><h1 className="pg-title">{tr("New contract: ")}{pName(p)}</h1>
         <p className="pg-sub">{tr("Current deal: ")}<FD.Money amount={toCur(p.wage, cur)} currency={cur} perWeek />{tr(" until June ")}{p.contractEnd + 1}{tr(". Wage budget room: ")}<FD.Money amount={room} currency={cur} perWeek />.{p.brokenPromises ? tr(" He remembers {0} broken {1}: he'll want more.", { 0: p.brokenPromises, 1: p.brokenPromises === 1 ? 'promise' : 'promises' }) : ''}</p></div>
       <div className="pg-card pg-stack" style={{ gap: 16 }}>
         <div className="fd-grid2">
@@ -79,7 +80,7 @@ export default function Contract({ g, id, go, update }: { g: GameState; id?: str
           <FD.MoneyInput value={shown} onChange={(v: number) => setWage(v)} currency={cur} perWeek label={tr("Weekly wage")} />
         </FD.Field>
         {why ? <p className="fd-warn" role="status">{why}</p> : null}
-        {result === null && <p className="fd-ok" role="status">{p.name}{tr(" has signed until June ")}{g.players[p.id].contractEnd + 1}.</p>}
+        {result === null && <p className="fd-ok" role="status">{pName(p)}{tr(" has signed until June ")}{g.players[p.id].contractEnd + 1}.</p>}
         {typeof result === 'string' && <p className="fd-money--neg" role="alert">{result}</p>}
         <div className="pg-row" style={{ justifyContent: 'flex-end' }}>
           <FD.Button variant="ghost" onClick={() => go('player', p.id)}>{tr("Back")}</FD.Button>

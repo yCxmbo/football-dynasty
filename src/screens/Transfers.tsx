@@ -1,3 +1,4 @@
+import { pName } from '../engine/namesakes';
 import { ManagerDealsList } from './ManagerDeals';
 import { withSquadIndex } from '../engine/index';
 import { useMemo, useState } from 'react';
@@ -26,7 +27,7 @@ export function PlayerRow({ g, p, go, children }: { g: GameState; p: Player; go:
   const star = (r: [number, number]) => [FD.starScore(r[0], scale), FD.starScore(r[1], scale)];
   return (
     <tr className="fx-click" onClick={() => go('player', p.id)}>
-      <td><strong>{p.name}</strong>{g.shortlist.includes(p.id) ? <span className="fd-tag fd-tag--gold" style={{ marginLeft: 6 }}>{tr("Shortlist")}</span> : null}</td>
+      <td><strong>{pName(p)}</strong>{g.shortlist.includes(p.id) ? <span className="fd-tag fd-tag--gold" style={{ marginLeft: 6 }}>{tr("Shortlist")}</span> : null}</td>
       <td className="fd-muted">{clubName(g, p.clubId)}</td>
       <td><span className="fd-pos">{p.pos}</span></td>
       <td className="fd-num">{p.age}</td>

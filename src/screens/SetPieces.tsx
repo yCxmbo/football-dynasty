@@ -1,3 +1,4 @@
+import { pName } from '../engine/namesakes';
 import { useState } from 'react';
 import { squadOf } from '../engine/game';
 import { captainOf, setCaptain, setTaker, takersOf } from '../engine/leadership';
@@ -35,14 +36,14 @@ export default function SetPieces({ g, update }: { g: GameState; update: (fn: (d
             setTimeout(() => setNote(msg), 0);
           }}>
             {!cap?.captain ? <option value="">{tr('Not chosen (best leader: {0})', { 0: cap?.name })}</option> : null}
-            {by('Leadership', all).map((p) => <option key={p.id} value={p.id}>{p.name}{tr(" · Leadership ")}{a(p, 'Leadership')}{p.age < 22 ? ` · ${p.age}` : ''}</option>)}
+            {by('Leadership', all).map((p) => <option key={p.id} value={p.id}>{pName(p)}{tr(" · Leadership ")}{a(p, 'Leadership')}{p.age < 22 ? ` · ${p.age}` : ''}</option>)}
           </select>
         </label>
         {KINDS.map(({ k, label, attr }) => (
           <label key={k} className="sp-field"><span className="pg-h" style={{ margin: 0 }}>{tr(label)}</span>
             <select className="fd-input" value={takers[k] ?? ''} aria-label={`${label} taker`} onChange={(e) => update((d) => setTaker(d, k, e.target.value || undefined))}>
               <option value="">{tr('Best available ({0} · {1})', { 0: best(attr)?.name, 1: best(attr) ? a(best(attr), attr) : '–' })}</option>
-              {by(attr, ft).map((p) => <option key={p.id} value={p.id}>{p.name} · {tr(attr)} {a(p, attr)}</option>)}
+              {by(attr, ft).map((p) => <option key={p.id} value={p.id}>{pName(p)} · {tr(attr)} {a(p, attr)}</option>)}
             </select>
           </label>
         ))}

@@ -14,6 +14,8 @@ export interface Player {
   id: string;
   clubId: string;
   name: string;
+  /** Shown after the name when another player has the same one (see namesakes.ts). */
+  tag?: string;
   nationality: string;
   pos: Position;
   positions: Record<string, Familiarity>;

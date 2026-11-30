@@ -1,5 +1,6 @@
 /* Squad → Registration: your lists for each competition with registration rules (your league, and continental
    football if you are in it), checked against the real rules, editable while your transfer window is open. */
+import { pName } from '../engine/namesakes';
 import { useState } from 'react';
 import { autoList, checkList, clubTrained, compsFor, countryTrained, describeRules, isDomestic, isEU, isFree, listFor, rulesFor, setList } from '../engine/registration';
 import { squadOf } from '../engine/index';
@@ -58,7 +59,7 @@ export function RegistrationCard({ g, go, update }: { g: GameState; go: (s: Scre
                       <li key={p.id} className={'reg__row' + (on ? '' : ' is-out')}>
                         <label>
                           <input type="checkbox" checked={on} disabled={!open} onChange={(e) => toggle(p.id, e.target.checked)} />
-                          <span><button type="button" className="pg-link" onClick={() => go('player', p.id)}>{p.name}</button> <span className="fd-muted">{p.pos} · {p.age}{tags.length ? ` · ${tags.join(' · ')}` : ''}</span></span>
+                          <span><button type="button" className="pg-link" onClick={() => go('player', p.id)}>{pName(p)}</button> <span className="fd-muted">{p.pos} · {p.age}{tags.length ? ` · ${tags.join(' · ')}` : ''}</span></span>
                         </label>
                       </li>
                     );

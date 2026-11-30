@@ -19,6 +19,7 @@ export const REAL_COUNTRIES: RCountry[] = [ENGLAND, SPAIN, ITALY, GERMANY, FRANC
 const FILLERS: RFillers[] = [EUROPE_REST, SOUTH_AMERICA_REST, ASIA_REST];
 
 let cached: WorldDef | null = null;
+const key = (name: string, nationality: string) => `${name}|${nationality}`;
 const KNOWN = new Set<string>();
 
 const TIER = new Map(REAL_COUNTRIES.flatMap((k) => k.leagues.map((l) => [l.id, l.tier] as [string, number])));
@@ -28,16 +29,25 @@ const tierOf = (league: string) => TIER.get(league) ?? 9;
 export const SEASON_PROBLEMS: string[] = [];
 function applySeason2026(clubs: ClubDef[], players: PlayerDef[], seen: Set<string>) {
   const clubIds = new Set(clubs.map((c) => c.id));
-  const byName = new Map(players.map((p) => [p.name, p]));
+  // players are found by name; a name two players share needs their nationality too: "Luis Suárez (URU)"
+  const byName = new Map<string, PlayerDef[]>();
+  const index = (p: PlayerDef) => { const l = byName.get(p.name); if (l) l.push(p); else byName.set(p.name, [p]); };
+  players.forEach(index);
   const drop = new Set<PlayerDef>();
-  const find = (name: string, what: string) => { const p = byName.get(name); if (!p) SEASON_PROBLEMS.push(`${what}: ${name} is not in the database`); return p; };
+  const find = (ref: string, what: string) => {
+    const m = /^(.*) \(([A-Z]{3})\)$/.exec(ref);
+    const list = (byName.get(m ? m[1] : ref) ?? []).filter((p) => !m || p.nationality === m[2]);
+    if (list.length === 1) return list[0];
+    SEASON_PROBLEMS.push(list.length ? `${what}: ${ref} is more than one player; add the nationality, e.g. "${ref} (${list[0].nationality})"` : `${what}: ${ref} is not in the database`);
+    return undefined;
+  };
   const club = (id: string | null, what: string) => { if (id !== null && !clubIds.has(id)) { SEASON_PROBLEMS.push(`${what}: no club ${id}`); return false; } return true; };
   for (const [id, league] of LEAGUE_MOVES) if (!KNOWN.has(id) || (league !== null && !TIER.has(league))) SEASON_PROBLEMS.push(`league move: ${id} → ${league}`);
   for (const [club_, [name, pos, age, overall, nationality, potential]] of NEW) {
     if (!club(club_, `new ${name}`)) continue;
-    if (byName.has(name)) { SEASON_PROBLEMS.push(`new: ${name} is already in the database`); continue; }
+    if (seen.has(key(name, nationality))) { SEASON_PROBLEMS.push(`new: ${name} (${nationality}) is already in the database`); continue; }
     const p: PlayerDef = { name, club: club_, pos, age, overall, nationality, ...(potential ? { potential } : {}) };
-    players.push(p); byName.set(name, p); seen.add(name);
+    players.push(p); index(p); seen.add(key(name, nationality));
   }
   for (const [name, to] of SALES) {
     const p = find(name, 'sale');
@@ -69,8 +79,10 @@ export function realWorld(): WorldDef {
     const rep = league0 && league !== league0 ? rc.rep + (tierOf(league!) < tierOf(league0) ? 4 : -4) : rc.rep;
     clubs.push({ id, name: rc.name, short: rc.short, country, league, reputation: rep, stadium: rc.st, capacity: rc.cap, colours: rc.col, ...(rc.reserve ? { reserve: true } : {}) });
     for (const [name, pos, age, overall, nationality, potential] of rc.p ?? []) {
-      if (!overall || seen.has(name)) continue; // a 0 marks a player listed at his former club
-      seen.add(name);
+      // a 0 marks a player listed at his former club; the same name and nationality is the same player listed twice,
+      // but two players may share a name (Luis Suárez of Uruguay and of Colombia)
+      if (!overall || seen.has(key(name, nationality))) continue;
+      seen.add(key(name, nationality));
       players.push({ name, club: id, pos, age: age + 1, overall, nationality, ...(potential ? { potential } : {}) }); // ages as of 2026/27
     }
     return id;

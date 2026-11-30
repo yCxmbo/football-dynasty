@@ -3,6 +3,7 @@ import { REAL_COUNTRIES, realWorld, SEASON_PROBLEMS } from './index';
 import { LOANS, SALES } from './season2026';
 import { newGame } from '../../engine/game';
 import { returnLoans } from '../../engine/loans';
+import { pName } from '../../engine/namesakes';
 
 describe('real world 2026/27', () => {
   const w = realWorld();
@@ -21,21 +22,23 @@ describe('real world 2026/27', () => {
     expect(w.leagues.find((l) => l.id === 'arg1')?.single).toBe(true);
   });
   it('has no player twice and no player at a missing club', () => {
-    const names = players.map((p) => p.name);
-    expect(names.length).toBe(new Set(names).size);
+    const keys = players.map((p) => `${p.name}|${p.nationality}`);
+    expect(keys.length).toBe(new Set(keys).size);
     const ids = new Set(w.clubs.map((c) => c.id));
     expect(players.filter((p) => !ids.has(p.club))).toEqual([]);
   });
   it('puts loanees at the loan club, marked with their parent club', () => {
     for (const [name, from, to] of LOANS) {
-      const p = players.find((x) => x.name === name);
+      const m = /^(.*) \(([A-Z]{3})\)$/.exec(name); // "Nico González (ESP)": one of two players with that name
+      const p = players.find((x) => x.name === (m ? m[1] : name) && (!m || x.nationality === m[2]));
       if (to === null) { expect(p).toBeUndefined(); continue; }
       expect(p && [p.club, p.loanFrom]).toEqual([to, from]);
     }
   });
   it('puts sold players at their new clubs', () => {
     for (const [name, to] of SALES) {
-      const p = players.find((x) => x.name === name);
+      const m = /^(.*) \(([A-Z]{3})\)$/.exec(name); // "Nico González (ESP)": one of two players with that name
+      const p = players.find((x) => x.name === (m ? m[1] : name) && (!m || x.nationality === m[2]));
       if (to === null) expect(p).toBeUndefined(); else if (!LOANS.some(([n]) => n === name)) expect(p?.club).toBe(to);
     }
   });
@@ -55,5 +58,14 @@ describe('real world 2026/27', () => {
     expect([nwaneri.clubId, nwaneri.loan]).toEqual(['eng-arsenal', undefined]);
     for (const [p, club] of buyers) expect([p.name, p.clubId, p.loan]).toEqual([p.name, club, undefined]);
     expect(s.records?.deals?.length ?? 0).toBe(deals + bound.length);
+  });
+
+  it('keeps players who share a name, and tags them on screen', () => {
+    const suarez = players.filter((p) => p.name === 'Luis Suárez').map((p) => [p.nationality, p.club]).sort();
+    expect(suarez).toEqual([['COL', 'por-sporting'], ['URU', 'usa-miami']]);
+    const s = newGame({ seed: 2, userClubId: 'usa-miami', managerName: 'T', currency: 'USD', world: w, source: 'real' });
+    const ours = Object.values(s.players).find((p) => p.name === 'Luis Suárez' && p.clubId === 'usa-miami')!;
+    expect(pName(ours)).toBe('Luis Suárez (URU)');
+    expect(pName(Object.values(s.players).find((p) => p.name === 'Lionel Messi')!)).toBe('Lionel Messi');
   });
 });

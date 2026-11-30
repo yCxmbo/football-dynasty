@@ -1,3 +1,4 @@
+import { pName } from '../engine/namesakes';
 import { useState } from 'react';
 import { dataHub, type MatchLine, type SourceLine } from '../engine/datahub';
 import type { GameState } from '../engine/types';
@@ -31,7 +32,7 @@ export default function DataHub({ g, go }: { g: GameState; go: (s: Screen, id?: 
           <thead><tr>{['Player', 'Pos', 'Apps', 'Minutes', 'Average rating', 'Goals', 'Assists'].map((c, i) => <th key={c} scope="col" className={i >= 2 && i !== 4 ? 'fd-num' : undefined}><span className="fd-th">{c}</span></th>)}</tr></thead>
           <tbody>{d.players.map((p) => (
             <tr key={p.id} className="fx-click" onClick={() => go('player', p.id)}>
-              <td><strong>{p.name}</strong></td><td><span className="fd-pos">{p.pos}</span></td><td className="fd-num">{p.apps}</td><td className="fd-num">{p.minutes}</td>
+              <td><strong>{pName(p)}</strong></td><td><span className="fd-pos">{p.pos}</span></td><td className="fd-num">{p.apps}</td><td className="fd-num">{p.minutes}</td>
               <td><span className="dh-rating"><span className="dh-rating__bar" style={{ width: `${Math.max(0, Math.min(100, ((p.rating - 5.5) / 3) * 100))}%` }} /><span className="fd-num">{p.rating.toFixed(2)}</span></span></td>
               <td className="fd-num">{p.goals}</td><td className="fd-num">{p.assists}</td>
             </tr>

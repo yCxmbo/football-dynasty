@@ -1,3 +1,4 @@
+import { pName } from '../engine/namesakes';
 import { useMemo, useState } from 'react';
 import { FD } from '../ds';
 import { groupTable, nationRanking, nextTournaments, type Tournament } from '../engine/international';
@@ -212,7 +213,7 @@ export default function International({ g, go, update }: { g: GameState; go: (s:
                     const p = g.players[id];
                     return (
                       <tr key={id} onClick={() => go('player', id)} style={{ cursor: 'pointer' }}>
-                        <td>{p.name}</td><td><Nation code={code} /></td><td className="fd-muted fd-num">#{rank(code)}</td>
+                        <td>{pName(p)}</td><td><Nation code={code} /></td><td className="fd-muted fd-num">#{rank(code)}</td>
                         <td className="fd-muted fd-num">{p.intl ? `${p.intl.caps} caps, ${p.intl.goals} goals` : tr("Uncapped here")}</td>
                       </tr>
                     );

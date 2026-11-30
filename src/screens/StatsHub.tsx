@@ -1,3 +1,4 @@
+import { pName } from '../engine/namesakes';
 import { useEffect, useMemo, useState } from 'react';
 import { FD } from '../ds';
 import { toCur } from '../store';
@@ -19,7 +20,7 @@ export default function StatsHub({ g, go, initialView }: { g: GameState; go: (s:
   const [scope, setScope] = useState(home);
   const [view, setView] = useState<'leaders' | 'compare'>(initialView ?? 'leaders');
   const leagues = g.world.leagues.slice().sort((a, b) => (a.country === g.clubs[g.userClubId].country ? -1 : 0) - (b.country === g.clubs[g.userClubId].country ? -1 : 0) || a.tier - b.tier);
-  const link = (p: Player) => <button type="button" className="pg-link club-name" onClick={() => go('player', p.id)}>{p.clubId === g.userClubId ? <strong className="fd-gold">{p.name}</strong> : p.name}</button>;
+  const link = (p: Player) => <button type="button" className="pg-link club-name" onClick={() => go('player', p.id)}>{p.clubId === g.userClubId ? <strong className="fd-gold">{pName(p)}</strong> : p.name}</button>;
   return (
     <div className="pg-stack">
       <div className="pg-head" style={{ marginBottom: 0 }}>
@@ -118,7 +119,7 @@ function Compare({ g, link }: { g: GameState; link: (p: Player) => JSX.Element }
       </div>
       {ps.length ? (
         <div className="mg-scroll">
-          <table className="fd-mini st-compare"><thead><tr><th />{ps.map((p) => <th key={p.id}>{link(p)} <button type="button" className="tr-saved__x" aria-label={`Remove ${p.name}`} onClick={() => { const n = ids.filter((x) => x !== p.id); setCompare(n); setIds(n); }}>×</button></th>)}</tr></thead><tbody>
+          <table className="fd-mini st-compare"><thead><tr><th />{ps.map((p) => <th key={p.id}>{link(p)} <button type="button" className="tr-saved__x" aria-label={`Remove ${pName(p)}`} onClick={() => { const n = ids.filter((x) => x !== p.id); setCompare(n); setIds(n); }}>×</button></th>)}</tr></thead><tbody>
             {rows.map(([label, f, num, low]) => { const b = num ? best(ps.map(num), low) : -1; return <tr key={label}><td className="fd-muted">{tr(label)}</td>{ps.map((p, k) => cell(f(p), b === k, k))}</tr>; })}
             {groups.map((grp) => [
               <tr key={grp}><td colSpan={ps.length + 1} className="pg-h" style={{ paddingTop: 12 }}>{tr(grp)}</td></tr>,

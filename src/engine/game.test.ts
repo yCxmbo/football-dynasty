@@ -104,7 +104,7 @@ describe('worlds', () => {
     expect(v.errors).toEqual([]);
     expect(w.leagues.length).toBe(29);
     expect(new Set(w.leagues.map((l) => l.country)).size).toBe(15);
-    expect(new Set(w.players!.map((p) => p.name)).size).toBe(w.players!.length);
+    expect(new Set(w.players!.map((p) => `${p.name}|${p.nationality}`)).size).toBe(w.players!.length); // namesakes differ by nationality
     const s = newGame({ seed: 5, userClubId: 'eng-liverpool', managerName: 'T', currency: 'GBP', world: w, source: 'real' });
     expect(squadOf(s, 'eng-liverpool').some((p) => p.name === 'Virgil van Dijk')).toBe(true);
     expect(squadOf(s, 'tur-trabzon').some((p) => p.name === 'Mohamed Salah')).toBe(true); // a 2026 move

@@ -1,3 +1,4 @@
+import { pName } from '../engine/namesakes';
 import { useMemo, useState } from 'react';
 import { FD } from '../ds';
 import { available } from '../engine/match';
@@ -48,7 +49,7 @@ export default function SquadTable({ g, players, scale, youth, onSelect }: { g: 
     { key: 'num', label: '#', num: true, sort: (p) => p.number, cell: (p) => <span className="fd-muted">{p.number}</span> },
     { key: 'name', label: tr("Player"), sort: (p) => p.name, cell: (p) => (
       <span className="sq-name">
-        <strong>{p.name}</strong>
+        <strong>{pName(p)}</strong>
         {p.captain ? <span className="sq-c" title={tr("Captain")}>C</span> : null}
         {!youth && xi.has(p.id) ? <span className="sq-xi" title={tr("In your starting eleven")}>{tr("XI")}</span> : null}
         {p.injuredFor > 0 ? <span className="fd-tag fd-tag--loss" title={tr("Out for {0} matches", { 0: p.injuredFor })}>{tr("Inj ")}{p.injuredFor}</span> : null}

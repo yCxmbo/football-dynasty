@@ -1,3 +1,4 @@
+import { pName } from '../engine/namesakes';
 import { FD } from '../ds';
 import { squadOf, youthScale, leagueScale } from '../engine/game';
 import { useState } from 'react';
@@ -99,7 +100,7 @@ function LearnPosition({ g, update }: { g: GameState; update: (fn: (d: GameState
         <label className="sp-field"><span className="fd-label">{tr("Player")}</span>
           <select className="fd-input" value={who} onChange={(e) => { setWho(e.target.value); setPos(''); }} aria-label={tr("Player to retrain")}>
             <option value="">{tr("Choose…")}</option>
-            {squad.filter((p) => !learn[p.id]).map((p) => <option key={p.id} value={p.id}>{p.name} · {p.pos}</option>)}
+            {squad.filter((p) => !learn[p.id]).map((p) => <option key={p.id} value={p.id}>{pName(p)} · {p.pos}</option>)}
           </select>
         </label>
         <label className="sp-field"><span className="fd-label">{tr("New position")}</span>

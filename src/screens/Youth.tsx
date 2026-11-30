@@ -1,3 +1,4 @@
+import { pName } from '../engine/namesakes';
 import { useEffect, useRef, useState } from 'react';
 import { FD } from '../ds';
 import { AUTO_SIGN, MAX_REGIONS, MAX_SIGN, regionFee, setRegions, togglePick, verdict } from '../engine/youth';
@@ -68,8 +69,8 @@ function Intake({ g, update }: { g: GameState; update: (fn: (d: GameState) => vo
               const on = y.picked.includes(p.id);
               return (
                 <tr key={p.id} className={on ? 'is-selected' : undefined}>
-                  <td><input type="checkbox" checked={on} aria-label={`Sign ${p.name}`} onChange={() => { const e = togglePick(structuredClone(g), p.id); if (e) { setMsg(e); return; } setMsg(''); update((d) => { togglePick(d, p.id); }); }} /></td>
-                  <td><strong>{p.name}</strong></td><td><span className="fd-pos">{p.pos}</span></td><td>{p.age}</td><td className="fd-muted">{nationName(p.nationality)}</td>
+                  <td><input type="checkbox" checked={on} aria-label={`Sign ${pName(p)}`} onChange={() => { const e = togglePick(structuredClone(g), p.id); if (e) { setMsg(e); return; } setMsg(''); update((d) => { togglePick(d, p.id); }); }} /></td>
+                  <td><strong>{pName(p)}</strong></td><td><span className="fd-pos">{p.pos}</span></td><td>{p.age}</td><td className="fd-muted">{nationName(p.nationality)}</td>
                   <td><span className={`net-grade net-grade--${p.potential >= 145 ? 'A' : p.potential >= 115 ? 'B' : 'C'}`}>{verdict(p)}</span></td>
                 </tr>
               );

@@ -100,7 +100,7 @@ export const NEW_CLUBS: Array<[string, string, RC]> = [
 ];
 
 /** Permanent moves since the snapshot: [player, to club id], or null for a club or league not in the database
-    (or a retirement). */
+    (or a retirement). A name two players share takes the nationality: "Nico González (ESP)". */
 export const SALES: Array<[string, string | null]> = [
   ['Ángel Di María', 'arg-central'], ['Fernando Muslera', 'arg-estudiantes'], ['Thiago Almada', 'arg-river'],
   ['Alessio Romagnoli', 'asi-alsadd'], ['Yann Sommer', 'bel-brugge'], ['Christian Burgess', 'bel-gent'],
@@ -132,7 +132,7 @@ export const SALES: Array<[string, string | null]> = [
   ['Iliman Ndiaye', 'eng-mancity'], ['Marc Guéhi', 'eng-mancity'], ['Carlos Baleba', 'eng-manutd'],
   ['Marcus Rashford', 'eng-manutd'], ['Senne Lammens', 'eng-manutd'], ['Youri Tielemans', 'eng-manutd'],
   ['Amar Dedić', 'eng-newcastle'], ['Bazoumana Touré', 'eng-newcastle'], ['Lukáš Horníček', 'eng-newcastle'],
-  ['Nico González', 'eng-newcastle'], ['Callum Lang', 'eng-preston'], ['Matt Doherty', 'eng-sheffutd'],
+  ['Nico González (ESP)', 'eng-newcastle'], ['Callum Lang', 'eng-preston'], ['Matt Doherty', 'eng-sheffutd'],
   ['James Ward-Prowse', 'eng-southampton'], ['George Hirst', 'eng-stoke'], ['Malick Fofana', 'eng-sunderland'],
   ['Thomas Meunier', 'eng-sunderland'], ['Ross Stewart', 'eng-swansea'], ['Conor Gallagher', 'eng-tottenham'],
   ['Jan Paul van Hecke', 'eng-tottenham'], ['Luka Vušković', 'eng-tottenham'], ['Marcos Senesi', 'eng-tottenham'],
@@ -390,7 +390,7 @@ export const NEW: Array<[string, P]> = [
   ['ita-juventus', ['Douglas Luiz', 'CM', 28, 75, 'BRA']], ['ita-juventus', ['Edon Zhegrova', 'RW', 27, 80, 'KOS']],
   ['ita-juventus', ['Jeff Ekhator', 'ST', 19, 72, 'ITA', 82]], ['ita-juventus', ['Jonas Rouhi', 'CB', 22, 75, 'SWE', 81]],
   ['ita-juventus', ['João Mário', 'RB', 26, 74, 'POR']], ['ita-juventus', ['Kerim Alajbegović', 'RW', 18, 79, 'BIH', 89]],
-  ['ita-juventus', ['Nicolás González', 'LW', 28, 75, 'ARG']], ['ita-juventus', ['Randal Kolo Muani', 'ST', 27, 83, 'FRA']],
+  ['ita-juventus', ['Randal Kolo Muani', 'ST', 27, 83, 'FRA']],
   ['ita-milan', ['Adrien Rabiot', 'CM', 31, 74, 'FRA']], ['ita-milan', ['Alphadjo Cisse', 'ST', 19, 71, 'ITA', 81]],
   ['ita-milan', ['Christian Comotto', 'CM', 18, 71, 'ITA', 81]], ['ita-milan', ['Francesco Camarda', 'ST', 18, 71, 'ITA', 81]],
   ['ita-milan', ['Ismaël Bennacer', 'DM', 28, 74, 'ALG']], ['ita-milan', ['Pietro Terracciano', 'GK', 36, 72, 'ITA']],

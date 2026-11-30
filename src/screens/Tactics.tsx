@@ -1,3 +1,4 @@
+import { pName } from '../engine/namesakes';
 import { RotationCard } from './Rotation';
 import SetPieces from './SetPieces';
 import OppReport from './OppReport';
@@ -32,7 +33,7 @@ function FitnessRow({ g, p, slot, rotated }: { g: GameState; p: Player; slot?: s
   return (
     <tr>
       <td>{slot ? <span className="fd-pos">{slot}</span> : null}</td>
-      <td><strong>{p.name}</strong>{rotated ? <span className="fd-tag fd-tag--warn" style={{ marginLeft: 6 }}>{tr("Rested next match")}</span> : null}{!available(p) ? <span className="fd-tag fd-tag--loss" style={{ marginLeft: 6 }}>{p.injuredFor ? tr("Injured") : tr("Suspended")}</span> : null}</td>
+      <td><strong>{pName(p)}</strong>{rotated ? <span className="fd-tag fd-tag--warn" style={{ marginLeft: 6 }}>{tr("Rested next match")}</span> : null}{!available(p) ? <span className="fd-tag fd-tag--loss" style={{ marginLeft: 6 }}>{p.injuredFor ? tr("Injured") : tr("Suspended")}</span> : null}</td>
       <td style={{ width: 180 }}><span className="sub-cond"><span className="fd-meter"><span className={`fd-meter__bar fd-meter__bar--${c >= 75 ? 'low' : c >= 60 ? 'medium' : 'high'}`} style={{ width: c + '%' }} /></span><span className={c < 60 ? 'fd-money--neg' : c < 75 ? 'fd-warn' : 'fd-muted'}>{c}%</span></span></td>
       <td className="fd-num fd-muted">{daysTo100 ? `${daysTo100} ${daysTo100 === 1 ? 'day' : 'days'} to full` : tr("Fresh")}</td>
     </tr>

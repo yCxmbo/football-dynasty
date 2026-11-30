@@ -1,3 +1,4 @@
+import { pName } from '../engine/namesakes';
 import { useState } from 'react';
 import { FD } from '../ds';
 import { available, fitFor, FORMATION_LAYOUT, shapeMap, slotsOf, type Formation } from '../engine/match';
@@ -125,7 +126,7 @@ export default function TacticsBoard({ formation, defFormation, roles, xi, bench
           {bench.map((p) => (
             <button key={p.id} type="button" className="fd-bench__row" disabled={sel === null} onClick={() => pickBench(p)}>
               <span className="fd-bench__num">{p.number}</span>
-              <span className="fd-bench__name">{p.name}{!available(p) ? ` (${p.injuredFor ? 'injured' : 'suspended'})` : ` · ${cond(p)}%`}</span>
+              <span className="fd-bench__name">{pName(p)}{!available(p) ? ` (${p.injuredFor ? 'injured' : 'suspended'})` : ` · ${cond(p)}%`}</span>
               <span className="fd-pos">{p.pos}</span>
             </button>
           ))}

@@ -1,3 +1,4 @@
+import { pName } from '../engine/namesakes';
 import { useState } from 'react';
 import { FD } from '../ds';
 import { addAssignment, assignmentLabel, assignments, dismiss, endAssignment, maxAssignments, type Assignment } from '../engine/network';
@@ -28,7 +29,7 @@ export default function Scouting({ g, go, update }: { g: GameState; go: (s: Scre
         <h2 className="pg-h">Scouting now ({scouting.length}/{MAX_SCOUTING})</h2>
         {scouting.length ? <div className="pg-card sc-list">{scouting.map((p) => (
           <div key={p.id} className="sc-item">
-            <button className="pg-link" onClick={() => go('player', p.id)}>{p.name}</button>
+            <button className="pg-link" onClick={() => go('player', p.id)}>{pName(p)}</button>
             <span className="fd-muted">{p.pos} · {p.age} · {clubName(g, p.clubId)}</span>
             <span className="fd-meter"><span className="fd-meter__bar fd-meter__bar--low" style={{ width: knowledgeOf(g, p) + '%' }} /></span>
             <span className="fd-muted">{knowledgeOf(g, p)}%</span>
@@ -49,7 +50,7 @@ export default function Scouting({ g, go, update }: { g: GameState; go: (s: Scre
         <h2 className="pg-h">{tr("Bids for your players")}</h2>
         {bids.length ? <div className="pg-card sc-list">{bids.map(({ b, p }) => (
           <div key={b.id} className="sc-item">
-            <button className="pg-link" onClick={() => go('player', p.id)}>{p.name}</button>
+            <button className="pg-link" onClick={() => go('player', p.id)}>{pName(p)}</button>
             <span className="fd-muted">{g.clubs[b.fromClubId].name} offer</span>
             <strong><FD.Money amount={toCur(b.fee, g.currency)} currency={g.currency} /></strong>
             <span className="fd-muted">value <FD.Money amount={toCur(p.value, g.currency)} currency={g.currency} /></span>
@@ -60,7 +61,7 @@ export default function Scouting({ g, go, update }: { g: GameState; go: (s: Scre
         <h2 className="pg-h">{tr("Your transfer list")}</h2>
         {listed.length ? <div className="pg-card sc-list">{listed.map((p) => (
           <div key={p.id} className="sc-item">
-            <button className="pg-link" onClick={() => go('player', p.id)}>{p.name}</button>
+            <button className="pg-link" onClick={() => go('player', p.id)}>{pName(p)}</button>
             <span className="fd-muted">{p.pos} · {p.age}</span>
             <span className="fd-muted">value <FD.Money amount={toCur(p.value, g.currency)} currency={g.currency} /></span>
             <FD.Button size="sm" variant="ghost" onClick={() => update((d) => toggleTransferList(d, p.id))}>{tr("Remove from list")}</FD.Button>
@@ -130,13 +131,13 @@ function Network({ g, go, update }: { g: GameState; go: (s: Screen, id?: string)
             const p = g.players[r.playerId];
             return (
               <tr key={r.playerId} className="fx-click" onClick={() => go('player', p.id)}>
-                <td><strong>{p.name}</strong></td><td className="fd-muted">{g.clubs[p.clubId]?.name ?? tr("Free agent")}</td><td><span className="fd-pos">{p.pos}</span></td><td className="fd-num">{p.age}</td>
+                <td><strong>{pName(p)}</strong></td><td className="fd-muted">{g.clubs[p.clubId]?.name ?? tr("Free agent")}</td><td><span className="fd-pos">{p.pos}</span></td><td className="fd-num">{p.age}</td>
                 <td><span className={`net-grade net-grade--${r.grade}`}>{GRADE_TEXT[r.grade]}</span> <span className="fd-muted">{r.why}</span></td>
                 <td className="fd-muted">{formatDate(r.date)}</td>
                 <td onClick={(e) => e.stopPropagation()}><span className="pg-row" style={{ justifyContent: 'flex-end', flexWrap: 'nowrap' }}>
                   <FD.Button size="sm" variant="ghost" onClick={() => update((d) => { if (!d.shortlist.includes(p.id)) d.shortlist.push(p.id); dismiss(d, p.id); })}>{tr("Shortlist")}</FD.Button>
                   <FD.Button size="sm" variant="ghost" onClick={() => update((d) => { startScouting(d, p.id); })}>{tr("Scout fully")}</FD.Button>
-                  <FD.Button size="sm" variant="ghost" onClick={() => update((d) => dismiss(d, p.id))} aria-label={`Dismiss ${p.name}`}>×</FD.Button>
+                  <FD.Button size="sm" variant="ghost" onClick={() => update((d) => dismiss(d, p.id))} aria-label={`Dismiss ${pName(p)}`}>×</FD.Button>
                 </span></td>
               </tr>
             );

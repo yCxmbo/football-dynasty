@@ -1,4 +1,5 @@
 import { makeRumours, runMarket } from './market';
+import { tagNamesakes } from './namesakes';
 import { costRatio, judgeSpending } from './rules';
 import { storyDay } from './stories';
 import { goalsWeek, judgeGoals, setGoals } from './goals';
@@ -124,6 +125,7 @@ export function newGame(opts: NewGameOpts): GameState {
     `Your transfer budget is ${Math.round(club.transferBudget / 1e5) / 10}M.`,
     ...cont.map((c) => `We are in ${withThe(c.name)} this season.`),
   ] });
+  tagNamesakes(state);
   return state;
 }
 
@@ -851,6 +853,7 @@ export function startNewSeason(state: GameState) {
   delete state.talks;
   if (state.windowLog) for (const k of Object.keys(state.windowLog)) if (!k.startsWith(`${state.year}:`)) delete state.windowLog[k];
   if (state.tvRounds) for (const k of Object.keys(state.tvRounds)) if (!k.startsWith(`${state.year}:`)) delete state.tvRounds[k];
+  tagNamesakes(state); // new youngsters may share a name with someone
 }
 
 function rollover(state: GameState) {

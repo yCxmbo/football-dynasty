@@ -1,3 +1,4 @@
+import { pName } from '../engine/namesakes';
 import { useMemo } from 'react';
 import { FD } from '../ds';
 import { FORMATIONS, type Formation } from '../engine/match';
@@ -28,7 +29,7 @@ function PlayerRows({ g, list, picked, onToggle, go, full }: { g: GameState; lis
         return (
           <tr key={p.id}>
             <td className="fd-muted" style={{ width: 36 }}>{p.pos}</td>
-            <td><button className="pg-link" style={{ textDecoration: 'none' }} onClick={() => go('player', p.id)}>{p.name}</button>{p.injuredFor > 0 ? <span className="fd-warn">{tr(" · injured")}</span> : null}</td>
+            <td><button className="pg-link" style={{ textDecoration: 'none' }} onClick={() => go('player', p.id)}>{pName(p)}</button>{p.injuredFor > 0 ? <span className="fd-warn">{tr(" · injured")}</span> : null}</td>
             <td className="fd-muted nt-club">{g.clubs[p.clubId]?.name ?? tr("Free agent")}</td>
             <td className="fd-num fd-muted">{p.age}</td>
             <td><FD.StarRating value={stars(p.ability)} size={12} /></td>

@@ -1,3 +1,4 @@
+import { pName } from '../engine/namesakes';
 import ShootoutPanel from './Shootout';
 import MatchAnalysis from './MatchAnalysis';
 import MatchPitch from './MatchPitch';
@@ -300,7 +301,7 @@ function Touchline({ lm, sideKey, setLive }: { lm: LiveMatch; sideKey: 'home' | 
           <select className="fd-input touch__pick" value="" aria-label={tr("Opposition instruction")} onChange={(e) => { const [pid, k] = e.target.value.split('|'); if (pid) change((n) => { setOppInstr(n, sideKey, pid, k as OppInstr); }); }}>
             <option value="">{tr("Add an instruction…")}</option>
             {theirs.filter((p) => !on[p.id] && p.pos !== 'GK').map((p) => (
-              <optgroup key={p.id} label={`${p.name} (${p.pos})`}>
+              <optgroup key={p.id} label={`${pName(p)} (${p.pos})`}>
                 {OPP_INSTR.map((o) => <option key={o.id} value={`${p.id}|${o.id}`} title={tr(o.desc)}>{tr(o.label)}: {p.name.split(' ').slice(-1)[0]}</option>)}
               </optgroup>
             ))}

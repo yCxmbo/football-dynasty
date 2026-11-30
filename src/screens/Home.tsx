@@ -1,3 +1,4 @@
+import { pName } from '../engine/namesakes';
 import { RotationCard } from './Rotation';
 import { FD } from '../ds';
 import { formatDate } from '../engine/fixtures';
@@ -49,7 +50,7 @@ export default function Home({ g, go, onPlay, onSimNext, update }: { g: GameStat
     ...(g.press && !g.press.done ? [{ icon: 'inbox', tone: 'fd-warn', t: tr("{0} press conference", { 0: g.press.kind === 'pre' ? tr("Pre-match") : tr("Post-match") }), s: tr("{0} questions about {1}", { 0: g.press.questions.length, 1: g.press.opp }), id: '', screen: 'press' as Screen }] : []),
     ...bidsFor(g).map(({ b, p }) => ({ icon: 'transfers', tone: 'fd-ok', t: tr("Bid for {0}", { 0: p.name }), s: tr('{0} offer {1}', { 0: g.clubs[b.fromClubId].name, 1: FD.formatMoney(toCur(b.fee, cur), cur) }), id: p.id, screen: 'scouting' as Screen })),
     ...g.lineup.map((id) => g.players[id]).filter((p) => p && (p.condition ?? 100) < 70).map((p) => ({ icon: 'training', tone: 'fd-warn', t: tr('{0}: tired ({1}%)', { 0: p.name, 1: Math.round(p.condition ?? 100) }), s: g.autoRotate !== false ? tr("Will be rested if a fresh player is available") : tr("Consider resting this player"), id: p.id, screen: 'tactics' as Screen })),
-    ...mine.filter((p) => p.injuredFor > 0).map((p) => ({ icon: 'injury', tone: 'fd-money--neg', t: `${p.name}: ${p.injury?.type.toLowerCase() ?? tr('injured')}`, s: tr(p.injuredFor === 1 ? 'Out {0} more match' : 'Out {0} more matches', { 0: p.injuredFor }), id: p.id, screen: 'medical' as Screen })),
+    ...mine.filter((p) => p.injuredFor > 0).map((p) => ({ icon: 'injury', tone: 'fd-money--neg', t: `${pName(p)}: ${p.injury?.type.toLowerCase() ?? tr('injured')}`, s: tr(p.injuredFor === 1 ? 'Out {0} more match' : 'Out {0} more matches', { 0: p.injuredFor }), id: p.id, screen: 'medical' as Screen })),
     ...mine.filter((p) => p.suspendedFor > 0).map((p) => ({ icon: 'booking', tone: 'fd-money--neg', t: tr('{0}: suspended', { 0: p.name }), s: tr('Misses the next match'), id: p.id })),
     ...mine.filter((p) => p.squad === 'First team' && p.contractEnd <= g.year).map((p) => ({ icon: 'contract', tone: 'fd-warn', t: tr("{0}: contract expiring", { 0: p.name }), s: tr('Ends this summer'), id: p.id })),
     ...mine.filter((p) => p.squad === 'First team' && p.morale === 'low').map((p) => ({ icon: 'morale-low', tone: 'fd-warn', t: tr('{0}: unhappy', { 0: p.name }), s: tr('Low morale'), id: p.id })),

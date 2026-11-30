@@ -1,3 +1,4 @@
+import { pName } from '../engine/namesakes';
 import { useEffect, useRef, useState } from 'react';
 import { FD } from '../ds';
 import { CLOSE, clock, closingWindow, deadlineLive, deadlinePending, deadlineTick, OPEN, skipDeadline, startDeadline, type TickerItem } from '../engine/deadline';
@@ -66,7 +67,7 @@ export default function Deadline({ g, go, update, onDone }: { g: GameState; go: 
               const p = g.players[b!.playerId];
               return (
                 <div key={b!.id} className="sc-item dl-bid">
-                  <button type="button" className="pg-link" onClick={() => go('player', p.id)}>{p.name}</button>
+                  <button type="button" className="pg-link" onClick={() => go('player', p.id)}>{pName(p)}</button>
                   <span className="fd-muted">{g.clubs[b!.fromClubId].name} offer</span>
                   <strong><FD.Money amount={toCur(b!.fee, g.currency)} currency={g.currency} /></strong>
                   <span className="fd-muted">value <FD.Money amount={toCur(p.value, g.currency)} currency={g.currency} />{tr(" · answer by ")}{dl.bidUntil[b!.id] > CLOSE ? 'midnight' : clock(dl.bidUntil[b!.id])}</span>
@@ -82,7 +83,7 @@ export default function Deadline({ g, go, update, onDone }: { g: GameState; go: 
                 const p = g.players[t.playerId!];
                 return (
                   <div key={t.playerId} className="sc-item">
-                    <button type="button" className="pg-link" onClick={() => go('player', p.id)}>{p.name}</button>
+                    <button type="button" className="pg-link" onClick={() => go('player', p.id)}>{pName(p)}</button>
                     <span className="fd-muted">{p.pos}, {p.age} · {g.clubs[p.clubId]?.name}</span>
                     <span className="fd-muted">{tr("around ")}<FD.Money amount={toCur(t.fee ?? p.value, g.currency)} currency={g.currency} /></span>
                     <FD.Button size="sm" variant="secondary" onClick={() => { setRunning(false); go('offer', p.id); }}>{tr("Make an offer")}</FD.Button>

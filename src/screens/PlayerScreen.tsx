@@ -1,3 +1,4 @@
+import { pName } from '../engine/namesakes';
 import { compareIds, toggleCompare } from './compareStore';
 import { buyBackFor, clauseLines } from '../engine/deals';
 import { PlayerTalk } from './Talks';
@@ -85,7 +86,7 @@ export default function PlayerScreen({ g, id, go, act, update }: { g: GameState;
         const dest = loanDestinations(g, p);
         return (
           <section className="pg-card">
-            <h2 className="pg-h">{tr("Clubs that would take ")}{p.name}{tr(" on loan")}</h2>
+            <h2 className="pg-h">{tr("Clubs that would take ")}{pName(p)}{tr(" on loan")}</h2>
             {dest.length ? (
               <table className="fd-mini"><tbody>
                 {dest.map((d) => (

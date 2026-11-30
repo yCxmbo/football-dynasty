@@ -1,3 +1,4 @@
+import { pName } from '../engine/namesakes';
 import { RegistrationCard } from './Registration';
 import { GoalsCard } from './Goals';
 import { useState } from 'react';
@@ -63,7 +64,7 @@ function Loans({ g, go, update }: { g: GameState; go: (s: Screen, id?: string) =
             const r = loanReport(g, p);
             return (
               <tr key={p.id}>
-                <td><button type="button" className="pg-link" style={{ textDecoration: 'none' }} onClick={() => go('player', p.id)}>{p.name}</button> <span className="fd-muted">{p.pos}, {p.age}</span><span className="ln-club fd-muted">{g.clubs[p.clubId]?.name}</span></td>
+                <td><button type="button" className="pg-link" style={{ textDecoration: 'none' }} onClick={() => go('player', p.id)}>{pName(p)}</button> <span className="fd-muted">{p.pos}, {p.age}</span><span className="ln-club fd-muted">{g.clubs[p.clubId]?.name}</span></td>
                 <td className="ln-opt">{g.clubs[p.clubId]?.name}</td>
                 <td className="fd-num">{r.apps} / {r.games}</td>
                 <td className="fd-num ln-opt">{r.goals}</td><td className="fd-num ln-opt">{r.assists}</td>

@@ -1,3 +1,4 @@
+import { pName } from '../engine/namesakes';
 import { LeadersCard } from './Leaders';
 import { neverGiveUp } from '../engine/game';
 import { useState } from 'react';
@@ -84,13 +85,13 @@ export default function SquadDynamics({ g, go, update }: { g: GameState; go: (s:
               <label className="sp-field"><span className="fd-label">{tr("Mentor")}</span>
                 <select className="fd-input" value={mentor} onChange={(e) => setMentor(e.target.value)} aria-label={tr("Mentor")}>
                   <option value="">{tr("Choose…")}</option>
-                  {mentors.map((p) => <option key={p.id} value={p.id}>{p.name} · {p.age}{tr(" · Leadership ")}{p.attributes.Leadership ?? '–'}</option>)}
+                  {mentors.map((p) => <option key={p.id} value={p.id}>{pName(p)} · {p.age}{tr(" · Leadership ")}{p.attributes.Leadership ?? '–'}</option>)}
                 </select>
               </label>
               <label className="sp-field"><span className="fd-label">{tr("Youngster")}</span>
                 <select className="fd-input" value={pupil} onChange={(e) => setPupil(e.target.value)} aria-label={tr("Youngster")}>
                   <option value="">{tr("Choose…")}</option>
-                  {pupils.map((p) => <option key={p.id} value={p.id}>{p.name} · {p.age} · {p.squad}</option>)}
+                  {pupils.map((p) => <option key={p.id} value={p.id}>{pName(p)} · {p.age} · {p.squad}</option>)}
                 </select>
               </label>
               <div className="sp-field" style={{ justifyContent: 'flex-end' }}>

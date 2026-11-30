@@ -3128,4 +3128,6 @@ export const pt: Record<string, string> = {
   "Each club earns a TV fee of {0}M.": "Cada clube recebe {0} mi de cota de TV.",
   "That is a day less rest before our next match.": "É um dia a menos de descanso antes do próximo jogo.",
   "That is two days less rest before our next match.": "São dois dias a menos de descanso antes do próximo jogo.",
+  "{0} joins {1} permanently": "{0} assina em definitivo com o {1}",
+  "{0}'s loan at {1} included an obligation to buy: the move from {2} is now permanent.": "O empréstimo de {0} ao {1} incluía obrigação de compra: a transferência do {2} agora é definitiva.",
 };

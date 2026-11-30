@@ -32,6 +32,8 @@ export interface PlayerDef {
   name: string; club: string; pos: string; age: number; nationality?: string;
   /** Either ability (1–200), overall (1–100) or attributes (1–20). */ ability?: number; overall?: number; potential?: number;
   attributes?: Record<string, number>; number?: number; wage?: number; contractEnd?: number; squad?: Squad;
+  /** On loan at `club` from this club id for the season; with an obligation to buy, the move becomes permanent in the summer. */
+  loanFrom?: string; loanObligation?: boolean;
 }
 export interface WorldDef {
   format: typeof WORLD_FORMAT; version: number; name: string; startYear?: number;
@@ -109,6 +111,7 @@ export function validateWorld(raw: unknown): Validation {
     if (!normalisePos(p.pos)) fail(`Player "${p.name}" has unknown position "${p.pos}" (use GK, CB, LB, RB, DM, CM, AM, LW, RW or ST).`);
     if (typeof p.age !== 'number' || p.age < 14 || p.age > 45) fail(`Player "${p.name}" needs an age from 14 to 45.`);
     if (p.ability === undefined && p.overall === undefined && !p.attributes) fail(`Player "${p.name}" needs "ability" (1–200), "overall" (1–100) or "attributes".`);
+    if (p.loanFrom && !clubIds.has(p.loanFrom)) warnings.push(`Player "${p.name}" is on loan from unknown club "${p.loanFrom}"; he'll be treated as ${p.club}'s own player.`);
     if (errors.length > 50) { errors.push('…and more. Fix these first.'); break; }
   }
   const perClub = new Map<string, number>();
@@ -168,6 +171,7 @@ export function buildWorld(def: WorldDef, rng: Rng, year: number, userCountry: s
     p.wage = pd.wage ?? (squad === 'First team' ? wageFor(ca, club.reputation) : p.wage);
     p.contractEnd = pd.contractEnd ? clamp(pd.contractEnd - 1, year, year + 6) : p.contractEnd;
     p.value = valueFor(ca, p.potential, p.age);
+    if (pd.loanFrom && clubs[pd.loanFrom] && pd.loanFrom !== club.id) p.loan = { from: pd.loanFrom, until: year, squad: 'First team', at: { date: `${year}-08-01`, apps: 0, goals: 0, assists: 0, ratingSum: 0, ability: ca }, ...(pd.loanObligation ? { obligation: true } : {}) };
     players[p.id] = p;
   }
   // fill squads: first team to 22 by position; youth squads only in the user's country

@@ -8,9 +8,10 @@ import { noteJoined, squadOf } from './index';
 import { ROLE } from './match';
 import { windowOpen } from './transfers';
 import { dateOf } from './windows';
-import type { GameState, InboxMessage, Player, Squad } from './types';
+import { seasonLabel, type GameState, type InboxMessage, type Player, type Squad } from './types';
+import { recordTransfer } from './records';
 
-export interface Loan { from: string; until: number; squad: Squad; /** Where he stood when the loan began (for reports). */ at?: LoanStart }
+export interface Loan { from: string; until: number; squad: Squad; /** Where he stood when the loan began (for reports). */ at?: LoanStart; /** An obligation to buy: at the end the move becomes permanent. */ obligation?: boolean }
 export interface LoanStart { date: string; apps: number; goals: number; assists: number; ratingSum: number; ability: number }
 
 /** First-team rank a player would have at a club (1 = its best player). */
@@ -128,7 +129,17 @@ function endLoan(s: GameState, p: Player) {
 
 /** Season end: loans run out and players go back to their clubs. */
 export function returnLoans(s: GameState) {
-  for (const p of Object.values(s.players)) if (p.loan && p.loan.until <= s.year && s.clubs[p.loan.from]) endLoan(s, p);
+  for (const p of Object.values(s.players)) {
+    if (!p.loan || p.loan.until > s.year || !s.clubs[p.loan.from]) continue;
+    if (p.loan.obligation) makePermanent(s, p); else endLoan(s, p);
+  }
+}
+/** A loan with an obligation to buy: he stays for good, on a new contract. */
+function makePermanent(s: GameState, p: Player) {
+  const from = s.clubs[p.loan!.from], to = s.clubs[p.clubId];
+  p.loan = undefined; p.joined = s.year + 1; p.contractEnd = Math.max(p.contractEnd, s.year + 4);
+  recordTransfer(s, p.name, from.name, to.name, p.value, seasonLabel(s.year + 1), { playerId: p.id, fromId: from.id, toId: to.id });
+  if (isHuman(s, from.id) || isHuman(s, to.id)) message(s, { playerId: p.id, subject: `${p.name} joins ${to.name} permanently`, body: [`${p.name}'s loan at ${to.name} included an obligation to buy: the move from ${from.name} is now permanent.`] });
 }
 
 /** Your players out on loan. */

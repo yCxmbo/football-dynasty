@@ -81,6 +81,7 @@ A league needs an even number of clubs, at least 4.
 - `pos`: GK, CB, LB, RB, DM, CM, AM, LW, RW or ST (common aliases such as CDM, CAM, LM, CF are accepted).
 - Give one of `overall` (1–100), `ability` (the game's hidden 1–200 scale) or `attributes` (1–20 per attribute; missing ones are generated).
 - `potential` uses the same scale as the rating you gave. If left out, the game estimates it from age.
+- `loanFrom` (optional): the id of the club that owns a player who is on loan at `club` for the first season. He plays for `club`, shows as on loan, and goes back in the summer. Add `"loanObligation": true` if the loan includes an obligation to buy: the move then becomes permanent at the season's end. An unknown `loanFrom` is ignored.
 
 Clubs with fewer than 22 first-team players get generated players to fill their squads. The clubs in the country you choose to play in also get U21 and U18 squads.
 

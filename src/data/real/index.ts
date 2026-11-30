@@ -1,5 +1,5 @@
 /* The built-in real-world database: 15 countries' leagues (England with three divisions, twelve more with two), their cups,
-   continental competitions, and notable players as of the start of 2025/26. Ratings are estimates. */
+   continental competitions, and notable players as of the start of 2025/26, moved on to 2026/27 by season2026.ts. Ratings are estimates. */
 import { WORLD_FORMAT, WORLD_VERSION, type ClubDef, type PlayerDef, type WorldDef } from '../../engine/worlddef';
 import { ENGLAND } from './england';
 import { SPAIN } from './spain';
@@ -13,33 +13,76 @@ import { EUROPE_REST, SOUTH_AMERICA_REST, ASIA_REST } from './fillers';
 import type { RC, RCountry, RFillers } from './types';
 import { REAL_RIVALRIES } from '../../engine/rivalries';
 import { REAL_REFEREES } from './referees';
+import { LEAGUE_MOVES, LOANS, NEW, NEW_CLUBS, RATINGS, SALES } from './season2026';
 
 export const REAL_COUNTRIES: RCountry[] = [ENGLAND, SPAIN, ITALY, GERMANY, FRANCE, PORTUGAL, NETHERLANDS, BELGIUM, TURKEY, SCOTLAND, BRAZIL, ARGENTINA, USA, SAUDI, MEXICO];
 const FILLERS: RFillers[] = [EUROPE_REST, SOUTH_AMERICA_REST, ASIA_REST];
 
 let cached: WorldDef | null = null;
+const KNOWN = new Set<string>();
+
+const TIER = new Map(REAL_COUNTRIES.flatMap((k) => k.leagues.map((l) => [l.id, l.tier] as [string, number])));
+const tierOf = (league: string) => TIER.get(league) ?? 9;
+
+/** Problems found applying the 2026/27 changes (names or clubs not in the data); a test checks it is empty. */
+export const SEASON_PROBLEMS: string[] = [];
+function applySeason2026(clubs: ClubDef[], players: PlayerDef[], seen: Set<string>) {
+  const clubIds = new Set(clubs.map((c) => c.id));
+  const byName = new Map(players.map((p) => [p.name, p]));
+  const drop = new Set<PlayerDef>();
+  const find = (name: string, what: string) => { const p = byName.get(name); if (!p) SEASON_PROBLEMS.push(`${what}: ${name} is not in the database`); return p; };
+  const club = (id: string | null, what: string) => { if (id !== null && !clubIds.has(id)) { SEASON_PROBLEMS.push(`${what}: no club ${id}`); return false; } return true; };
+  for (const [id, league] of LEAGUE_MOVES) if (!KNOWN.has(id) || (league !== null && !TIER.has(league))) SEASON_PROBLEMS.push(`league move: ${id} → ${league}`);
+  for (const [club_, [name, pos, age, overall, nationality, potential]] of NEW) {
+    if (!club(club_, `new ${name}`)) continue;
+    if (byName.has(name)) { SEASON_PROBLEMS.push(`new: ${name} is already in the database`); continue; }
+    const p: PlayerDef = { name, club: club_, pos, age, overall, nationality, ...(potential ? { potential } : {}) };
+    players.push(p); byName.set(name, p); seen.add(name);
+  }
+  for (const [name, to] of SALES) {
+    const p = find(name, 'sale');
+    if (!p || !club(to, `sale ${name}`)) continue;
+    if (to === null) drop.add(p); else p.club = to;
+  }
+  for (const [name, from, to, obligation] of LOANS) {
+    const p = find(name, 'loan');
+    if (!p || !club(from, `loan ${name}`) || !club(to, `loan ${name}`)) continue;
+    if (to === null) { drop.add(p); continue; } // on loan at a club the game doesn't have: away for the season
+    p.club = to; p.loanFrom = from; if (obligation) p.loanObligation = true;
+  }
+  for (const [name, overall, potential] of RATINGS) { const p = find(name, 'rating'); if (p) { p.overall = overall; if (potential) p.potential = potential; } }
+  if (drop.size) { const kept = players.filter((p) => !drop.has(p)); players.length = 0; players.push(...kept); }
+}
 
 /** Converts the compact data to a world file. Club ids are prefixed with the country so they stay unique. */
 export function realWorld(): WorldDef {
   if (cached) return cached;
   const clubs: ClubDef[] = [], players: PlayerDef[] = [];
   const seen = new Set<string>();
-  const addClub = (country: string, rc: RC, league?: string) => {
+  const movedTo = new Map(LEAGUE_MOVES);
+  const addClub = (country: string, rc: RC, league0?: string) => {
     const id = `${country}-${rc.id}`;
-    clubs.push({ id, name: rc.name, short: rc.short, country, league, reputation: rc.rep, stadium: rc.st, capacity: rc.cap, colours: rc.col, ...(rc.reserve ? { reserve: true } : {}) });
+    KNOWN.add(id);
+    if (league0 && movedTo.get(id) === null) return id; // left the divisions the game has (no named players)
+    const league = league0 && movedTo.get(id) ? movedTo.get(id)! : league0;
+    // promoted and relegated clubs' standing moves with them (as the game does at the season's turn)
+    const rep = league0 && league !== league0 ? rc.rep + (tierOf(league!) < tierOf(league0) ? 4 : -4) : rc.rep;
+    clubs.push({ id, name: rc.name, short: rc.short, country, league, reputation: rep, stadium: rc.st, capacity: rc.cap, colours: rc.col, ...(rc.reserve ? { reserve: true } : {}) });
     for (const [name, pos, age, overall, nationality, potential] of rc.p ?? []) {
       if (!overall || seen.has(name)) continue; // a 0 marks a player listed at his former club
       seen.add(name);
-      players.push({ name, club: id, pos, age, overall, nationality, ...(potential ? { potential } : {}) });
+      players.push({ name, club: id, pos, age: age + 1, overall, nationality, ...(potential ? { potential } : {}) }); // ages as of 2026/27
     }
     return id;
   };
   for (const k of REAL_COUNTRIES) for (const l of k.leagues) for (const rc of l.clubs) addClub(k.id, rc, l.id);
+  for (const [country, league, rc] of NEW_CLUBS) addClub(country, rc, league);
   const fill: Record<string, string[]> = {};
   for (const f of FILLERS) fill[f.id] = [...f.clubs].sort((a, b) => b.rep - a.rep).map((rc) => addClub(f.id, rc));
+  applySeason2026(clubs, players, seen);
   const leagues = REAL_COUNTRIES.flatMap((k) => k.leagues.map(({ clubs: _c, ...l }) => ({ ...l, country: k.id, playoff: l.playoff ?? null })));
   cached = {
-    format: WORLD_FORMAT, version: WORLD_VERSION, name: 'Real world 2025/26', startYear: 2025,
+    format: WORLD_FORMAT, version: WORLD_VERSION, name: 'Real world 2026/27', startYear: 2026,
     countries: [...REAL_COUNTRIES.map((k) => ({ id: k.id, name: k.name, superCup: k.superCup })), ...FILLERS.map((f) => ({ id: f.id, name: f.name }))],
     leagues,
     cups: REAL_COUNTRIES.flatMap((k) => k.cups.map((cup) => ({ ...cup, country: k.id }))),

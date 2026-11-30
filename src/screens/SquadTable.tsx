@@ -53,7 +53,7 @@ export default function SquadTable({ g, players, scale, youth, onSelect }: { g: 
         {!youth && xi.has(p.id) ? <span className="sq-xi" title={tr("In your starting eleven")}>{tr("XI")}</span> : null}
         {p.injuredFor > 0 ? <span className="fd-tag fd-tag--loss" title={tr("Out for {0} matches", { 0: p.injuredFor })}>{tr("Inj ")}{p.injuredFor}</span> : null}
         {p.suspendedFor > 0 ? <span className="fd-tag fd-tag--loss">{tr("Sus ")}{p.suspendedFor}</span> : null}
-        {p.loan ? <span className="fd-tag">{tr("Loan")}</span> : null}
+        {p.loan ? <span className="fd-tag" title={tr("On loan from {0} until the summer", { 0: g.clubs[p.loan.from]?.name ?? '' })}>{tr("Loan")}{g.clubs[p.loan.from] ? ` · ${g.clubs[p.loan.from].short}` : ''}</span> : null}
         {listed.has(p.id) ? <span className="fd-tag fd-tag--warn">{tr("Listed")}</span> : null}
         {!youth && p.contractEnd <= g.year ? <span className="fd-tag fd-tag--warn" title={tr("Contract ends this season")}>{tr("Expiring")}</span> : null}
       </span>) },

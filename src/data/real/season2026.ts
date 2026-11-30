@@ -207,6 +207,21 @@ export const SALES: Array<[string, string | null]> = [
   ['Robert Lewandowski', null], ['Santi Cazorla', null], ['Seko Fofana', null],
   ['Simon Mignolet', null], ['Takuma Asano', null], ['Tiago Silva', null],
   ['Toby Alderweireld', null], ['Wesley Saïd', null],
+  // --- other sources: player pages on Wikipedia and club statements/outlets found by web search (Nov 2026) ---
+  ['Abderrazak Hamdallah', 'ksa-taawoun'], ['Adrian Bajrami', 'por-braga'], ['Aleksandar Mitrović', null],
+  ['Alexander Barboza', 'bra-palmeiras'], ['Ali Al-Bulaihi', 'ksa-shabab'], ['Ander Herrera', null],
+  ['Aníbal Moreno', 'arg-river'], ['David Jurásek', 'eur-slavia'], ['Enner Valencia', 'arg-boca'],
+  ['Enzo Pérez', 'arg-maipu'], ['Francisco Trincão', 'ksa-ahli'], ['Franco Armani', 'sam-atlnacional'],
+  ['Gabriel Arias', 'arg-newells'], ['Gabriel Martinelli', 'ksa-hilal'], ['Georginio Wijnaldum', 'ksa-ittihad'],
+  ['Geovany Quenda', 'eng-chelsea'], ['Germán Pezzella', 'sam-penarol'], ['Hidemasa Morita', 'eng-hull'],
+  ['Hulk', 'bra-fluminense'], ['John', 'eng-forest'], ['Jorge Broun', null],
+  ['Juan Fernando Quintero', null], ['Kaiky Naves', 'mex-necaxa'], ['Kaique Pereira', 'por-sporting'],
+  ['Karim Benzema', 'ksa-hilal'], ['Leon Bailey', 'eur-olympiacos'], ['Malcom', null],
+  ['Marcelo Brozović', 'asi-alsadd'], ['Marlon Freitas', 'bra-palmeiras'], ['Miguel Borja', 'mex-america'],
+  ['Nicolás Otamendi', 'arg-river'], ['Nélson Oliveira', 'por-farense'], ['Ousmane Diomande', 'eng-forest'],
+  ['Pablo Vegetti', null], ['Paulo Oliveira', 'ksa-fayha'], ['Philippe Coutinho', 'bra-santos'],
+  ['Rafael Luís', 'tur-genclerbirligi'], ['Riyad Mahrez', null], ['Rodrigo Zalazar', 'por-sporting'],
+  ['Samuel Portugal', 'por-gilvicente'],
 ];
 
 /** Loans for 2026/27: [player, from club id, to club id (null: a club not in the database), obligation to buy?].
@@ -257,6 +272,10 @@ export const LOANS: Array<[string, string, string | null, boolean?]> = [
   ['Amine El Ouazzani', 'por-braga', 'fra-angers'], ['Connor Barron', 'sco-rangers', 'eng-middlesbrough'],
   ['Danilo', 'sco-rangers', 'bra-botafogo'], ['Emmanuel Latte Lath', 'usa-atlanta', 'ger-union'],
   ['Anisse Saidi', 'usa-sandiego', 'por-benfica'], ['Hirving Lozano', 'usa-sandiego', 'usa-galaxy'],
+  // --- other sources: player pages on Wikipedia and club statements/outlets found by web search (Nov 2026) ---
+  ['Darwin Núñez', 'ksa-hilal', 'ksa-diriyah'], ['Enzo Millot', 'ksa-ahli', 'ksa-diriyah'], ['Filip Jørgensen', 'eng-chelsea', 'fra-strasbourg'],
+  ['Gabigol', 'bra-cruzeiro', 'bra-santos'], ['Iván Jaime', 'por-porto', 'esp-laspalmas'], ['Pedro Gonçalves', 'por-sporting', 'ita-fiorentina'],
+  ['Rafa Obrador', 'por-benfica', 'ita-sassuolo'], ['Richard Ríos', 'por-benfica', 'ksa-ittihad'], ['Tiago Gouveia', 'por-benfica', 'tur-genclerbirligi'],
 ];
 
 /** Notable players new to the database: [club id, player as of 2026/27] (a loanee: add him to LOANS too). */
@@ -407,6 +426,8 @@ export const NEW: Array<[string, P]> = [
   ['tur-galatasaray', ['Halil Dervişoğlu', 'ST', 26, 73, 'TUR']], ['tur-galatasaray', ['Jankat Yılmaz', 'GK', 21, 73, 'TUR', 79]],
   ['tur-galatasaray', ['Renato Nhaga', 'CM', 19, 70, 'POR', 80]], ['tur-galatasaray', ['Victor Nelsson', 'CB', 27, 73, 'DEN']],
   ['usa-sandiego', ['Anisse Saidi', 'ST', 18, 70, 'TUN', 80]], ['usa-toronto', ['Josh Sargent', 'ST', 26, 67, 'USA']],
+  // --- other sources: player pages on Wikipedia and club statements/outlets found by web search (Nov 2026) ---
+  ['ksa-ahli', ['Eduard Spertsyan', 'AM', 26, 78, 'ARM']], ['ksa-nassr', ['Samu Costa', 'DM', 25, 76, 'POR']], ['ksa-ittihad', ['Dion Lopy', 'DM', 24, 74, 'SEN']],
 ];
 
 /** Ratings that clearly changed over 2025/26: [player, overall, potential?]. */

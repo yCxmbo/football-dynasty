@@ -90,6 +90,8 @@ export interface SeasonLine { season: string; club: string; apps: number; goals:
 export interface Club {
   id: string;
   name: string;
+  /** A real head coach from the world file, used once when AI managers are first appointed. */
+  coach?: { name: string; nationality: string; age?: number };
   short: string;
   reputation: number; // 1–100
   stadium: string;

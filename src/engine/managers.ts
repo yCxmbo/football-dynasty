@@ -67,8 +67,9 @@ export function initManagers(s: GameState, rng: Rng) {
   const m: ManagersState = { all: {}, byClub: {}, next: 1 };
   s.managers = m;
   for (const c of Object.values(s.clubs)) {
-    if (c.id === s.userClubId) continue;
-    const mgr = newManager(rng, m, c.reputation + rng.normal(0, 7), c.country);
+    if (c.id === s.userClubId) { delete c.coach; continue; } // you replace him
+    const mgr = newManager(rng, m, c.reputation + rng.normal(0, 7), c.country, c.coach?.age);
+    if (c.coach) { mgr.name = c.coach.name; mgr.nation = c.coach.nationality; delete c.coach; } // the club's real coach
     appoint(s, mgr, c.id);
     mgr.spells[0].from = s.year - rng.int(0, 4);
   }

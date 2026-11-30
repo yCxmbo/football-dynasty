@@ -4,6 +4,7 @@ import { LOANS, SALES } from './season2026';
 import { newGame } from '../../engine/game';
 import { returnLoans } from '../../engine/loans';
 import { answer } from '../../engine/media';
+import { managers } from '../../engine/managers';
 import { pName } from '../../engine/namesakes';
 import { createLive } from '../../engine/live';
 
@@ -80,5 +81,15 @@ describe('real world 2026/27', () => {
     expect([both.players[ours.id].name, both.players[col.id].name]).toEqual(['Luis Suárez (URU)', 'Luis Suárez (COL)']);
     const one = createLive(1, { xi: xi(ours), bench: [], formation: '4-3-3', name: 'A' }, { xi: xi(Object.values(s.players).find((p) => p.name === 'Lionel Messi')!), bench: [], formation: '4-3-3', name: 'B' }, 'Ground');
     expect(one.players[ours.id].name).toBe('Luis Suárez');
+  });
+
+  it('gives AI clubs their real 2026/27 head coaches', () => {
+    const s = newGame({ seed: 4, userClubId: 'eng-arsenal', managerName: 'T', currency: 'GBP', world: w, source: 'real' });
+    const m = managers(s);
+    const coach = (id: string) => m.all[m.byClub[id]];
+    expect([coach('esp-realmadrid').name, coach('esp-realmadrid').nation]).toEqual(['José Mourinho', 'POR']);
+    expect(coach('ger-bayern').name).toBe('Vincent Kompany');
+    expect(m.byClub['eng-arsenal']).toBeUndefined(); // that's you
+    expect(Object.values(s.clubs).some((c) => c.coach)).toBe(false); // used once, not kept in the save
   });
 });

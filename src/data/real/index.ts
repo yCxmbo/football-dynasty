@@ -13,7 +13,7 @@ import { EUROPE_REST, SOUTH_AMERICA_REST, ASIA_REST } from './fillers';
 import type { RC, RCountry, RFillers } from './types';
 import { REAL_RIVALRIES } from '../../engine/rivalries';
 import { REAL_REFEREES } from './referees';
-import { LEAGUE_CHANGES, LEAGUE_MOVES, LOAN_TERMS, LOANS, NEW, NEW_CLUBS, RATINGS, SALES } from './season2026';
+import { COACHES, LEAGUE_CHANGES, LEAGUE_MOVES, LOAN_TERMS, LOANS, NEW, NEW_CLUBS, RATINGS, SALES } from './season2026';
 
 export const REAL_COUNTRIES: RCountry[] = [ENGLAND, SPAIN, ITALY, GERMANY, FRANCE, PORTUGAL, NETHERLANDS, BELGIUM, TURKEY, SCOTLAND, BRAZIL, ARGENTINA, USA, SAUDI, MEXICO];
 const FILLERS: RFillers[] = [EUROPE_REST, SOUTH_AMERICA_REST, ASIA_REST];
@@ -69,6 +69,8 @@ function applySeason2026(clubs: ClubDef[], players: PlayerDef[], seen: Set<strin
     if (t.obligation) p.loanObligation = t.obligation;
     if (t.option) p.loanOption = t.option;
   }
+  const byId = new Map(clubs.map((c) => [c.id, c]));
+  for (const [id, name, nationality] of COACHES) { const c = byId.get(id); if (c) c.manager = { name, nationality }; else SEASON_PROBLEMS.push(`coach: no club ${id}`); }
   for (const [name, overall, potential] of RATINGS) { const p = find(name, 'rating'); if (p) { p.overall = overall; if (potential) p.potential = potential; } }
   if (drop.size) { const kept = players.filter((p) => !drop.has(p)); players.length = 0; players.push(...kept); }
 }

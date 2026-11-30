@@ -2,13 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import { FD } from '../ds';
 import { seasonCardData, type SeasonCard } from '../engine/seasoncard';
 import { canShareFiles, downloadCard, drawSeasonCard, shareCard } from './shareCard';
-import { boardTarget, ordinal, seasonOver } from '../engine/game';
+import { boardTarget, seasonOver } from '../engine/game';
 import { fanWord } from '../engine/fans';
 import { confidenceWord } from '../engine/career';
 import { buildReview, type SeasonReview as Review } from '../engine/seasonreview';
 import type { GameState } from '../engine/types';
 import type { Screen } from './shared';
-import { tr } from '../i18n';
+import { tr, ordinalFor as ordinal } from '../i18n';
 
 /** The season in review: this season (so far, or just finished) and the archive of past ones. */
 export default function SeasonReview({ g, go }: { g: GameState; go: (s: Screen, id?: string) => void }) {

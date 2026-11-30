@@ -37,7 +37,7 @@ export default function OppReport({ g, f, go, compact, update }: { g: GameState;
           {update ? <Prep g={g} f={f} r={r} update={update} /> : null}
           <div className="opp__xi">
             <span className="fd-label">{tr("Their likely eleven · ")}{r.formation}</span>
-            <div className="opp__pitch" role="img" aria-label={`Likely eleven: ${r.xi.map((x) => `${x.name} (${x.slot})`).join(', ')}`}>
+            <div className="opp__pitch" role="img" aria-label={tr('Likely eleven: {0}', { 0: r.xi.map((x) => `${x.name} (${x.slot})`).join(', ') })}>
               {r.xi.map((x, i) => {
                 const [left, top] = FORMATION_LAYOUT[r.formation][i] ?? [50, 50];
                 const marked = prep?.mark === x.id, danger = r.danger.some((d) => d.id === x.id);

@@ -1,7 +1,7 @@
 import { FD } from '../ds';
 import { formatDate } from '../engine/fixtures';
 import OppReport from './OppReport';
-import { boardTarget, currentDate, daysToNextMatch, leagueTable, nextUserFixture, ordinal, seasonOver, todaysFixture } from '../engine/game';
+import { boardTarget, currentDate, daysToNextMatch, leagueTable, nextUserFixture, seasonOver, todaysFixture } from '../engine/game';
 import { compInfo, cupResult, topLeague, withThe } from '../engine/competitions';
 import type { GameState } from '../engine/types';
 import { fixtureCardProps, leagueLabel, zonesFor } from './comp-ui';
@@ -17,7 +17,7 @@ import { dismissGuide, guideSteps, guideVisible } from '../engine/guide';
 import { today } from '../engine/game';
 import { badgeUrl } from './badge';
 import type { Fixture } from '../engine/types';
-import { tr, trDate, trMsg } from '../i18n';
+import { tr, trDate, trMsg, ordinalFor as ordinal } from '../i18n';
 import { MatchdayCard } from './Matchday';
 
 /** Date of your first competitive game (friendlies come before it). */
@@ -54,9 +54,9 @@ export default function Home({ g, go, onPlay, onSimNext, update }: { g: GameStat
   ].slice(0, 5);
   const unread = g.inbox.filter((m) => m.unread).slice(0, 3);
   const greeting = over ? tr("The season is over") : pos === 1 && played > 0 ? tr('Top of the league, boss') : tr("Good morning, {0}", { 0: g.managerName.startsWith('The ') ? g.managerName.toLowerCase() : g.managerName.split(' ')[0] });
-  const lead = played === 0 ? tr("A new season in {0} starts {1}. The board wants {2}.", { 0: withThe(leagueLabel(g, club.league)), 1: seasonStart(g), 2: target.text })
+  const lead = played === 0 ? tr("A new season in {0} starts {1}. The board wants {2}.", { 0: withThe(leagueLabel(g, club.league)), 1: seasonStart(g), 2: trMsg(target.text) })
     : over ? tr("You finished {0}. Read the board's review, then start the new season.", { 0: ordinal(pos) })
-    : `${ordinal(pos)} after ${played} ${played === 1 ? 'match' : 'matches'}, ${pos === 1 ? `${table[0].pts - table[1].pts} ${table[0].pts - table[1].pts === 1 ? 'point' : 'points'} clear` : `${table[0].pts - table[pos - 1].pts} points off the top`}.`;
+    : tr(played === 1 ? '{0} after {1} match, {2}.' : '{0} after {1} matches, {2}.', { 0: ordinal(pos), 1: played, 2: pos === 1 ? tr(table[0].pts - table[1].pts === 1 ? '{0} point clear' : '{0} points clear', { 0: table[0].pts - table[1].pts }) : tr('{0} points off the top', { 0: table[0].pts - table[pos - 1].pts }) });
 
   const us = g.userClubId;
   const now = today(g);
@@ -79,7 +79,7 @@ export default function Home({ g, go, onPlay, onSimNext, update }: { g: GameStat
       {guideVisible(g) ? <Guide g={g} go={go} update={update} /> : null}
       <div className="hm-strip">
         <div className="hm-stat"><span className="fd-label">{tr("Form")}</span><span className="hm-form">{form.length ? form.map((f, i) => <span key={i} className={`fd-form fd-form--${f}`}>{f}</span>) : <span className="fd-muted">{tr("No games yet")}</span>}</span></div>
-        <div className="hm-stat"><span className="fd-label">{tr("League")}</span><strong>{played ? ordinal(pos) : '—'}</strong><span className="fd-muted">target {target.text}</span></div>
+        <div className="hm-stat"><span className="fd-label">{tr("League")}</span><strong>{played ? ordinal(pos) : '—'}</strong><span className="fd-muted">{tr('target {0}', { 0: trMsg(target.text) })}</span></div>
         <button type="button" className="hm-stat hm-stat--btn" onClick={() => go('squad')}><span className="fd-label">{tr("Dressing room")}</span><strong>{tr(atmosphereWord(atm))}</strong><span className="fd-muted">{mine.filter((p) => p.morale === 'low' && p.squad === 'First team').length} {tr('unhappy')}</span></button>
         <button type="button" className="hm-stat hm-stat--btn" onClick={() => go('finances')}><span className="fd-label">{tr("Supporters")}</span><strong>{tr(fanWord(g.fans?.mood ?? 60))}</strong><span className="fd-muted">{g.fans?.notes[0] ?? tr("Ticket prices on Finances")}</span></button>
         <button type="button" className={'hm-stat hm-stat--btn' + (decisions ? ' is-alert' : '')} onClick={() => go('inbox')}><span className="fd-label">{tr("Decisions waiting")}</span><strong>{decisions}</strong><span className="fd-muted">{decisions ? tr("Bids and questions in your inbox") : tr("Nothing needs you")}</span></button>
@@ -148,7 +148,7 @@ export default function Home({ g, go, onPlay, onSimNext, update }: { g: GameStat
           <div className="pg-card hm-board">
             <div className="hm-board__row"><span className="pg-h">{tr("Board confidence")}</span><strong className={conf >= 60 ? 'fd-ok' : conf >= 40 ? 'fd-warn' : 'fd-money--neg'}>{confWord}</strong></div>
             <span className="fd-meter fd-meter--wide"><span className={`fd-meter__bar fd-meter__bar--${conf >= 60 ? 'low' : conf >= 40 ? 'medium' : 'high'}`} style={{ width: conf + '%' }} /></span>
-            <p className="hm-note">{tr("Target: ")}{target.text}. {played ? `Currently ${ordinal(pos)}.` : ''}</p>
+            <p className="hm-note">{tr("Target: ")}{trMsg(target.text)}. {played ? tr('Currently {0}.', { 0: ordinal(pos) }) : ''}</p>
           </div>
         </div>
         <div className="hm-col">

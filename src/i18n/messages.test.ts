@@ -4,7 +4,7 @@ import { newGame, playMatchday } from '../engine/game';
 import { squadOf } from '../engine/index';
 import { createLive, runToEnd } from '../engine/live';
 import { pickLineup } from '../engine/match';
-import { loadLang, setLang, trDate, trMsg } from '.';
+import { loadLang, ordinalFor, setLang, trDate, trMsg } from '.';
 
 describe('generated messages in Spanish and Portuguese', () => {
   beforeAll(async () => { await loadLang('es'); await loadLang('pt'); });
@@ -15,8 +15,13 @@ describe('generated messages in Spanish and Portuguese', () => {
     expect(trMsg('Tom Holmes: sprained ankle, out 3 matches')).toBe('Tom Holmes: esguince de tobillo, baja 3 partidos');
     expect(trMsg('Frustration after 0–0 (4–5 on penalties) defeat at Old Castle')).toBe('Frustración tras la derrota por 0–0 (4–5 en los penaltis) en el campo de Old Castle');
     expect(trDate('Wed 20 Aug')).toBe('mié 20 ago');
+    // ordinals, "the" before a name, and lists
+    expect(ordinalFor(3)).toBe('3.º');
+    expect(trMsg('They are 3rd in the Championship after 32 matches.')).toBe('Van 3.º en Championship tras 32 partidos.');
+    expect(trMsg("Luis Sosa's unhappiness is spreading in the dressing room: Nils Pedersen and Iván Serrano are affected.")).toBe('El descontento de Luis Sosa se extiende en el vestuario: Nils Pedersen y Iván Serrano están afectados.');
     setLang('pt');
     expect(trMsg('Bid for Lewis Morris: 28M')).toBe('Proposta por Lewis Morris: 28M');
+    expect(ordinalFor(2)).toBe('2º');
     // unknown text, names and English stay as they are
     expect(trMsg('Ashford United')).toBe('Ashford United');
     setLang('en');
@@ -34,7 +39,7 @@ describe('generated messages in Spanish and Portuguese', () => {
     for (const lang of ['es', 'pt'] as const) {
       setLang(lang);
       const missed = lines.filter((l) => trMsg(l) === l);
-      expect(missed.length / lines.length, missed.slice(0, 5).join(' | ')).toBeLessThan(0.05);
+      expect(missed.length / lines.length, missed.slice(0, 5).join(' | ')).toBeLessThan(0.02);
     }
     setLang('en');
   }, 60000);

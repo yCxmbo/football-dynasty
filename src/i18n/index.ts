@@ -81,8 +81,27 @@ function templates(l: Lang): Template[] {
   return list;
 }
 /** A filled-in blank, translated too where it is itself known text (keeping its spaces and brackets). */
+const ORD: Partial<Record<Lang, (n: string) => string>> = { es: (n) => `${n}.º`, pt: (n) => `${n}º` };
+const AND: Partial<Record<Lang, string>> = { es: 'y', pt: 'e' };
+/** A position (3rd) in the chosen language. */
+export function ordinalFor(n: number): string {
+  const f = ORD[lang];
+  if (f) return f(String(n));
+  const sfx = ['th', 'st', 'nd', 'rd'], v = n % 100;
+  return n + (sfx[(v - 20) % 10] || sfx[v] || sfx[0]);
+}
 function blank(l: Lang, v: string, depth: number): string {
   if (depth >= 2) return v;
+  const t0 = v.trim();
+  // "3rd", "the Championship", "Tom and Sam": small grammar the templates can't hold
+  const ord = /^(\d+)(st|nd|rd|th)$/.exec(t0);
+  if (ord && ORD[l]) return v.replace(t0, ORD[l]!(ord[1]));
+  if (/^the [A-Z]/.test(t0)) return v.replace(t0, blank(l, t0.slice(4), depth));
+  const list = /^(.+?)((?:, .+?)*) and (.+)$/.exec(t0);
+  if (list && AND[l] && !matchMsg(l, t0, depth + 1)) {
+    const parts = [list[1], ...list[2].split(', ').filter(Boolean), list[3]];
+    if (parts.length <= 8) return v.replace(t0, parts.slice(0, -1).map((x) => blank(l, x, depth)).join(', ') + ` ${AND[l]} ` + blank(l, parts[parts.length - 1], depth));
+  }
   const whole = v.trim() ? matchMsg(l, v.trim(), depth + 1) : undefined;
   if (whole !== undefined) return v.replace(v.trim(), whole);
   const m = /^(\s*\()(.*)(\)\s*)$/s.exec(v);

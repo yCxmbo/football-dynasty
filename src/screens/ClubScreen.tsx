@@ -1,6 +1,6 @@
 import { FD } from '../ds';
 import { leagueDef, leagueTableOf } from '../engine/competitions';
-import { ordinal, squadOf } from '../engine/game';
+import { squadOf } from '../engine/game';
 import { managerOf } from '../engine/managers';
 import { managerReputation } from '../engine/nationaljob';
 import { nationName } from '../engine/nations';
@@ -9,7 +9,7 @@ import type { GameState } from '../engine/types';
 import { toCur } from '../store';
 import { badgeUrl } from './badge';
 import { squadRow, type Screen } from './shared';
-import { tr } from '../i18n';
+import { tr, ordinalFor as ordinal } from '../i18n';
 
 const stars = (rep: number) => Math.max(0.5, Math.min(5, Math.round(((rep - 30) / 60) * 10) / 2));
 
@@ -70,7 +70,7 @@ export default function ClubScreen({ g, id, go }: { g: GameState; id?: string; g
 
         <section className="pg-card">
           <h2 className="pg-h">{tr("This season")}</h2>
-          {row >= 0 ? <p style={{ margin: '0 0 8px' }}><strong>{ordinal(row + 1)}</strong> in {league!.name} · {table[row].pts}{tr(" pts from ")}{table[row].p} games ({table[row].w}-{table[row].d}-{table[row].l})</p> : null}
+          {row >= 0 ? <p style={{ margin: '0 0 8px' }}><strong>{ordinal(row + 1)}</strong> {tr('in {0} · {1} pts from {2} games ({3}-{4}-{5})', { 0: league!.name, 1: table[row].pts, 2: table[row].p, 3: table[row].w, 4: table[row].d, 5: table[row].l })}</p> : null}
           {played.length ? (
             <table className="fd-mini cs-results"><tbody>
               {played.map((f) => {

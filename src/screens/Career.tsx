@@ -45,7 +45,7 @@ export default function Career({ g, go, update }: { g: GameState; go: (s: Screen
   const [interview, setInterview] = useState<{ id: string; answers: Array<number | undefined> } | null>(null);
   const [contractNote, setContractNote] = useState('');
   const money = (n: number) => FD.formatMoney(toCur(n, g.currency), g.currency);
-  const wk = (n: number) => `${money(n)} a week`;
+  const wk = (n: number) => tr('{0} a week', { 0: money(n) });
   const submitInterview = () => {
     if (!interview) return;
     const id = interview.id, answers = interview.answers.map((a) => a ?? 0);

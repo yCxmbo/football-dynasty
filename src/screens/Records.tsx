@@ -3,12 +3,11 @@ import { FD } from '../ds';
 import { TEAM_SLOTS, type AwardWinner } from '../engine/awards';
 import { nationName } from '../engine/nations';
 import { titleCounts } from '../engine/records';
-import { ordinal } from '../engine/game';
 import type { GameState } from '../engine/types';
 import { toCur } from '../store';
 import { badgeUrl } from './badge';
 import type { Screen } from './shared';
-import { tr } from '../i18n';
+import { tr, ordinalFor as ordinal } from '../i18n';
 
 function Table({ title, head, rows, empty }: { title: string; head: string[]; rows: Array<Array<string | number | JSX.Element>>; empty: string }) {
   return (

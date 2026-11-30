@@ -47,7 +47,7 @@ export default function DevelopmentChart({ p }: { p: Player }) {
       <div className="ma-legend" aria-hidden="true">{SERIES.map((s) => <span key={s.k} className="ma-key"><span className={`ma-swatch ${s.cls}`} />{tr(s.label)}</span>)}</div>
       <div className="ma-chart" ref={boxRef}>
         <svg viewBox={`0 0 ${W} ${H}`} style={{ height: H }} role="img" onPointerMove={onMove} onPointerLeave={() => setHover(null)}
-          aria-label={`Attribute averages: ${SERIES.map((s) => `${tr(s.label)} ${last[s.k]}`).join(', ')}`}>
+          aria-label={tr('Attribute averages: {0}', { 0: SERIES.map((s) => `${tr(s.label)} ${last[s.k]}`).join(', ') })}>
           {ticks.map((v) => (
             <g key={v}><line className="ma-grid" x1={PAD.l} x2={W - PAD.r} y1={y(v)} y2={y(v)} /><text className="ma-axis" x={PAD.l - 6} y={y(v) + 4} textAnchor="end">{v}</text></g>
           ))}

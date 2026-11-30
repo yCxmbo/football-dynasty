@@ -1,3 +1,4 @@
+import { pName } from './namesakes';
 import { describe, expect, it } from 'vitest';
 import { builtinWorld } from './builtin';
 import { contestFor, maybeContest, offerScore, settleContests } from './contests';
@@ -38,7 +39,7 @@ describe('bidding wars', () => {
     }
     expect(war).toBeDefined();
     const p = s.players[war!.playerId];
-    expect(s.inbox[0].subject).toBe(`Bidding war for ${p.name}`);
+    expect(s.inbox[0].subject).toBe(`Bidding war for ${pName(p)}`); // tagged if another player has his name
     nextDays(s, 3);
     settleContests(s);
     expect(contestFor(s, p.id)).toBeUndefined();

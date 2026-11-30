@@ -44,6 +44,7 @@ describe('training', () => {
 describe('finances', () => {
   it('records weekly income and costs, and pays prize money at season end', () => {
     const s = game();
+    s.stories = { done: [{ id: 'takeover', year: s.year, outcome: '', players: [] }] }; // no new owners' money this season: just the books
     const start = s.clubs.ash.balance;
     season(s);
     const L = s.ledger;

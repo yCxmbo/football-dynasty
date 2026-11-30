@@ -1,5 +1,6 @@
 import { makeRumours, runMarket } from './market';
 import { costRatio, judgeSpending } from './rules';
+import { storyDay } from './stories';
 import { addSecondManager, asClub, forEachHuman, hotSeat, isHuman, otherCtx, type ManagerCtx } from './humans';
 import { windowsFor } from './windows';
 import { prepFor } from './opposition';
@@ -649,6 +650,7 @@ function newDay(state: GameState) {
 }
 /** A new day for the manager swapped in: youth candidates, promises, scouting, the pre-match press, badges. */
 function newDayFor(state: GameState) {
+  storyDay(state, today(state), state.calendar[Math.min(state.matchday, state.calendar.length) - 1]?.week ?? 0);
   { // about six weeks before the end: the head of youth presents next season's candidates
     const cue = state.calendar[Math.max(0, state.calendar.length - 7)]?.date;
     if (cue && today(state) >= cue && state.youth?.year !== state.year && state.clubs[state.userClubId]?.league) {

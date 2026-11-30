@@ -7,6 +7,7 @@ import { squadOf } from './index';
 import { createLive, runToEnd, toResult } from './live';
 import { available, pickLineup } from './match';
 import { recordInjury } from './medical';
+import { formatDate } from './fixtures';
 import { createRng } from './rng';
 import type { GameState } from './types';
 
@@ -54,7 +55,7 @@ export function playInHouse(s: GameState): string | null {
   }
   s.inHouse = { date: today(s), score: result.score, impressed, injured };
   const name = (id: string) => s.players[id]?.name ?? '';
-  s.inbox.unshift({ id: `m${s.nextId++}`, date: today(s), unread: true, category: 'training', from: 'Head coach', role: 'Training ground',
+  s.inbox.unshift({ id: `m${s.nextId++}`, date: formatDate(today(s)), unread: true, category: 'training', from: 'Head coach', role: 'Training ground',
     subject: `In-house game: first team ${result.score[0]}–${result.score[1]} reserves`,
     body: [
       'The first eleven are sharper for the next match.',

@@ -323,6 +323,8 @@ export interface GameState {
   hotSeat?: import('./humans').HotSeat;
   /** Spending rules: each club's rung on the ladder, and transfer bans (rules.ts). */
   rules?: import('./rules').RulesState;
+  /** Storylines: the one running now and those finished (stories.ts). */
+  stories?: import('./stories').StoriesState;
   /** Your last in-house game (first team v reserves). */
   inHouse?: import('./inhouse').InHouseGame;
   /** Matches already watched live today by a manager whose turn has ended (played for real when the day moves on). */

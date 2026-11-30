@@ -120,11 +120,11 @@ export function askBoard(s: GameState, req: BoardRequest, trust: number): { ok: 
 /* ---------- takeovers ---------- */
 /** At the end of a season, now and then: new owners. Ambitious ones bring money and higher targets;
     cost-cutters bring less money and a focus on wages. Returns the news, if any. */
-export function maybeTakeover(s: GameState, rng: Rng): string[] | null {
+export function maybeTakeover(s: GameState, rng: Rng, force?: 'ambitious' | 'cost'): string[] | null {
   const c = s.clubs[s.userClubId];
   const chance = c.reputation >= 85 ? 0.02 : 0.05;
-  if (!rng.chance(chance)) return null;
-  if (rng.chance(0.6)) {
+  if (!force && !rng.chance(chance)) return null;
+  if (force ? force === 'ambitious' : rng.chance(0.6)) {
     const owners = rng.pick(['an investment group', 'a consortium of local businessmen', 'an overseas billionaire', 'a sports investment fund']);
     c.balance += Math.round(c.reputation * 600_000);
     c.transferBudget = Math.round(c.transferBudget * 1.5);

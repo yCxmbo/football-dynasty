@@ -26,6 +26,10 @@ export interface LeagueDef {
   split?: boolean;
   /** One round robin instead of two (everyone plays everyone once), for very big leagues such as Argentina's 30. */
   single?: boolean;
+  /** Argentina-style season: two zones; an opening and a closing tournament, each a zone round robin plus an interzonal
+      derby round, then a knockout of each zone's top eight; the annual table decides relegation and continental places.
+      true (zones drawn by reputation) or the first season's two zones as club ids. */
+  zones?: boolean | [string[], string[]];
 }
 export interface CupDef { id: string; name: string; country: string; /** League tiers that enter. */ tiers: number[]; /** The main cup's winner plays in the super cup and second continental competition. */ main?: boolean }
 export interface ContinentalDef { id: string; name: string; short?: string; rank: 1 | 2 | 3; size: 16 | 32 | 36; /** "league": a 36-club league phase (eight matches each, one table) instead of groups of four. */ format?: 'groups' | 'league'; /** Places per country from the top league (rank 1: top N; rank 2: the next N, and so on). */ places: Record<string, number>; /** Main cup winners also qualify (if not already in a higher competition). */ cupWinners?: boolean; /** Clubs without a league that fill any empty places, best first. */ fillers?: string[]; /** Squad registration rules (see registration.ts). */ registration?: import('./registration').RegRules }

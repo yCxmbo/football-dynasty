@@ -189,6 +189,8 @@ export interface GameState {
   cups: Record<string, CupState>;
   /** Continental group draws (club ids) per competition. */
   groups: Record<string, string[][]>;
+  /** Each zones league's two zones (kept from season to season; see competitions.ts). */
+  zones?: Record<string, [string[], string[]]>;
   /** Qualified clubs per competition for the coming season (continental, super cups). */
   qualified: Record<string, string[]>;
   /** Summer tournaments played so far (World Cup, Euro, Copa América). */

@@ -71,7 +71,7 @@ import { defaultTraining, developStep, effects, trainingWeek, groupAverages, pos
 import { cupGate, emptyLedger, financeWeek, seasonFinances } from './finance';
 import {
   advanceCups, buildComps, clubsInLeague, compInfo, cupResult, currentSlot, leagueDef, leagueTableOf, makeCalendar,
-  promotionsAndRelegations, qualifiers, resetLeagueCache, setupSplit, isLeague, setupPlayoffs, setupSeason, winnerOf, type TableRow, withThe } from './competitions';
+  promotionsAndRelegations, qualifiers, resetLeagueCache, setupSplit, isLeague, APERTURA, CLAUSURA, setupPlayoffs, setupSeason, winnerOf, type TableRow, withThe } from './competitions';
 import { buildWorld, type WorldDef } from './worlddef';
 import { forEachPlayer, noteJoined, removePlayer, squadOf, withSquadIndex } from './index';
 import { builtinWorld } from './builtin';
@@ -888,7 +888,8 @@ function rollover(state: GameState) {
         europe: best(row.clubId, ['continental']) };
       (state.history[row.clubId] ??= []).unshift(rec);
     });
-    if (champions[l.id]) { const name = l.titlePlayoff?.trophy ?? l.name; award(state, champions[l.id], name, 'league', label); honours[champions[l.id]] = name; }
+    if (champions[l.id]) { const name = l.zones ? CLAUSURA : l.titlePlayoff?.trophy ?? l.name; award(state, champions[l.id], name, 'league', label); honours[champions[l.id]] = name; }
+    { const ap = l.zones ? state.cups[`tpa-${l.id}`]?.winner : undefined; if (ap) { award(state, ap, APERTURA, 'league', label); honours[ap] = honours[ap] ? `${honours[ap]}, ${APERTURA}` : APERTURA; } }
     if (l.titlePlayoff?.shield && t[0]) award(state, t[0].clubId, l.titlePlayoff.shield, 'cup', label);
   }
   for (const c of Object.values(state.comps)) {

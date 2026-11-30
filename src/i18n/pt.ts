@@ -3151,4 +3151,12 @@ export const pt: Record<string, string> = {
   "{0} has moved on, so the option has lapsed.": "{0} já se transferiu, então a opção caducou.",
   "We can't afford the {0}M fee, so the option has lapsed.": "Não podemos pagar os {0} M, então a opção caducou.",
   "{0} signs permanently for {1}M.": "{0} assina em definitivo por {1} M.",
+  "Annual table": "Tabela anual",
+  "Apertura · Zone A": "Apertura · Zona A",
+  "Apertura · Zone B": "Apertura · Zona B",
+  "Clausura · Zone A": "Clausura · Zona A",
+  "Clausura · Zone B": "Clausura · Zona B",
+  "Matchday": "Rodada",
+  "Tables": "Tabelas",
+  "{0} · Annual table": "{0} · Tabela anual",
 };

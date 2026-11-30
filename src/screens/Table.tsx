@@ -2,7 +2,7 @@ import { pName } from '../engine/namesakes';
 import type React from 'react';
 import { useState } from 'react';
 import { FD } from '../ds';
-import { compInfo, leagueTableOf, leaguesOf, tableOf } from '../engine/competitions';
+import { compInfo, leagueDef, leagueTableOf, leaguesOf, roundsOf, tableOf, zoneTable } from '../engine/competitions';
 import type { CompId, GameState } from '../engine/types';
 import { seasonLabel } from '../engine/types';
 import { badgeUrl } from './badge';
@@ -64,6 +64,7 @@ export default function Table({ g, go }: { g: GameState; go: (s: Screen, id?: st
   const countries = g.world.countries.filter((c) => leaguesOf(g, c.id).length);
   const [country, setCountry] = useState(userClub.country);
   const [tab, setTab] = useState<string>(userClub.league ?? leaguesOf(g, country)[0]?.id ?? '');
+  const [zview, setZview] = useState<string>('');
   const comps = Object.values(g.comps);
   const local = comps.filter((c) => c.country === country && c.kind !== 'super').sort((a, b) => ['league', 'title', 'playoff', 'cup'].indexOf(a.kind) - ['league', 'title', 'playoff', 'cup'].indexOf(b.kind) || (a.tier ?? 0) - (b.tier ?? 0));
   const continental = comps.filter((c) => c.kind === 'continental').sort((a, b) => (a.rank ?? 1) - (b.rank ?? 1));
@@ -80,7 +81,25 @@ export default function Table({ g, go }: { g: GameState; go: (s: Screen, id?: st
     const list = scorers(active.id);
     body = (
       <div className="pg-grid2">
-        <div className="lt-click" onClick={clubFromRow(g, go)}><FD.LeagueTable title={`${active.name} · ${seasonLabel(g.year)}`} rows={leagueTableOf(g, active.id)} zones={zonesFor(g, active.id)} /></div>
+        {leagueDef(g, active.id)?.zones && g.zones?.[active.id] ? (() => {
+          // Apertura and Clausura: each zone's table in each tournament, and the annual table (relegation, continental places)
+          const played = g.fixtures.some((f) => f.comp === active.id && f.result && Number(f.round.replace('Matchday ', '')) > roundsOf(g, active.id) / 2);
+          const mine = g.zones![active.id][1].includes(g.userClubId) ? 1 : 0;
+          const view = zview || `${played ? 'c' : 'a'}${mine}`;
+          const views: Array<[string, string]> = [['a0', tr("Apertura · Zone A")], ['a1', tr("Apertura · Zone B")], ['c0', tr("Clausura · Zone A")], ['c1', tr("Clausura · Zone B")], ['annual', tr("Annual table")]];
+          return (
+            <div className="pg-stack" style={{ gap: 8 }}>
+              <div className="fd-tabs" role="tablist" aria-label={tr("Tables")}>
+                {views.map(([k, label]) => <button key={k} type="button" role="tab" aria-selected={view === k} className={'fd-tab' + (view === k ? ' is-on' : '')} onClick={() => setZview(k)}>{label}</button>)}
+              </div>
+              <div className="lt-click" onClick={clubFromRow(g, go)}>
+                {view === 'annual'
+                  ? <FD.LeagueTable title={tr("{0} · Annual table", { 0: active.name })} rows={leagueTableOf(g, active.id)} zones={zonesFor(g, active.id)} />
+                  : <FD.LeagueTable title={views.find(([k]) => k === view)![1]} rows={zoneTable(g, active.id, view[0] === 'c' ? 1 : 0, view[1] === '1' ? 1 : 0)} zones={{ promotion: 8, promotionLabel: tr("Knockout stage") }} />}
+              </div>
+            </div>
+          );
+        })() : <div className="lt-click" onClick={clubFromRow(g, go)}><FD.LeagueTable title={`${active.name} · ${seasonLabel(g.year)}`} rows={leagueTableOf(g, active.id)} zones={zonesFor(g, active.id)} /></div>}
         <div className="pg-stack" style={{ gap: 16 }}>
         <section className="pg-card">
           <h2 className="pg-h">{tr("Top scorers (all competitions)")}</h2>

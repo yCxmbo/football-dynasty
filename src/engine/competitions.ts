@@ -34,7 +34,72 @@ export const leagueRounds = (n: number) => 2 * legRounds(n);
 export function roundsOf(s: GameState, leagueId: string) {
   const n = clubsInLeague(s, leagueId).length;
   const def = leagueDef(s, leagueId);
+  if (def?.zones) return 2 * (legRounds(Math.ceil(n / 2)) + 1);
   return def?.split ? 3 * (n - 1) + (n / 2 - 1) : def?.single ? legRounds(n) : leagueRounds(n);
+}
+
+/* ---------- zones (Argentina: Apertura and Clausura) ---------- */
+export const APERTURA = 'Torneo Apertura', CLAUSURA = 'Torneo Clausura';
+/** This season's two zones of a zones league: last season's, with the clubs that came up taking the places of those that went down. */
+export function zonesOf(s: GameState, leagueId: string): [string[], string[]] {
+  const clubs = clubsInLeague(s, leagueId);
+  const def = leagueDef(s, leagueId);
+  const prev = s.zones?.[leagueId] ?? (Array.isArray(def?.zones) ? def!.zones : undefined);
+  const inL = new Set(clubs);
+  let z: [string[], string[]];
+  if (prev) z = [prev[0].filter((id) => inL.has(id)), prev[1].filter((id) => inL.has(id))];
+  else z = [[], []];
+  const placed = new Set([...z[0], ...z[1]]);
+  // newcomers (or a first season without zones given): strongest first, into the smaller zone
+  for (const id of clubs.filter((c) => !placed.has(c)).sort(byRep(s))) (z[0].length <= z[1].length ? z[0] : z[1]).push(id);
+  while (z[0].length > z[1].length + 1) z[1].push(z[0].pop()!);
+  while (z[1].length > z[0].length + 1) z[0].push(z[1].pop()!);
+  (s.zones ??= {})[leagueId] = z;
+  return z;
+}
+/** The rounds of one tournament: each zone's round robin, then the interzonal derby round (the clubs paired by zone order). */
+function zoneRounds(z: [string[], string[]]): Array<Array<[string, string]>> {
+  const a = roundRobin(z[0]), b = roundRobin(z[1]);
+  const n = Math.max(a.length, b.length) / 2;
+  const rounds: Array<Array<[string, string]>> = [];
+  for (let i = 0; i < n; i++) rounds.push([...(a[i] ?? []), ...(b[i] ?? [])]);
+  const derby: Array<[string, string]> = [];
+  for (let i = 0; i < Math.min(z[0].length, z[1].length); i++) derby.push(i % 2 ? [z[1][i], z[0][i]] : [z[0][i], z[1][i]]);
+  rounds.push(derby);
+  return rounds;
+}
+/** A zone's table in one tournament (half 0 = Apertura, 1 = Clausura); interzonal games count for each side's zone. */
+export function zoneTable(s: GameState, leagueId: string, half: 0 | 1, zone: 0 | 1): TableRow[] {
+  const z = (s.zones?.[leagueId] ?? zonesOf(s, leagueId))[zone];
+  const per = roundsOf(s, leagueId) / 2;
+  const rows: Record<string, TableRow> = {};
+  for (const id of z) rows[id] = { clubId: id, club: s.clubs[id].name, p: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0, pts: 0, form: [], isUser: id === s.userClubId };
+  for (const f of fixturesOf(s, leagueId)) {
+    if (!f.result) continue;
+    const md = Number(f.round.replace('Matchday ', '')); // the league round (f.matchday is the calendar slot)
+    if (md <= half * per || md > (half + 1) * per) continue;
+    const [h, a] = f.result.score;
+    for (const [id, gf, ga] of [[f.homeId, h, a], [f.awayId, a, h]] as Array<[string, number, number]>) {
+      const r = rows[id];
+      if (!r) continue;
+      r.p++; r.gf += gf; r.ga += ga;
+      if (gf > ga) { r.w++; r.pts += 3; r.form.push('W'); } else if (gf < ga) { r.l++; r.form.push('L'); } else { r.d++; r.pts++; r.form.push('D'); }
+    }
+  }
+  return Object.values(rows).map((r) => ({ ...r, form: r.form.slice(-5) }))
+    .sort((x, y) => y.pts - x.pts || (y.gf - y.ga) - (x.gf - x.ga) || y.gf - x.gf || x.club.localeCompare(y.club));
+}
+/** After a tournament's last round: its knockout, the top eight of each zone (first of one zone against eighth of the other). */
+export function setupZoneKnockout(s: GameState, leagueId: string, half: 0 | 1) {
+  const id = `${half ? 'tpc' : 'tpa'}-${leagueId}`;
+  if (!s.comps[id] || s.cups[id]) return;
+  const A = zoneTable(s, leagueId, half, 0).slice(0, 8).map((r) => r.clubId), B = zoneTable(s, leagueId, half, 1).slice(0, 8).map((r) => r.clubId);
+  if (A.length < 8 || B.length < 8) return;
+  // neighbouring ties meet in the next round; zone winners can only meet in the final
+  const ties: Array<[string, string]> = [[A[0], B[7]], [B[3], A[4]], [B[2], A[5]], [A[1], B[6]], [B[0], A[7]], [A[3], B[4]], [A[2], B[5]], [B[1], A[6]]];
+  const seeds = A.flatMap((x, i) => [x, B[i]]); // better placed first
+  s.cups[id] = { round: 0, alive: [...A, ...B], exits: {}, seeds };
+  for (const [h, a] of ties) add(s, id, 'Round of 16', h, a, { ko: true });
 }
 
 /** Knockout round names for a number of entrants; a first round thins the field to a power of two. */
@@ -69,6 +134,7 @@ export function buildComps(s: GameState) {
   const comps: Record<string, CompInfo> = {};
   for (const l of s.world.leagues) {
     comps[l.id] = { id: l.id, name: l.name, short: l.short ?? l.name, kind: 'league', country: l.country, tier: l.tier, size: clubsInLeague(s, l.id).length };
+    if (l.zones) for (const [k, name] of [['tpa', APERTURA], ['tpc', CLAUSURA]] as const) comps[`${k}-${l.id}`] = { id: `${k}-${l.id}`, name, short: name, kind: 'title', country: l.country, tier: l.tier, leagueId: l.id, rounds: ['Round of 16', 'Quarter-final', 'Semi-final', 'Final'] };
     if (l.titlePlayoff && clubsInLeague(s, l.id).length >= 8) comps[`tp-${l.id}`] = { id: `tp-${l.id}`, name: l.titlePlayoff.name, short: l.titlePlayoff.name, kind: 'title', country: l.country, tier: l.tier, leagueId: l.id, rounds: ['Quarter-final', 'Semi-final', 'Final'] };
     if (l.playoff) comps[`po-${l.id}`] = { id: `po-${l.id}`, name: `${l.name} play-offs`, short: 'Play-offs', kind: 'playoff', country: l.country, tier: l.tier, leagueId: l.id, rounds: ['Semi-final', 'Final'] };
   }
@@ -143,7 +209,13 @@ export function makeCalendar(s: GameState, year: number): Slot[] {
   }
   // title play-offs after the regular season, at the higher seed's ground
   for (const c of Object.values(s.comps).filter((x) => x.kind === 'title')) {
-    entries.push({ week: W + 1, day: 'Tue', comp: c.id, round: 'Quarter-final' }, { week: W + 2, day: 'Sun', comp: c.id, round: 'Semi-final' }, { week: W + 3, day: 'Sun', comp: c.id, round: 'Final' });
+    if (c.id.startsWith('tpa-')) {
+      // the Apertura's knockout, midweek after its last round
+      const r = roundsOf(s, c.leagueId!), w = Math.round(((r / 2) * W) / r);
+      ['Round of 16', 'Quarter-final', 'Semi-final', 'Final'].forEach((round, i) => entries.push({ week: w + 1 + i, day: 'Wed', comp: c.id, round }));
+    } else if (c.id.startsWith('tpc-')) {
+      entries.push({ week: W + 1, day: 'Tue', comp: c.id, round: 'Round of 16' }, { week: W + 2, day: 'Sun', comp: c.id, round: 'Quarter-final' }, { week: W + 2, day: 'Wed', comp: c.id, round: 'Semi-final' }, { week: W + 3, day: 'Sun', comp: c.id, round: 'Final' });
+    } else entries.push({ week: W + 1, day: 'Tue', comp: c.id, round: 'Quarter-final' }, { week: W + 2, day: 'Sun', comp: c.id, round: 'Semi-final' }, { week: W + 3, day: 'Sun', comp: c.id, round: 'Final' });
   }
   const start = new Date(Date.UTC(year, 7, 8));
   while (start.getUTCDay() !== 6) start.setUTCDate(start.getUTCDate() + 1);
@@ -250,6 +322,7 @@ export function leagueTableOf(s: GameState, leagueId: string) {
 
 /** After the third round robin of a split league: the halves, and their last five rounds. */
 export function setupSplit(s: GameState, leagueId: string, leagueRound: number) {
+  { const l = leagueDef(s, leagueId); if (l?.zones && leagueRound === roundsOf(s, leagueId) / 2) setupZoneKnockout(s, leagueId, 0); }
   for (const l of s.world.leagues.filter((x) => x.id === leagueId)) {
     if (!l.split || s.groups[`split-${l.id}`]) continue;
     const n = clubsInLeague(s, l.id).length;
@@ -285,6 +358,12 @@ export function setupSeason(s: GameState, rng: Rng) {
   s.cups = {};
   s.groups = {};
   for (const l of s.world.leagues) {
+    if (l.zones) {
+      // Apertura (rounds 1..n), then the Clausura: the same games, home and away swapped
+      const ap = zoneRounds(zonesOf(s, l.id));
+      [...ap, ...ap.map((ps) => ps.map(([h, a]) => [a, h] as [string, string]))].forEach((pairs, i) => pairs.forEach(([h, a]) => add(s, l.id, `Matchday ${i + 1}`, h, a)));
+      continue;
+    }
     const rr = roundRobin(clubsInLeague(s, l.id));
     // split leagues play a third round (first half again, home and away swapped from the season's start)
     const rounds = l.split ? [...rr, ...rr.slice(0, rr.length / 2).map((ps) => ps.map(([h, a]) => [a, h] as [string, string]))] : l.single ? rr.slice(0, rr.length / 2) : rr;
@@ -401,7 +480,7 @@ export function advanceCups(s: GameState, rng: Rng, slot: Slot): string[] {
       const ties = s.fixtures.filter((f) => f.comp === c.id && f.round === e.round);
       const winners = ties.map(winnerOf);
       const seed = (id: string) => cup.seeds!.indexOf(id);
-      const next = e.round === 'Quarter-final' ? 'Semi-final' : 'Final';
+      const next = c.rounds![c.rounds!.indexOf(e.round) + 1];
       for (let i = 0; i < winners.length; i += 2) {
         const [x, y] = [winners[i], winners[i + 1]];
         const [h, a] = seed(x) <= seed(y) ? [x, y] : [y, x];
@@ -450,7 +529,8 @@ export function advanceCups(s: GameState, rng: Rng, slot: Slot): string[] {
 
 /** After the last league round: promotion play-off semi-finals, and title play-off quarter-finals (1 v 8, 4 v 5, 2 v 7, 3 v 6). */
 export function setupPlayoffs(s: GameState) {
-  for (const c of Object.values(s.comps).filter((x) => x.kind === 'title')) {
+  for (const l of s.world.leagues) if (l.zones) setupZoneKnockout(s, l.id, 1);
+  for (const c of Object.values(s.comps).filter((x) => x.kind === 'title' && x.id.startsWith('tp-'))) {
     const top = leagueTableOf(s, c.leagueId!).slice(0, 8).map((r) => r.clubId);
     s.cups[c.id] = { round: 0, alive: top, exits: {}, seeds: top };
     for (const [a, b] of [[0, 7], [3, 4], [1, 6], [2, 5]]) add(s, c.id, 'Quarter-final', top[a], top[b], { ko: true });
@@ -486,7 +566,7 @@ export function promotionsAndRelegations(s: GameState) {
     ls.forEach((l, i) => {
       const t = leagueTableOf(s, l.id);
       if (!t.length) return;
-      champions[l.id] = s.cups[`tp-${l.id}`]?.winner ?? t[0].clubId; // with title play-offs, their winner is champion
+      champions[l.id] = s.cups[`${l.zones ? 'tpc' : 'tp'}-${l.id}`]?.winner ?? t[0].clubId; // with title play-offs (or the Clausura), their winner is champion
       const up = ls[i - 1], down = ls[i + 1];
       if (down && l.relegate) for (const r of t.slice(-l.relegate)) moves[r.clubId] = { to: down.id, dir: 'relegated' };
       if (up) {

@@ -3151,4 +3151,12 @@ export const de: Record<string, string> = {
   "{0} has moved on, so the option has lapsed.": "{0} ist weitergezogen, die Option ist verfallen.",
   "We can't afford the {0}M fee, so the option has lapsed.": "Wir können die {0} Mio. nicht bezahlen, die Option ist verfallen.",
   "{0} signs permanently for {1}M.": "{0} unterschreibt fest für {1} Mio.",
+  "Annual table": "Jahrestabelle",
+  "Apertura · Zone A": "Apertura · Zone A",
+  "Apertura · Zone B": "Apertura · Zone B",
+  "Clausura · Zone A": "Clausura · Zone A",
+  "Clausura · Zone B": "Clausura · Zone B",
+  "Matchday": "Spieltag",
+  "Tables": "Tabellen",
+  "{0} · Annual table": "{0} · Jahrestabelle",
 };

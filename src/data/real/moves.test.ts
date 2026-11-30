@@ -22,7 +22,7 @@ describe('real world 2026/27', () => {
     for (const k of REAL_COUNTRIES) for (const l of k.leagues) {
       expect([l.id, w.clubs.filter((c) => c.league === l.id).length]).toEqual([l.id, real[l.id] ?? l.clubs.length]);
     }
-    expect(w.leagues.find((l) => l.id === 'arg1')?.single).toBe(true);
+    expect((w.leagues.find((l) => l.id === 'arg1')?.zones as string[][]).map((z) => z.length)).toEqual([15, 15]);
   });
   it('has no player twice and no player at a missing club', () => {
     const keys = players.map((p) => `${p.name}|${p.nationality}`);

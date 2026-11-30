@@ -49,10 +49,15 @@ export const LEAGUE_MOVES: Array<[string, string | null]> = [
   ['bra-amazonas', null], ['bra-ferroviaria', null], ['bra-paysandu', null], ['bra-voltaredonda', null], ['mex-mazatlan', null],
 ];
 
-/** League format changes for 2026/27 (merged over the country file's league). Argentina's 30-club top flight
-    really plays two short tournaments; the game plays it as one round robin, everyone meeting once (29 rounds). */
-export const LEAGUE_CHANGES: Record<string, Partial<Pick<RL, 'promote' | 'relegate' | 'playoff' | 'split' | 'single'>>> = {
-  arg1: { single: true },
+/** League format changes for 2026/27 (merged over the country file's league). Argentina's 30-club top flight plays its
+    real format: two zones of 15; the Torneo Apertura and Torneo Clausura, each a zone round robin plus an interzonal
+    derby round and a knockout of each zone's top eight; the annual table decides relegation and continental places. */
+export const LEAGUE_CHANGES: Record<string, Partial<Pick<RL, 'promote' | 'relegate' | 'playoff' | 'split' | 'single' | 'zones'>>> = {
+  // the real 2026 zones, ordered so that the interzonal round pairs the rivals (Boca–River, Independiente–Racing, …)
+  arg1: { zones: [
+    ['arg-boca', 'arg-independiente', 'arg-sanlorenzo', 'arg-newells', 'arg-estudiantes', 'arg-talleres', 'arg-velez', 'arg-lanus', 'arg-union', 'arg-instituto', 'arg-defensa', 'arg-gimnasiam', 'arg-platense', 'arg-centralcba', 'arg-riestra'],
+    ['arg-river', 'arg-racing', 'arg-huracan', 'arg-central', 'arg-gimnasia', 'arg-belgrano', 'arg-argentinos', 'arg-banfield', 'arg-tigre', 'arg-sarmiento', 'arg-rivadavia', 'arg-aldosivi', 'arg-barracas', 'arg-tucuman', 'arg-estudiantesrc'],
+  ] },
 };
 
 /** Clubs new to the game's divisions in 2026/27: [country, league id, club]. Names are made up, like the others. */

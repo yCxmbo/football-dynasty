@@ -41,7 +41,7 @@ The browser checks (`e2e/`) play the game in Chromium against `vite preview`:
 
 Each fails on a page error or horizontal overflow. They run on every push before the deploy; a failure keeps screenshots and a trace as a build artifact.
 
-The game saves automatically in the browser (IndexedDB), and you can keep several careers: Settings → *Start a new career* keeps the current one, and *Your careers* loads or deletes them. *Export save file* downloads a compact backup (`.fdsave`, about 2 MB) that *Import a save file* opens on any device. Saves from the older single-slot version are moved over automatically. Saves are written a moment after you stop clicking and whenever the tab is hidden. Saves from before the multi-country worlds can't be converted; the game says so.
+The game saves automatically in the browser (IndexedDB), and you can keep several careers: Settings → *Start a new career* keeps the current one, and *Your careers* loads or deletes them. *Export save file* downloads a compact backup (`.fdsave`, about 2–3 MB) that *Import a save file* opens on any device (older `.fdsave` files and plain JSON still import). Saves are packed before they are stored: attributes and career lines become arrays and the whole thing is gzip-compressed, so a real-world career five seasons in takes about 2 MB in the browser instead of about 25 MB, and opens in well under a second. Saves stored by older versions still load (`src/savecodec.ts`). Saves from the older single-slot version are moved over automatically. Saves are written a moment after you stop clicking and whenever the tab is hidden. Saves from before the multi-country worlds can't be converted; the game says so.
 
 ## What's playable (v0.1)
 
@@ -457,6 +457,7 @@ src/
   App.tsx          navigation and game flow; screens are lazy-loaded (React.lazy), with a fallback if one fails
   sim/             simulation jobs, run in a Web Worker (main-thread fallback)
   store.ts         careers and autosave (IndexedDB via idb.ts), save export/import, theme, currency conversion
+  savecodec.ts     packing saves: compact player data, gzip, save files
 vite.config.ts     build: vendor and ds chunks, preload hints for the start screen, the offline file list
 public/            sw.js (offline cache, one file at a time, ignoring Vary; updates wait for the page to ask), the game crest at several sizes and the title-screen background
 ```

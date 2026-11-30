@@ -38,7 +38,7 @@ export default function Saves({ g, careerId, onRestore }: { g: GameState; career
                 const st = await loadSlot(s.key).catch(() => undefined);
                 if (st) { onRestore(st); setMsg(`Restored “${s.name}”.`); } else setMsg('That save could not be read.');
               }}>{tr("Restore")}</FD.Button>
-              <FD.Button size="sm" variant="ghost" onClick={async () => { const st = await loadSlot(s.key).catch(() => undefined); if (st) exportSave(st); }}>{tr("Export")}</FD.Button>
+              <FD.Button size="sm" variant="ghost" onClick={async () => { const st = await loadSlot(s.key).catch(() => undefined); if (st) await exportSave(st); }}>{tr("Export")}</FD.Button>
               <FD.Button size="sm" variant="ghost" onClick={async () => { if (window.confirm(`Delete “${s.name}”?`)) { await deleteSlot(careerId, s.key); refresh(); } }}>{tr("Delete")}</FD.Button>
             </span>
           </li>

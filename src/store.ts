@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { compressToBase64, decompressFromBase64, decompressFromUTF16 } from 'lz-string';
+import { decompressFromBase64, decompressFromUTF16 } from 'lz-string';
 import { migrate } from './engine/game';
 import { seasonLabel, type Currency, type GameState } from './engine/types';
-import { idbDel, idbGet, idbPut } from './idb';
+import { idbDel, idbGetGame, idbPutGame } from './idb';
+import { fromFileText, toFileText } from './savecodec';
 import { autoBackup, deleteAllSlots } from './saves';
 
 /* Saves: several careers in IndexedDB, with a small list of them in localStorage.
@@ -36,7 +37,7 @@ async function migrateLegacy(): Promise<boolean> {
     const s = JSON.parse(json) as GameState;
     if (s.version !== VERSION) { localStorage.removeItem(LEGACY_KEY); return true; }
     const id = `c${Date.now()}`;
-    await idbPut(id, s);
+    await idbPutGame(id, s);
     writeCareers([careerOf(id, s), ...readCareers()]);
     setActive(id);
     localStorage.removeItem(LEGACY_KEY);
@@ -62,7 +63,7 @@ export function useGame() {
       setCareers(readCareers());
       const id = localStorage.getItem(ACTIVE_KEY);
       if (id) {
-        const s = await idbGet<GameState>(id).catch(() => undefined);
+        const s = await idbGetGame(id).catch(() => undefined);
         if (s && s.version === VERSION) { activeId.current = id; setGameState(migrate(s)); }
       }
       setLoading(false);
@@ -79,7 +80,7 @@ export function useGame() {
     let id = activeId.current;
     if (!id) { id = `c${Date.now()}`; activeId.current = id; setActive(id); }
     const sid = id;
-    return idbPut(sid, g).then(() => {
+    return idbPutGame(sid, g).then(() => {
       saveFailed = false;
       void autoBackup(sid, g).catch(() => undefined); // daily and season-start backups
       const list = [careerOf(sid, g), ...readCareers().filter((c) => c.id !== sid)];
@@ -119,7 +120,7 @@ export function useGame() {
   const loadCareer = useCallback(async (id: string) => {
     save();
     setLoading(true);
-    const s = await idbGet<GameState>(id).catch(() => undefined);
+    const s = await idbGetGame(id).catch(() => undefined);
     if (s && s.version === VERSION) { activeId.current = id; setActive(id); setGameState(migrate(s)); }
     setLoading(false);
   }, [save]);
@@ -135,12 +136,12 @@ export function useGame() {
   /** Reads an exported save file and opens it as a new career. Returns an error message, or null. */
   const importSave = useCallback(async (text: string): Promise<string | null> => {
     try {
-      const json = text.trim().startsWith('{') ? text : decompressFromBase64(text.trim());
-      const s = JSON.parse(json ?? '') as GameState;
+      // this version's files (packed), plain JSON, or the older lz-string files
+      const s = (await fromFileText(text)) ?? (JSON.parse(text.trim().startsWith('{') ? text : decompressFromBase64(text.trim()) ?? '') as GameState);
       if (s.version !== VERSION || !s.clubs || !s.players) return 'This file is not a save from this version of Football Dynasty.';
       save();
       const id = `c${Date.now()}`;
-      await idbPut(id, s);
+      await idbPutGame(id, s);
       const list = [careerOf(id, s), ...readCareers()];
       writeCareers(list); setCareers(list);
       activeId.current = id; setActive(id); setGameState(migrate(s));
@@ -154,9 +155,9 @@ export function useGame() {
   return { game, setGame, update, loading, oldSave, careers, activeId: activeId.current, leave, loadCareer, deleteCareer, importSave, restore };
 }
 
-/** A save as a compact text file (lz-string, base64). */
-export function exportSave(g: GameState) {
-  const blob = new Blob([compressToBase64(JSON.stringify(g))], { type: 'text/plain' });
+/** A save as a compact text file (gzip-compressed, see savecodec.ts). */
+export async function exportSave(g: GameState) {
+  const blob = new Blob([await toFileText(g)], { type: 'text/plain' });
   const url = URL.createObjectURL(blob);
   const name = `${g.clubs[g.userClubId]?.name ?? 'career'} ${seasonLabel(g.year).replace('/', '-')}`.replace(/[^\w\- ]+/g, '').replace(/\s+/g, '-');
   Object.assign(document.createElement('a'), { href: url, download: `${name}.fdsave` }).click();

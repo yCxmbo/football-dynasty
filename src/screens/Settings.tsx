@@ -33,7 +33,7 @@ export default function Settings({ g, theme, setTheme, setCurrency, onNewCareer,
         </div></div>
       <div className="st__row"><div><strong>{tr("Currency")}</strong><p>{tr("Every amount in the game is shown in this currency.")}</p></div><FD.CurrencyToggle value={g.currency} onChange={setCurrency} /></div>
       <div className="st__row"><div><strong>{tr("Saving")}</strong><p>{tr("The game saves automatically in this browser. Export a save file to back it up or move it to another device.")}</p></div>
-        <FD.Button variant="secondary" onClick={() => exportSave(g)}>{tr("Export save file")}</FD.Button></div>
+        <FD.Button variant="secondary" onClick={() => void exportSave(g)}>{tr("Export save file")}</FD.Button></div>
       <div className="st__block"><Saves g={g} careerId={activeId} onRestore={onRestore} /></div>
       <InstallRow />
       <div className="st__block"><SimPrefs g={g} update={update} /></div>

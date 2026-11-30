@@ -11,8 +11,9 @@ describe('match analysis', () => {
     runToEnd(lm);
     const { result } = toResult(lm, 'h', 'a');
     const a = result.analysis!;
-    expect(a.xg.length).toBe(91);
-    expect(a.xg[90]).toEqual([Math.round(lm.stats.xg[0] * 100) / 100, Math.round(lm.stats.xg[1] * 100) / 100]);
+    expect(a.xg.length).toBeGreaterThanOrEqual(93); // 90 minutes, kick-off and 2–7 added
+    expect(a.xg.length).toBeLessThanOrEqual(98);
+    expect(a.xg[a.xg.length - 1]).toEqual([Math.round(lm.stats.xg[0] * 100) / 100, Math.round(lm.stats.xg[1] * 100) / 100]); // the last entry is full time
     for (let m = 1; m < a.xg.length; m++) { expect(a.xg[m][0]).toBeGreaterThanOrEqual(a.xg[m - 1][0]); expect(a.xg[m][1]).toBeGreaterThanOrEqual(a.xg[m - 1][1]); }
     expect(a.chances.filter((c) => c.side === 0 && c.goal).length).toBe(result.score[0]);
     expect(a.chances.filter((c) => c.side === 1 && c.goal).length).toBe(result.score[1]);

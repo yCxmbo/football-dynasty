@@ -208,6 +208,7 @@ The sidebar is grouped into sections: Team (squad, tactics, training, academy, s
   - his agent (one who likes a big move favours bigger clubs).
 
   You're told who won and why. The offer screen shows the competing clubs. The other way round, a club bidding for one of your players is now and then joined by a second; accepting one turns down the other (`src/engine/contests.ts`).
+- **Injury time:** at 90 minutes, 2 to 7 minutes are added from the second half's stoppages (goals, substitutions, cards, injuries). They're played, and shown as 90+N in the commentary, scoreboard, text view and xG chart. Chances are spread over a typical 94-minute match, so goal rates don't change. A goal from the 88th minute that wins it or saves it is called out as late drama, in the commentary and the match report. Three comebacks in a season from behind at 75 minutes give the squad a "never give up" spirit: a little more threat (2%) in the last quarter of an hour when behind, for the rest of the season, shown on Squad → Dynamics. First-half added time isn't modelled.
 - **Assistant in the dugout:** during a live match your assistant suggests one change at a time, looked at again every five minutes. Take it with one tap or the A key, or dismiss it with D. The suggestions:
   - substitute a tired player (the best fresh player for the position);
   - take off a booked defender facing their best attacker late on;

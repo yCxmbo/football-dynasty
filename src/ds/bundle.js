@@ -3,6 +3,8 @@
   var React = window.React;
   // LOCAL PATCH (football-dynasty): interface text goes through window.__fdLabel (the game's translations)
   var LABEL_PROPS = ['title', 'aria-label', 'placeholder', 'alt'];
+  // LOCAL PATCH (football-dynasty): minutes in added time read 90+N
+  var fmtMin = function (m) { return m > 90 ? '90+' + (m - 90) : m; };
   var tl = function (x) { var f = window.__fdLabel; return f && typeof x === 'string' && /[A-Za-z]{2}/.test(x) ? f(x) : x; };
   var h = function (type, props) {
     var args = Array.prototype.slice.call(arguments);
@@ -338,7 +340,7 @@
     return h('article', { className: cx('fd-fixture', p.className) },
       h('header', { className: 'fd-fixture__meta' },
         h('span', null, p.competition), h('span', null, p.matchday),
-        p.status === 'live' ? h('span', { className: 'fd-live' }, 'Live ' + (p.minute || '') + '′') : h('span', null, p.status === 'FT' ? 'Full time' : p.date)),
+        p.status === 'live' ? h('span', { className: 'fd-live' }, 'Live ' + (p.minute ? fmtMin(p.minute) : '') + '′') : h('span', null, p.status === 'FT' ? 'Full time' : p.date)),
       h('div', { className: 'fd-fixture__board' },
         TeamSide(p.home, 'home'),
         h('div', { className: 'fd-fixture__score', 'aria-label': played ? p.home.name + ' ' + p.score[0] + ', ' + p.away.name + ' ' + p.score[1] : 'Kick-off ' + p.kickoff },
@@ -736,10 +738,10 @@
     function side(s) {
       return h('ul', { className: 'fd-sb__events fd-sb__events--' + s }, goals.filter(function (e) { return e.side === s; }).map(function (e, i) {
         return h('li', { key: i }, e.type === 'red' ? h('span', { className: 'fd-card fd-card--red', role: 'img', 'aria-label': 'Red card' }) : h(Icon, { name: 'ball', size: 12 }),
-          ' ' + e.player + ' ' + e.minute + '′' + (e.type === 'penalty' ? ' (pen)' : e.type === 'owngoal' ? ' (og)' : ''));
+          ' ' + e.player + ' ' + fmtMin(e.minute) + '′' + (e.type === 'penalty' ? ' (pen)' : e.type === 'owngoal' ? ' (og)' : ''));
       }));
     }
-    var status = p.status === 'FT' ? 'Full time' : p.status === 'HT' ? 'Half time' : p.minute != null ? p.minute + '′' : 'Kick-off';
+    var status = p.status === 'FT' ? 'Full time' : p.status === 'HT' ? 'Half time' : p.minute != null ? fmtMin(p.minute) + '′' : 'Kick-off';
     return h('header', { className: cx('fd-sb', p.className) },
       h('div', { className: 'fd-sb__meta' }, h('span', null, p.competition), h('span', { className: cx('fd-sb__status', p.status === 'live' && 'is-live') }, status), h('span', null, p.venue)),
       h('div', { className: 'fd-sb__main' },
@@ -758,7 +760,7 @@
       var ev = EVENT[e.type] || EVENT.chance;
       var big = e.type === 'goal' || e.type === 'penalty' || e.type === 'owngoal';
       return h('li', { key: i, className: cx('fd-comm__row', ev[2], big && 'is-big', e.side && 'fd-comm__row--' + e.side, e.isUser && 'is-user') },
-        h('span', { className: 'fd-comm__min' }, e.minute + '′'),
+        h('span', { className: 'fd-comm__min' }, fmtMin(e.minute) + '′'),
         h('span', { className: 'fd-comm__icon' }, e.type === 'yellow' || e.type === 'red' ? h('span', { className: 'fd-card fd-card--' + e.type, role: 'img', 'aria-label': ev[1] }) : h(Icon, { name: ev[0], size: 16, label: ev[1] || undefined })),
         h('span', { className: 'fd-comm__text' }, big ? h('strong', { className: 'fd-comm__goal' }, tl(ev[1]).toUpperCase() + (e.score ? ' ' + e.score[0] + '–' + e.score[1] : '') + '. ') : null, e.text));
     }));

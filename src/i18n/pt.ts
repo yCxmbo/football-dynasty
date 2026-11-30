@@ -2954,4 +2954,13 @@ export const pt: Record<string, string> = {
   "Man-mark {0}": "Marcação individual em {0}",
   "He's their best player today ({0}).": "É o melhor jogador deles hoje ({0}).",
   "In a live match: take or dismiss the assistant's suggestion": "Numa partida ao vivo: aceitar ou descartar a sugestão do auxiliar",
+  "{0} minutes of added time.": "{0} minutos de acréscimo.",
+  "Late drama: {0} snatch the lead!": "Drama no fim: {0} viram o jogo!",
+  "Late drama: {0} rescue a point!": "Drama no fim: {0} salvam um ponto!",
+  "Late drama: {0} draw level!": "Drama no fim: {0} empatam!",
+  "Decided in the dying minutes.": "Decidido nos minutos finais.",
+  "The squad never gives up": "O elenco nunca desiste",
+  "Three comebacks this season from behind at 75 minutes. The players now believe they can turn any game around late on: a little more threat in the last quarter of an hour when behind, for the rest of the season.": "Três viradas nesta temporada estando atrás aos 75 minutos. Os jogadores acreditam que podem virar qualquer jogo no fim: um pouco mais de perigo no último quarto de hora quando estão perdendo, pelo resto da temporada.",
+  "✓ Never give up: {0} comebacks this season from behind at 75 minutes. A little more threat late on when behind.": "✓ Nunca desistir: {0} viradas nesta temporada estando atrás aos 75 minutos. Um pouco mais de perigo no fim quando estão perdendo.",
+  "Comebacks this season from behind at 75 minutes: {0} of 3 for the \"never give up\" spirit (a little more threat late on when behind).": "Viradas nesta temporada estando atrás aos 75 minutos: {0} de 3 para o espírito de \"nunca desistir\" (um pouco mais de perigo no fim quando estão perdendo).",
 };

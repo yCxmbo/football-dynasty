@@ -46,8 +46,10 @@ export function starsFor(p: Snap, role: string) {
 interface Perf { base: number; goals: number; assists: number; saves: number; card?: 'yellow' | 'red'; onAt: number; offAt?: number; injured?: boolean }
 type SideKey = 'home' | 'away';
 export interface SetPieceTakers { pen?: string; fk?: string; corner?: string }
-export interface LiveSide { formation: Formation; xi: Array<string | null>; bench: string[]; subsUsed: number; boost: number; injury: number; user: boolean; name: string; /** Style tilt: attack and defence multipliers. */ atk?: number; def?: number; /** Team talks count this much more. */ talk?: number; /** The captain (else the best leader on the pitch) and chosen set-piece takers. */ captain?: string; takers?: SetPieceTakers; /** Team instructions (computer-run sides change theirs with the score). */ instr?: Instructions; /** Role and duty per slot. */ roles?: SlotRole[]; /** Shape without the ball, if different. */ defFormation?: Formation; /** Man-marked by the opponent: gets fewer chances. */ marked?: string; /** Your set-piece routines. */ routines?: Routines; /** A touchline shout in effect, and the minute of the last one. */ shout?: { kind: ShoutKind; until: number; factor: number; fouls: number }; lastShout?: number; /** Opposition instructions the other side has put on this side's players. */ instrOn?: Record<string, OppInstr> }
+export interface LiveSide { /** "Never give up": a little more threat from 75′ while behind (dynamics.ts). */ resolve?: number; formation: Formation; xi: Array<string | null>; bench: string[]; subsUsed: number; boost: number; injury: number; user: boolean; name: string; /** Style tilt: attack and defence multipliers. */ atk?: number; def?: number; /** Team talks count this much more. */ talk?: number; /** The captain (else the best leader on the pitch) and chosen set-piece takers. */ captain?: string; takers?: SetPieceTakers; /** Team instructions (computer-run sides change theirs with the score). */ instr?: Instructions; /** Role and duty per slot. */ roles?: SlotRole[]; /** Shape without the ball, if different. */ defFormation?: Formation; /** Man-marked by the opponent: gets fewer chances. */ marked?: string; /** Your set-piece routines. */ routines?: Routines; /** A touchline shout in effect, and the minute of the last one. */ shout?: { kind: ShoutKind; until: number; factor: number; fouls: number }; lastShout?: number; /** Opposition instructions the other side has put on this side's players. */ instrOn?: Record<string, OppInstr> }
 export interface LiveMatch {
+  /** Minutes added at the end of the second half (set when 90 is reached). */
+  added?: number;
   rng: number; minute: number; done: boolean; neutral: boolean; knockout: boolean; venue: string; derby?: string;
   home: LiveSide; away: LiveSide;
   score: [number, number]; pens?: [number, number]; events: MatchEvent[]; order: number;
@@ -68,13 +70,22 @@ export interface LiveMatch {
 export const MAX_SUBS = 5;
 /** Minutes per tick for matches between computer-run clubs (every chance is scaled to the step). */
 export const AI_STEP = 3;
+/** Chances are spread over a typical match length (90 plus about four added minutes), so added time doesn't add goals. */
+const MATCH_MINUTES = 94;
+/** Added time from the second half's stoppages: goals, substitutions, cards and injuries (2 to 7 minutes). */
+function addedTime(lm: LiveMatch, rng: Rng) {
+  const stops = lm.events.filter((e) => e.minute > 45 && ['goal', 'penalty', 'owngoal', 'sub', 'yellow', 'red', 'injury'].includes(e.type)).length;
+  return clamp(Math.round(1.5 + stops * 0.3 + rng.next()), 2, 7);
+}
+/** A minute for display: 93 is shown as 90+3. */
+export const minuteLabel = (m: number) => (m > 90 ? `90+${m - 90}` : String(m));
 const SCORER_WEIGHT: Record<string, number> = { GK: 0, CB: 0.6, FB: 0.5, DM: 0.6, CM: 1.2, AM: 2.2, W: 2.6, ST: 4.2 };
 const surname = (n: string) => { const i = n.indexOf(' '); return i < 0 ? n : n.slice(i + 1); };
 
 /** Tired players play worse: full strength above 85%, about −10% at 55%. */
 export const conditionFactor = (c: number) => (c >= 85 ? 1 : 0.7 + c * 0.0035);
 
-export function createLive(seed: number, home: { xi: Player[]; bench: Player[]; formation: Formation; name: string; user?: boolean; tilt?: { atk: number; def: number; talk: number }; captain?: string; takers?: SetPieceTakers; instr?: Instructions; roles?: SlotRole[]; defFormation?: Formation; /** One of this side's players man-marked by the opponent. */ marked?: string; routines?: Routines }, away: typeof home, venue: string, mods: MatchMods = {}): LiveMatch {
+export function createLive(seed: number, home: { xi: Player[]; bench: Player[]; formation: Formation; name: string; user?: boolean; resolve?: number; tilt?: { atk: number; def: number; talk: number }; captain?: string; takers?: SetPieceTakers; instr?: Instructions; roles?: SlotRole[]; defFormation?: Formation; /** One of this side's players man-marked by the opponent. */ marked?: string; routines?: Routines }, away: typeof home, venue: string, mods: MatchMods = {}): LiveMatch {
   const rng = createRng(seed);
   const players: Record<string, Snap> = {}, perf: Record<string, Perf> = {};
   const sideOf: Record<string, SideKey> = {};
@@ -86,7 +97,7 @@ export function createLive(seed: number, home: { xi: Player[]; bench: Player[]; 
   for (const p of away.bench) { players[p.id] = withForm(p); sideOf[p.id] = 'away'; }
   for (const p of home.xi) perf[p.id] = { base: 6.3 + rng.normal(0, 0.3), goals: 0, assists: 0, saves: 0, onAt: 0 };
   for (const p of away.xi) perf[p.id] = { base: 6.3 + rng.normal(0, 0.3), goals: 0, assists: 0, saves: 0, onAt: 0 };
-  const side = (s: typeof home, boost = 1, injury = 1): LiveSide => ({ formation: s.formation, xi: s.xi.map((p) => p.id), bench: s.bench.map((p) => p.id), subsUsed: 0, boost, injury, user: !!s.user, name: s.name, ...(s.tilt ? { atk: s.tilt.atk, def: s.tilt.def, talk: s.tilt.talk } : {}), ...(s.captain ? { captain: s.captain } : {}), ...(s.takers ? { takers: s.takers } : {}), ...(s.instr ? { instr: { ...s.instr } } : {}), roles: fixRoles(s.formation, s.roles), ...(s.defFormation && s.defFormation !== s.formation ? { defFormation: s.defFormation } : {}), ...(s.marked ? { marked: s.marked } : {}), ...(s.routines ? { routines: s.routines } : {}) });
+  const side = (s: typeof home, boost = 1, injury = 1): LiveSide => ({ formation: s.formation, xi: s.xi.map((p) => p.id), bench: s.bench.map((p) => p.id), subsUsed: 0, boost, injury, user: !!s.user, name: s.name, ...(s.resolve ? { resolve: s.resolve } : {}), ...(s.tilt ? { atk: s.tilt.atk, def: s.tilt.def, talk: s.tilt.talk } : {}), ...(s.captain ? { captain: s.captain } : {}), ...(s.takers ? { takers: s.takers } : {}), ...(s.instr ? { instr: { ...s.instr } } : {}), roles: fixRoles(s.formation, s.roles), ...(s.defFormation && s.defFormation !== s.formation ? { defFormation: s.defFormation } : {}), ...(s.marked ? { marked: s.marked } : {}), ...(s.routines ? { routines: s.routines } : {}) });
   return {
     rng: rng.state(), minute: 0, done: false, neutral: !!mods.neutral, knockout: !!mods.knockout, venue, ...(mods.derby ? { derby: mods.derby } : {}), ...(mods.conditions ? { cond: mods.conditions } : {}),
     home: side(home, mods.homeBoost, mods.homeInjury), away: side(away, mods.awayBoost, mods.awayInjury),
@@ -310,8 +321,9 @@ export function tick(lm: LiveMatch) {
   if (lm.done) return;
   const rng = createRng(lm.rng);
   // computer-only matches step two minutes at a time (each chance scaled to match); yours go minute by minute
-  const k = lm.step ?? 1, per = k / 90;
-  const m = (lm.minute = Math.min(90, lm.minute + k));
+  const k = lm.step ?? 1, per = k / MATCH_MINUTES;
+  const m = (lm.minute = Math.min(lm.added === undefined ? 90 : 90 + lm.added, lm.minute + k));
+  const before: [number, number] = [lm.score[0], lm.score[1]];
   const crossed = (t: number) => m - k < t && m >= t;
   const H = strength(lm, lm.home), A = strength(lm, lm.away);
   // computer-run sides set up at kick-off and react to the score on the hour and at 75
@@ -353,7 +365,7 @@ export function tick(lm: LiveMatch) {
     const ef = si === 0 ? eH : eA;
     const ids = onPitch(s);
     if (!ids.length) return;
-    const xg = xg90[si] * per;
+    const xg = xg90[si] * per * (s.resolve && m >= 75 && lm.score[si] < lm.score[1 - si] ? s.resolve : 1);
     lm.stats.xg[si] += xg;
     const pl = ids.map((id) => lm.players[id]);
     // goal
@@ -487,7 +499,18 @@ export function tick(lm: LiveMatch) {
 
   if (lm.analysis) lm.analysis.xg.push([Math.round(lm.stats.xg[0] * 100) / 100, Math.round(lm.stats.xg[1] * 100) / 100]);
   if (crossed(45)) push(lm, { minute: 45, type: 'whistle', text: `Half time: ${lm.home.name} ${lm.score[0]}–${lm.score[1]} ${lm.away.name}.` });
-  if (m >= 90) finish(lm, rng);
+  // late drama: a goal from the 88th minute that wins it or saves it
+  if (m >= 88) (['home', 'away'] as const).forEach((key, si) => {
+    if (lm.score[si] === before[si]) return;
+    const nowLead = lm.score[si] - lm.score[1 - si], was = before[si] - before[1 - si];
+    if (nowLead === 1 && was <= 0) push(lm, { minute: m, type: 'chance', side: key, text: `Late drama: ${lm[key].name} snatch the lead!` });
+    else if (nowLead === 0 && was < 0) push(lm, { minute: m, type: 'chance', side: key, text: lm.knockout ? `Late drama: ${lm[key].name} draw level!` : `Late drama: ${lm[key].name} rescue a point!` });
+  });
+  if (m >= 90 && lm.added === undefined) {
+    lm.added = addedTime(lm, rng);
+    push(lm, { minute: 90, type: 'whistle', text: `${lm.added} minutes of added time.` });
+  }
+  if (lm.added !== undefined && m >= 90 + lm.added) finish(lm, rng);
   lm.rng = rng.state();
 }
 
@@ -500,7 +523,7 @@ function sendOff(lm: LiveMatch, key: SideKey, id: string, m: number, text: strin
 
 function finish(lm: LiveMatch, rng: Rng) {
   lm.done = true;
-  push(lm, { minute: 90, type: 'whistle', text: `Full time: ${lm.home.name} ${lm.score[0]}–${lm.score[1]} ${lm.away.name}.` });
+  push(lm, { minute: lm.minute, type: 'whistle', text: `Full time: ${lm.home.name} ${lm.score[0]}–${lm.score[1]} ${lm.away.name}.` });
   if (lm.knockout && lm.score[0] === lm.score[1]) {
     const taker = (s: LiveSide) => { const ps = onPitch(s).slice(1).map((id) => lm.players[id]); return ps.reduce((a, p) => a + p.attrs.Composure + p.attrs.Penalties, 0) / Math.max(1, ps.length) / 40; };
     const keeper = (s: LiveSide) => { const g = s.xi[0] ? lm.players[s.xi[0]!] : undefined; return g ? (g.attrs['One on Ones'] + g.attrs.Reflexes) / 40 : 0.3; };

@@ -360,6 +360,22 @@ export function forecast(state: GameState, f: Fixture) {
   return conditionsFor(f.neutral ? state.world.userCountry : H?.country ?? 'eng', date, f.id, f.neutral ? 4 : facilitiesOf(state, f.homeId).training);
 }
 
+/** "Never give up": three or more comebacks this season (behind at 75′, not beaten) give a little more threat late on. */
+const RESOLVE = 1.02;
+export const neverGiveUp = (state: GameState) => state.lateShows?.year === state.year && state.lateShows.n >= 3;
+function noteLateShow(state: GameState, f: Fixture) {
+  const r = f.result!, si = f.homeId === state.userClubId ? 0 : 1;
+  const at75 = [0, 0];
+  for (const e of r.events) if ((e.type === 'goal' || e.type === 'penalty' || e.type === 'owngoal') && e.minute <= 75 && e.side) at75[e.side === 'home' ? 0 : 1]++;
+  const behind = at75[si] < at75[1 - si];
+  const lost = r.winnerId ? r.winnerId !== state.userClubId : r.score[si] < r.score[1 - si];
+  if (!behind || lost) return;
+  const ls = state.lateShows?.year === state.year ? state.lateShows : { year: state.year, n: 0 };
+  ls.n++;
+  state.lateShows = ls;
+  if (ls.n === 3) addMessage(state, { category: 'training', from: 'Assistant manager', role: 'Dressing room', subject: 'The squad never gives up', body: ['Three comebacks this season from behind at 75 minutes. The players now believe they can turn any game around late on: a little more threat in the last quarter of an hour when behind, for the rest of the season.'] });
+}
+
 function setupFor(state: GameState, f: Fixture) {
   const base = setupCore(state, f);
   // a head-to-head between the two managers: the other side is set up from their own tactics and staff
@@ -390,8 +406,8 @@ function setupCore(state: GameState, f: Fixture) {
   const conditions = forecast(state, f);
   const mods: MatchMods = { conditions, derby, homeBoost: uh ? te.matchBoost * sharp * plan * fam : managerBoost(state, f.homeId) * aiFam * rivalEdge(state, f, f.homeId), awayBoost: ua ? te.matchBoost * sharp * plan * fam : managerBoost(state, f.awayId) * aiFam * rivalEdge(state, f, f.awayId), homeInjury: uh ? te.injury : 1, awayInjury: ua ? te.injury : 1, neutral: f.neutral, knockout: f.ko };
   return {
-    home: { xi: hx, bench: benchFor(state, f.homeId, hx), formation: hs.formation, roles: hr, name: H.name, user: uh, captain: captainOf(state, f.homeId)?.id, ...(ua && prep.marked ? { marked: prep.marked } : {}), ...(uh ? { tilt, takers: takersOf(state), instr: withDefaults(state.instructions), defFormation: state.defFormation, ...(state.routines ? { routines: state.routines } : {}) } : {}) },
-    away: { xi: ax, bench: benchFor(state, f.awayId, ax), formation: aw.formation, roles: ar, name: A.name, user: ua, captain: captainOf(state, f.awayId)?.id, ...(uh && prep.marked ? { marked: prep.marked } : {}), ...(ua ? { tilt, takers: takersOf(state), instr: withDefaults(state.instructions), defFormation: state.defFormation, ...(state.routines ? { routines: state.routines } : {}) } : {}) },
+    home: { xi: hx, bench: benchFor(state, f.homeId, hx), formation: hs.formation, roles: hr, name: H.name, user: uh, ...(uh && neverGiveUp(state) ? { resolve: RESOLVE } : {}), captain: captainOf(state, f.homeId)?.id, ...(ua && prep.marked ? { marked: prep.marked } : {}), ...(uh ? { tilt, takers: takersOf(state), instr: withDefaults(state.instructions), defFormation: state.defFormation, ...(state.routines ? { routines: state.routines } : {}) } : {}) },
+    away: { xi: ax, bench: benchFor(state, f.awayId, ax), formation: aw.formation, roles: ar, name: A.name, user: ua, ...(ua && neverGiveUp(state) ? { resolve: RESOLVE } : {}), captain: captainOf(state, f.awayId)?.id, ...(uh && prep.marked ? { marked: prep.marked } : {}), ...(ua ? { tilt, takers: takersOf(state), instr: withDefaults(state.instructions), defFormation: state.defFormation, ...(state.routines ? { routines: state.routines } : {}) } : {}) },
     venue: (uh && stadiumName(state)) || H.stadium, mods,
   };
 }
@@ -455,6 +471,7 @@ function playSlot(state: GameState, live?: { fixtureId: string; lm: LiveMatch })
     const mine = uh ? result.ratings.home : result.ratings.away;
     const won = result.winnerId ? result.winnerId === state.userClubId : uh ? result.score[0] > result.score[1] : result.score[1] > result.score[0];
     managerExperience(state, won, mine.filter((x) => x.minutes > 0 && (state.players[x.playerId]?.age ?? 99) <= 21).length, mine.filter((x) => x.card).length);
+    noteLateShow(state, f);
     const rv = afterRivalMatch(state, f); if (rv) { addMessage(state, { category: 'media', from: 'Football news', subject: rv.subject, body: rv.body }); if (rv.touchline) result.events.push({ minute: 90, order: (result.events[result.events.length - 1]?.order ?? 0) + 1, type: 'whistle', text: rv.touchline }); }
     for (const m of fansAfterMatch(state, f, derbyName(state, f.homeId, f.awayId), standingOf(state))) addMessage(state, { category: 'media', from: 'Supporters', ...m });
   };
@@ -627,7 +644,7 @@ function postMatchMessages(state: GameState, f: Fixture) {
   } else if (f.round === 'Final') line2 = won ? `${us.name} win ${withThe(comp.name)}!` : `Heartbreak in ${withThe(comp.name)} final.`;
   else line2 = won ? `${us.name} are through in ${withThe(comp.name)}.` : `${us.name} are out of ${withThe(comp.name)} (${f.round.toLowerCase()}).`;
   addMessage(state, { category: 'media', from: `${us.name.split(' ')[0]} Gazette`, subject: `${word === 'win' ? 'Fans celebrate' : word === 'draw' ? 'Honours even in' : 'Frustration after'} ${gf}\u2013${ga}${pens} ${word} ${userHome || f.neutral ? 'against' : 'at'} ${them.name}`,
-    body: [`${comp.name}, ${f.round}: ${us.name} ${gf > ga ? 'beat' : gf === ga ? 'drew with' : 'lost to'} ${them.name} ${gf}\u2013${ga}${pens}.`, line2] });
+    body: [`${comp.name}, ${f.round}: ${us.name} ${gf > ga ? 'beat' : gf === ga ? 'drew with' : 'lost to'} ${them.name} ${gf}\u2013${ga}${pens}.`, line2, ...(r.events.some((e) => e.text.startsWith('Late drama')) ? ['Decided in the dying minutes.'] : [])] });
   const mine = userHome ? r.ratings.home : r.ratings.away;
   for (const pr of mine) {
     const p = state.players[pr.playerId];

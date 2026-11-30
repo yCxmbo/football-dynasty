@@ -18,6 +18,7 @@ describe('the assistant in the dugout', () => {
     const { lm, key } = match();
     to(lm, 60);
     const tired = lm[key].xi.find((id) => id && lm.players[id].pos !== 'GK')!;
+    for (const id of lm[key].xi) if (id) delete lm.perf[id].card;
     lm.players[tired].condition = 40;
     const a = advise(lm, key, 18)!;
     expect(a.kind).toBe('tired');

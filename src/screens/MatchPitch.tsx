@@ -1,7 +1,7 @@
 import { describe as describeWeather } from '../engine/weather';
 import { useEffect, useRef, useState } from 'react';
 import { FORMATION_LAYOUT, type Formation } from '../engine/match';
-import type { LiveMatch } from '../engine/live';
+import { minuteLabel, type LiveMatch } from '../engine/live';
 import type { MatchEvent } from '../engine/types';
 import { tr, trMsg } from '../i18n';
 
@@ -96,7 +96,7 @@ export default function MatchPitch({ lm, userSide, speed, names }: { lm: LiveMat
         <span className="mp__score">{lm.minute}′ · {lm.score[0]}–{lm.score[1]}</span>
       </div>
       {lm.cond ? <p className="mp__cond">{describeWeather(lm.cond)}</p> : null}
-      <p className="mp__ticker" aria-live="polite">{last ? <><strong>{last.minute}′</strong> {trMsg(last.text)}</> : tr("Kick-off.")}</p>
+      <p className="mp__ticker" aria-live="polite">{last ? <><strong>{minuteLabel(last.minute)}′</strong> {trMsg(last.text)}</> : tr("Kick-off.")}</p>
     </section>
   );
 }

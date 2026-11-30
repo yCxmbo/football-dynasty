@@ -23,7 +23,8 @@ export default function MatchAnalysis({ a, names, shorts, us, instr, live }: { a
   const last = a.xg.length - 1;
   const maxXg = Math.max(1, ...a.xg.map((x) => Math.max(x[0], x[1])));
   const yMax = Math.ceil(maxXg * 2) / 2;
-  const x = (m: number) => PAD.l + (m / 90) * (W - PAD.l - PAD.r);
+  const span = Math.max(90, last); // added time widens the chart
+  const x = (m: number) => PAD.l + (m / span) * (W - PAD.l - PAD.r);
   const y = (v: number) => H - PAD.b - (v / yMax) * (H - PAD.t - PAD.b);
   // step line: xG builds up minute by minute
   const path = (side: 0 | 1) => a.xg.map((v, m) => `${m ? 'L' : 'M'}${x(m).toFixed(1)},${y(v[side]).toFixed(1)}`).join('');
@@ -35,7 +36,7 @@ export default function MatchAnalysis({ a, names, shorts, us, instr, live }: { a
     const rect = svgRef.current?.getBoundingClientRect();
     if (!rect) return;
     const px = ((e.clientX - rect.left) / rect.width) * W;
-    const m = Math.round(((px - PAD.l) / (W - PAD.l - PAD.r)) * 90);
+    const m = Math.round(((px - PAD.l) / (W - PAD.l - PAD.r)) * span);
     setHover(m < 0 || m > last ? null : m);
   };
   const hv = hover !== null ? a.xg[hover] : null;
@@ -64,7 +65,7 @@ export default function MatchAnalysis({ a, names, shorts, us, instr, live }: { a
           <line className="ma-ht" x1={x(45)} x2={x(45)} y1={PAD.t} y2={H - PAD.b} />
           <text className="ma-axis" x={x(45)} y={H - 6} textAnchor="middle">{tr("HT")}</text>
           <text className="ma-axis" x={x(0)} y={H - 6} textAnchor="start">0′</text>
-          <text className="ma-axis" x={x(90)} y={H - 6} textAnchor="end">90′</text>
+          <text className="ma-axis" x={x(span)} y={H - 6} textAnchor="end">{span > 90 ? `90+${span - 90}` : 90}′</text>
           {([1, 0] as const).map((s) => <path key={s} className={`ma-line ${cls(s)}`} d={path(s)} />)}
           {goals.map((g, i) => {
             const v = a.xg[Math.min(g.m, last)] ?? [0, 0];

@@ -331,6 +331,8 @@ export interface GameState {
   playerGoals?: import('./goals').PlayerGoal[];
   /** Bidding wars for players you've bid for (contests.ts). */
   contests?: Record<string, import('./contests').Contest>;
+  /** Late comebacks this season (dynamics: "never give up"). */
+  lateShows?: { year: number; n: number };
   /** Your last in-house game (first team v reserves). */
   inHouse?: import('./inhouse').InHouseGame;
   /** Matches already watched live today by a manager whose turn has ended (played for real when the day moves on). */

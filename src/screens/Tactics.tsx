@@ -1,3 +1,4 @@
+import { RotationCard } from './Rotation';
 import SetPieces from './SetPieces';
 import OppReport from './OppReport';
 import type { Screen } from './shared';
@@ -63,6 +64,7 @@ export default function Tactics({ g, go, update, onChange, onAutoRotate, liveNot
       {liveNote && <p className="tr-window" role="status">{tr("A match is in progress. Changes here apply from the next match; make substitutions from the match screen.")}</p>}
       {unavailable.length > 0 && <p className="fd-money--neg" role="alert">{unavailable.map((p) => p.name).join(', ')} {unavailable.length === 1 ? 'is' : 'are'}{tr(" unavailable and will be replaced automatically. Pick a replacement or use Pick best XI.")}</p>}
       {nextFx && nextFx.comp !== 'friendly' ? <OppReport g={g} f={nextFx} go={go} update={update} /> : null}
+      {nextFx && nextFx.comp !== 'friendly' ? <RotationCard g={g} update={update} always /> : null}
       <section className="pg-card tac-bar">
         <div className="fd-seg" role="tablist" aria-label={tr("Saved tactics")}>
           {ts.slots.map((t, i) => (

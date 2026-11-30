@@ -1,3 +1,4 @@
+import { RotationCard } from './Rotation';
 import { FD } from '../ds';
 import { formatDate } from '../engine/fixtures';
 import OppReport from './OppReport';
@@ -92,6 +93,7 @@ export default function Home({ g, go, onPlay, onSimNext, update }: { g: GameStat
             : <div className="pg-card hm-note">{over ? tr("No more league matches this season.") : tr("No match this week.")}</div>}
           {next && next.comp !== 'friendly' ? <OppReport g={g} f={next} go={go} compact /> : null}
           <StoryCard g={g} go={go} />
+          <RotationCard g={g} update={update} />
           <MatchdayCard g={g} update={update} />
           {g.matchday === 1 && ((g.friendlyOffers?.length ?? 0) > 0 || friendliesArranged(g).length > 0) && <>
             <h2 className="pg-h">{tr("Pre-season friendlies")}</h2>

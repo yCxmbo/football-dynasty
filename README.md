@@ -32,6 +32,7 @@ The browser checks (`e2e/`) play the game in Chromium against `vite preview`:
 - starting a career and coming back to it;
 - a four-week sim;
 - a whole live match with the keyboard alone (and one on a phone);
+- rotation advice applied with the keyboard;
 - two managers passing the device and doing a deal;
 - Spanish messages;
 - a new version arriving (two builds: the notice, then Reload switching over);
@@ -208,6 +209,12 @@ The sidebar is grouped into sections: Team (squad, tactics, training, academy, s
   - his agent (one who likes a big move favours bigger clubs).
 
   You're told who won and why. The offer screen shows the competing clubs. The other way round, a club bidding for one of your players is now and then joined by a second; accepting one turns down the other (`src/engine/contests.ts`).
+- **Rotation advice:** before each match, Home (when there's something to suggest) and Tactics list who to rest and why:
+  - a starter worn out (under 72% fit);
+  - a bigger match (a derby, a strong opponent, a continental night or a late cup round) within three days;
+  - a third game in eight days.
+
+  Each suggestion names the best fresh player for the slot, no more than about 12% weaker there. Swap one or make them all; "Keep him" keeps a player in for this match. Nothing changes until you apply it. In a test season it had something to suggest before about a third of matches (`src/engine/rotation.ts`).
 - **Injury time:** at 90 minutes, 2 to 7 minutes are added from the second half's stoppages (goals, substitutions, cards, injuries). They're played, and shown as 90+N in the commentary, scoreboard, text view and xG chart. Chances are spread over a typical 94-minute match, so goal rates don't change. A goal from the 88th minute that wins it or saves it is called out as late drama, in the commentary and the match report. Three comebacks in a season from behind at 75 minutes give the squad a "never give up" spirit: a little more threat (2%) in the last quarter of an hour when behind, for the rest of the season, shown on Squad → Dynamics. First-half added time isn't modelled.
 - **Assistant in the dugout:** during a live match your assistant suggests one change at a time, looked at again every five minutes. Take it with one tap or the A key, or dismiss it with D. The suggestions:
   - substitute a tired player (the best fresh player for the position);
@@ -381,6 +388,7 @@ src/
     goals.ts       players' personal season goals
     contests.ts    bidding wars: rival bids for your targets, and the player's choice
     assistant.ts   the assistant's suggestions during a live match
+    rotation.ts    who to rest before the next match, and why
     rivalries.ts   named derbies, their effects and head-to-head records
     style.ts       coaching styles and their effects
     records.ts     all-time world records

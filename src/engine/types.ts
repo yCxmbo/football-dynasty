@@ -333,6 +333,8 @@ export interface GameState {
   contests?: Record<string, import('./contests').Contest>;
   /** Late comebacks this season (dynamics: "never give up"). */
   lateShows?: { year: number; n: number };
+  /** Players you chose to keep in for the next match, whatever the rotation advice (rotation.ts). */
+  rotationKeep?: { fixtureId: string; ids: string[] };
   /** Your last in-house game (first team v reserves). */
   inHouse?: import('./inhouse').InHouseGame;
   /** Matches already watched live today by a manager whose turn has ended (played for real when the day moves on). */

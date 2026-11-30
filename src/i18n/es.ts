@@ -2963,4 +2963,13 @@ export const es: Record<string, string> = {
   "Three comebacks this season from behind at 75 minutes. The players now believe they can turn any game around late on: a little more threat in the last quarter of an hour when behind, for the rest of the season.": "Tres remontadas esta temporada yendo por detrás en el minuto 75. Los jugadores creen que pueden darle la vuelta a cualquier partido: algo más de peligro en el último cuarto de hora cuando van perdiendo, el resto de la temporada.",
   "✓ Never give up: {0} comebacks this season from behind at 75 minutes. A little more threat late on when behind.": "✓ Nunca rendirse: {0} remontadas esta temporada yendo por detrás en el minuto 75. Algo más de peligro al final cuando vais perdiendo.",
   "Comebacks this season from behind at 75 minutes: {0} of 3 for the \"never give up\" spirit (a little more threat late on when behind).": "Remontadas esta temporada yendo por detrás en el minuto 75: {0} de 3 para el espíritu de \"nunca rendirse\" (algo más de peligro al final cuando vais perdiendo).",
+  "Rotation for the next match": "Rotaciones para el próximo partido",
+  "Make all {0} changes": "Hacer los {0} cambios",
+  "Rest {0}": "Descansar a {0}",
+  "Swap": "Cambiar",
+  "Keep him": "Mantenerlo",
+  "Everyone in your line-up is fresh enough, with no bigger match close behind.": "Todos los de tu once están frescos, y no hay un partido más importante justo después.",
+  "Worn out ({0}% fit).": "Agotado ({0}% de forma).",
+  "{0} are next, {1} days later: the bigger game.": "Después viene {0}, {1} días más tarde: el partido más importante.",
+  "This would be his third game in eight days.": "Sería su tercer partido en ocho días.",
 };

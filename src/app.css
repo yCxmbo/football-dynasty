@@ -833,3 +833,8 @@ kbd { display: inline-block; padding: 1px 6px; border: 1px solid var(--line-stro
 .asst__head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
 .asst__body { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; }
 .asst__text { margin: 0; flex: 1 1 260px; }
+
+/* rotation advice */
+.rot { display: grid; gap: 10px; }
+.rot__head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.rot__row { display: flex; justify-content: space-between; align-items: center; gap: 8px 16px; flex-wrap: wrap; }

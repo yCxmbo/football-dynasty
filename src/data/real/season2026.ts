@@ -274,8 +274,9 @@ export const LOANS: Array<[string, string, string | null, boolean?]> = [
   ['Anisse Saidi', 'usa-sandiego', 'por-benfica'], ['Hirving Lozano', 'usa-sandiego', 'usa-galaxy'],
   // --- other sources: player pages on Wikipedia and club statements/outlets found by web search (Nov 2026) ---
   ['Darwin Núñez', 'ksa-hilal', 'ksa-diriyah'], ['Enzo Millot', 'ksa-ahli', 'ksa-diriyah'], ['Filip Jørgensen', 'eng-chelsea', 'fra-strasbourg'],
-  ['Gabigol', 'bra-cruzeiro', 'bra-santos'], ['Iván Jaime', 'por-porto', 'esp-laspalmas'], ['Pedro Gonçalves', 'por-sporting', 'ita-fiorentina'],
-  ['Rafa Obrador', 'por-benfica', 'ita-sassuolo'], ['Richard Ríos', 'por-benfica', 'ksa-ittihad'], ['Tiago Gouveia', 'por-benfica', 'tur-genclerbirligi'],
+  ['Gabigol', 'bra-cruzeiro', 'bra-santos'], ['Iván Jaime', 'por-porto', 'esp-laspalmas'], ['Omari Hutchinson', 'eng-forest', 'ita-milan'],
+  ['Pedro Gonçalves', 'por-sporting', 'ita-fiorentina'], ['Rafa Obrador', 'por-benfica', 'ita-sassuolo'], ['Richard Ríos', 'por-benfica', 'ksa-ittihad'],
+  ['Tiago Gouveia', 'por-benfica', 'tur-genclerbirligi'],
 ];
 
 /** Notable players new to the database: [club id, player as of 2026/27] (a loanee: add him to LOANS too). */
@@ -428,6 +429,8 @@ export const NEW: Array<[string, P]> = [
   ['usa-sandiego', ['Anisse Saidi', 'ST', 18, 70, 'TUN', 80]], ['usa-toronto', ['Josh Sargent', 'ST', 26, 67, 'USA']],
   // --- other sources: player pages on Wikipedia and club statements/outlets found by web search (Nov 2026) ---
   ['ksa-ahli', ['Eduard Spertsyan', 'AM', 26, 78, 'ARM']], ['ksa-nassr', ['Samu Costa', 'DM', 25, 76, 'POR']], ['ksa-ittihad', ['Dion Lopy', 'DM', 24, 74, 'SEN']],
+  ['eng-forest', ['Omari Hutchinson', 'RW', 22, 76, 'JAM', 82]], ['eng-coventry', ['Sidiki Cherif', 'ST', 20, 72, 'GUI', 82]], ['eng-brentford', ['Jannik Schuster', 'CB', 20, 72, 'AUT', 81]],
+  ['bra-flamengo', ['Emerson Royal', 'RB', 27, 74, 'BRA']], ['esp-villarreal', ['Alex Freeman', 'RB', 22, 72, 'USA', 78]], ['eng-arsenal', ['Cristhian Mosquera', 'CB', 22, 76, 'ESP', 82]],
 ];
 
 /** Ratings that clearly changed over 2025/26: [player, overall, potential?]. */

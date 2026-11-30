@@ -821,3 +821,9 @@ kbd { display: inline-block; padding: 1px 6px; border: 1px solid var(--line-stro
 /* update notice */
 .upd { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 0 0 16px; padding: 10px 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-raised, var(--surface-sunken)); }
 .upd span { flex: 1 1 200px; font-weight: 600; }
+
+/* players' goals */
+.gl { display: grid; grid-template-columns: minmax(0, 2fr) minmax(80px, 1fr) auto; gap: 8px 16px; align-items: center; }
+.gl-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.gl-list .gl { grid-template-columns: minmax(110px, 1fr) minmax(0, 2fr) minmax(60px, 1fr) auto; }
+@media (max-width: 640px) { .gl, .gl-list .gl { grid-template-columns: 1fr auto; } .gl .fd-meter { grid-column: 1 / -1; } }

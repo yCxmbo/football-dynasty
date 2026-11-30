@@ -1,6 +1,6 @@
 import { execSync } from 'node:child_process';
 import { expect, test } from '@playwright/test';
-import { isPhone, setLanguage, startCareer, watch } from './helpers';
+import { isPhone, setLanguage, startCareer, watch, expectHome } from './helpers';
 
 test.use({ serviceWorkers: 'allow' });
 
@@ -20,7 +20,7 @@ test('a new version: the notice appears, and Reload saves and switches to it', a
   await expect(banner).toContainText('A new version of the game is ready');
   await banner.getByRole('button', { name: 'Reload' }).click();
   await page.waitForLoadState('load');
-  await expect(page.getByText(/Good (morning|afternoon|evening)/)).toBeVisible({ timeout: 60_000 });
+  await expectHome(page);
   await page.waitForFunction((b) => caches.keys().then((k) => k.join() !== b), before, { timeout: 30_000 });
   await expect(page.locator('.upd')).toHaveCount(0);
   await w.assertClean();

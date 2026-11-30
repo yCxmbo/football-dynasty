@@ -327,6 +327,8 @@ export interface GameState {
   stories?: import('./stories').StoriesState;
   /** Deals offered between the two managers of a hot-seat save (managerdeals.ts). */
   managerOffers?: import('./managerdeals').ManagerOffer[];
+  /** Your players' personal goals, this season and the last two (goals.ts). */
+  playerGoals?: import('./goals').PlayerGoal[];
   /** Your last in-house game (first team v reserves). */
   inHouse?: import('./inhouse').InHouseGame;
   /** Matches already watched live today by a manager whose turn has ended (played for real when the day moves on). */

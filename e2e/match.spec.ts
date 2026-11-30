@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { axe, isPhone, primary, setLanguage, startCareer, watch } from './helpers';
+import { axe, isPhone, primary, setLanguage, startCareer, watch, expectHome } from './helpers';
 
 /** Presses Space (or Play match) until today's match starts and the team talk opens. */
 async function toKickOff(page: import('@playwright/test').Page) {
@@ -39,7 +39,7 @@ test('a live match with the keyboard alone, in the text-first view', async ({ pa
   const cont = page.locator('.fd-main').getByRole('button', { name: 'Continue', exact: true });
   await cont.focus();
   await page.keyboard.press('Enter');
-  await expect(page.getByText(/Good (morning|afternoon|evening)/)).toBeVisible();
+  await expectHome(page);
   await w.assertClean();
 });
 
@@ -52,6 +52,6 @@ test('a live match on a phone: talk, sim to the end, continue', async ({ page },
   await talk.getByRole('button').first().click();
   await page.getByRole('button', { name: /Sim to (the )?end/i }).first().click();
   await page.locator('.fd-main').getByRole('button', { name: 'Continue', exact: true }).click();
-  await expect(page.getByText(/Good (morning|afternoon|evening)/)).toBeVisible();
+  await expectHome(page);
   await w.assertClean();
 });

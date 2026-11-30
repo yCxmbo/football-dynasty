@@ -1,3 +1,4 @@
+import { GoalsCard } from './Goals';
 import { useState } from 'react';
 import { FD } from '../ds';
 import { leagueScale, squadOf, youthScale } from '../engine/game';
@@ -37,6 +38,7 @@ export default function Squad({ g, go, update, initialTab }: { g: GameState; go:
       {tab === 'Loans' ? <Loans g={g} go={go} update={update} /> : tab === 'Dynamics' ? <SquadDynamics g={g} go={go} update={update} /> : <>
       <SquadSummary g={g} list={list} scale={scale} youth={tab !== 'First team'} />
       <p className="pg-h">{tr("Stars compared to: ")}{tab === 'First team' ? leagueLabel(g, g.clubs[g.userClubId].league) : 'youth level'}{tr(" · click a player for the full profile · click a heading to sort")}</p>
+      {tab === 'First team' ? <GoalsCard g={g} go={go} /> : null}
       <SquadTable key={tab} g={g} players={list} scale={scale} youth={tab !== 'First team'} onSelect={(id) => go('player', id)} />
       </>}
     </div>

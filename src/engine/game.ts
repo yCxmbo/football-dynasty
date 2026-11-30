@@ -1,6 +1,7 @@
 import { makeRumours, runMarket } from './market';
 import { costRatio, judgeSpending } from './rules';
 import { storyDay } from './stories';
+import { goalsWeek, judgeGoals, setGoals } from './goals';
 import { addSecondManager, asClub, forEachHuman, hotSeat, isHuman, otherCtx, type ManagerCtx } from './humans';
 import { windowsFor } from './windows';
 import { prepFor } from './opposition';
@@ -97,6 +98,7 @@ export function newGame(opts: NewGameOpts): GameState {
   state.rngState = rng.state();
   state.lineup = pickLineup(squadOf(state, opts.userClubId));
   career(state);
+  setGoals(state);
   initStaff(state, rng);
   managers(state);
   ensureFamiliarity(state);
@@ -133,6 +135,7 @@ export function addManager(state: GameState, clubId: string, managerName: string
     career(state);
     initStaff(state, rng);
     ensureFamiliarity(state);
+    setGoals(state);
     if (style) state.managerStyle = style;
     profileOf(state);
     startGuide(state);
@@ -503,6 +506,7 @@ function playSlot(state: GameState, live?: { fixtureId: string; lm: LiveMatch })
     if (leagueIds.has(state.clubs[state.userClubId]?.league ?? '')) noteCourse(state);
     for (const p of squadOf(state, state.userClubId)) if (p.morale === 'low' && rng.chance(moraleRecoveryChance(state) + moraleBonus(state))) p.morale = 'ok';
     weeklyMood(state, rng, slot.week);
+    for (const m of goalsWeek(state, slot.week)) addMessage(state, { category: 'training', from: 'Assistant manager', role: 'Players\' goals', ...m });
     if (slot.week === Math.round(state.leagueWeeks / 2) && state.clubs[state.userClubId]?.league) {
       const cr = costRatio(state, state.userClubId);
       if (cr.ratio > cr.limit) addMessage(state, { category: 'board', from: 'The board', role: state.clubs[state.userClubId].name, subject: 'Spending rules: we are over the limit', body: [
@@ -850,6 +854,7 @@ function rollover(state: GameState) {
   const vac = vacanciesAfterSeason(state, rng, (id) => boardTarget(state, id));
   managersAfterSeason(state, rng, vac, honours, (id) => boardTarget(state, id));
   forEachHuman(state, () => {
+    { const gm = judgeGoals(state); if (gm) addMessage(state, { category: 'training', from: 'Assistant manager', role: 'Players\' goals', ...gm }); }
     const c = career(state);
     const us = state.clubs[state.userClubId];
     // every club without a manager now: this summer's sackings, retirements and jobs still open
@@ -1029,6 +1034,7 @@ function rollover(state: GameState) {
   makePredictions(state);
   forEachHuman(state, () => {
   state.lineup = pickLineup(squadOf(state, state.userClubId), state.formation);
+  setGoals(state);
   { const pv = previewMessage(state); if (pv) addMessage(state, { category: 'media', from: 'Season preview', ...pv }); }
   const money = moneyAll[state.userClubId] ?? { prize: 0, transferBudget: state.clubs[state.userClubId].transferBudget, wageBudget: state.clubs[state.userClubId].wageBudget, reputation: state.clubs[state.userClubId].reputation, repChange: 0, balance: state.clubs[state.userClubId].balance };
   const userMove = moves[state.userClubId]?.dir;

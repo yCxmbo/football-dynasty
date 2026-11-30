@@ -1,3 +1,4 @@
+import { goalWageFactor } from './goals';
 import { isHuman } from './humans';
 import { noteJoined, squadOf } from './index';
 import { marketFee } from './market';
@@ -77,8 +78,9 @@ export function wageDemand(s: GameState, p: Player, renewing = false) {
   if (!renewing) w *= 1.1;
   if (renewing && p.morale === 'low') w *= 1.15;
   if (p.age >= 32) w *= 0.85;
-  w *= wageFactor(s) * agentWageFactor(s, p, renewing);
-  return Math.max(p.wage * (renewing ? 1.05 : 1.15), Math.round(w / 500) * 500);
+  const goodwill = renewing ? goalWageFactor(s, p) : 1; // he met his goal last season: a little less, even on the floor
+  w *= wageFactor(s) * agentWageFactor(s, p, renewing) * goodwill;
+  return Math.max(Math.round(p.wage * (renewing ? 1.05 * goodwill : 1.15)), Math.round(w / 500) * 500);
 }
 
 /** Fee the selling club asks. 0 for free agents. */

@@ -60,3 +60,8 @@ export async function axe(page: Page, selector = '.fd-main') {
   }, selector);
   expect(v, `accessibility (${selector})`).toEqual([]);
 }
+
+/** Home is showing (its headline changes with results, so check the navigation instead). */
+export async function expectHome(page: Page, timeout = 60_000) {
+  await expect(page.locator('[aria-current="page"]:visible', { hasText: 'Home' }).first()).toBeVisible({ timeout });
+}

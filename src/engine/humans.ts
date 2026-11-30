@@ -13,7 +13,7 @@ export const USER_KEYS = [
   'scenario', 'sponsors', 'loans', 'guide', 'prefs', 'simStop', 'legends', 'youth', 'youthRegions', 'routines', 'affiliates', 'network', 'press',
   'course', 'reviews', 'savedSearches', 'managerProfile', 'clauses', 'injuryLog', 'meeting', 'defFormation', 'roles', 'instructions', 'setPieces',
   'achievements', 'summer', 'promises', 'staff', 'staffPool', 'career', 'inbox', 'lineup', 'autoRotate', 'formation', 'manager', 'knowledge',
-  'scouting', 'shortlist', 'transferListed', 'bids', 'negotiations', 'installments', 'training', 'ledger', 'lastLedger', 'lastUserFixtureId', 'inHouse', 'stories',
+  'scouting', 'shortlist', 'transferListed', 'bids', 'negotiations', 'installments', 'training', 'ledger', 'lastLedger', 'lastUserFixtureId', 'inHouse', 'stories', 'playerGoals',
 ] as const satisfies ReadonlyArray<keyof GameState>;
 export type UserKey = (typeof USER_KEYS)[number];
 export type ManagerCtx = Partial<Pick<GameState, UserKey>>;

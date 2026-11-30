@@ -16,6 +16,7 @@ import { profileData, type Screen } from './shared';
 import { nationName } from '../engine/nations';
 import { tr } from '../i18n';
 import { AgentLine } from './Agents';
+import { GoalLine } from './Goals';
 import { ManagerDealCard } from './ManagerDeals';
 import { otherManagersPlayer } from '../engine/managerdeals';
 
@@ -69,6 +70,7 @@ export default function PlayerScreen({ g, id, go, act, update }: { g: GameState;
         <p className="pg-card loan-note">{ours ? tr("On loan at {0} until the summer · {1} apps, {2} goals this season", { 0: g.clubs[p.clubId].name, 1: p.current.apps, 2: p.current.goals }) : tr("On loan from {0} until the summer", { 0: g.clubs[p.loan.from]?.name ?? 'another club' })}</p>
       )}
       {otherManagersPlayer(g, p.id) ? <ManagerDealCard g={g} p={p} update={update} /> : null}
+      <GoalLine g={g} p={p} />
       {g.clubs[p.clubId] || p.clubId === 'free' ? <AgentLine g={g} p={p} /> : null}
       {(p.releaseClause || p.preContract || (mine && wantsOut(g, p))) && (
         <p className="pg-card loan-note">

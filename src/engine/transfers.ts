@@ -124,6 +124,7 @@ export type OfferOutcome = OfferResponse & { done?: boolean };
 export function makeOffer(s: GameState, playerId: string, o: OfferTerms): OfferOutcome {
   const p = s.players[playerId];
   if (!p || p.clubId === s.userClubId) return { status: 'rejected', message: 'This player is already at your club.' };
+  if (isHuman(s, p.clubId)) return { status: 'rejected', message: 'He plays for the other manager: make your offer to them from his profile.' };
   if (!windowOpen(s)) return { status: 'rejected', message: windowLabel(s) };
   { const b = blockedSigning(s, p.age); if (b) return { status: 'rejected', message: b }; }
   if (p.loan) return { status: 'rejected', message: `${p.name} is on loan at ${clubName(s, p.clubId)} from ${clubName(s, p.loan.from)}. Try again when he returns.` };

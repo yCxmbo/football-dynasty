@@ -1,3 +1,4 @@
+import { ManagerDealsList } from './ManagerDeals';
 import { withSquadIndex } from '../engine/index';
 import { useMemo, useState } from 'react';
 import { FD } from '../ds';
@@ -103,6 +104,7 @@ export default function Transfers({ g, go, update }: { g: GameState; go: (s: Scr
   if (view === 'news') return (
     <div className="pg-stack">
       <div className="pg-head" style={{ marginBottom: 0 }}><div><h1 className="pg-title">{tr("Transfers")}</h1><p className="pg-sub">{tr("Rumours before each window, and every deal from 1M.")}</p></div>{seg}</div>
+      <ManagerDealsList g={g} />
       <TransferNews g={g} go={go} />
     </div>
   );

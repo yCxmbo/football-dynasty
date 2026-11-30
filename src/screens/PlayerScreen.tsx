@@ -16,6 +16,8 @@ import { profileData, type Screen } from './shared';
 import { nationName } from '../engine/nations';
 import { tr } from '../i18n';
 import { AgentLine } from './Agents';
+import { ManagerDealCard } from './ManagerDeals';
+import { otherManagersPlayer } from '../engine/managerdeals';
 
 export interface PlayerActions { promote: (id: string) => void; scout: (id: string) => void; shortlist: (id: string) => void; transferList: (id: string) => void }
 
@@ -51,8 +53,8 @@ export default function PlayerScreen({ g, id, go, act, update }: { g: GameState;
       const err = activateBuyBack(structuredClone(g), p.id);
       if (err) setNote(err); else update((d) => { activateBuyBack(d, p.id); });
     }}>Buy back ({FD.formatMoney(toCur(bb.fee, g.currency), g.currency)})</FD.Button>);
-    actions.push(<FD.Button key="o" size="sm" icon="transfers" disabled={!windowOpen(g)} onClick={() => go('offer', p.id)}>{tr("Make offer")}</FD.Button>);
-    actions.push(<FD.Button key="li" size="sm" variant="secondary" icon="transfers" onClick={() => {
+    if (!otherManagersPlayer(g, p.id)) actions.push(<FD.Button key="o" size="sm" icon="transfers" disabled={!windowOpen(g)} onClick={() => go('offer', p.id)}>{tr("Make offer")}</FD.Button>);
+    if (!otherManagersPlayer(g, p.id)) actions.push(<FD.Button key="li" size="sm" variant="secondary" icon="transfers" onClick={() => {
       const v = loanInVerdict(g, p);
       if (!v.ok) { setNote(v.reason); return; }
       if (window.confirm(tr("Take {0} on loan from {1} until the end of the season? You pay his wages.", { 0: p.name, 1: g.clubs[p.clubId].name }))) update((d) => { loanIn(d, p.id); });
@@ -66,6 +68,7 @@ export default function PlayerScreen({ g, id, go, act, update }: { g: GameState;
       {p.loan && (
         <p className="pg-card loan-note">{ours ? tr("On loan at {0} until the summer · {1} apps, {2} goals this season", { 0: g.clubs[p.clubId].name, 1: p.current.apps, 2: p.current.goals }) : tr("On loan from {0} until the summer", { 0: g.clubs[p.loan.from]?.name ?? 'another club' })}</p>
       )}
+      {otherManagersPlayer(g, p.id) ? <ManagerDealCard g={g} p={p} update={update} /> : null}
       {g.clubs[p.clubId] || p.clubId === 'free' ? <AgentLine g={g} p={p} /> : null}
       {(p.releaseClause || p.preContract || (mine && wantsOut(g, p))) && (
         <p className="pg-card loan-note">

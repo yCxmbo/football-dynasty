@@ -6,9 +6,10 @@ import { createRng, type Rng } from './rng';
 import type { Fixture, GameState, InboxMessage, Player } from './types';
 import { adjustRelationship, agentOf, agentUnrest } from './agents';
 import { storyAnswer } from './stories';
+import { answerDeal } from './managerdeals';
 
 export interface Choice {
-  kind: 'press' | 'request' | 'story';
+  kind: 'press' | 'request' | 'story' | 'deal';
   question: string;
   options: string[];
   playerId?: string;
@@ -108,6 +109,8 @@ export function answer(s: GameState, messageId: string, option: number): string 
       if (option === 1) outcome = 'A measured answer. Nothing changes.';
       if (option === 2) { for (const p of ft) if (p.morale === 'high' && rng.next() < 0.3) nudge(p, false); outcome = 'The message is received. A few players are stung.'; }
     }
+  } else if (c.kind === 'deal') {
+    outcome = answerDeal(s, c.question, option);
   } else if (c.kind === 'story') {
     outcome = storyAnswer(s, option, s.today ?? s.calendar[Math.min(s.matchday, s.calendar.length) - 1]?.date ?? '');
   } else if (c.question === 'leave' && c.playerId) {

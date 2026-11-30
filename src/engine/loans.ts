@@ -1,3 +1,4 @@
+import { isHuman } from './humans';
 import { blockedSigning } from './scenarios';
 import { isParent } from './affiliates';
 /* Loans: send young or fringe players out to play (the borrowing club pays the wages), or borrow other
@@ -83,6 +84,7 @@ export function recall(s: GameState, playerId: string): string | null {
 export function loanInVerdict(s: GameState, p: Player): { ok: boolean; reason: string } {
   { const b = blockedSigning(s, p.age); if (b) return { ok: false, reason: b }; }
   if (p.clubId === s.userClubId) return { ok: false, reason: 'He is already your player.' };
+  if (isHuman(s, p.clubId)) return { ok: false, reason: 'He plays for the other manager: make your offer to them from his profile.' };
   if (p.loan) return { ok: false, reason: `He is already on loan at ${s.clubs[p.clubId]?.name}.` };
   if (!s.clubs[p.clubId]?.league) return { ok: false, reason: 'Free agents sign contracts, not loans.' };
   if (!windowOpen(s)) return { ok: false, reason: 'Loans can only be agreed while a transfer window is open.' };
@@ -106,6 +108,15 @@ export function loanIn(s: GameState, playerId: string): string | null {
   s.shortlist = s.shortlist.filter((id) => id !== p.id);
   message(s, { subject: `${p.name} joins on loan`, body: [`${p.name} (${p.pos}, ${p.age}) joins on loan from ${s.clubs[from].name} until the end of the season. We pay his wages.`], playerId: p.id });
   return null;
+}
+
+/** Moves a player to your club on loan, without asking his club (a deal already agreed, e.g. with the other manager). */
+export function takeOnLoan(s: GameState, p: Player) {
+  const from = p.clubId;
+  p.loan = { from, until: s.year, squad: p.squad, at: startOf(s, p) };
+  p.clubId = s.userClubId; p.squad = 'First team'; p.captain = false; p.morale = 'high';
+  noteJoined(s, p);
+  s.shortlist = s.shortlist.filter((id) => id !== p.id);
 }
 
 function endLoan(s: GameState, p: Player) {

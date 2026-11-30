@@ -44,7 +44,7 @@ import { nationRanking, playSummer } from './international';
 import { summerStep } from './summer';
 import { jobOffers, managerReputation, tidySelection } from './nationaljob';
 import { monthlyLoanReports, returnLoans } from './loans';
-import { afterFriendly, makeFriendlyOffers, sharpness, inHouseEdge } from './friendlies';
+import { afterFriendly, makeFriendlyOffers, sharpness, inHouseEdge, fadeFansAbroad } from './friendlies';
 import { afterDerby, derbyName, REAL_RIVALRIES } from './rivalries';
 import { moraleBonus, styleTilt, talkMultiplier, youthDevelopmentBoost, youthIntakeBonus } from './style';
 import { recordSeason, recordTransfer } from './records';
@@ -581,11 +581,13 @@ function playSlot(state: GameState, live?: { fixtureId: string; lm: LiveMatch })
   forEachHuman(state, () => {
   const mf = state.fixtures.find((f) => f.matchday === md && involves(f, state.userClubId));
   if (mf && mf.comp === 'friendly') {
-    const { earned, tour } = afterFriendly(state, mf);
+    const { earned, tour, fans, long, region } = afterFriendly(state, mf);
     const r = mf.result!, home = mf.homeId === state.userClubId;
     addMessage(state, { category: 'match', from: 'Club media', subject: `${mf.round}: ${state.clubs[mf.homeId].name} ${r.score[0]}–${r.score[1]} ${state.clubs[mf.awayId].name}`, body: [
       `${home ? 'A run-out at home' : `On tour against ${state.clubs[mf.homeId].name}`}: the players are sharper for it.`,
-      `The club earned ${Math.round(earned / 1e5) / 10}M${tour ? ', and the tour has raised our profile abroad' : ''}.`] });
+      `The club earned ${Math.round(earned / 1e5) / 10}M${tour ? ', and the tour has raised our profile abroad' : ''}.`,
+      ...(fans ? [`Fans in ${region}: +${fans}. Fans abroad lift merchandise sales.`] : []),
+      ...(long ? ['Long flights: the touring players are tired, and a little short of sharpness for the first two league games.'] : [])] });
   } else if (mf) {
     postMatchMessages(state, mf);
     const pc = postMatchConference(state, mf);
@@ -836,6 +838,7 @@ function rollover(state: GameState) {
     fansAtEnd[state.userClubId] = state.fans?.mood;
     targetAtEnd[state.userClubId] = state.clubs[state.userClubId]?.league ? boardTarget(state, state.userClubId).text : undefined;
     if (state.fans) fansNewSeason(state);
+    fadeFansAbroad(state);
     scenarioRollover(state);
     delete state.injuryLog;
   });

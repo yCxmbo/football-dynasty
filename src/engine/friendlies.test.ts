@@ -23,7 +23,7 @@ describe('pre-season friendlies', () => {
     expect(Object.values(s.players).filter((p) => p.clubId === 'eng-arsenal').every((p) => p.current.apps === 0)).toBe(true);
     expect(s.manager.w + s.manager.d + s.manager.l).toBe(0);
     expect(s.preseason).toBe(3);
-    expect(sharpness(s, 2)).toBeCloseTo(1.03);
+    expect(sharpness(s, 3)).toBeCloseTo(1.03); // week 3: past any long-haul tour's lag
     expect(sharpness(s, 9)).toBe(1);
     playMatchday(s); // the season proper carries on
     expect(arrangeFriendly(s, s.friendlyOffers![0]?.clubId ?? 'x')).toBeTruthy();

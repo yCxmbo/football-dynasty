@@ -337,6 +337,9 @@ export interface GameState {
   rotationKeep?: { fixtureId: string; ids: string[] };
   /** Your vice-captains (the captain carries the armband flag; leadership.ts). */
   leaders?: { vices: string[] };
+  /** Fans won abroad on summer tours, by region (0–100), and the season a long-haul tour was made (friendlies.ts). */
+  fansAbroad?: Record<string, number>;
+  tourLag?: number;
   /** Your last in-house game (first team v reserves). */
   inHouse?: import('./inhouse').InHouseGame;
   /** Matches already watched live today by a manager whose turn has ended (played for real when the day moves on). */

@@ -8,7 +8,7 @@ import type { GameState } from '../engine/types';
 import { fixtureCardProps, leagueLabel, zonesFor } from './comp-ui';
 import { toCur } from '../store';
 import { boardConfidence, confidenceWord } from '../engine/career';
-import { MAX_FRIENDLIES, arrangeFriendly, canArrange, friendliesArranged } from '../engine/friendlies';
+import { MAX_FRIENDLIES, arrangeFriendly, canArrange, friendliesArranged, tourFans, tourOf } from '../engine/friendlies';
 import type { Screen } from './shared';
 import { bidsFor } from './shared-transfers';
 import { atmosphere, atmosphereWord } from '../engine/dynamics';
@@ -98,14 +98,14 @@ export default function Home({ g, go, onPlay, onSimNext, update }: { g: GameStat
           {g.matchday === 1 && ((g.friendlyOffers?.length ?? 0) > 0 || friendliesArranged(g).length > 0) && <>
             <h2 className="pg-h">{tr("Pre-season friendlies")}</h2>
             <div className="pg-card hm-pre">
-              <p className="hm-note" style={{ margin: 0 }}>{tr("Arrange up to ")}{MAX_FRIENDLIES}{tr(" before the first game: they don't count for stats, each one sharpens the team for the opening weeks, and tours pay well and raise your profile abroad.")}</p>
+              <p className="hm-note" style={{ margin: 0 }}>{tr("Arrange up to ")}{MAX_FRIENDLIES}{tr(" before the first game: they don't count for stats, each one sharpens the team for the opening weeks, and tours pay well and raise your profile abroad.")} {tr('One tour a summer.')}</p>
               {friendliesArranged(g).sort((a, b) => a.matchday - b.matchday).map((f) => (
-                <div key={f.id} className="hm-pre__row"><span><strong>{f.round}</strong> · {g.clubs[f.homeId === g.userClubId ? f.awayId : f.homeId].name}</span><span className="fd-muted">{FD.formatMoney(toCur(g.friendlyFees?.[f.id] ?? 0, cur), cur)}{tr(" · arranged")}</span></div>
+                <div key={f.id} className="hm-pre__row"><span><strong>{f.round.endsWith(' tour') ? tr('{0} tour', { 0: tr(f.round.slice(0, -5)) }) : tr(f.round)}</strong> · {g.clubs[f.homeId === g.userClubId ? f.awayId : f.homeId].name}</span><span className="fd-muted">{FD.formatMoney(toCur(g.friendlyFees?.[f.id] ?? 0, cur), cur)}{tr(" · arranged")}</span></div>
               ))}
               {canArrange(g) && (g.friendlyOffers ?? []).map((o) => (
                 <div key={o.clubId} className="hm-pre__row">
-                  <span><strong>{o.kind === 'tour' ? `${o.region} tour` : tr("Home friendly")}</strong> · {g.clubs[o.clubId].name}</span>
-                  <span className="hm-pre__act"><span className="fd-muted">{FD.formatMoney(toCur(o.fee, cur), cur)}</span><FD.Button size="sm" variant="secondary" onClick={() => update((d) => { arrangeFriendly(d, o.clubId); })}>{tr("Arrange")}</FD.Button></span>
+                  <span><strong>{o.kind === 'tour' ? tr('{0} tour', { 0: tr(o.region ?? '') }) : tr("Home friendly")}</strong> · {g.clubs[o.clubId].name}{o.kind === 'tour' && tourOf(o.region) ? <><br /><span className="fd-muted">{tr('+{0} fans there', { 0: tourFans(g, tourOf(o.region)!) })} · {tourOf(o.region)!.long ? tr('long-haul: tiring, a little rusty for two games') : tr('short-haul')}</span></> : null}</span>
+                  <span className="hm-pre__act"><span className="fd-muted">{FD.formatMoney(toCur(o.fee, cur), cur)}</span><FD.Button size="sm" variant="secondary" onClick={() => update((d) => { arrangeFriendly(d, o.clubId); })}>{tr("Arrange")}<span className="sr-only">: {o.kind === 'tour' ? tr('{0} tour', { 0: tr(o.region ?? '') }) : tr('Home friendly')}, {g.clubs[o.clubId].name}</span></FD.Button></span>
                 </div>
               ))}
             </div>

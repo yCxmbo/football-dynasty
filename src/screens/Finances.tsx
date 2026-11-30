@@ -10,6 +10,7 @@ import { clauseLines } from '../engine/deals';
 import { tr } from '../i18n';
 import { Attendances } from './Matchday';
 import { costRatio, strikesOf } from '../engine/rules';
+import { abroadFactor, TOURS } from '../engine/friendlies';
 import { formatDate } from '../engine/fixtures';
 import { dateOf } from '../engine/windows';
 
@@ -59,6 +60,7 @@ export default function Finances({ g, update }: { g: GameState; update: (fn: (d:
       <Deals g={g} />
       <Attendances g={g} />
       <SpendingCard g={g} />
+      <FansAbroad g={g} />
       <div className="fn-grid">
         <Breakdown title={tr("Income")} rows={INCOME.map(([k, l]) => [l, L.income[k]])} cur={cur} />
         <Breakdown title={tr("Expenses")} rows={EXPENSES.map(([k, l]) => [l, L.expenses[k] ?? 0])} cur={cur} />
@@ -128,6 +130,26 @@ function SpendingCard({ g }: { g: GameState }) {
         <div><dt>{tr('Seasons over the limit')}</dt><dd>{strikes}</dd></div>
       </dl>
       {banned ? <p className="sp__ban" role="status">{tr('Transfer ban until {0}: no signing or borrowing players.', { 0: formatDate(ban!) })}</p> : null}
+    </section>
+  );
+}
+
+/** Fans won abroad on summer tours, by region, and what they add to merchandise sales. */
+function FansAbroad({ g }: { g: GameState }) {
+  const fans = g.fansAbroad ?? {};
+  if (!Object.values(fans).some((x) => x > 0)) return null;
+  return (
+    <section className="pg-card" aria-labelledby="fa-h">
+      <h2 className="pg-h" id="fa-h">{tr('Fans abroad')}</h2>
+      <p className="hm-note" style={{ marginTop: 0, marginBottom: 12 }}>{tr('Won on summer tours; they fade a little each season. Merchandise sales are {0}% higher thanks to them.', { 0: Math.round((abroadFactor(g) - 1) * 100) })}</p>
+      <dl className="fa-list">
+        {TOURS.filter((t) => (fans[t.region] ?? 0) > 0).map((t) => (
+          <div key={t.region} className="fa-row">
+            <dt>{tr(t.region)}</dt>
+            <dd><span className="fd-meter fd-meter--wide" aria-hidden="true"><span className="fd-meter__bar fd-meter__bar--low" style={{ width: `${fans[t.region]}%` }} /></span><span className="fd-num">{fans[t.region]}</span></dd>
+          </div>
+        ))}
+      </dl>
     </section>
   );
 }

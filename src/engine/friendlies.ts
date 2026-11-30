@@ -4,21 +4,39 @@ import type { Rng } from './rng';
 import type { Fixture, GameState } from './types';
 
 export interface FriendlyOffer { clubId: string; kind: 'home' | 'tour'; region?: string; fee: number }
+
+/* Summer tours: one a summer, against a big club from abroad, in one of five regions. Each pays a fee and wins
+   fans there (fans abroad lift merchandise income, and fade 5 points a season); the long-haul ones tire the
+   touring players and take a little sharpness off the first two league games. Europe is short-haul and pays less. */
+export interface TourRegion { region: string; base: number; long: boolean; market: number }
+export const TOURS: TourRegion[] = [
+  { region: 'USA', base: 3_000_000, long: true, market: 20 }, { region: 'Middle East and Asia', base: 4_000_000, long: true, market: 25 },
+  { region: 'South America', base: 2_500_000, long: true, market: 15 }, { region: 'Africa', base: 2_000_000, long: true, market: 12 },
+  { region: 'Europe', base: 2_000_000, long: false, market: 10 },
+];
+export const tourOf = (region?: string) => TOURS.find((t) => t.region === region);
+/** Fans a tour would win (they matter more for a bigger club). */
+export const tourFans = (s: GameState, t: TourRegion) => Math.round(t.market * Math.min(1.25, Math.max(0.5, (s.clubs[s.userClubId]?.reputation ?? 60) / 80)));
+/** Merchandise lift from fans abroad: 1 + all of them / 400. */
+export const abroadFactor = (s: GameState) => 1 + Object.values(s.fansAbroad ?? {}).reduce((a, x) => a + x, 0) / 400;
+/** At the season's turn fans abroad fade a little. */
+export function fadeFansAbroad(s: GameState) {
+  if (!s.fansAbroad) return;
+  for (const k of Object.keys(s.fansAbroad)) s.fansAbroad[k] = Math.max(0, s.fansAbroad[k] - 5);
+}
 export const MAX_FRIENDLIES = 3;
 
 /** Offers for the coming pre-season: lower-league clubs at home, and tours against big clubs abroad. */
 export function makeFriendlyOffers(s: GameState, rng: Rng) {
   const us = s.clubs[s.userClubId];
   const home = Object.values(s.clubs).filter((c) => c.country === us.country && c.league && c.id !== us.id && c.reputation < us.reputation - 5);
-  const abroad = (pred: (cid: string) => boolean) => Object.values(s.clubs).filter((c) => c.league && pred(c.country) && c.country !== us.country && c.reputation >= Math.min(75, us.reputation));
+  // tour opponents: big clubs from other countries (summer tours are often between giants, far from home)
+  const big = Object.values(s.clubs).filter((c) => c.league && c.country !== us.country && c.reputation >= Math.min(75, us.reputation));
   const pick = <T,>(list: T[], n: number) => { const out: T[] = []; const pool = [...list]; while (out.length < n && pool.length) out.push(pool.splice(rng.int(0, pool.length - 1), 1)[0]); return out; };
   const fee = (base: number) => Math.round((base * us.reputation * us.reputation) / 8100 / 100_000) * 100_000;
-  const tours: Array<[string, (c: string) => boolean, number]> = [
-    ['USA', (c) => c === 'usa' || c === 'mex', 3_000_000], ['Middle East and Asia', (c) => c === 'ksa' || c === 'asi', 4_000_000], ['Europe', (c) => ['eng', 'esp', 'ita', 'ger', 'fra', 'por', 'ned'].includes(c), 2_000_000],
-  ];
   s.friendlyOffers = [
     ...pick(home, 2).map((c) => ({ clubId: c.id, kind: 'home' as const, fee: homeGate(s) })),
-    ...tours.flatMap(([region, pred, base]) => pick(abroad(pred), 1).map((c) => ({ clubId: c.id, kind: 'tour' as const, region, fee: fee(base) }))),
+    ...pick(big, TOURS.length).map((c, i) => ({ clubId: c.id, kind: 'tour' as const, region: TOURS[i].region, fee: fee(TOURS[i].base) })),
   ];
 }
 
@@ -31,6 +49,7 @@ export function arrangeFriendly(s: GameState, clubId: string): string | null {
   if (!offer) return 'That offer is no longer open.';
   if (s.matchday !== 1) return 'Friendlies can only be arranged before the first game of the season.';
   if (friendliesArranged(s).length >= MAX_FRIENDLIES) return `Up to ${MAX_FRIENDLIES} friendlies in a pre-season.`;
+  if (offer.kind === 'tour' && friendliesArranged(s).some((f) => f.round.endsWith('tour'))) return 'One tour a summer.';
   const first = new Date(s.calendar[0].date + 'T12:00:00Z');
   first.setUTCDate(first.getUTCDate() - 7);
   for (const f of s.fixtures) f.matchday += 1;
@@ -42,7 +61,8 @@ export function arrangeFriendly(s: GameState, clubId: string): string | null {
     homeId: tour ? clubId : s.userClubId, awayId: tour ? s.userClubId : clubId, ...(tour ? { neutral: true } : {}) } as Fixture;
   s.fixtures.push(f);
   s.friendlyFees![f.id] = tour ? offer.fee : homeGate(s);
-  s.friendlyOffers = s.friendlyOffers!.filter((o) => o.clubId !== clubId);
+  // one tour a summer: the other tour offers lapse
+  s.friendlyOffers = s.friendlyOffers!.filter((o) => o.clubId !== clubId && !(tour && o.kind === 'tour'));
   return null;
 }
 
@@ -58,11 +78,23 @@ export function afterFriendly(s: GameState, f: Fixture) {
   if (s.ledger) s.ledger.income.gate += earned;
   if (tour) us.reputation = Math.min(95, us.reputation + 1);
   s.preseason = (s.preseason ?? 0) + 1;
-  return { earned, tour };
+  const region = tour ? f.round.replace(/ tour$/, '') : undefined, t = tourOf(region);
+  let fans = 0;
+  if (t) {
+    fans = tourFans(s, t);
+    s.fansAbroad = { ...(s.fansAbroad ?? {}), [t.region]: Math.min(100, (s.fansAbroad?.[t.region] ?? 0) + fans) };
+    if (t.long) {
+      // long flights: the touring players come back tired, and a little short of sharpness for the first two games
+      const mine = f.homeId === s.userClubId ? f.result?.ratings.home : f.result?.ratings.away;
+      for (const r of mine ?? []) { const p = s.players[r.playerId]; if (p && r.minutes > 0) p.condition = Math.max(60, (p.condition ?? 100) - 8); }
+      s.tourLag = s.year;
+    }
+  }
+  return { earned, tour, fans, long: !!t?.long, region };
 }
 
 /** Sharpness from friendlies: a small boost in the first five league weeks. */
-export const sharpness = (s: GameState, week: number) => (week >= 1 && week <= 5 ? 1 + Math.min(MAX_FRIENDLIES, s.preseason ?? 0) * 0.01 : 1);
+export const sharpness = (s: GameState, week: number) => (week >= 1 && week <= 5 ? 1 + Math.min(MAX_FRIENDLIES, s.preseason ?? 0) * 0.01 : 1) * (s.tourLag === s.year && week >= 1 && week <= 2 ? 0.99 : 1);
 
 /** The edge an in-house game (inhouse.ts) gives your starters in a match within the following week: half a percent. */
 export function inHouseEdge(s: GameState, matchDate: string | undefined) {

@@ -31,6 +31,7 @@ import { gateFactors } from './fans';
 import { repayLoans, sponsorshipWeek } from './sponsors';
 import { expectedGate } from './matchday';
 import { asClub, isHuman } from './humans';
+import { abroadFactor } from './friendlies';
 
 /** One league round of money for clubs in the leagues playing this slot. Each round carries 52 / rounds weeks of costs. */
 export function financeWeek(s: GameState, leagueIds: Set<string>, homeIds: Set<string>, positions: Record<string, number>, derbyHomes: Set<string> = new Set()) {
@@ -52,7 +53,7 @@ function clubWeek(s: GameState, c: Club, homeIds: Set<string>, positions: Record
     // your home game: the matchday model (its price, demand and crowd), kept on the fixture
     const fx = mine && homeIds.has(c.id) ? s.fixtures.find((f) => f.matchday === s.matchday && f.homeId === c.id && leagueIds.has(f.comp)) : undefined;
     if (fx) { const g = expectedGate(s, fx); gate = g.income; fx.gate = { crowd: g.crowd, capacity: g.capacity, income: g.income }; if (s.matchPricing) delete s.matchPricing[fx.id]; }
-    const income = { gate, tv: l.tv, sponsorship: Math.round((mine ? sponsorshipWeek(s, sponsorshipPerWeek(c)) : sponsorshipPerWeek(c)) * w), merchandise: Math.round(merchandisePerWeek(c) * w) };
+    const income = { gate, tv: l.tv, sponsorship: Math.round((mine ? sponsorshipWeek(s, sponsorshipPerWeek(c)) : sponsorshipPerWeek(c)) * w), merchandise: Math.round(merchandisePerWeek(c) * w * (mine ? abroadFactor(s) : 1)) };
     if (mine && s.loans?.length) repayLoans(s, w);
     // your own backroom staff are on the books by name; other clubs' staff are a cost by reputation
     const wages = Math.round(wageBillOf(s, c.id) * w), staff = Math.round((c.id === s.userClubId ? staffPerWeek(c) * 0.5 + staffWageBill(s) + upkeepPerWeek(s, c.id) : staffPerWeek(c)) * w);

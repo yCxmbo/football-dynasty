@@ -48,6 +48,7 @@ import { afterFriendly, makeFriendlyOffers, sharpness, inHouseEdge, fadeFansAbro
 import { afterDerby, derbyName, REAL_RIVALRIES } from './rivalries';
 import { REAL_REFEREES } from '../data/real/referees';
 import { refereeFor } from './referees';
+import { pickTv, tvFee } from './tv';
 import { compsFor, eligibleBench, eligibleEleven, freezeLists, noteTrainingSeason, rulesFor } from './registration';
 import { moraleBonus, styleTilt, talkMultiplier, youthDevelopmentBoost, youthIntakeBonus } from './style';
 import { recordSeason, recordTransfer } from './records';
@@ -518,10 +519,12 @@ function playSlot(state: GameState, live?: { fixtureId: string; lm: LiveMatch })
   if (state.pendingLive) delete state.pendingLive;
   const days = state.calendar[md] ? Math.round((Date.parse(state.calendar[md].date) - Date.parse(slot.date)) / 86400000) : 30;
   const myExtra = recoveryExtra(state);
+  const late: Record<string, number> = {}; // clubs whose game was moved to Sunday or Monday by TV
+  for (const f of state.fixtures) if (f.matchday === md && f.tv?.shift) { late[f.homeId] = f.tv.shift; late[f.awayId] = f.tv.shift; }
   forEachPlayer(state, (p) => {
     if (p.injuredFor > 0) { p.injuredFor--; if (!p.injuredFor && p.injury && !p.injury.rushed) delete p.injury; }
     if (p.suspendedFor > 0) p.suspendedFor--;
-    if (p.condition !== undefined && p.condition < 100) p.condition = Math.min(100, Math.round(p.condition + days * recoveryOf(p, p.clubId === state.userClubId ? myExtra : 0)));
+    if (p.condition !== undefined && p.condition < 100) p.condition = Math.min(100, Math.round(p.condition + Math.max(0, days - (late[p.clubId] ?? 0)) * recoveryOf(p, p.clubId === state.userClubId ? myExtra : 0)));
   });
   const cupNews = advanceCups(state, rng, slot);
   for (const e of slot.entries) if (isLeague(state, e.comp)) setupSplit(state, e.comp, Number(e.round.replace('Matchday ', '')));
@@ -677,6 +680,11 @@ function standingOf(state: GameState) {
 function newDay(state: GameState) {
   if (seasonOver(state)) return;
   forEachHuman(state, () => newDayFor(state));
+  const picks = pickTv(state);
+  if (picks.length) forEachHuman(state, () => { for (const f of picks) if (f.homeId === state.userClubId || f.awayId === state.userClubId) {
+    const opp = state.clubs[f.homeId === state.userClubId ? f.awayId : f.homeId];
+    addMessage(state, { category: 'media', from: 'Commercial director', subject: `Picked for TV: ${opp.name}`, body: [`Our game against ${opp.name} will be shown live: kick-off moves to ${f.tv!.day} ${f.tv!.time}.`, `Each club earns a TV fee of ${Math.round(tvFee(state, f) / 1e4) / 100}M.`, ...(f.tv!.shift ? [`That is ${f.tv!.shift === 1 ? 'a day' : 'two days'} less rest before our next match.`] : [])] });
+  } });
   const winter = winterBusiness(state);
   forEachHuman(state, () => windowNews(state, winter));
 }
@@ -842,6 +850,7 @@ export function startNewSeason(state: GameState) {
   delete state.today; // the new season starts on its first fixture date
   delete state.talks;
   if (state.windowLog) for (const k of Object.keys(state.windowLog)) if (!k.startsWith(`${state.year}:`)) delete state.windowLog[k];
+  if (state.tvRounds) for (const k of Object.keys(state.tvRounds)) if (!k.startsWith(`${state.year}:`)) delete state.tvRounds[k];
 }
 
 function rollover(state: GameState) {

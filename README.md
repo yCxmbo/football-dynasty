@@ -244,6 +244,7 @@ The sidebar is grouped into sections: Team (squad, tactics, training, academy, s
   - *Settings → Match detail → Every league in full* plays everything minute by minute.
   - The same seed always plays out the same way (there's a test for it).
 - **Match day:** your match is simulated minute by minute as you watch (pause, 1×, 2×, 4×, sim to end), with commentary, stats, live ratings and each player's condition.
+- **TV picks:** about twelve days before each weekend league round, the broadcaster picks its most attractive games (big clubs, derbies, clubs close together near the top): up to four a round in a top division, one in the divisions below. Picked games move from Saturday 15:00 to Sunday 16:30, Saturday 17:30, Monday 20:00 or Sunday 14:00, shown on fixture cards. Both clubs earn a TV fee (a quarter of the league's weekly TV money). A Sunday or Monday game means a day or two less rest before the next match (rotation advice counts it), and a Monday crowd is a little smaller. You hear when your game is picked (`src/engine/tv.ts`).
 - **Penalty shootouts:** a knockout tie you are watching that ends level goes to a shootout you manage. Before the first kick you set your order (each taker shows his chance to score); then you take your kicks one at a time, choosing to place it or power it, and press for the other side's. Their keeper's habit is shown: one who dives early is beaten more often by placement, one who waits and reads the kick by power. Five kicks each, then sudden death, each kick announced to screen readers. A kick goes in about three times in four, more for good takers with Penalties and Composure and less against a good keeper. Ties between computer-run clubs are still settled at once, and a shootout you leave unfinished is played out when you continue.
   - **Make substitution** pauses the match and lets you swap any player on the pitch for one on the bench (5 subs).
   - Substitutions change the rest of the match. Injured players are replaced automatically, and computer-run sides make their own changes.
@@ -414,6 +415,7 @@ src/
     rivalries.ts   named derbies, their effects and head-to-head records
     referees.ts    match referees and their strictness
     registration.ts  squad registration rules (real leagues and UEFA), lists and eligibility
+    tv.ts          TV picks, kick-off moves and TV fees
     style.ts       coaching styles and their effects
     records.ts     all-time world records
     awards.ts      end-of-season awards

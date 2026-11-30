@@ -137,6 +137,8 @@ export interface Fixture {
   result?: MatchResult;
   /** Your home games: the crowd, the seats and the gate. */
   gate?: { crowd: number; capacity: number; income: number };
+  /** Picked for TV: the new kick-off, and how many days after the Saturday it is played (see tv.ts). */
+  tv?: { day: 'Sat' | 'Sun' | 'Mon'; time: string; shift: number };
 }
 
 export type EventType = 'goal' | 'penalty' | 'owngoal' | 'yellow' | 'red' | 'sub' | 'injury' | 'chance' | 'save' | 'whistle';
@@ -207,6 +209,8 @@ export interface GameState {
   windowLog?: Record<string, boolean>;
   /** Your clubs' frozen registration lists, by "competition:club" (computer-run clubs use their best valid list). */
   registration?: Record<string, string[]>;
+  /** League rounds whose TV picks have been made ("year:league:slot"). */
+  tvRounds?: Record<string, boolean>;
   /** Transfer rumours before the next window. */
   rumours?: import('./market').Rumour[];
   /** The pundits' predicted tables for this season. */

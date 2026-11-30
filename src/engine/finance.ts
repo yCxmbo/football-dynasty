@@ -1,6 +1,7 @@
+import { tvFee } from './tv';
 /* Club finances: weekly income and costs for every club; budgets and prize money at season end. */
 import { clamp } from './ratings';
-import { clubsInLeague, compInfo, cupResult, leagueDef, roundsOf, type TableRow } from './competitions';
+import { clubsInLeague, compInfo, cupResult, fixturesOf, leagueDef, roundsOf, type TableRow } from './competitions';
 import type { Club, Fixture, GameState, Ledger } from './types';
 
 export function emptyLedger(): Ledger {
@@ -35,12 +36,15 @@ import { abroadFactor } from './friendlies';
 
 /** One league round of money for clubs in the leagues playing this slot. Each round carries 52 / rounds weeks of costs. */
 export function financeWeek(s: GameState, leagueIds: Set<string>, homeIds: Set<string>, positions: Record<string, number>, derbyHomes: Set<string> = new Set()) {
+  // this round's TV picks: a fee to both clubs, and a Monday crowd is a little smaller
+  const tv: Record<string, Fixture> = {};
+  for (const l of leagueIds) for (const f of fixturesOf(s, l)) if (f.matchday === s.matchday && f.tv) { tv[f.homeId] = f; tv[f.awayId] = f; }
   for (const c of Object.values(s.clubs)) {
     if (!c.league || !leagueIds.has(c.league)) continue;
-    asClub(s, c.id, () => clubWeek(s, c, homeIds, positions, derbyHomes, leagueIds));
+    asClub(s, c.id, () => clubWeek(s, c, homeIds, positions, derbyHomes, leagueIds, tv[c.id]));
   }
 }
-function clubWeek(s: GameState, c: Club, homeIds: Set<string>, positions: Record<string, number>, derbyHomes: Set<string>, leagueIds: Set<string>) {
+function clubWeek(s: GameState, c: Club, homeIds: Set<string>, positions: Record<string, number>, derbyHomes: Set<string>, leagueIds: Set<string>, tvGame?: Fixture) {
   {
     const l = leagueDef(s, c.league)!;
     const n = clubsInLeague(s, l.id).length;
@@ -48,12 +52,13 @@ function clubWeek(s: GameState, c: Club, homeIds: Set<string>, positions: Record
     // a derby sells out (as far as the fan base allows)
     const gf = c.id === s.userClubId ? gateFactors(s) : { price: 1, fill: 0 };
     const crowd = derbyHomes.has(c.id) ? Math.min(c.capacity, Math.round(fanBase(c) * 1.25)) : Math.min(c.capacity, Math.round(attendance(c, positions[c.id] ?? n, n) * (1 + gf.fill)));
-    let gate = homeIds.has(c.id) ? Math.round(crowd * ticketPrice(c) * gf.price) : 0;
+    const monday = tvGame?.tv?.day === 'Mon' && tvGame.homeId === c.id ? 0.95 : 1;
+    let gate = homeIds.has(c.id) ? Math.round(crowd * monday * ticketPrice(c) * gf.price) : 0;
     const mine = c.id === s.userClubId;
     // your home game: the matchday model (its price, demand and crowd), kept on the fixture
     const fx = mine && homeIds.has(c.id) ? s.fixtures.find((f) => f.matchday === s.matchday && f.homeId === c.id && leagueIds.has(f.comp)) : undefined;
-    if (fx) { const g = expectedGate(s, fx); gate = g.income; fx.gate = { crowd: g.crowd, capacity: g.capacity, income: g.income }; if (s.matchPricing) delete s.matchPricing[fx.id]; }
-    const income = { gate, tv: l.tv, sponsorship: Math.round((mine ? sponsorshipWeek(s, sponsorshipPerWeek(c)) : sponsorshipPerWeek(c)) * w), merchandise: Math.round(merchandisePerWeek(c) * w * (mine ? abroadFactor(s) : 1)) };
+    if (fx) { const g = expectedGate(s, fx); gate = Math.round(g.income * monday); fx.gate = { crowd: Math.round(g.crowd * monday), capacity: g.capacity, income: gate }; if (s.matchPricing) delete s.matchPricing[fx.id]; }
+    const income = { gate, tv: l.tv + (tvGame ? tvFee(s, tvGame) : 0), sponsorship: Math.round((mine ? sponsorshipWeek(s, sponsorshipPerWeek(c)) : sponsorshipPerWeek(c)) * w), merchandise: Math.round(merchandisePerWeek(c) * w * (mine ? abroadFactor(s) : 1)) };
     if (mine && s.loans?.length) repayLoans(s, w);
     // your own backroom staff are on the books by name; other clubs' staff are a cost by reputation
     const wages = Math.round(wageBillOf(s, c.id) * w), staff = Math.round((c.id === s.userClubId ? staffPerWeek(c) * 0.5 + staffWageBill(s) + upkeepPerWeek(s, c.id) : staffPerWeek(c)) * w);

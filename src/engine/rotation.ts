@@ -4,6 +4,7 @@
    about 12% weaker there). Each suggestion says why; nothing changes until you apply it,
    and you can tell it to keep a player for this match. */
 import { compInfo } from './competitions';
+import { playedOn } from './tv';
 import { derbyName } from './rivalries';
 import { fitFor, slotsOf, available } from './match';
 import { squadOf } from './index';
@@ -13,7 +14,7 @@ import type { Fixture, GameState, Player } from './types';
 export interface RestAdvice { slot: number; offId: string; onId: string; reason: string }
 
 const DAY = 86_400_000;
-const dateOf = (s: GameState, f: Fixture) => s.calendar[f.matchday - 1]?.date ?? '';
+const dateOf = (s: GameState, f: Fixture) => (f.tv?.shift ? playedOn(f) : s.calendar[f.matchday - 1]?.date ?? ''); // a TV pick may move it to Sunday or Monday
 const days = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / DAY);
 const userFixtures = (s: GameState) => s.fixtures.filter((f) => f.homeId === s.userClubId || f.awayId === s.userClubId);
 const opponent = (s: GameState, f: Fixture) => s.clubs[f.homeId === s.userClubId ? f.awayId : f.homeId];

@@ -3122,4 +3122,10 @@ export const de: Record<string, string> = {
   "Power it": "Mit Wucht",
   "{0} for {1}.": "{0} für {1}.",
   "Their kick": "Ihr Schuss",
+  "TV": "TV",
+  "Picked for TV: {0}": "Live im TV: {0}",
+  "Our game against {0} will be shown live: kick-off moves to {1} {2}.": "Unser Spiel gegen {0} wird live übertragen: Anstoß wird auf {1} {2} verlegt.",
+  "Each club earns a TV fee of {0}M.": "Jeder Verein erhält {0} Mio. TV-Geld.",
+  "That is a day less rest before our next match.": "Das ist ein Tag weniger Pause vor unserem nächsten Spiel.",
+  "That is two days less rest before our next match.": "Das sind zwei Tage weniger Pause vor unserem nächsten Spiel.",
 };

@@ -111,8 +111,8 @@ describe('worlds', () => {
     // the bigger Championship clubs have named players too
     for (const [club, name] of [['eng-wolves', 'Adam Armstrong'], ['eng-wrexham', 'Kieffer Moore'], ['eng-birmingham', 'Jay Stansfield']])
       expect(squadOf(s, club).some((p) => p.name === name), `${name} at ${club}`).toBe(true);
-    const yamal = Object.values(s.players).find((p) => p.name === 'Lamine Yamal')!;
-    expect(yamal.potential).toBeGreaterThan(yamal.ability + 10); // potential given as overall is converted
+    const dowman = Object.values(s.players).find((p) => p.name === 'Max Dowman')!;
+    expect(dowman.potential).toBeGreaterThan(dowman.ability + 10); // potential given as overall is converted
     expect(s.comps.ucl.size).toBe(36);
     expect(s.comps.uel.size).toBe(36);
     // league phase: eight matches each against eight different opponents, at most one per matchday, home and away balanced

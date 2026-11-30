@@ -93,6 +93,21 @@ describe('real world 2026/27', () => {
     expect(Object.values(s.clubs).some((c) => c.coach)).toBe(false); // used once, not kept in the save
   });
 
+  it('gives every top-flight club its real young players, and at least three under-21s', () => {
+    const s = newGame({ seed: 5, userClubId: 'eng-ipswich', managerName: 'T', currency: 'GBP', world: w, source: 'real' });
+    const top = new Set(w.leagues.filter((l) => l.tier === 1).map((l) => l.id));
+    const named = (id: string) => players.filter((p) => p.club === id && p.age <= 21).map((p) => p.name);
+    expect(named('usa-miami').length).toBeGreaterThanOrEqual(3);
+    expect(named('eng-arsenal')).toContain('Max Dowman');
+    expect(named('esp-barcelona')).toContain('Marc Bernal');
+    for (const c of Object.values(s.clubs)) if (top.has(c.league ?? '')) {
+      const young = Object.values(s.players).filter((p) => p.clubId === c.id && p.squad === 'First team' && p.age <= 21).length;
+      expect([c.id, young >= 3]).toEqual([c.id, true]);
+    }
+    // your own club keeps full youth squads next to any named teenager
+    for (const sq of ['U21', 'U18']) expect(Object.values(s.players).filter((p) => p.clubId === 'eng-ipswich' && p.squad === sq).length).toBeGreaterThanOrEqual(9);
+  });
+
   it('starts the continental competitions with the real 2026/27 entrants', () => {
     const s = newGame({ seed: 5, userClubId: 'eng-brentford', managerName: 'T', currency: 'GBP', world: w, source: 'real' });
     const q = s.qualified;

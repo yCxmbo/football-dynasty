@@ -200,9 +200,11 @@ export function buildWorld(def: WorldDef, rng: Rng, year: number, userCountry: s
     const cap = named.length >= 11 ? named[10] - 4 : named.length >= 5 ? named[Math.floor(named.length / 2)] : 200;
     const level = Math.min(60 + c.reputation * 1.15, cap - (named.length >= 11 ? 6 : 0));
     let i = 0;
+    // every league club has at least three under-21s in its first team: generated youngsters top up where the real ones are missing
+    let young = c.league && def.players?.length ? mine.filter((p) => p.age <= 21).length : 3; // (a fully generated world is left as it was)
     for (const [pos, count] of Object.entries(need)) for (let k = 0; k < count; k++, i++) {
       const starter = i % 2 === 0 && named.length < 11;
-      const age = clamp(Math.round(rng.normal(26, 4)), 18, 35);
+      const age = !starter && young < 3 ? (young++, rng.int(18, 21)) : clamp(Math.round(rng.normal(26, 4)), 18, 35);
       const ca = clamp(Math.min(cap, Math.round(rng.normal(level - (starter ? 0 : 12), 9))), 45, 190);
       const growth = age < 22 ? rng.int(15, 55) : age < 26 ? rng.int(3, 25) : rng.int(0, 6);
       const p = makePlayer(rng, { id: `p${n++}`, clubId: c.id, pos: pos as Position, ca, pa: clamp(ca + growth, ca, 200), age, squad: 'First team', number: 0, year, reputation: c.reputation, country: c.country });
@@ -210,8 +212,9 @@ export function buildWorld(def: WorldDef, rng: Rng, year: number, userCountry: s
       if (def.players?.length) p.filler = true; // squad filler next to named players
       add(p);
     }
-    if (youthCountry(def, c, userCountry) && !(squad = own()).some((p) => p.squad !== 'First team')) {
-      for (const squad of ['U21', 'U18'] as Squad[]) for (const pos of ['GK', 'CB', 'CB', 'LB', 'CM', 'CM', 'AM', 'RW', 'ST'] as Position[]) {
+    if (youthCountry(def, c, userCountry)) {
+      // named youngsters already in a youth squad count towards its nine
+      for (const squad of ['U21', 'U18'] as Squad[]) for (const pos of (['GK', 'CB', 'CB', 'LB', 'CM', 'CM', 'AM', 'RW', 'ST'] as Position[]).slice(own().filter((p) => p.squad === squad).length)) {
         const age = squad === 'U21' ? rng.int(18, 20) : rng.int(15, 17);
         const ca = clamp(Math.round(rng.normal(squad === 'U21' ? 50 + c.reputation * 0.5 : 30 + c.reputation * 0.5, 10)), 30, 120);
         const pa = clamp(Math.round(rng.normal(110 + c.reputation * 0.45, 18)), ca + 10, 195);

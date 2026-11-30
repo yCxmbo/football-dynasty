@@ -13,6 +13,7 @@ import { EUROPE_REST, SOUTH_AMERICA_REST, ASIA_REST } from './fillers';
 import type { RC, RCountry, RFillers } from './types';
 import { REAL_RIVALRIES } from '../../engine/rivalries';
 import { REAL_REFEREES } from './referees';
+import { PROSPECTS } from './prospects2026';
 import { COACHES, QUALIFIED, LEAGUE_CHANGES, LEAGUE_MOVES, LOAN_TERMS, LOANS, NEW, NEW_CLUBS, RATINGS, SALES } from './season2026';
 
 export const REAL_COUNTRIES: RCountry[] = [ENGLAND, SPAIN, ITALY, GERMANY, FRANCE, PORTUGAL, NETHERLANDS, BELGIUM, TURKEY, SCOTLAND, BRAZIL, ARGENTINA, USA, SAUDI, MEXICO];
@@ -43,7 +44,7 @@ function applySeason2026(clubs: ClubDef[], players: PlayerDef[], seen: Set<strin
   };
   const club = (id: string | null, what: string) => { if (id !== null && !clubIds.has(id)) { SEASON_PROBLEMS.push(`${what}: no club ${id}`); return false; } return true; };
   for (const [id, league] of LEAGUE_MOVES) if (!KNOWN.has(id) || (league !== null && !TIER.has(league))) SEASON_PROBLEMS.push(`league move: ${id} → ${league}`);
-  for (const [club_, [name, pos, age, overall, nationality, potential]] of NEW) {
+  for (const [club_, [name, pos, age, overall, nationality, potential]] of [...NEW, ...PROSPECTS]) {
     if (!club(club_, `new ${name}`)) continue;
     if (seen.has(key(name, nationality))) { SEASON_PROBLEMS.push(`new: ${name} (${nationality}) is already in the database`); continue; }
     const p: PlayerDef = { name, club: club_, pos, age, overall, nationality, ...(potential ? { potential } : {}) };

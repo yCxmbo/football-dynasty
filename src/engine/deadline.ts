@@ -3,6 +3,7 @@
    late bids for your players that lapse after two hours, and agents call with players who could be signed before
    the close. In winter this is your country's January business, done during the day rather than after it; in summer
    it is a smaller wave of late deals. A summary goes to the inbox at midnight. Moving on (or simming) finishes the day. */
+import { isHuman } from './humans';
 import { squadOf } from './index';
 import { marketFee, runMarket, spendable } from './market';
 import { createRng } from './rng';
@@ -99,7 +100,7 @@ function hourEvents(s: GameState) {
     const p = mine.length ? mine[rng.int(0, mine.length - 1)] : undefined;
     if (p) {
       const fee = Math.round((marketFee(s, p) * (1 + rng.next() * 0.35)) / 100_000) * 100_000;
-      const buyers = Object.values(s.clubs).filter((c) => c.id !== s.userClubId && c.league && c.reputation >= us.reputation - 10 && spendable(s, c.id) >= fee * 0.8);
+      const buyers = Object.values(s.clubs).filter((c) => !isHuman(s, c.id) && c.league && c.reputation >= us.reputation - 10 && spendable(s, c.id) >= fee * 0.8);
       if (buyers.length) {
         const c = buyers[rng.int(0, buyers.length - 1)];
         const bid = newBid(s, p, c.id, fee);
@@ -144,7 +145,7 @@ function approach(s: GameState, rng: ReturnType<typeof createRng>): Player | und
   const ft = squadOf(s, s.userClubId).filter((p) => p.squad === 'First team').map((p) => p.ability).sort((a, b) => b - a);
   const bar = ft[13] ?? ft[ft.length - 1] ?? 80;
   const budget = us.transferBudget * 1.1;
-  const options = Object.values(s.players).filter((p) => p.clubId !== s.userClubId && p.clubId !== FREE_AGENT && s.clubs[p.clubId]?.league && !p.loan && !p.preContract
+  const options = Object.values(s.players).filter((p) => !isHuman(s, p.clubId) && p.clubId !== FREE_AGENT && s.clubs[p.clubId]?.league && !p.loan && !p.preContract
     && p.squad === 'First team' && p.age >= 18 && p.age <= 30 && p.ability >= bar && p.ability <= bar + 18 && s.clubs[p.clubId].reputation <= us.reputation + 5
     && marketFee(s, p) <= budget && !blockedSigning(s, p.age) && !(s.deadline?.ticker.some((t) => t.playerId === p.id)));
   return options.length ? options[rng.int(0, options.length - 1)] : undefined;

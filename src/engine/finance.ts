@@ -30,11 +30,17 @@ import { fanBase, upkeepPerWeek } from './facilities';
 import { gateFactors } from './fans';
 import { repayLoans, sponsorshipWeek } from './sponsors';
 import { expectedGate } from './matchday';
+import { asClub, isHuman } from './humans';
 
 /** One league round of money for clubs in the leagues playing this slot. Each round carries 52 / rounds weeks of costs. */
 export function financeWeek(s: GameState, leagueIds: Set<string>, homeIds: Set<string>, positions: Record<string, number>, derbyHomes: Set<string> = new Set()) {
   for (const c of Object.values(s.clubs)) {
     if (!c.league || !leagueIds.has(c.league)) continue;
+    asClub(s, c.id, () => clubWeek(s, c, homeIds, positions, derbyHomes, leagueIds));
+  }
+}
+function clubWeek(s: GameState, c: Club, homeIds: Set<string>, positions: Record<string, number>, derbyHomes: Set<string>, leagueIds: Set<string>) {
+  {
     const l = leagueDef(s, c.league)!;
     const n = clubsInLeague(s, l.id).length;
     const w = 52 / roundsOf(s, l.id);
@@ -89,10 +95,10 @@ export function cupGate(s: GameState, f: Fixture) {
 
 /**
  * Season end: league and cup prize money, reputation change, and the board's new budgets.
- * Returns a summary for the user's club.
+ * Returns a summary for each manager's club (by club id).
  */
 export function seasonFinances(s: GameState, tables: Record<string, TableRow[]>) {
-  let summary = { prize: 0, transferBudget: 0, wageBudget: 0, reputation: 0, repChange: 0, balance: 0 };
+  const summary: Record<string, { prize: number; transferBudget: number; wageBudget: number; reputation: number; repChange: number; balance: number }> = {};
   for (const [leagueId, table] of Object.entries(tables)) {
     const l = leagueDef(s, leagueId)!;
     const n = table.length;
@@ -113,9 +119,9 @@ export function seasonFinances(s: GameState, tables: Record<string, TableRow[]>)
       c.wageBudget = Math.round(Math.max(bill * (c.balance > 0 ? 1.02 : 0.95), affordable) / 1000) * 1000;
       const base = c.reputation * c.reputation * 2500 * (c.balance > 0 ? 1 : 0.3);
       c.transferBudget = Math.round(clamp(Math.max(0, c.balance) * 0.35 + base, 250_000, 250_000_000) / 50_000) * 50_000;
-      if (c.id === s.userClubId) {
-        s.ledger.income.prize += prize;
-        summary = { prize, transferBudget: c.transferBudget, wageBudget: c.wageBudget, reputation: c.reputation, repChange, balance: c.balance };
+      if (isHuman(s, c.id)) {
+        asClub(s, c.id, () => { s.ledger.income.prize += prize; });
+        summary[c.id] = { prize, transferBudget: c.transferBudget, wageBudget: c.wageBudget, reputation: c.reputation, repChange, balance: c.balance };
       }
     });
   }

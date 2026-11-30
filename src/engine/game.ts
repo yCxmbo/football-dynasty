@@ -1,4 +1,5 @@
 import { makeRumours, runMarket } from './market';
+import { addSecondManager, asClub, forEachHuman, hotSeat, isHuman, otherCtx, type ManagerCtx } from './humans';
 import { windowsFor } from './windows';
 import { prepFor } from './opposition';
 import { fansAfterMatch, fansNewSeason } from './fans';
@@ -28,7 +29,7 @@ import { withDefaults, type Instructions } from './instructions';
 import { makePredictions, predictedPos, previewMessage } from './preview';
 import { bestRoles, fixRoles, type SlotRole } from './roles';
 import { ensureFamiliarity, familiarity, familiarityFactor, learnFromMatch, loadPreset, saveActive, switchTactic, weeklyFamiliarity } from './tactics';
-import { addFormerPlayer, aiFormation, managerBoost, managerOf, managers, managersAfterSeason, midSeasonSackings, weeklyAppointments } from './managers';
+import { addFormerPlayer, aiFormation, managerBoost, managerOf, managers, managersAfterSeason, midSeasonSackings, userTakesOver, weeklyAppointments } from './managers';
 import { awardPremium, awardsMessage, seasonAwards } from './awards';
 import { formatDate } from './fixtures';
 import { available, fitFor, pickLineup, slotsOf, type Formation, type MatchMods } from './match';
@@ -117,6 +118,33 @@ export function newGame(opts: NewGameOpts): GameState {
   return state;
 }
 
+/** Adds a second manager (hot-seat) at another club, starting fresh there: their own inbox, staff, tactics and board. */
+export function addManager(state: GameState, clubId: string, managerName: string, style?: import('./style').ManagerStyle) {
+  const fresh: ManagerCtx = { userClubId: clubId, managerName, inbox: [], lineup: pickLineup(squadOf(state, clubId)), formation: '4-3-3', autoRotate: true,
+    manager: { since: state.year, w: 0, d: 0, l: 0, trophies: [] }, knowledge: {}, scouting: [], shortlist: [], transferListed: [], bids: [], negotiations: {}, installments: [],
+    training: defaultTraining(), ledger: emptyLedger() };
+  addSecondManager(state, clubId, managerName, fresh);
+  userTakesOver(state, '', clubId); // the club's computer manager moves on
+  state.bids = state.bids.filter((b) => state.players[b.playerId]?.clubId !== clubId); // no computer bids left open for their players
+  asClub(state, clubId, () => {
+    const rng = createRng((state.rngState ^ 0x2d2d) >>> 0);
+    career(state);
+    initStaff(state, rng);
+    ensureFamiliarity(state);
+    if (style) state.managerStyle = style;
+    profileOf(state);
+    startGuide(state);
+    if (!currentSlot(state)?.week) makeFriendlyOffers(state, rng);
+    const club = state.clubs[clubId];
+    state.ledger.balanceHistory.push(club.balance);
+    const target = boardTarget(state, clubId);
+    addMessage(state, { category: 'board', from: 'The board', role: club.name, subject: `Welcome to ${club.name}`, body: [
+      `Welcome, ${managerName}. The board is delighted to have you at ${club.stadium}.`,
+      `We play in ${withThe(leagueName(state, club.league))}. Our expectation this season: ${target.text}.`,
+      `Your transfer budget is ${Math.round(club.transferBudget / 1e5) / 10}M.`] });
+  });
+}
+
 export const leagueName = (state: GameState, id?: string) => leagueDef(state, id)?.name ?? 'no league';
 
 export { squadOf };
@@ -175,7 +203,7 @@ export function todaysFixture(state: GameState) { return fixturesToday(state) ? 
 /** Moves the game on by one day: today's fixtures (yours included, simulated) are played first. */
 export function advanceDay(state: GameState) {
   if (seasonOver(state) || state.career?.sacked) return;
-  if (state.deadline && !state.deadline.done && state.deadline.date === today(state)) finishDeadline(state); // moving on shuts the window
+  forEachHuman(state, () => { if (state.deadline && !state.deadline.done && state.deadline.date === today(state)) finishDeadline(state); }); // moving on shuts the window
   if (fixturesToday(state)) playMatchday(state);
   else { state.today = addDays(today(state), 1); withSquadIndex(state, () => newDay(state)); }
 }
@@ -327,6 +355,18 @@ export function forecast(state: GameState, f: Fixture) {
 }
 
 function setupFor(state: GameState, f: Fixture) {
+  const base = setupCore(state, f);
+  // a head-to-head between the two managers: the other side is set up from their own tactics and staff
+  const other = [f.homeId, f.awayId].find((id) => id !== state.userClubId && isHuman(state, id));
+  if (!other) return base;
+  const theirs = asClub(state, other, () => setupCore(state, f));
+  const key = f.homeId === other ? 'home' : 'away';
+  base[key] = { ...theirs[key], user: false }; // played by the engine (substitutions included) when not watched live
+  if (key === 'home') base.mods.homeBoost = theirs.mods.homeBoost; else base.mods.awayBoost = theirs.mods.awayBoost;
+  if (key === 'home') base.venue = theirs.venue;
+  return base;
+}
+function setupCore(state: GameState, f: Fixture) {
   const te = effects(state.training);
   const uh = f.homeId === state.userClubId, ua = f.awayId === state.userClubId;
   const hs = sideShape(state, f.homeId), aw = sideShape(state, f.awayId);
@@ -393,24 +433,42 @@ function playSlot(state: GameState, live?: { fixtureId: string; lm: LiveMatch })
   const slot = currentSlot(state);
   const leagueIds = new Set(slot.entries.filter((e) => compInfo(state, e.comp).kind === 'league').map((e) => e.comp));
   const leagueWeek = leagueIds.size > 0;
-  const te = effects(state.training);
   const homeIds = new Set<string>();
   const derbyHomes = new Set<string>();
   const positions: Record<string, number> = {};
   // league positions before kick-off (for gate money): only needed in a league week, for the leagues playing
   if (leagueWeek) for (const l of state.world.leagues) if (leagueIds.has(l.id)) leagueTableOf(state, l.id).forEach((r, i) => { positions[r.clubId] = i + 1; });
+  // a manager's side of a match: before kick-off (the eleven they picked), and afterwards (news, fans, rivals...)
+  const userBefore = (f: Fixture) => { state.lineup = repairLineup(state); learnFromMatch(state); if (state.matchPrep?.fixtureId === f.id) delete state.matchPrep; };
+  const userAfter = (f: Fixture) => {
+    const result = f.result!, uh = f.homeId === state.userClubId;
+    if (f.comp !== 'friendly' && state.clauses?.length) payAddOns(state, uh ? result.ratings.home : result.ratings.away);
+    for (const p of relapses(state, (uh ? result.ratings.home : result.ratings.away).filter((x) => x.minutes > 0).map((x) => x.playerId)))
+      addMessage(state, { category: 'medical', from: 'Medical team', role: 'Head physio', playerId: p.id, subject: `${p.name} has broken down again`, body: [`${p.name} came back early and the injury has flared up: ${p.injury?.type.toLowerCase()}. He's out for ${p.injuredFor} matches, longer than the first time.`] });
+    if (f.comp === 'friendly') return;
+    const mine = uh ? result.ratings.home : result.ratings.away;
+    const won = result.winnerId ? result.winnerId === state.userClubId : uh ? result.score[0] > result.score[1] : result.score[1] > result.score[0];
+    managerExperience(state, won, mine.filter((x) => x.minutes > 0 && (state.players[x.playerId]?.age ?? 99) <= 21).length, mine.filter((x) => x.card).length);
+    const rv = afterRivalMatch(state, f); if (rv) { addMessage(state, { category: 'media', from: 'Football news', subject: rv.subject, body: rv.body }); if (rv.touchline) result.events.push({ minute: 90, order: (result.events[result.events.length - 1]?.order ?? 0) + 1, type: 'whistle', text: rv.touchline }); }
+    for (const m of fansAfterMatch(state, f, derbyName(state, f.homeId, f.awayId), standingOf(state))) addMessage(state, { category: 'media', from: 'Supporters', ...m });
+  };
   for (const f of state.fixtures.filter((x) => x.matchday === md && !x.result)) {
+    // the people in this match: it's played with the first of them swapped in; the other (a head-to-head) follows
+    const people = [f.homeId, f.awayId].filter((id) => isHuman(state, id)).sort((a, b) => (a === state.userClubId ? -1 : b === state.userClubId ? 1 : 0));
+    asClub(state, people[0] ?? state.userClubId, () => {
     const uh = f.homeId === state.userClubId, ua = f.awayId === state.userClubId;
     let result: MatchResult, conditions: Record<string, number>;
-    if (!uh && !ua && quickFor(state, compInfo(state, f.comp))) {
+    if (!people.length && quickFor(state, compInfo(state, f.comp))) {
       // a match in a league you don't follow: the quick model (no live match to set up)
       const side = (id: string) => { const sh = sideShape(state, id), xi = xiFor(state, id, sh.formation); return { id, xi, bench: benchFor(state, id, xi), formation: sh.formation, boost: managerBoost(state, id) }; };
       ({ result, conditions } = quickResult(createRng(rng.int(0, 2 ** 31 - 1)), side(f.homeId), side(f.awayId), { neutral: f.neutral, knockout: f.ko, derby: !!derbyName(state, f.homeId, f.awayId), weather: effectOf(forecast(state, f)) }));
     } else {
       let lm: LiveMatch;
-      if (live && live.fixtureId === f.id) lm = structuredClone(live.lm);
-      else { const st = setupFor(state, f); lm = createLive(rng.int(0, 2 ** 31 - 1), st.home, st.away, st.venue, st.mods); if (!uh && !ua) lm.step = AI_STEP; }
-      if (uh || ua) { state.lineup = repairLineup(state); learnFromMatch(state); if (state.matchPrep?.fixtureId === f.id) delete state.matchPrep; }
+      const watched = live && live.fixtureId === f.id ? live.lm : state.pendingLive?.[f.id];
+      if (watched) lm = structuredClone(watched);
+      else { const st = setupFor(state, f); lm = createLive(rng.int(0, 2 ** 31 - 1), st.home, st.away, st.venue, st.mods); if (!people.length) lm.step = AI_STEP; }
+      if (uh || ua) userBefore(f);
+      if (people[1]) asClub(state, people[1], () => userBefore(f));
       runToEnd(lm);
       ({ result, conditions } = toResult(lm, f.homeId, f.awayId));
     }
@@ -419,20 +477,14 @@ function playSlot(state: GameState, live?: { fixtureId: string; lm: LiveMatch })
     for (const [id, c] of Object.entries(conditions)) if (state.players[id]) state.players[id].condition = c;
     applyResult(state, f, rng);
     if (f.comp !== 'friendly') afterDerby(state, f);
-    if ((uh || ua) && f.comp !== 'friendly' && state.clauses?.length) payAddOns(state, uh ? result.ratings.home : result.ratings.away);
-    if (uh || ua) for (const p of relapses(state, (uh ? result.ratings.home : result.ratings.away).filter((x) => x.minutes > 0).map((x) => x.playerId)))
-      addMessage(state, { category: 'medical', from: 'Medical team', role: 'Head physio', playerId: p.id, subject: `${p.name} has broken down again`, body: [`${p.name} came back early and the injury has flared up: ${p.injury?.type.toLowerCase()}. He's out for ${p.injuredFor} matches, longer than the first time.`] });
-    if ((uh || ua) && f.comp !== 'friendly') {
-      const mine = uh ? result.ratings.home : result.ratings.away;
-      const won = result.winnerId ? result.winnerId === state.userClubId : uh ? result.score[0] > result.score[1] : result.score[1] > result.score[0];
-      managerExperience(state, won, mine.filter((x) => x.minutes > 0 && (state.players[x.playerId]?.age ?? 99) <= 21).length, mine.filter((x) => x.card).length);
-    }
-    if ((uh || ua) && f.comp !== 'friendly') { const rv = afterRivalMatch(state, f); if (rv) { addMessage(state, { category: 'media', from: 'Football news', subject: rv.subject, body: rv.body }); if (rv.touchline) result.events.push({ minute: 90, order: (result.events[result.events.length - 1]?.order ?? 0) + 1, type: 'whistle', text: rv.touchline }); } }
-    if ((uh || ua) && f.comp !== 'friendly') for (const m of fansAfterMatch(state, f, derbyName(state, f.homeId, f.awayId), standingOf(state))) addMessage(state, { category: 'media', from: 'Supporters', ...m });
+    if (uh || ua) userAfter(f);
+    if (people[1]) asClub(state, people[1], () => userAfter(f));
     if (derbyName(state, f.homeId, f.awayId)) derbyHomes.add(f.homeId);
     if (compInfo(state, f.comp).kind === 'league') homeIds.add(f.homeId); else if (f.comp !== 'friendly') cupGate(state, f);
-    if (!uh && !ua) slim(f);
+    if (!people.length) slim(f);
+    });
   }
+  if (state.pendingLive) delete state.pendingLive;
   const days = state.calendar[md] ? Math.round((Date.parse(state.calendar[md].date) - Date.parse(slot.date)) / 86400000) : 30;
   for (const id in state.players) {
     const p = state.players[id];
@@ -444,25 +496,32 @@ function playSlot(state: GameState, live?: { fixtureId: string; lm: LiveMatch })
   for (const e of slot.entries) if (isLeague(state, e.comp)) setupSplit(state, e.comp, Number(e.round.replace('Matchday ', '')));
   if (leagueWeek) {
     financeWeek(state, leagueIds, homeIds, positions, derbyHomes);
+    const devTable: Record<string, number[]> = {};
+    forEachHuman(state, () => {
     if (leagueIds.has(state.clubs[state.userClubId]?.league ?? '')) noteCourse(state);
     for (const p of squadOf(state, state.userClubId)) if (p.morale === 'low' && rng.chance(moraleRecoveryChance(state) + moraleBonus(state))) p.morale = 'ok';
     weeklyMood(state, rng, slot.week);
     { const news = weeklyDynamics(state, slot.week); if (news.length) addMessage(state, { category: 'media', from: 'Assistant manager', role: 'Dressing room', subject: news.length > 1 ? 'Dressing-room news' : news[0].split(':')[0].slice(0, 60), body: [...news, 'See the Dynamics tab on the Squad screen.'] }); }
     { const learned = positionTrainingWeek(state); if (learned.length) addMessage(state, { category: 'training', from: 'Head coach', role: 'Training ground', subject: learned[0].replace(/\.$/, ''), body: learned }); }
     for (const msg of trainingWeek(rng, state, squadOf(state, state.userClubId))) addMessage(state, { category: 'training', from: 'Head coach', role: 'Training ground', subject: 'Training update', body: [msg] });
+    // each manager's training, staff and facilities, by age, for the development step below
+    { const ue = effects(state.training); devTable[state.userClubId] = Array.from({ length: 50 }, (_, age) => ue.development * developmentBoost(state) * trainingFacilityBoost(state) * youthDevelopmentBoost(state, age) * youthCoaching(state, age)); }
+    });
     // about five development steps a season, whatever the league length (small steps would round away)
     const every = Math.max(4, Math.round(state.leagueWeeks / 5.5));
     if (slot.week % every === 0) {
       for (const p of Object.values(state.players)) {
         if (p.clubId === FREE_AGENT) continue;
-        const mine = p.clubId === state.userClubId;
-        developStep(rng, p, 0.6 / Math.floor(state.leagueWeeks / every), (mine ? te.development * developmentBoost(state) * trainingFacilityBoost(state) * youthDevelopmentBoost(state, p.age) * youthCoaching(state, p.age) : feederDevelopment(state, p)) * youthPlayFactor(state, p), mine ? state.training.focus[p.id] : undefined);
+        const mine = devTable[p.clubId];
+        const focus = p.clubId === state.userClubId ? state.training.focus[p.id] : mine ? otherCtx(state, p.clubId)?.training?.focus[p.id] : undefined;
+        developStep(rng, p, 0.6 / Math.floor(state.leagueWeeks / every), (mine ? mine[Math.min(49, p.age)] : feederDevelopment(state, p)) * youthPlayFactor(state, p), focus);
       }
     }
     if (slot.week === state.leagueWeeks) setupPlayoffs(state);
     // a board that has lost all faith acts before the season is out
     if (slot.week % 4 === 0) managerNews(state, midSeasonSackings(state, rng, slot.week, (id) => boardTarget(state, id)), []);
-    if (slot.week % 4 === 0 && state.clubs[state.userClubId].league && midSeasonVerdict(state, boardTarget(state, state.userClubId), slot.week)) {
+    if (slot.week % 4 === 0) forEachHuman(state, () => {
+    if (state.clubs[state.userClubId].league && !state.career?.sacked && midSeasonVerdict(state, boardTarget(state, state.userClubId), slot.week)) {
       const c = career(state);
       const comp = compensation(state);
       c.earnings = (c.earnings ?? 0) + comp;
@@ -473,36 +532,43 @@ function playSlot(state: GameState, live?: { fixtureId: string; lm: LiveMatch })
         `You receive ${Math.round(comp / 1e5) / 10}M in compensation for the rest of your contract.`,
         `${c.offers.length} club${c.offers.length === 1 ? '' : 's'} would give you a new start. Choose one on the Career screen to carry on.`] });
     }
+    });
   }
   state.rngState = rng.state();
   state.matchday++;
   if (leagueWeek) {
+    forEachHuman(state, (i) => {
     scoutingTick(state);
     payInstallments(state);
-    aiBids(state, state.rngState ^ (state.matchday * 104729));
+    aiBids(state, state.rngState ^ (state.matchday * 104729) ^ (i * 0x51ed27));
     { const cc = state.career; if (cc?.contract && !cc.sacked) cc.earnings = (cc.earnings ?? 0) + cc.contract.wage; }
     weeklyFamiliarity(state);
+    });
     managerNews(state, [], weeklyAppointments(state, createRng((state.rngState ^ (state.matchday * 0x9e37)) >>> 0)));
     if (slot.week === state.leagueWeeks - 4) rumourNews(state, makeRumours(state, createRng((state.rngState ^ 0x72756e) >>> 0), 'Summer'), 'Summer');
   }
-  const uf = state.fixtures.find((f) => f.matchday === md && involves(f, state.userClubId));
-  if (uf && uf.comp === 'friendly') {
-    const { earned, tour } = afterFriendly(state, uf);
-    const r = uf.result!, home = uf.homeId === state.userClubId;
-    addMessage(state, { category: 'match', from: 'Club media', subject: `${uf.round}: ${state.clubs[uf.homeId].name} ${r.score[0]}–${r.score[1]} ${state.clubs[uf.awayId].name}`, body: [
-      `${home ? 'A run-out at home' : `On tour against ${state.clubs[uf.homeId].name}`}: the players are sharper for it.`,
+  let uf: Fixture | undefined, first = true;
+  forEachHuman(state, () => {
+  const mf = state.fixtures.find((f) => f.matchday === md && involves(f, state.userClubId));
+  if (mf && mf.comp === 'friendly') {
+    const { earned, tour } = afterFriendly(state, mf);
+    const r = mf.result!, home = mf.homeId === state.userClubId;
+    addMessage(state, { category: 'match', from: 'Club media', subject: `${mf.round}: ${state.clubs[mf.homeId].name} ${r.score[0]}–${r.score[1]} ${state.clubs[mf.awayId].name}`, body: [
+      `${home ? 'A run-out at home' : `On tour against ${state.clubs[mf.homeId].name}`}: the players are sharper for it.`,
       `The club earned ${Math.round(earned / 1e5) / 10}M${tour ? ', and the tour has raised our profile abroad' : ''}.`] });
-  } else if (uf) {
-    postMatchMessages(state, uf);
-    const pc = postMatchConference(state, uf);
+  } else if (mf) {
+    postMatchMessages(state, mf);
+    const pc = postMatchConference(state, mf);
     if (pc && pc.questions.length) {
       state.press = pc;
       addMessage(state, { category: 'media', from: 'Press officer', subject: `Post-match press conference: ${pc.opp}`, body: [`The press want your thoughts after the game against ${pc.opp}: ${pc.questions.length} questions. Answer them, or send your assistant.`], link: { screen: 'press', label: 'Go to the press room' } });
     }
-    afterMatch(state, uf);
+    afterMatch(state, mf);
   }
   for (const line of cupNews) if (line.includes(state.clubs[state.userClubId].name) || line.startsWith('Continental')) addMessage(state, { category: 'media', from: 'Football news', subject: line, body: [line] });
   if (seasonOver(state)) seasonEndMessage(state);
+  if (first) { uf = mf; first = false; } // the fixture of the manager whose turn it is
+  });
   return uf;
 }
 
@@ -570,6 +636,12 @@ function standingOf(state: GameState) {
 
 function newDay(state: GameState) {
   if (seasonOver(state)) return;
+  forEachHuman(state, () => newDayFor(state));
+  const winter = winterBusiness(state);
+  forEachHuman(state, () => windowNews(state, winter));
+}
+/** A new day for the manager swapped in: youth candidates, promises, scouting, the pre-match press, badges. */
+function newDayFor(state: GameState) {
   { // about six weeks before the end: the head of youth presents next season's candidates
     const cue = state.calendar[Math.max(0, state.calendar.length - 7)]?.date;
     if (cue && today(state) >= cue && state.youth?.year !== state.year && state.clubs[state.userClubId]?.league) {
@@ -590,24 +662,38 @@ function newDay(state: GameState) {
     }
   }
   { const b = checkBadge(state); if (b) addMessage(state, { category: 'board', from: 'Coaching association', subject: `You have passed the ${b.name}`, body: [`Congratulations: you now hold the ${b.name}. Your coaching attributes have improved.`, 'Bigger clubs look for higher licences when they appoint a manager. See the Career screen.'] }); }
+}
+/** Every country's clubs do their winter business when their own window closes (once). Returns today's deals by country. */
+function winterBusiness(state: GameState) {
   const d = today(state), year = state.year;
-  const us = state.clubs[state.userClubId];
   const log = (state.windowLog ??= {});
-  const once = (key: string) => { const k = `${year}:${key}`; if (log[k]) return false; log[k] = true; return true; };
+  const out = new Map<string, string[]>();
   const countries = new Set(Object.values(state.clubs).filter((c) => c.league).map((c) => c.country));
   for (const country of countries) {
     const w = windowsFor(country, year).find((x) => x.name === 'Winter');
-    if (!w || d <= w.to || !once(`market-${country}`)) continue;
+    if (!w || d <= w.to || log[`${year}:market-${country}`]) continue;
+    log[`${year}:market-${country}`] = true;
     let h = 0; for (const ch of country) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-    const deals = runMarket(state, createRng((state.rngState ^ h ^ 0x6a616e) >>> 0), 'January', seasonLabel(year), country);
-    if (country === us.country) marketNews(state, 'January', deals.map((p) => p.id));
+    out.set(country, runMarket(state, createRng((state.rngState ^ h ^ 0x6a616e) >>> 0), 'January', seasonLabel(year), country).map((p) => p.id));
   }
+  return out;
+}
+/** Your window's news (opening, deadline day, closing), loan reports, rivals and youth leagues, for the manager swapped in. */
+function windowNews(state: GameState, winter: Map<string, string[]>) {
+  const d = today(state), year = state.year;
+  const us = state.clubs[state.userClubId];
+  const log = (state.windowLog ??= {});
+  // with two managers, each one's news is logged separately
+  const tag = hotSeat(state) ? `${state.userClubId}:` : '';
+  const once = (key: string) => { const k = `${year}:${tag}${key}`; if (log[k]) return false; log[k] = true; return true; };
+  const deals = winter.get(us.country);
+  if (deals) marketNews(state, 'January', deals);
   if (d.endsWith('-01') && us.league && once(`loanrep-${d.slice(0, 7)}`)) monthlyLoanReports(state);
   rivalsOf(state); // a new season or a new club brings new rivals
   for (const n of youthNews(state, youthDay(state))) addMessage(state, { category: 'youth', from: 'Head of youth development', ...n, link: { screen: 'youth', label: 'Academy' } });
   const fmt = (iso: string) => new Date(iso + 'T12:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' });
   for (const w of windowsFor(us.country, year)) {
-    if (w.name === 'Winter' && d >= addDays(w.from, -21) && d <= w.to && once('rumours-winter')) rumourNews(state, makeRumours(state, createRng((state.rngState ^ 0x72756d) >>> 0), 'January'), 'January');
+    if (w.name === 'Winter' && d >= addDays(w.from, -21) && d <= w.to && !log[`${year}:rumours-winter`] && (log[`${year}:rumours-winter`] = true)) rumourNews(state, makeRumours(state, createRng((state.rngState ^ 0x72756d) >>> 0), 'January'), 'January');
     if (d >= w.from && d <= w.to && once(`open-${w.name}`)) {
       const expiring = squadOf(state, state.userClubId).filter((p) => p.squad === 'First team' && p.contractEnd <= year);
       addMessage(state, { category: 'transfers', from: 'Director of football', subject: `The ${w.label} is open`, body: [
@@ -692,11 +778,14 @@ export function startNewSeason(state: GameState) {
 
 function rollover(state: GameState) {
   const rng = createRng(state.rngState ^ 0x9e3779b9);
-  const fansAtEnd = state.fans?.mood;
-  const targetAtEnd = state.clubs[state.userClubId]?.league ? boardTarget(state, state.userClubId).text : undefined;
-  if (state.fans) fansNewSeason(state);
-  scenarioRollover(state);
-  delete state.injuryLog;
+  const fansAtEnd: Record<string, number | undefined> = {}, targetAtEnd: Record<string, string | undefined> = {};
+  forEachHuman(state, () => {
+    fansAtEnd[state.userClubId] = state.fans?.mood;
+    targetAtEnd[state.userClubId] = state.clubs[state.userClubId]?.league ? boardTarget(state, state.userClubId).text : undefined;
+    if (state.fans) fansNewSeason(state);
+    scenarioRollover(state);
+    delete state.injuryLog;
+  });
   const label = seasonLabel(state.year);
   const { moves, champions } = promotionsAndRelegations(state);
   const honours: Record<string, string> = {};
@@ -711,7 +800,7 @@ function rollover(state: GameState) {
       const top = squad.slice().sort((a, b) => b.current.goals - a.current.goals)[0];
       const rec: SeasonRecord = { season: label, division: l.name, pos: i + 1, pts: row.pts, champion: state.clubs[champions[l.id] ?? t[0].clubId].name,
         topScorer: top && top.current.goals ? { name: top.name, goals: top.current.goals } : undefined,
-        manager: row.clubId === state.userClubId ? state.managerName : 'AI manager', isYou: row.clubId === state.userClubId,
+        manager: row.clubId === state.userClubId ? state.managerName : isHuman(state, row.clubId) ? hotSeat(state)!.humans.find((h) => h.clubId === row.clubId)!.managerName : 'AI manager', isYou: isHuman(state, row.clubId),
         movement: moves[row.clubId]?.dir,
         cup: mainCup ? cupResult(state, mainCup.id, row.clubId) : undefined, leagueCup: secondCup ? cupResult(state, secondCup.id, row.clubId) : undefined,
         europe: best(row.clubId, ['continental']) };
@@ -728,13 +817,13 @@ function rollover(state: GameState) {
     if (c.kind !== 'super') honours[w] = honours[w] ? `${honours[w]}, ${c.name}` : c.name;
   }
   // the board's verdict on your season, vacancies elsewhere, and offers
-  {
+  const vac = vacanciesAfterSeason(state, rng, (id) => boardTarget(state, id));
+  managersAfterSeason(state, rng, vac, honours, (id) => boardTarget(state, id));
+  forEachHuman(state, () => {
     const c = career(state);
     const us = state.clubs[state.userClubId];
-    const vac = vacanciesAfterSeason(state, rng, (id) => boardTarget(state, id));
-    managersAfterSeason(state, rng, vac, honours, (id) => boardTarget(state, id));
     // every club without a manager now: this summer's sackings, retirements and jobs still open
-    const open = Object.keys(state.clubs).filter((id) => id !== us.id && state.clubs[id].league && !managerOf(state, id));
+    const open = Object.keys(state.clubs).filter((id) => !isHuman(state, id) && state.clubs[id].league && !managerOf(state, id));
     if (us.league) {
       const target = boardTarget(state, us.id);
       const t = leagueTableOf(state, us.league);
@@ -782,11 +871,11 @@ function rollover(state: GameState) {
           ...c.offers.map((o) => o.note), 'You can accept on the Career screen until the end of next season, or stay where you are.'] });
       }
     }
-  }
-  afterSeason(state, { promoted: moves[state.userClubId]?.dir === 'promoted', champion: Object.values(champions).includes(state.userClubId) });
+    afterSeason(state, { promoted: moves[state.userClubId]?.dir === 'promoted', champion: Object.values(champions).includes(state.userClubId) });
+  });
   const tables = Object.fromEntries(state.world.leagues.map((l) => [l.id, leagueTableOf(state, l.id)]));
-  const money = seasonFinances(state, tables);
-  coefficientNews(state, updateCoefficients(state)); // places for next season follow the country rankings
+  const moneyAll = seasonFinances(state, tables);
+  { const moves = updateCoefficients(state); forEachHuman(state, () => coefficientNews(state, moves)); } // places for next season follow the country rankings
   const nextQualified = qualifiers(state);
 
   // the summer's international tournaments, with this season's squads
@@ -828,8 +917,10 @@ function rollover(state: GameState) {
   recordSeason(state, label);
   {
     const a = seasonAwards(state, label);
-    archiveReview(state, targetAtEnd, fansAtEnd);
-    addMessage(state, { category: 'media', from: 'Football awards', subject: a.ball[0] ? `${a.ball[0].name} wins the Golden Ball` : `${label} awards`, body: awardsMessage(state, a) });
+    forEachHuman(state, () => {
+      archiveReview(state, targetAtEnd[state.userClubId], fansAtEnd[state.userClubId]);
+      addMessage(state, { category: 'media', from: 'Football awards', subject: a.ball[0] ? `${a.ball[0].name} wins the Golden Ball` : `${label} awards`, body: awardsMessage(state, a) });
+    });
   }
   for (const p of Object.values(state.players)) {
     if (p.current.apps) p.career.unshift({ season: label, club: `${state.clubs[p.clubId]?.name ?? 'Free agent'}${p.loan ? ' (loan)' : ''}`, apps: p.current.apps, goals: p.current.goals, rating: Math.round((p.current.ratingSum / p.current.apps) * 100) / 100, honour: honours[p.clubId] });
@@ -843,7 +934,7 @@ function rollover(state: GameState) {
     develop(rng, p, p.career[0]?.apps ?? 0);
     p.age++;
     // your players' development history, season by season (visible attributes only)
-    if (p.clubId === state.userClubId) { (p.history ??= []).push({ season: seasonLabel(state.year + 1), ...groupAverages(p) }); if (p.history.length > 15) p.history.shift(); }
+    if (isHuman(state, p.clubId)) { (p.history ??= []).push({ season: seasonLabel(state.year + 1), ...groupAverages(p) }); if (p.history.length > 15) p.history.shift(); }
     p.value = Math.round(valueFor(p.ability, p.potential, p.age) * awardPremium(p, label));
   }
   for (const b of state.bids) if (b.status === 'open') b.status = 'expired';
@@ -866,37 +957,44 @@ function rollover(state: GameState) {
     c.reputation = clamp(c.reputation + (m.dir === 'promoted' ? 4 : -4), 15, 95);
   }
   resetLeagueCache(state);
-  const userMove = moves[state.userClubId]?.dir;
-  summerWages(state, userMove);
+  forEachHuman(state, () => {
+  summerWages(state, moves[state.userClubId]?.dir);
   { const lines = affiliateSummer(state); if (lines.length) addMessage(state, { category: 'finance', from: 'Director of football', subject: 'Affiliate clubs: this season\'s fees', body: lines, link: { screen: 'affiliates', label: 'Affiliate clubs' } }); }
+  });
 
   state.year++;
   const summerDeals = runMarket(state, rng, 'Summer', seasonLabel(state.year));
   aiTransfers(state, rng);
-  marketNews(state, 'Summer', summerDeals.map((p) => p.id));
+  forEachHuman(state, () => marketNews(state, 'Summer', summerDeals.map((p) => p.id)));
   pruneFreeAgents(state);
   {
     // free agents by position, best first: built once (scanning every player per gap was slow)
     const fas = new Map<string, Player[]>();
     for (const p of Object.values(state.players)) if (p.clubId === FREE_AGENT && p.age <= 33) { const l = fas.get(p.pos); if (l) l.push(p); else fas.set(p.pos, [p]); }
     for (const l of fas.values()) l.sort((a, b) => b.ability - a.ability);
-    for (const c of Object.values(state.clubs)) refillSquad(state, rng, c, fas);
+    for (const c of Object.values(state.clubs)) asClub(state, c.id, () => refillSquad(state, rng, c, fas));
   }
   youthIntake(state, rng);
+  forEachHuman(state, () => {
   refreshPool(state, rng);
   state.preseason = 0; state.friendlyFees = {};
   makeFriendlyOffers(state, rng);
   const opened = finishBuilding(state);
   if (opened) addMessage(state, { category: 'board', from: 'The board', role: state.clubs[state.userClubId].name, subject: opened.startsWith('The move') ? 'Our new ground is open' : opened.includes(' done. ') ? 'The new ground: building work' : 'The new stands are open', body: [opened] });
+  });
   state.qualified = nextQualified;
   buildComps(state);
   state.calendar = makeCalendar(state, state.year);
   setupSeason(state, rng);
   state.matchday = 1;
-  state.lineup = pickLineup(squadOf(state, state.userClubId), state.formation);
   state.rngState = rng.state();
   for (const p of Object.values(state.players)) { p.caStart = p.ability; p.progress = {}; p.condition = 95; }
-  { makePredictions(state); const pv = previewMessage(state); if (pv) addMessage(state, { category: 'media', from: 'Season preview', ...pv }); }
+  makePredictions(state);
+  forEachHuman(state, () => {
+  state.lineup = pickLineup(squadOf(state, state.userClubId), state.formation);
+  { const pv = previewMessage(state); if (pv) addMessage(state, { category: 'media', from: 'Season preview', ...pv }); }
+  const money = moneyAll[state.userClubId] ?? { prize: 0, transferBudget: state.clubs[state.userClubId].transferBudget, wageBudget: state.clubs[state.userClubId].wageBudget, reputation: state.clubs[state.userClubId].reputation, repChange: 0, balance: state.clubs[state.userClubId].balance };
+  const userMove = moves[state.userClubId]?.dir;
   state.lastLedger = state.ledger;
   state.ledger = emptyLedger();
   state.ledger.balanceHistory.push(state.clubs[state.userClubId].balance);
@@ -915,6 +1013,7 @@ function rollover(state: GameState) {
       `With your reputation (${managerReputation(state)}), these national teams would appoint you alongside your club job: ${offers.map((o) => NATION[o.code].name).join(', ')}.`,
       'See International → National team to take a job, pick your squad and formation.'] });
   }
+  });
 }
 
 /** CA moves toward PA for young players, declines after 30; attributes follow. */
@@ -977,7 +1076,7 @@ function refillSquad(state: GameState, rng: ReturnType<typeof createRng>, c: Clu
 function aiTransfers(state: GameState, rng: ReturnType<typeof createRng>) {
   const abroad = Object.values(state.clubs).filter((c) => c.country !== state.clubs[state.userClubId].country && c.reputation >= 60);
   for (const c of Object.values(state.clubs)) {
-    if (c.id === state.userClubId || !c.league) continue;
+    if (isHuman(state, c.id) || !c.league) continue;
     const reserve = c.reputation * c.reputation * 5000;
     const ft = firstTeam(state, c.id);
     if (c.balance < -8_000_000 && ft.length > 16) {
@@ -1020,7 +1119,12 @@ function freeNumber(state: GameState, clubId: string) {
 
 function youthIntake(state: GameState, rng: ReturnType<typeof createRng>) {
   for (const c of Object.values(state.clubs)) {
-    if (!c.league || c.country !== state.world.userCountry) continue; // youth academies are simulated in the user's country only
+    if (!c.league || (c.country !== state.world.userCountry && !isHuman(state, c.id))) continue; // youth academies are simulated in the user's country only
+    asClub(state, c.id, () => youthIntakeAt(state, rng, c));
+  }
+}
+function youthIntakeAt(state: GameState, rng: ReturnType<typeof createRng>, c: Club) {
+  {
     // U21 players who turn 22 leave if not promoted; U18 aged 18+ move up to U21
     for (const p of squadOf(state, c.id)) {
       if (p.squad === 'U18' && p.age >= 18) p.squad = 'U21';
@@ -1032,7 +1136,7 @@ function youthIntake(state: GameState, rng: ReturnType<typeof createRng>) {
       const fee = regionFee(state) * (state.youthRegions?.length ?? 0);
       if (fee) { c.balance -= fee; state.ledger.expenses.staff += fee; }
       addMessage(state, { category: 'youth', from: 'Head of youth development', subject: 'Youth intake has arrived', body: [`${joined.length} new players join the U18s: ${joined.map((p) => `${p.name} (${p.pos})`).join(', ')}.`, ...(fee ? [`Our youth scouting abroad cost ${Math.round(fee / 1e5) / 10}M this year.`] : []), 'Keep an eye on their development in the Academy.'] });
-      continue;
+      return;
     }
     const n = rng.int(3, 5);
     const names: string[] = [];

@@ -3,6 +3,7 @@
    you (0–100, starting at 50) that deals, fees, sales and broken promises move. Style and relationship shift wage
    demands, agent fees and asking prices (about ±10% at the extremes); a mover's unsettled client asks to leave
    sooner; and agents you get on with offer you their clients. */
+import { isHuman } from './humans';
 import { createRng } from './rng';
 import type { GameState, Player } from './types';
 
@@ -67,7 +68,7 @@ export function agentOffer(s: GameState, rng: ReturnType<typeof createRng>): { p
   if (!friends.size) return undefined;
   const ft = Object.values(s.players).filter((p) => p.clubId === us.id && p.squad === 'First team').map((p) => p.ability).sort((a, b) => b - a);
   const bar = ft[13] ?? 80;
-  const options = Object.values(s.players).filter((p) => p.clubId !== us.id && s.clubs[p.clubId]?.league && !p.loan && p.squad === 'First team' && p.age >= 18 && p.age <= 30
+  const options = Object.values(s.players).filter((p) => !isHuman(s, p.clubId) && s.clubs[p.clubId]?.league && !p.loan && p.squad === 'First team' && p.age >= 18 && p.age <= 30
     && p.ability >= bar && p.ability <= bar + 20 && p.value <= us.transferBudget * 1.2 && friends.has(agentOf(s, p).id));
   if (!options.length) return undefined;
   const player = options[rng.int(0, options.length - 1)];

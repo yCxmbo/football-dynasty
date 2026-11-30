@@ -14,6 +14,8 @@ A browser soccer management game: run a club season after season, develop youth 
 
 Every push to `main` runs the tests, builds the game and redeploys it with GitHub Actions (`.github/workflows/deploy.yml`). Saves live in your browser, so each browser or device has its own career.
 
+**Two managers, one save:** in Settings, add a second manager at another club to share a career on one device (hot-seat). Each day both of you take a turn: one presses End turn, a hand-over screen asks to pass the device, and the day moves on once both have played it. Everything personal (inbox, tactics, staff, finances ledger, board and career) is kept separately for each manager and swapped in on their turn (`src/engine/humans.ts`); the world is shared. The computer leaves both clubs alone: no computer bids or signings from them, no computer line-ups, no sacking. A match watched live is held until the other manager has played their turn, then the day is played for real. In a head-to-head, the side of the manager who isn't watching is played by the engine with their own tactics. Long sims stop by the rules of the manager who started them, and the two can't trade players with each other yet. Removing the second manager in Settings hands their club back to the computer.
+
 ## Run it
 
 ```bash
@@ -378,6 +380,7 @@ Wrap interface text in `tr('English text')`, with `{0}`-style placeholders for v
 
 - `node scripts/i18n-leftovers.cjs` lists JSX text that isn't wrapped yet;
 - `npx vite-node scripts/i18n-keys.ts` prints every key, including labels from engine lists rendered through `tr()`;
+- `src/engine/hotseat.test.ts` checks that swapping managers round-trips the state exactly, that each gets their own match reports, that the computer never runs either club, and that a whole season and its turn play out with two managers.
 - `src/i18n/messages.test.ts` plays a few weeks and a handful of live matches and fails if more than 5% of the inbox and commentary lines come out untranslated.
 - `src/i18n/i18n.test.ts` fails if a literal `tr()` key in the screens, or a label in the design-system bundle, has no Spanish or Portuguese version, or if a translation uses a placeholder the English doesn't have.
 

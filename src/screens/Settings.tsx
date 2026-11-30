@@ -1,3 +1,4 @@
+import { HotSeatRow } from './HotSeat';
 import { useEffect, useState } from 'react';
 import { FD } from '../ds';
 import type { Currency, GameState } from '../engine/types';
@@ -23,6 +24,7 @@ export default function Settings({ g, theme, setTheme, setCurrency, onNewCareer,
           {(['dark', 'light'] as Theme[]).map((t) => <button key={t} type="button" role="radio" aria-checked={theme === t} className={'fd-seg__opt' + (theme === t ? ' is-on' : '')} onClick={() => setTheme(t)}>{t === 'dark' ? tr("Night") : tr("Day")}</button>)}
         </div></div>
       <LanguageRow />
+      <HotSeatRow g={g} update={update} />
       <div className="st__row"><div><strong>{tr('Match detail')}</strong><p>{tr('Matches between computer-run clubs in other countries’ leagues and cups can use a quick model fitted to the full engine (season sims are much faster), or be played minute by minute like everything else.')}</p></div>
         <div className="fd-seg" role="radiogroup" aria-label={tr('Match detail')}>
           {(['fast', 'full'] as const).map((d) => <button key={d} type="button" role="radio" aria-checked={(g.prefs?.detail ?? 'fast') === d} className={'fd-seg__opt' + ((g.prefs?.detail ?? 'fast') === d ? ' is-on' : '')} onClick={() => update((x) => setDetail(x, d))}>{d === 'fast' ? tr('Fast') : tr('Every league in full')}</button>)}

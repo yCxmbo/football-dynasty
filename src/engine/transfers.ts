@@ -1,3 +1,4 @@
+import { isHuman } from './humans';
 import { noteJoined, squadOf } from './index';
 import { marketFee } from './market';
 import { scoutPerMatchday } from './staff';
@@ -252,7 +253,7 @@ export function aiBids(s: GameState, seed: number) {
   for (const p of mine) {
     const listed = s.transferListed.includes(p.id);
     if (!rng.chance(listed ? 0.45 : 0.03)) continue;
-    const buyers = Object.values(s.clubs).filter((c) => c.id !== s.userClubId && c.transferBudget >= p.value * 0.8 && Math.abs(c.reputation - s.clubs[s.userClubId].reputation) <= 18);
+    const buyers = Object.values(s.clubs).filter((c) => !isHuman(s, c.id) && c.transferBudget >= p.value * 0.8 && Math.abs(c.reputation - s.clubs[s.userClubId].reputation) <= 18);
     if (!buyers.length) continue;
     const c = rng.pick(buyers);
     const fee = Math.round((p.value * (listed ? rng.next() * 0.3 + 0.75 : rng.next() * 0.35 + 1.0)) / 100000) * 100000;

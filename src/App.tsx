@@ -1,5 +1,7 @@
 import { Component, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { FD } from './ds';
+import { endTurn, hotSeat, newTurns } from './engine/humans';
+import { Handover, TurnChip } from './screens/HotSeat';
 import { currentDate, markRead, newGame, playMatchday, promote, seasonOver, setAutoRotate, setTactics, startUserMatch, advanceDay, todaysFixture, daysToNextMatch } from './engine/game';
 import type { Formation } from './engine/match';
 import { formatDate } from './engine/fixtures';
@@ -138,6 +140,8 @@ function Game({ lang }: { lang: Lang }) {
   }, []);
   const [live, setLive] = useState<LiveState | null>(null);
   const [sim, setSim] = useState<string | null>(null);
+  /** Two managers: the hand-over screen between turns. */
+  const [handover, setHandover] = useState(false);
   const [simMenu, setSimMenu] = useState(false);
   const [stopNote, setStopNote] = useState('');
   const stopSim = useRef<() => void>(() => {});
@@ -172,28 +176,38 @@ function Game({ lang }: { lang: Lang }) {
   };
   backRef.current = back;
 
+  /** Two managers: this manager's turn is over (the day moves on once both have played it). One manager: the day moves on. */
+  const nextTurn = (then?: (d: GameState) => void) => {
+    if (!hotSeat(g)) { update((d) => { then?.(d); advanceDay(d); }); return; }
+    update((d) => { then?.(d); if (endTurn(d)) { advanceDay(d); newTurns(d); } });
+    setHandover(true);
+    go('home');
+  };
   /** On your match day: starts your match live (nothing is saved until full time). Otherwise moves on one day. */
   const play = () => {
     if (live) { setScreen('match'); return; }
     const fx = todaysFixture(g);
+    if (fx && hotSeat(g) && g.pendingLive?.[fx.id]) { nextTurn(); return; } // already watched (a head-to-head)
     if (fx) {
       const lm = startUserMatch(g);
       if (lm) { setLive({ fixtureId: fx.id, lm }); setScreen('match'); setParam(fx.id); }
       return;
     }
     if (deadlinePending(g)) { go('deadline'); return; } // the last day of the window is played out live
-    update((d) => advanceDay(d));
+    nextTurn();
   };
 
   /** Simulates ahead without watching: your matches are played with your tactics. Runs in steps so the page stays responsive. */
   const simAhead = async (kind: 'next' | 'through' | 'week' | 'month' | 'season') => {
     setSimMenu(false);
     if (live) return;
+    if (hotSeat(g) && kind === 'through') { nextTurn(); return; } // the match is played with your tactics when the day moves on
     setSim(tr('Simulating…'));
     const run = simulate(g, { kind: 'ahead', until: kind }, setSim);
     stopSim.current = run.stop;
     let d: GameState;
     try { d = await run.result; } catch { setSim(null); return; }
+    if (hotSeat(d)) { newTurns(d); setHandover(true); }
     setGame(d);
     setSim(null);
     if (d.simStop && !d.career?.sacked) {
@@ -213,6 +227,7 @@ function Game({ lang }: { lang: Lang }) {
     let d: GameState;
     try { d = await simulate(g, { kind: 'rollover' }, () => {}).result; } catch { rolling.current = false; setSim(null); return; }
     rolling.current = false;
+    if (hotSeat(d)) { newTurns(d); setHandover(true); }
     setGame(d);
     setSim(null);
     go(d.career?.sacked ? 'career' : t.length ? 'international' : 'home');
@@ -221,6 +236,7 @@ function Game({ lang }: { lang: Lang }) {
   const over = seasonOver(g);
   const summerReq = g.summer ? summerStep(g)?.request : undefined;
   const hasMatch = !!todaysFixture(g);
+  const watched = !!(hasMatch && g.pendingLive?.[todaysFixture(g)!.id]);
   const deadline = !hasMatch && deadlinePending(g);
   keysRef.current = (e: KeyboardEvent) => {
     if (help && e.key === 'Escape') { setHelp(false); e.preventDefault(); return; }
@@ -245,8 +261,10 @@ function Game({ lang }: { lang: Lang }) {
     if (!live) return;
     const done = structuredClone(live.lm);
     runToEnd(done);
-    update((d) => { playMatchday(d, { fixtureId: live.fixtureId, lm: done }); });
     setLive(null);
+    // two managers: the match is kept until the other has played their turn, then the day is played for real
+    if (hotSeat(g)) { const id = live.fixtureId; nextTurn((d) => { d.pendingLive = { ...d.pendingLive, [id]: done }; }); return; }
+    update((d) => { playMatchday(d, { fixtureId: live.fixtureId, lm: done }); });
     go('home');
   };
   const outOfWork = !!g.career?.sacked;
@@ -271,7 +289,8 @@ function Game({ lang }: { lang: Lang }) {
             </div>
           )}
         </div>
-        <FD.Button icon={hasMatch ? 'play' : 'sim'} onClick={play} title={hasMatch ? undefined : tr("Move on one day")}>{hasMatch ? tr("Play match") : deadline ? tr("Deadline day") : tr("Continue")}</FD.Button>
+        <TurnChip g={g} />
+        <FD.Button icon={hasMatch && !watched ? 'play' : 'sim'} onClick={play} title={hasMatch ? undefined : hotSeat(g) ? tr("End your turn") : tr("Move on one day")}>{hasMatch && !watched ? tr("Play match") : deadline ? tr("Deadline day") : hotSeat(g) ? tr("End turn") : tr("Continue")}</FD.Button>
       </div>
     );
 
@@ -292,7 +311,7 @@ function Game({ lang }: { lang: Lang }) {
     case 'transfers': body = <Transfers g={g} go={go} update={update} />; break;
     case 'scouting': body = <Scouting g={g} go={go} update={update} />; break;
     case 'offer': body = <Offer g={g} id={param} go={go} submit={(id: string, o: OfferTerms) => update((d) => { makeOffer(d, id, o); })} />; break;
-    case 'deadline': body = <Deadline g={g} go={go} update={update} onDone={() => { update((d) => advanceDay(d)); go('home'); }} />; break;
+    case 'deadline': body = <Deadline g={g} go={go} update={update} onDone={() => { nextTurn(); go('home'); }} />; break;
     case 'training': body = <Training g={g} update={update} />; break;
     case 'finances': body = <Finances g={g} update={update} />; break;
     case 'contract': body = <Contract key={param} g={g} id={param} go={go} update={update} />; break;
@@ -350,6 +369,7 @@ function Game({ lang }: { lang: Lang }) {
           </div>
         </div>
       ) : null}
+      {handover && hotSeat(g) && !sim ? <Handover g={g} onStart={() => setHandover(false)} /> : null}
       {sim && (
         <div className="sim-overlay" role="status" aria-live="polite">
           <div className="sim-overlay__box pg-card">

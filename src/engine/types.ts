@@ -319,6 +319,10 @@ export interface GameState {
   transferListedAI?: string[];
   lastUserFixtureId?: string;
   nextId: number;
+  /** Two managers on one save (hot-seat): see humans.ts. The other manager's personal fields live there. */
+  hotSeat?: import('./humans').HotSeat;
+  /** Matches already watched live today by a manager whose turn has ended (played for real when the day moves on). */
+  pendingLive?: Record<string, import('./live').LiveMatch>;
 }
 
 export function seasonLabel(year: number) { return `${year}/${String((year + 1) % 100).padStart(2, '0')}`; }

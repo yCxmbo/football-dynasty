@@ -1,6 +1,7 @@
 /* The transfer market between computer-run clubs: big clubs sign the best players from smaller ones, in the
    summer (at the season's turn) and in January. Rumours build before each window; many come true, and a
    rumour about one of your players brings a bid when the window opens. */
+import { isHuman } from './humans';
 import { noteJoined, squadOf } from './index';
 import { recordTransfer } from './records';
 import { settleSale } from './deals';
@@ -30,7 +31,7 @@ export function marketFee(s: GameState, p: Player) {
 /** Players worth chasing: first-teamers at computer-run clubs (or yours, for rumours), best first. */
 export function marketPool(s: GameState, includeUser = false) {
   return Object.values(s.players).filter((p) => p.squad === 'First team' && !p.loan && !p.preContract && p.age >= 18 && p.age <= 30 && p.ability >= 90
-    && s.clubs[p.clubId]?.league && (includeUser || p.clubId !== s.userClubId)).sort((a, b) => b.ability - a.ability);
+    && s.clubs[p.clubId]?.league && (includeUser || !isHuman(s, p.clubId))).sort((a, b) => b.ability - a.ability);
 }
 
 /** A player who would improve the buyer, from a clearly smaller club, at a fee it can pay. */
@@ -89,7 +90,7 @@ export interface MarketOpts { /** Only these clubs buy. */ buyer?: (clubId: stri
 export function runMarket(s: GameState, rng: Rng, window: 'Summer' | 'January', season: string, country?: string, opts: MarketOpts = {}) {
   const pool = marketPool(s);
   const done: Player[] = [];
-  const buyers = Object.values(s.clubs).filter((c) => c.id !== s.userClubId && c.league && c.reputation >= 45 && (!country || c.country === country) && (!opts.buyer || opts.buyer(c.id))).sort((a, b) => b.reputation - a.reputation);
+  const buyers = Object.values(s.clubs).filter((c) => !isHuman(s, c.id) && c.league && c.reputation >= 45 && (!country || c.country === country) && (!opts.buyer || opts.buyer(c.id))).sort((a, b) => b.reputation - a.reputation);
   const light = window === 'January' || opts.light;
   const perClub = light ? 1 : 2;
   for (const c of buyers) {
@@ -117,7 +118,7 @@ export function runMarket(s: GameState, rng: Rng, window: 'Summer' | 'January', 
 /** Talk before a window: about a dozen links between big clubs and players who'd suit them. Some involve your players. */
 export function makeRumours(s: GameState, rng: Rng, window: 'Summer' | 'January') {
   const pool = marketPool(s, true);
-  const big = Object.values(s.clubs).filter((c) => c.id !== s.userClubId && c.league && c.reputation >= 62);
+  const big = Object.values(s.clubs).filter((c) => !isHuman(s, c.id) && c.league && c.reputation >= 62);
   const out: Rumour[] = [];
   for (let tries = 0; tries < 60 && out.length < 14; tries++) {
     const c = big[rng.int(0, big.length - 1)];

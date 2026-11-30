@@ -1,6 +1,7 @@
 /* AI managers: every other club has a named manager with a rating (1–20), a reputation (1–100), a record and
    trophies. Poor results get them sacked (mid-season or at the end), clubs appoint from the pool of managers out
    of work, and old managers retire. You compete with them for jobs: a vacancy goes to the best candidate. */
+import { isHuman } from './humans';
 import { leagueTableOf } from './competitions';
 import { generatedNationality } from './nations';
 import { nameFor } from './namepools';
@@ -103,6 +104,7 @@ export const managerOf = (s: GameState, clubId: string): AIManager | undefined =
 /** The manager's edge in matches: about ±3%. */
 export const managerBoost = (s: GameState, clubId: string) => {
   const mgr = managerOf(s, clubId);
+  if (!mgr && isHuman(s, clubId)) return 1; // a person's club (the other manager's, in a head-to-head)
   return mgr ? 1 + (mgr.rating - 11) * 0.0035 : 0.985; // a caretaker is a little worse
 };
 
@@ -111,7 +113,7 @@ export const managerBoost = (s: GameState, clubId: string) => {
 export function favouriteFor(s: GameState, clubId: string): AIManager | undefined {
   const rep = s.clubs[clubId]?.reputation ?? 50;
   return Object.values(managers(s).all).filter((x) => x.age < RETIRE_AGE && x.rep <= rep + 12 && x.clubId !== clubId
-    && (!x.clubId || ((s.clubs[x.clubId]?.reputation ?? 99) <= rep - 8 && x.rep >= rep - 6 && x.clubId !== s.userClubId)))
+    && (!x.clubId || ((s.clubs[x.clubId]?.reputation ?? 99) <= rep - 8 && x.rep >= rep - 6 && !isHuman(s, x.clubId))))
     .sort((a, b) => b.rep - a.rep)[0];
 }
 
@@ -133,7 +135,7 @@ export function userTakesOver(s: GameState, fromClubId: string, toClubId: string
 export function weeklyAppointments(s: GameState, rng: Rng): Array<{ clubId: string; mgr: AIManager; from?: string }> {
   const m = managers(s);
   const out: Array<{ clubId: string; mgr: AIManager; from?: string }> = [];
-  const vacant = Object.keys(s.clubs).filter((id) => id !== s.userClubId && !m.byClub[id]);
+  const vacant = Object.keys(s.clubs).filter((id) => !isHuman(s, id) && !m.byClub[id]);
   for (const id of vacant.sort((a, b) => s.clubs[b].reputation - s.clubs[a].reputation)) {
     if (!rng.chance(0.35)) continue;
     const mgr = favouriteFor(s, id) ?? newManager(rng, m, s.clubs[id].reputation - 6, s.clubs[id].country);
@@ -154,7 +156,7 @@ export function midSeasonSackings(s: GameState, rng: Rng, week: number, target: 
   for (const l of s.world.leagues) {
     const t = leagueTableOf(s, l.id);
     t.forEach((r, i) => {
-      if (r.clubId === s.userClubId || !managerOf(s, r.clubId)) return;
+      if (isHuman(s, r.clubId) || !managerOf(s, r.clubId)) return;
       const miss = i + 1 - target(r.clubId).pos;
       if (miss >= 6 && rng.chance(0.07 + Math.min(0.2, (miss - 6) * 0.03))) { sack(s, r.clubId); out.push(r.clubId); }
     });
@@ -182,7 +184,7 @@ export function managersAfterSeason(s: GameState, rng: Rng, sackings: string[], 
       mgr.rating = clamp(mgr.rating + (delta >= 4 && rng.chance(0.3) ? 1 : delta <= -4 && rng.chance(0.2) ? -1 : 0), 3, 20);
     });
   }
-  for (const id of sackings) if (id !== s.userClubId) sack(s, id);
+  for (const id of sackings) if (!isHuman(s, id)) sack(s, id);
   for (const mgr of Object.values(m.all)) {
     mgr.age++;
     if (mgr.age >= RETIRE_AGE || (mgr.age >= 60 && rng.chance(0.08)) || (!mgr.clubId && mgr.age >= 55 && rng.chance(0.25))) {

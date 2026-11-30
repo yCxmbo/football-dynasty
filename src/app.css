@@ -773,3 +773,13 @@ kbd { display: inline-block; padding: 1px 6px; border: 1px solid var(--line-stro
 .rv-item:first-child { border-top: 0; padding-top: 0; }
 .rv-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14px; }
 .rv-tag { margin-left: 6px; }
+
+/* two managers, one save */
+.hs-over { position: fixed; inset: 0; z-index: 110; display: grid; place-items: center; padding: 16px; background: var(--navy); }
+.hs-over__box { max-width: 420px; width: 100%; display: grid; gap: 12px; text-align: center; padding: 32px 24px; }
+.hs-over__box .fd-btn { justify-self: center; }
+.hs-chip { align-self: center; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--on-navy); background: rgba(255,255,255,.1); white-space: nowrap; }
+.hs-add__form { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; }
+.hs-add__field { display: grid; gap: 4px; min-width: 0; flex: 1 1 180px; }
+.hs-add__field .fd-input { width: 100%; }
+@media (max-width: 640px) { .hs-chip { display: none; } }

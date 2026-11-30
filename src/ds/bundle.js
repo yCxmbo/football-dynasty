@@ -735,7 +735,7 @@
     var goals = (p.events || []).filter(function (e) { return e.type === 'goal' || e.type === 'penalty' || e.type === 'owngoal' || e.type === 'red'; });
     function side(s) {
       return h('ul', { className: 'fd-sb__events fd-sb__events--' + s }, goals.filter(function (e) { return e.side === s; }).map(function (e, i) {
-        return h('li', { key: i }, e.type === 'red' ? h('span', { className: 'fd-card fd-card--red', 'aria-label': 'Red card' }) : h(Icon, { name: 'ball', size: 12 }),
+        return h('li', { key: i }, e.type === 'red' ? h('span', { className: 'fd-card fd-card--red', role: 'img', 'aria-label': 'Red card' }) : h(Icon, { name: 'ball', size: 12 }),
           ' ' + e.player + ' ' + e.minute + '′' + (e.type === 'penalty' ? ' (pen)' : e.type === 'owngoal' ? ' (og)' : ''));
       }));
     }
@@ -759,7 +759,7 @@
       var big = e.type === 'goal' || e.type === 'penalty' || e.type === 'owngoal';
       return h('li', { key: i, className: cx('fd-comm__row', ev[2], big && 'is-big', e.side && 'fd-comm__row--' + e.side, e.isUser && 'is-user') },
         h('span', { className: 'fd-comm__min' }, e.minute + '′'),
-        h('span', { className: 'fd-comm__icon' }, e.type === 'yellow' || e.type === 'red' ? h('span', { className: 'fd-card fd-card--' + e.type, 'aria-label': ev[1] }) : h(Icon, { name: ev[0], size: 16, label: ev[1] || undefined })),
+        h('span', { className: 'fd-comm__icon' }, e.type === 'yellow' || e.type === 'red' ? h('span', { className: 'fd-card fd-card--' + e.type, role: 'img', 'aria-label': ev[1] }) : h(Icon, { name: ev[0], size: 16, label: ev[1] || undefined })),
         h('span', { className: 'fd-comm__text' }, big ? h('strong', { className: 'fd-comm__goal' }, tl(ev[1]).toUpperCase() + (e.score ? ' ' + e.score[0] + '–' + e.score[1] : '') + '. ') : null, e.text));
     }));
   }
@@ -790,7 +790,7 @@
           h('span', { className: 'fd-mrating__num' }, x.number),
           h('span', { className: 'fd-mrating__name' }, x.name,
             x.goals ? h('span', { className: 'fd-mrating__ev' }, Array.apply(null, Array(x.goals)).map(function (_, k) { return h(Icon, { key: k, name: 'ball', size: 12, label: 'Goal' }); })) : null,
-            x.card ? h('span', { className: 'fd-card fd-card--' + x.card, 'aria-label': x.card === 'red' ? 'Red card' : 'Yellow card' }) : null,
+            x.card ? h('span', { className: 'fd-card fd-card--' + x.card, role: 'img', 'aria-label': x.card === 'red' ? 'Red card' : 'Yellow card' }) : null,
             x.subbedOff ? h('span', { className: 'fd-mrating__sub' }, h(Icon, { name: 'transfers', size: 12 }), x.subbedOff + '′') : null,
             x.injured ? h('span', { className: 'fd-tag fd-tag--loss' }, 'Injured') : null,
             motm ? h('span', { className: 'fd-tag fd-tag--gold' }, h(Icon, { name: 'star', size: 12 }), 'Player of the match') : null),

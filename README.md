@@ -23,7 +23,18 @@ npm install
 npm run dev        # http://localhost:5173
 npm test           # engine tests (Vitest)
 npm run build      # type-check + production build into dist/
+npm run e2e        # browser checks of the built game (Playwright), at desktop and phone widths
 ```
+
+The browser checks (`e2e/`) play the game in Chromium against `vite preview`:
+- starting a career and coming back to it;
+- a four-week sim;
+- a whole live match with the keyboard alone (and one on a phone);
+- two managers passing the device and doing a deal;
+- Spanish messages;
+- an axe accessibility check of the main screens.
+
+Each fails on a page error or horizontal overflow. They run on every push before the deploy; a failure keeps screenshots and a trace as a build artifact.
 
 The game saves automatically in the browser (IndexedDB), and you can keep several careers: Settings → *Start a new career* keeps the current one, and *Your careers* loads or deletes them. *Export save file* downloads a compact backup (`.fdsave`, about 2 MB) that *Import a save file* opens on any device. Saves from the older single-slot version are moved over automatically. Saves are written a moment after you stop clicking and whenever the tab is hidden. Saves from before the multi-country worlds can't be converted; the game says so.
 
@@ -398,7 +409,7 @@ Wrap interface text in `tr('English text')`, with `{0}`-style placeholders for v
 
 ### Updating the design system
 
-Local patches to `src/ds/bundle.js` to re-apply after an update: its element factory (`var h = …`) passes string children and the `title`, `aria-label`, `placeholder` and `alt` props through `window.__fdLabel` (set to `trMsg` in `src/ds/setup.ts`), so the design system's own labels are translated, and the commentary's goal label goes through it too; the form badges in the fixture card and the league table carry `role: 'group'` (so their `aria-label` is allowed), and say "No games yet" when empty.
+Local patches to `src/ds/bundle.js` to re-apply after an update: its element factory (`var h = …`) passes string children and the `title`, `aria-label`, `placeholder` and `alt` props through `window.__fdLabel` (set to `trMsg` in `src/ds/setup.ts`), so the design system's own labels are translated, and the commentary's goal label goes through it too; the form badges in the fixture card and the league table carry `role: 'group'`, the red and yellow card icons carry `role: 'img'` (so their `aria-label` is allowed), and say "No games yet" when empty.
 
 `src/ds/bundle.js`, `bundle.css` and `tokens.json` are copied from the published design system. Replace them with newer versions, then regenerate `tokens.css` from `tokens.json`. Don't edit them by hand here: change the design system and copy them again.
 

@@ -8,11 +8,15 @@ import { leagueDef } from './competitions';
 import { noteJoined, squadOf } from './index';
 import { ROLE } from './match';
 import { windowOpen } from './transfers';
-import { dateOf } from './windows';
+import { dateOf, windowsFor } from './windows';
 import { seasonLabel, type GameState, type InboxMessage, type Player, type Squad } from './types';
 import { recordTransfer } from './records';
 
-export interface Loan { from: string; until: number; squad: Squad; /** Where he stood when the loan began (for reports). */ at?: LoanStart; /** An obligation to buy: at the end the move becomes permanent. */ obligation?: boolean }
+export interface Loan { from: string; until: number; squad: Squad; /** Where he stood when the loan began (for reports). */ at?: LoanStart;
+  /** An obligation to buy: at the end the move becomes permanent, unconditionally (true) or if a target is met. */ obligation?: boolean | LoanTarget;
+  /** An option to buy at the end, for this fee (the borrowing club decides). */ option?: { fee: number } }
+/** What turns a conditional obligation into a permanent move: appearances on loan, a share of the club's games, the club staying up. */
+export interface LoanTarget { apps?: number; share?: number; staysUp?: boolean }
 export interface LoanStart { date: string; apps: number; goals: number; assists: number; ratingSum: number; ability: number }
 
 /** First-team rank a player would have at a club (1 = its best player). */
@@ -128,19 +132,95 @@ function endLoan(s: GameState, p: Player) {
   noteJoined(s, p);
 }
 
-/** Season end: loans run out and players go back to their clubs. */
-export function returnLoans(s: GameState) {
+/** How a loan went, at the season's end (this season's line is already in his career). */
+function seasonOnLoan(s: GameState, p: Player) {
+  const at = p.loan?.at;
+  const line = p.career[0];
+  const apps = Math.max(0, (line?.apps ?? 0) - (at?.apps ?? 0));
+  const games = s.fixtures.filter((f) => f.result && (!at || f.date >= at.date) && (f.homeId === p.clubId || f.awayId === p.clubId)).length;
+  return { apps, share: games ? Math.min(1, apps / games) : 0, rating: line?.rating };
+}
+
+/** Is a conditional obligation's target met? */
+export function targetMet(s: GameState, p: Player, t: LoanTarget, relegated: (clubId: string) => boolean) {
+  const r = seasonOnLoan(s, p);
+  if (t.apps !== undefined && r.apps < t.apps) return false;
+  if (t.share !== undefined && r.share < t.share) return false;
+  if (t.staysUp && relegated(p.clubId)) return false;
+  return true;
+}
+
+/** Would the borrowing club take up its option? A good season at a fair price, and money to pay it. */
+export function wantsOption(s: GameState, p: Player, fee: number) {
+  const r = seasonOnLoan(s, p), club = s.clubs[p.clubId];
+  const played = r.share >= 0.45 && (r.rating ?? 6.5) >= 6.6;
+  const fair = fee <= p.value * 1.35;
+  return played && fair && p.age <= 31 && club.balance >= fee * 0.4;
+}
+
+/** Season end: loans run out and players go back to their clubs, unless an obligation (met) or a taken option keeps them. */
+export function returnLoans(s: GameState, relegated: (clubId: string) => boolean = () => false) {
   for (const p of Object.values(s.players)) {
-    if (!p.loan || p.loan.until > s.year || !s.clubs[p.loan.from]) continue;
-    if (p.loan.obligation) makePermanent(s, p); else endLoan(s, p);
+    const l = p.loan;
+    if (!l || l.until > s.year || !s.clubs[l.from]) continue;
+    const borrower = p.clubId, from = l.from;
+    if (l.obligation === true || (l.obligation && targetMet(s, p, l.obligation, relegated))) { makePermanent(s, p, l.obligation === true ? 'obligation' : 'target', l.option?.fee); continue; }
+    if (l.option && isHuman(s, borrower)) { offerOption(s, p, l.option.fee, l.obligation ? 'missed' : undefined); endLoan(s, p); continue; }
+    if (l.option && !isHuman(s, borrower) && wantsOption(s, p, l.option.fee)) { makePermanent(s, p, 'option', l.option.fee); continue; }
+    if (l.obligation && (isHuman(s, from) || isHuman(s, borrower))) message(s, { playerId: p.id, subject: `${pName(p)} returns to ${s.clubs[from].name}`, body: [`${pName(p)}'s loan at ${s.clubs[borrower].name} had an obligation to buy if he met his target, and he didn't: he goes back to ${s.clubs[from].name}.`] });
+    else if (l.option && isHuman(s, from)) message(s, { playerId: p.id, subject: `${pName(p)} returns to ${s.clubs[from].name}`, body: [`${s.clubs[borrower].name} did not take up their option to buy ${pName(p)}: he is back with us.`] });
+    endLoan(s, p);
   }
 }
-/** A loan with an obligation to buy: he stays for good, on a new contract. */
-function makePermanent(s: GameState, p: Player) {
+/** The move becomes permanent: an obligation, a target met, or an option taken. The fee goes to his club. */
+function makePermanent(s: GameState, p: Player, why: 'obligation' | 'target' | 'option', fee?: number) {
   const from = s.clubs[p.loan!.from], to = s.clubs[p.clubId];
+  const paid = fee ?? p.value;
   p.loan = undefined; p.joined = s.year + 1; p.contractEnd = Math.max(p.contractEnd, s.year + 4);
-  recordTransfer(s, p.name, from.name, to.name, p.value, seasonLabel(s.year + 1), { playerId: p.id, fromId: from.id, toId: to.id });
-  if (isHuman(s, from.id) || isHuman(s, to.id)) message(s, { playerId: p.id, subject: `${pName(p)} joins ${to.name} permanently`, body: [`${pName(p)}'s loan at ${to.name} included an obligation to buy: the move from ${from.name} is now permanent.`] });
+  to.balance -= paid; from.balance += paid;
+  recordTransfer(s, p.name, from.name, to.name, paid, seasonLabel(s.year + 1), { playerId: p.id, fromId: from.id, toId: to.id });
+  if (!isHuman(s, from.id) && !isHuman(s, to.id)) return;
+  const line = why === 'option' ? `${to.name} took up their option to buy ${pName(p)} from ${from.name}: the move is now permanent.`
+    : why === 'target' ? `${pName(p)} met the target in his loan at ${to.name}, so the obligation to buy applies: the move from ${from.name} is now permanent.`
+    : `${pName(p)}'s loan at ${to.name} included an obligation to buy: the move from ${from.name} is now permanent.`;
+  message(s, { playerId: p.id, subject: `${pName(p)} joins ${to.name} permanently`, body: [line] });
+}
+
+/** You borrowed him with an option to buy: he goes back for now, and you can buy him for the agreed fee until the summer window shuts. */
+function offerOption(s: GameState, p: Player, fee: number, missed?: 'missed') {
+  const from = s.clubs[p.loan!.from];
+  (s.loanOptions ??= []).push({ playerId: p.id, fromId: from.id, fee, year: s.year + 1 });
+  s.inbox.unshift({ id: `m${s.nextId++}`, category: 'transfers', from: 'Director of football', date: s.calendar[Math.min(s.matchday, s.calendar.length) - 1]?.date ?? '', unread: true, playerId: p.id,
+    subject: `Option to buy ${pName(p)}`,
+    body: [missed ? `${pName(p)} didn't meet the target that would have made his move permanent, but we can still buy him.` : `${pName(p)}'s loan is over and he goes back to ${from.name}.`,
+      `His loan included an option to buy him for ${Math.round(fee / 1e5) / 10}M. It stays open until the summer window shuts.`],
+    choice: { kind: 'option', question: p.id, options: [`Buy him for ${Math.round(fee / 1e5) / 10}M`, 'Let him go'] } });
+}
+
+/** Takes up (or declines) your option to buy a player who was on loan with you. */
+export function answerOption(s: GameState, playerId: string, buy: boolean): string {
+  const opt = (s.loanOptions ?? []).find((o) => o.playerId === playerId);
+  s.loanOptions = (s.loanOptions ?? []).filter((o) => o !== opt);
+  const p = s.players[playerId];
+  if (!opt || !p) return 'The option has lapsed.';
+  if (!buy) return `${pName(p)} stays at ${s.clubs[p.clubId]?.name ?? 'his club'}.`;
+  if (p.clubId !== opt.fromId) return `${pName(p)} has moved on, so the option has lapsed.`;
+  const club = s.clubs[s.userClubId];
+  if (club.balance < opt.fee) return `We can't afford the ${Math.round(opt.fee / 1e5) / 10}M fee, so the option has lapsed.`;
+  const from = s.clubs[opt.fromId];
+  club.balance -= opt.fee; club.transferBudget -= opt.fee; from.balance += opt.fee;
+  if (s.ledger) s.ledger.expenses.transfers += opt.fee;
+  recordTransfer(s, p.name, from.name, club.name, opt.fee, seasonLabel(s.year), { playerId: p.id, fromId: from.id, toId: club.id });
+  Object.assign(p, { clubId: club.id, squad: 'First team' as Squad, joined: s.year, captain: false, contractEnd: Math.max(p.contractEnd, s.year + 3), morale: 'high' as const });
+  noteJoined(s, p);
+  return `${pName(p)} signs permanently for ${Math.round(opt.fee / 1e5) / 10}M.`;
+}
+
+/** Options to buy that lapse when the summer window shuts. */
+export function lapseOptions(s: GameState) {
+  if (!s.loanOptions?.length) return;
+  const shut = windowsFor(s.clubs[s.userClubId]?.country ?? '', s.year).find((w) => w.name === 'Summer')?.to;
+  if (shut && dateOf(s) > shut) s.loanOptions = s.loanOptions.filter((o) => o.year > s.year);
 }
 
 /** Your players out on loan. */

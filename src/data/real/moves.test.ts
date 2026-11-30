@@ -3,6 +3,7 @@ import { REAL_COUNTRIES, realWorld, SEASON_PROBLEMS } from './index';
 import { LOANS, SALES } from './season2026';
 import { newGame } from '../../engine/game';
 import { returnLoans } from '../../engine/loans';
+import { answer } from '../../engine/media';
 import { pName } from '../../engine/namesakes';
 import { createLive } from '../../engine/live';
 
@@ -44,23 +45,27 @@ describe('real world 2026/27', () => {
     }
   });
 
-  it('starts a career with real loans that end in the summer, or turn permanent with an obligation to buy', () => {
-    const s = newGame({ seed: 3, userClubId: 'eng-arsenal', managerName: 'T', currency: 'GBP', world: w, source: 'real' });
+  it('starts a career with real loans whose clauses decide where they go in the summer', () => {
+    const s = newGame({ seed: 3, userClubId: 'ita-juventus', managerName: 'T', currency: 'EUR', world: w, source: 'real' });
     expect(s.year).toBe(2026);
-    const ps = Object.values(s.players);
-    const nwaneri = ps.find((p) => p.name === 'Ethan Nwaneri')!;
+    const by = (n: string) => Object.values(s.players).find((p) => p.name === n)!;
+    const [nwaneri, kean, danso, ugo, sarr, amoura, vicario] = ['Ethan Nwaneri', 'Moise Kean', 'Kevin Danso', 'Lesley Ugochukwu', 'Pape Matar Sarr', 'Mohamed Amoura', 'Guglielmo Vicario'].map(by);
     expect([nwaneri.clubId, nwaneri.loan?.from]).toEqual(['ger-dortmund', 'eng-arsenal']);
-    const kean = ps.find((p) => p.name === 'Moise Kean')!;
-    expect([kean.clubId, kean.loan?.from, kean.loan?.obligation]).toEqual(['ita-como', 'ita-fiorentina', true]);
-    const bound = ps.filter((p) => p.loan?.obligation);
-    expect(bound.length).toBe(LOANS.filter((l) => l[3]).length);
-    const buyers = new Map(bound.map((p) => [p, p.clubId])), deals = s.records?.deals?.length ?? 0;
-    returnLoans(s);
-    expect([nwaneri.clubId, nwaneri.loan]).toEqual(['eng-arsenal', undefined]);
-    for (const [p, club] of buyers) expect([p.name, p.clubId, p.loan]).toEqual([p.name, club, undefined]);
-    expect(s.records?.deals?.length ?? 0).toBe(deals + bound.length);
+    expect([kean.loan?.obligation, danso.loan?.obligation, ugo.loan?.obligation, amoura.loan?.option]).toEqual([true, { staysUp: true }, { apps: 25 }, { fee: 20_000_000 }]);
+    // a season's lines: Ugochukwu played 30 games, Sarr hardly any
+    const line = (p: typeof kean, apps: number) => p.career.unshift({ season: '2026/27', club: s.clubs[p.clubId].name, apps, goals: 0, rating: 6.9 });
+    line(ugo, 30); line(sarr, 3); line(amoura, 2);
+    const deals = s.records?.deals?.length ?? 0, balance = s.clubs['ita-juventus'].balance;
+    returnLoans(s, (id) => id === 'nobody');
+    expect([nwaneri.clubId, kean.clubId, danso.clubId, ugo.clubId, sarr.clubId, amoura.clubId]).toEqual(['eng-arsenal', 'ita-como', 'eng-sunderland', 'tur-galatasaray', 'eng-tottenham', 'ger-wolfsburg']);
+    expect(s.records?.deals?.length ?? 0).toBe(deals + 4); // Kean, Lenglet, Danso, Ugochukwu; Balerdi, Giménez and Garnacho missed their targets (no games)
+    // you borrowed Vicario with an option: he goes back, and you choose
+    expect(vicario.clubId).toBe('eng-tottenham');
+    const m = s.inbox.find((x) => x.choice?.kind === 'option' && x.choice.question === vicario.id)!;
+    expect(m).toBeTruthy();
+    expect(answer(s, m.id, 0)).toMatch(/signs permanently/);
+    expect([vicario.clubId, s.clubs['ita-juventus'].balance]).toEqual(['ita-juventus', balance - 8_000_000]);
   });
-
   it('keeps players who share a name, and tags them on screen', () => {
     const suarez = players.filter((p) => p.name === 'Luis Suárez').map((p) => [p.nationality, p.club]).sort();
     expect(suarez).toEqual([['COL', 'por-sporting'], ['URU', 'usa-miami']]);

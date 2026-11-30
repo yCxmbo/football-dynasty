@@ -1,3 +1,4 @@
+import { tr } from '../i18n';
 import { pName } from '../engine/namesakes';
 import { nationName } from '../engine/nations';
 import { ATTRIBUTE_GROUPS, attributeWeight } from '../engine/ratings';
@@ -77,3 +78,17 @@ export const NAV_LABEL: Partial<Record<Screen, string>> = {
   offer: 'offer', contract: 'contract', international: 'International', career: 'Career', staff: 'Staff', facilities: 'Facilities', nationalMatch: 'match',
   records: 'Records', club: 'club', stats: 'Stats', calendar: 'Calendar', medical: 'Medical', review: 'Season review', press: 'Press room', affiliates: 'Affiliates', data: 'Data hub', editor: 'Editor', deadline: 'Deadline day',
 };
+
+/** A loan's clause in words, or '' when there is none ("Obligation to buy after 25 apps", "Option to buy for €20M"). */
+export function loanClauseText(g: GameState, l: NonNullable<Player['loan']>): string {
+  const ob = l.obligation;
+  const parts: string[] = [];
+  if (ob === true) parts.push(tr("Obligation to buy"));
+  else if (ob) {
+    if (ob.apps) parts.push(tr("Obligation to buy after {0} apps", { 0: ob.apps }));
+    else if (ob.share) parts.push(tr("Obligation to buy if he plays {0}% of the games", { 0: Math.round(ob.share * 100) }));
+    else if (ob.staysUp) parts.push(tr("Obligation to buy if the club stays up"));
+  }
+  if (l.option) parts.push(tr("Option to buy for {0}", { 0: `${Math.round(toCur(l.option.fee, g.currency) / 1e5) / 10}M` }));
+  return parts.join(' · ');
+}

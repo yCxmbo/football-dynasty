@@ -83,6 +83,8 @@ A league needs at least 4 clubs. An odd number works (one club has a bye each ro
 - Give one of `overall` (1–100), `ability` (the game's hidden 1–200 scale) or `attributes` (1–20 per attribute; missing ones are generated).
 - `potential` uses the same scale as the rating you gave. If left out, the game estimates it from age.
 - `loanFrom` (optional): the id of the club that owns a player who is on loan at `club` for the first season. He plays for `club`, shows as on loan, and goes back in the summer. Add `"loanObligation": true` if the loan includes an obligation to buy: the move then becomes permanent at the season's end. An unknown `loanFrom` is ignored.
+- `loanObligation` can also be a target instead of `true`: `{ "apps": 25 }` (appearances on loan), `{ "share": 0.5 }` (half the loan club's games) or `{ "staysUp": true }` (the loan club isn't relegated). The move becomes permanent only if the target is met.
+- `loanOption` (optional): an option to buy at the loan's end, fee in euros. An AI club takes it up after a good season at a fair price; if the borrower is you, you get the choice in your inbox, open until the summer window shuts.
 
 Clubs with fewer than 22 first-team players get generated players to fill their squads. The clubs in the country you choose to play in also get U21 and U18 squads.
 

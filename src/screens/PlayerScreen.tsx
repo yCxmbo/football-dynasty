@@ -13,7 +13,7 @@ import { badgeUrl } from './badge';
 import { leagueScale, youthScale } from '../engine/game';
 import { MAX_SCOUTING, activateBuyBack, knowledgeOf, windowOpen } from '../engine/transfers';
 import type { GameState } from '../engine/types';
-import { profileData, type Screen } from './shared';
+import { loanClauseText, profileData, type Screen } from './shared';
 import { nationName } from '../engine/nations';
 import { tr } from '../i18n';
 import { AgentLine } from './Agents';
@@ -68,7 +68,7 @@ export default function PlayerScreen({ g, id, go, act, update }: { g: GameState;
     <div className="pg-stack" style={{ gap: 16 }}>
       <FD.PlayerProfile player={profileData(g, p, g.currency)} currency={g.currency} scale={youth ? youthScale() : leagueScale(g)} actions={actions} />
       {p.loan && (
-        <p className="pg-card loan-note">{ours ? tr("On loan at {0} until the summer · {1} apps, {2} goals this season", { 0: g.clubs[p.clubId].name, 1: p.current.apps, 2: p.current.goals }) : tr("On loan from {0} until the summer", { 0: g.clubs[p.loan.from]?.name ?? 'another club' })}</p>
+        <p className="pg-card loan-note">{ours ? tr("On loan at {0} until the summer · {1} apps, {2} goals this season", { 0: g.clubs[p.clubId].name, 1: p.current.apps, 2: p.current.goals }) : tr("On loan from {0} until the summer", { 0: g.clubs[p.loan.from]?.name ?? 'another club' })}{loanClauseText(g, p.loan) ? ` · ${loanClauseText(g, p.loan)}` : ''}</p>
       )}
       {otherManagersPlayer(g, p.id) ? <ManagerDealCard g={g} p={p} update={update} /> : null}
       <GoalLine g={g} p={p} />

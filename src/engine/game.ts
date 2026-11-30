@@ -44,7 +44,7 @@ import { POS_GROUP, abilityTracker, clamp, POSITION_WEIGHTS } from './ratings';
 import { nationRanking, playSummer } from './international';
 import { summerStep } from './summer';
 import { jobOffers, managerReputation, tidySelection } from './nationaljob';
-import { monthlyLoanReports, returnLoans } from './loans';
+import { lapseOptions, monthlyLoanReports, returnLoans } from './loans';
 import { afterFriendly, makeFriendlyOffers, sharpness, inHouseEdge, fadeFansAbroad } from './friendlies';
 import { afterDerby, derbyName, REAL_RIVALRIES } from './rivalries';
 import { REAL_REFEREES } from '../data/real/referees';
@@ -741,6 +741,7 @@ function windowNews(state: GameState, winter: Map<string, string[]>) {
   const deals = winter.get(us.country);
   if (deals) marketNews(state, 'January', deals);
   if (d.endsWith('-01') && us.league && once(`loanrep-${d.slice(0, 7)}`)) monthlyLoanReports(state);
+  lapseOptions(state);
   rivalsOf(state); // a new season or a new club brings new rivals
   for (const n of youthNews(state, youthDay(state))) addMessage(state, { category: 'youth', from: 'Head of youth development', ...n, link: { screen: 'youth', label: 'Academy' } });
   const fmt = (iso: string) => new Date(iso + 'T12:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' });
@@ -1018,7 +1019,7 @@ function rollover(state: GameState) {
     p.yellowCards = 0; p.suspendedFor = 0;
   }
   noteTrainingSeason(state); // a season towards being homegrown / locally trained, for players aged 15 to 21
-  returnLoans(state);
+  returnLoans(state, (id) => moves[id]?.dir === 'relegated');
   expireContracts(state);
   for (const p of Object.values(state.players)) {
     develop(rng, p, p.career[0]?.apps ?? 0);

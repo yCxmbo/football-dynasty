@@ -4,6 +4,10 @@
    Club ids are "<country>-<club id>" as in the country files, e.g. "eng-arsenal". Ages in the country files are
    as of 2025/26 and are moved on a year; NEW players' ages are as of 2026/27. */
 import { c, reserve, type P, type RC, type RL } from './types';
+import type { LoanTarget } from '../../engine/loans';
+
+/** A loan's clauses: an obligation to buy (always, or once a target is met), or an option to buy for a fee in euros. */
+export interface LoanTerms { obligation?: true | LoanTarget; option?: number }
 
 /** Promotion, relegation and play-offs of 2025/26: [club id, its 2026/27 league id], or null for a club that left
     the divisions the game has. Belgium's top flight grew to 18 clubs in 2026/27 (Beveren, Kortrijk and Lommel up);
@@ -237,11 +241,11 @@ export const SALES: Array<[string, string | null]> = [
     Obligations (true) are those the clubs or reliable outlets reported as an obligation, including ones that apply
     once appearance or sporting targets are met (checked September–November 2026 against club statements, BBC,
     Sky Sports, ESPN, Record, A Bola and Football Italia); an option to buy is left as an ordinary loan. */
-export const LOANS: Array<[string, string, string | null, boolean?]> = [
+export const LOANS: Array<[string, string, string | null, (boolean | LoanTerms)?]> = [
   ['Jarne Steuckers', 'bel-genk', 'ger-bochum'], ['Promise David', 'bel-usg', 'eng-brighton'],
   ['Ethan Nwaneri', 'eng-arsenal', 'ger-dortmund'], ['Evann Guessand', 'eng-astonvilla', 'eng-crystalpalace'],
-  ['Lesley Ugochukwu', 'eng-burnley', 'tur-galatasaray', true], ['Lyle Foster', 'eng-burnley', null],
-  ['Alejandro Garnacho', 'eng-chelsea', 'eng-astonvilla', true], ['Benoît Badiashile', 'eng-chelsea', 'ita-napoli'],
+  ['Lesley Ugochukwu', 'eng-burnley', 'tur-galatasaray'], ['Lyle Foster', 'eng-burnley', null],
+  ['Alejandro Garnacho', 'eng-chelsea', 'eng-astonvilla'], ['Benoît Badiashile', 'eng-chelsea', 'ita-napoli'],
   ['Dário Essugo', 'eng-chelsea', 'fra-strasbourg'], ['Mamadou Sarr', 'eng-chelsea', 'esp-realsociedad'],
   ['Mykhailo Mudryk', 'eng-chelsea', 'eng-tottenham'], ['Robert Sánchez', 'eng-chelsea', 'ita-como'],
   ['Dilane Bakwa', 'eng-forest', 'fra-lille'], ['Sammie Szmodics', 'eng-ipswich', 'eng-derby'],
@@ -250,14 +254,14 @@ export const LOANS: Array<[string, string, string | null, boolean?]> = [
   ['Omar Marmoush', 'eng-mancity', 'eng-tottenham'], ['Altay Bayındır', 'eng-manutd', null],
   ['André Onana', 'eng-manutd', 'tur-trabzon'], ['Nick Woltemade', 'eng-newcastle', 'ita-juventus'],
   ['Simon Adingra', 'eng-sunderland', 'ned-ajax'], ['Guglielmo Vicario', 'eng-tottenham', 'ita-juventus'],
-  ['Kevin Danso', 'eng-tottenham', 'eng-sunderland', true], ['Pape Matar Sarr', 'eng-tottenham', 'ita-juventus', true],
+  ['Kevin Danso', 'eng-tottenham', 'eng-sunderland'], ['Pape Matar Sarr', 'eng-tottenham', 'ita-juventus'],
   ['Aaron Wan-Bissaka', 'eng-westham', 'eng-astonvilla'], ['Jean-Clair Todibo', 'eng-westham', 'fra-lens'],
   ['Niclas Füllkrug', 'eng-westham', null], ['Hwang Hee-chan', 'eng-wolves', 'ger-schalke'],
   ['Tolu Arokodare', 'eng-wolves', 'ned-ajax'], ['Arthur Okonkwo', 'eng-wrexham', 'eng-charlton'],
-  ['Clément Lenglet', 'esp-atletico', 'por-benfica', true], ['José María Giménez', 'esp-atletico', 'esp-deportivo'],
+  ['Clément Lenglet', 'esp-atletico', 'por-benfica'], ['José María Giménez', 'esp-atletico', 'esp-deportivo'],
   ['Marc Casadó', 'esp-barcelona', 'esp-deportivo'], ['Marc-André ter Stegen', 'esp-barcelona', 'ned-ajax'],
   ['Ronald Araújo', 'esp-barcelona', 'eng-liverpool'], ['Franco Mastantuono', 'esp-realmadrid', 'ita-fiorentina'],
-  ['Rafa Mir', 'esp-sevilla', null], ['Leonardo Balerdi', 'fra-marseille', 'ita-roma', true],
+  ['Rafa Mir', 'esp-sevilla', null], ['Leonardo Balerdi', 'fra-marseille', 'ita-roma'],
   ['Thilo Kehrer', 'fra-monaco', 'ned-ajax'], ['Melvin Bard', 'fra-nice', 'eng-leeds'],
   ['Lucas Stassin', 'fra-saintetienne', 'esp-sevilla'], ['Mathis Amougou', 'fra-strasbourg', 'fra-toulouse'],
   ['Charlie Cresswell', 'fra-toulouse', 'fra-rennes'], ['Kristijan Jakić', 'ger-augsburg', 'eur-paok'],
@@ -267,13 +271,13 @@ export const LOANS: Array<[string, string, string | null, boolean?]> = [
   ['Arthur', 'ger-leverkusen', 'ger-werder'], ['Samuel Mbangula', 'ger-werder', 'ita-bologna'],
   ['Kamil Grabara', 'ger-wolfsburg', 'ita-juventus'], ['Mohamed Amoura', 'ger-wolfsburg', 'fra-nice'],
   ['Thijs Dallinga', 'ita-bologna', 'ger-koln'], ['Álvaro Morata', 'ita-como', 'esp-leganes'],
-  ['Albert Guðmundsson', 'ita-fiorentina', 'ita-lazio'], ['Moise Kean', 'ita-fiorentina', 'ita-como', true],
+  ['Albert Guðmundsson', 'ita-fiorentina', 'ita-lazio'], ['Moise Kean', 'ita-fiorentina', 'ita-como'],
   ['Pietro Comuzzo', 'ita-fiorentina', 'ita-torino'], ['Robin Gosens', 'ita-fiorentina', 'ger-schalke'],
   ['Davide Frattesi', 'ita-inter', 'ita-lazio'], ['Jonathan David', 'ita-juventus', 'esp-atletico'],
   ['João Mário', 'ita-juventus', 'ita-fiorentina'], ['Loïs Openda', 'ita-juventus', 'fra-lyon'],
   ['Michele Di Gregorio', 'ita-juventus', 'eng-bournemouth'], ['Boulaye Dia', 'ita-lazio', 'fra-rennes'],
   ['Christopher Nkunku', 'ita-milan', 'ger-leipzig'], ['Samuele Ricci', 'ita-milan', 'ita-como'],
-  ['Santiago Giménez', 'ita-milan', 'por-porto', true], ['Youssouf Fofana', 'ita-milan', 'esp-sevilla'],
+  ['Santiago Giménez', 'ita-milan', 'por-porto'], ['Youssouf Fofana', 'ita-milan', 'esp-sevilla'],
   ['Angeliño', 'ita-roma', 'esp-deportivo'], ['Artem Dovbyk', 'ita-roma', 'ita-bologna'],
   ['Abdoulaye Camara', 'ita-udinese', 'ned-ajax'], ['Jordan Zemura', 'ita-udinese', 'eng-watford'],
   ['Thomas Kristensen', 'ita-udinese', 'ita-atalanta'], ['Josip Šutalo', 'ned-ajax', 'ita-lazio'],
@@ -288,6 +292,24 @@ export const LOANS: Array<[string, string, string | null, boolean?]> = [
   ['Pedro Gonçalves', 'por-sporting', 'ita-fiorentina'], ['Rafa Obrador', 'por-benfica', 'ita-sassuolo'], ['Raphael Veiga', 'bra-palmeiras', 'mex-america'],
   ['Richard Ríos', 'por-benfica', 'ksa-ittihad'], ['Tiago Gouveia', 'por-benfica', 'tur-genclerbirligi'], ['Áron Yaakobishvili', 'esp-barcelona', 'esp-almeria'],
 ];
+
+/** Clauses of 2026/27 loans, as reported by the clubs or major outlets (club statements, BBC, Sky Sports, ESPN, Record,
+    A Bola, Football Italia, Sempre Milan, L'Équipe; checked November 2026). An obligation applies always (true) or once a
+    target is met; where the target's figure wasn't published, half the loan club's games is assumed. Options are in euros. */
+export const LOAN_TERMS: Record<string, LoanTerms> = {
+  'Moise Kean': { obligation: true }, // Como: obligation, about €25–30M
+  'Clément Lenglet': { obligation: true }, // Benfica: obligation to buy at no fee
+  'Kevin Danso': { obligation: { staysUp: true } }, // Sunderland: £22.25M if they stay in the Premier League
+  'Lesley Ugochukwu': { obligation: { apps: 25 } }, // Galatasaray: €26M after 25 appearances
+  'Pape Matar Sarr': { obligation: { share: 0.5 } }, // Juventus: performance-related (assumed: half the games)
+  'Alejandro Garnacho': { obligation: { share: 0.5 } }, // Aston Villa: "certain criteria" (assumed: half the games)
+  'Leonardo Balerdi': { obligation: { share: 0.5 } }, // Roma: option that becomes an obligation on appearances (assumed: half)
+  'Santiago Giménez': { obligation: { share: 0.5 } }, // Porto: option that becomes an obligation on targets (assumed: half)
+  'Guglielmo Vicario': { option: 8_000_000 }, 'Benoît Badiashile': { option: 27_000_000 }, 'Davide Frattesi': { option: 10_000_000 },
+  'Albert Guðmundsson': { option: 12_000_000 }, 'Artem Dovbyk': { option: 18_000_000 }, 'Samuele Ricci': { option: 22_000_000 },
+  'Josip Šutalo': { option: 7_500_000 }, 'Christopher Nkunku': { option: 28_000_000 }, 'Ronald Araújo': { option: 55_000_000 },
+  'Mohamed Amoura': { option: 20_000_000 }, 'Omari Hutchinson': { option: 40_000_000 }, 'Jonathan David': { option: 25_000_000 },
+};
 
 /** Notable players new to the database: [club id, player as of 2026/27] (a loanee: add him to LOANS too). */
 export const NEW: Array<[string, P]> = [

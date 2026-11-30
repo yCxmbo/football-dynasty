@@ -1,5 +1,6 @@
 /* Press conferences after some matches, and players asking to leave when they're unhappy and not playing.
    Both arrive in the inbox as a question with answers; each answer has a consequence. */
+import { answerOption } from './loans';
 import { pName } from './namesakes';
 import { career } from './career';
 import { squadOf } from './index';
@@ -10,7 +11,7 @@ import { storyAnswer } from './stories';
 import { answerDeal } from './managerdeals';
 
 export interface Choice {
-  kind: 'press' | 'request' | 'story' | 'deal';
+  kind: 'press' | 'request' | 'story' | 'deal' | 'option';
   question: string;
   options: string[];
   playerId?: string;
@@ -112,6 +113,8 @@ export function answer(s: GameState, messageId: string, option: number): string 
     }
   } else if (c.kind === 'deal') {
     outcome = answerDeal(s, c.question, option);
+  } else if (c.kind === 'option') {
+    outcome = answerOption(s, c.question, option === 0);
   } else if (c.kind === 'story') {
     outcome = storyAnswer(s, option, s.today ?? s.calendar[Math.min(s.matchday, s.calendar.length) - 1]?.date ?? '');
   } else if (c.question === 'leave' && c.playerId) {

@@ -200,6 +200,14 @@ The sidebar is grouped into sections: Team (squad, tactics, training, academy, s
   - appearances for your best youngster.
 
   You hear when a goal is met early, and about anyone far behind with a quarter of the season left. At the season's end a goal met means high morale, 8% on his value and a 5% smaller wage demand at his next renewal; a goal missed hurts morale. Shown on Squad and the player's profile, judged against how far the season has gone (`src/engine/goals.ts`).
+- **Bidding wars:** bid for a sought-after player (worth 5M or more) and other clubs may join in. A computer club that can afford him and is big enough to tempt him matches your bid. You have three days to improve your offer, and each improvement can draw one raise from each rival (up to 15%, if they can afford it). Then the player chooses between the offers his club accepts, weighing:
+  - wages against his demand;
+  - the role he'd have;
+  - the club's size;
+  - continental football;
+  - his agent (one who likes a big move favours bigger clubs).
+
+  You're told who won and why. The offer screen shows the competing clubs. The other way round, a club bidding for one of your players is now and then joined by a second; accepting one turns down the other (`src/engine/contests.ts`).
 - **Calendar:** dated slots for the whole season (league weekends, cup and continental midweeks, play-offs, finals). Shorter leagues are spread over the same season. Every match in the world is played, not just your league.
   - *Play match* plays your next game.
   - *Continue* skips days when you don't play.
@@ -363,6 +371,7 @@ src/
     stories.ts     storylines: multi-week inbox events with consequences
     managerdeals.ts  deals between the two managers of a hot-seat save
     goals.ts       players' personal season goals
+    contests.ts    bidding wars: rival bids for your targets, and the player's choice
     rivalries.ts   named derbies, their effects and head-to-head records
     style.ts       coaching styles and their effects
     records.ts     all-time world records

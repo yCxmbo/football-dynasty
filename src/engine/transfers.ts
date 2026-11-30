@@ -1,3 +1,4 @@
+import { maybeContest, raiseInContest } from './contests';
 import { goalWageFactor } from './goals';
 import { isHuman } from './humans';
 import { noteJoined, squadOf } from './index';
@@ -70,6 +71,8 @@ export function expectedRole(s: GameState, p: Player): SquadRole {
 }
 
 /** Weekly wage the player wants to join or stay. */
+const hashText = (t: string) => { let h = 2166136261; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
+
 export function wageDemand(s: GameState, p: Player, renewing = false) {
   const club = s.clubs[s.userClubId];
   const fromRep = isFree(p) ? club.reputation : s.clubs[p.clubId]?.reputation ?? club.reputation;
@@ -163,6 +166,14 @@ export function makeOffer(s: GameState, playerId: string, o: OfferTerms): OfferO
   if (roleGap >= 2 && o.role !== 'Hot prospect' && o.role !== 'Youngster') return save(neg, { status: 'rejected', message: `${p.name} expects to be a ${expected.toLowerCase()} and won't accept a smaller role.` });
   if (effWage < want * 0.95) return save(neg, { status: 'rejected', message: `${p.name} turns down the contract. His agent wants about ${Math.round(want / 1000)}k a week.` });
 
+  // a bidding war: other clubs match your bid for a sought-after player (contests.ts)
+  const war = s.contests?.[playerId];
+  if (war) {
+    raiseInContest(s, war, o);
+    return save(neg, { status: 'counter', counter: Math.max(...war.rivals.map((r) => r.fee)), message: `Bidding war: your offer is in. ${p.name} decides on ${war.until}.` });
+  }
+  const started = !isFree(p) ? maybeContest(s, p, o, askingPrice(s, p)) : undefined;
+  if (started) return save(neg, { status: 'counter', counter: Math.max(...started.rivals.map((r) => r.fee)), message: `Bidding war: ${started.rivals.map((r) => clubName(s, r.clubId)).join(' and ')} have also bid. Improve your offer by ${started.until}, or wait for his decision.` })
   completeTransfer(s, p, o);
   return save(neg, { status: 'accepted', message: `${p.name} has signed until June ${s.year + o.years}.`, done: true });
 }
@@ -262,6 +273,10 @@ export function aiBids(s: GameState, seed: number) {
     const fee = Math.round((p.value * (listed ? rng.next() * 0.3 + 0.75 : rng.next() * 0.35 + 1.0)) / 100000) * 100000;
     const bid = newBid(s, p, c.id, fee);
     inbox(s, { category: 'transfers', from: c.name, role: 'Sporting director', subject: `Bid for ${p.name}: ${Math.round(fee / 1e5) / 10}M`, body: [`${c.name} offer ${Math.round(fee / 1e5) / 10}M for ${p.name}. His value is about ${Math.round(p.value / 1e5) / 10}M.`, ...bidLines(bid), 'The offer stands until the transfer window closes.'], bidId: bid.id, playerId: p.id });
+    // now and then a second club joins in for the same player (accepting one turns down the other)
+    { const r2 = createRng((s.seed ^ hashText(p.id + dateOf(s))) >>> 0); const rest = buyers.filter((x) => x.id !== c.id);
+      if (rest.length && p.value >= 5_000_000 && r2.chance(0.3)) { const c2 = rest[r2.int(0, rest.length - 1)]; const fee2 = Math.round((fee * (0.95 + r2.next() * 0.15)) / 100000) * 100000; const b2 = newBid(s, p, c2.id, fee2);
+        inbox(s, { category: 'transfers', from: c2.name, role: 'Sporting director', subject: `Bid for ${p.name}: ${Math.round(fee2 / 1e5) / 10}M`, body: [`${c2.name} offer ${Math.round(fee2 / 1e5) / 10}M for ${p.name}, competing with ${c.name}. His value is about ${Math.round(p.value / 1e5) / 10}M.`, ...bidLines(b2), 'Accepting one bid turns down the other.'], bidId: b2.id, playerId: p.id }); } }
   }
   // an agent you get on with offers you a client now and then
   if (rng.chance(0.12)) {
@@ -317,6 +332,7 @@ export function respondToBid(s: GameState, bidId: string, accept: boolean) {
   if (!accept || !p || p.clubId !== s.userClubId) { b.status = 'rejected'; return; }
   const buyer = s.clubs[b.fromClubId], club = s.clubs[s.userClubId];
   b.status = 'accepted';
+  for (const x of s.bids) if (x !== b && x.playerId === b.playerId && x.status === 'open') x.status = 'rejected'; // the other clubs' bids for him lapse
   { const a = agentOf(s, p); adjustRelationship(s, a.id, a.style === 'mover' ? 4 : a.style === 'loyal' ? -6 : 1); } // selling his client
   fansOnTransfer(s, p, false);
   afterTransfer(s, b.fee, true);

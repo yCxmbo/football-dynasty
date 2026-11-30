@@ -329,6 +329,8 @@ export interface GameState {
   managerOffers?: import('./managerdeals').ManagerOffer[];
   /** Your players' personal goals, this season and the last two (goals.ts). */
   playerGoals?: import('./goals').PlayerGoal[];
+  /** Bidding wars for players you've bid for (contests.ts). */
+  contests?: Record<string, import('./contests').Contest>;
   /** Your last in-house game (first team v reserves). */
   inHouse?: import('./inhouse').InHouseGame;
   /** Matches already watched live today by a manager whose turn has ended (played for real when the day moves on). */

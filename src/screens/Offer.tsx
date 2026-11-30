@@ -1,3 +1,5 @@
+import { contestFor } from '../engine/contests';
+import { formatDate } from '../engine/fixtures';
 import { useState } from 'react';
 import { FD } from '../ds';
 import { agentDemand, greedyAgent } from '../engine/deals';
@@ -25,6 +27,7 @@ export default function Offer({ g, id, go, submit }: { g: GameState; id?: string
   const free = !g.clubs[p.clubId];
   const swapOptions = free ? [] : squadOf(g, g.userClubId).filter((x) => x.squad === 'First team' && !x.loan && x.injuredFor <= 0 && swapValue(g, x.id, p.clubId) > 0).sort((a, b) => b.value - a.value);
   const swapWorth = swap ? swapValue(g, swap, p.clubId) : 0;
+  const war = contestFor(g, p.id);
   return (
     <div className="pg-stack">
       <WindowBanner g={g} />
@@ -51,6 +54,13 @@ export default function Offer({ g, id, go, submit }: { g: GameState; id?: string
             </label>
           ) : null}
         </section>
+        {war ? (
+          <section className="pg-card" aria-labelledby="war-h">
+            <h2 className="pg-h" id="war-h">{tr('Competing clubs')}</h2>
+            <ul className="st-list">{war.rivals.map((r) => <li key={r.clubId}><strong>{g.clubs[r.clubId]?.name}</strong> <span className="fd-muted">· {tr('about')} {FD.formatMoney(c(r.fee), cur)}{r.raised ? ` · ${tr('raised once')}` : ''}</span></li>)}</ul>
+            <p className="hm-note" style={{ marginBottom: 0 }}>{tr('{0} decides on {1}. Improve your offer before then; he weighs wages, the role he would have, the club and continental football.', { 0: p.name, 1: formatDate(war.until) })}</p>
+          </section>
+        ) : null}
         <FD.TransferOffer
           key={p.id + swap}
           player={{ name: p.name, pos: p.pos, age: p.age, club: g.clubs[p.clubId]?.name ?? tr("Free agent"), ability: Math.round((lo + hi) / 2), value: c(p.value), askingPrice: c(Math.max(0, ask - swapWorth)), wage: c(p.wage), wantsWage: c(wageDemand(g, p)) }}

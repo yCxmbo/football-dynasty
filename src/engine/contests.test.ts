@@ -1,0 +1,56 @@
+import { describe, expect, it } from 'vitest';
+import { builtinWorld } from './builtin';
+import { contestFor, maybeContest, offerScore, settleContests } from './contests';
+import { newGame } from './game';
+import { askingPrice, expectedRole, makeOffer, wageDemand, type OfferTerms } from './transfers';
+import { FREE_AGENT } from './types';
+
+const game = (seed = 91) => {
+  const w = builtinWorld();
+  const s = newGame({ seed, userClubId: w.clubs.find((c) => c.league === 'eng1')!.id, managerName: 'T', currency: 'EUR', world: w, source: 'builtin' });
+  s.today = s.calendar[0].date; // pre-season: the window is open
+  s.clubs[s.userClubId].transferBudget = 400_000_000;
+  s.clubs[s.userClubId].wageBudget = 50_000_000;
+  return s;
+};
+const terms = (s: ReturnType<typeof game>, p: ReturnType<typeof game>['players'][string], fee: number): OfferTerms => ({ fee, upfront: 100, months: 0, appearanceFee: 0, goalBonus: 0, sellOn: 0, wage: Math.round(wageDemand(s, p) * 1.1), years: 3, signingBonus: 0, releaseClause: 0, agentFee: 0, role: expectedRole(s, p), contractType: 'full-time' });
+const others = (s: ReturnType<typeof game>) => Object.values(s.players).filter((p) => p.clubId !== s.userClubId && p.clubId !== FREE_AGENT && s.clubs[p.clubId]?.league && !p.loan);
+const nextDays = (s: ReturnType<typeof game>, n: number) => { s.today = new Date(Date.parse(s.today! + 'T12:00:00Z') + n * 86_400_000).toISOString().slice(0, 10); };
+
+describe('bidding wars', () => {
+  it('stars draw rival bids now and then; cheap squad players never do', () => {
+    const s = game();
+    const stars = others(s).filter((p) => p.value >= 30_000_000).slice(0, 40);
+    const cheap = others(s).filter((p) => p.value < 3_000_000).slice(0, 40);
+    const n = stars.filter((p) => maybeContest(s, p, terms(s, p, askingPrice(s, p)), askingPrice(s, p))).length;
+    expect(n).toBeGreaterThan(4);
+    expect(n).toBeLessThan(stars.length);
+    expect(cheap.filter((p) => maybeContest(s, p, terms(s, p, askingPrice(s, p)), askingPrice(s, p))).length).toBe(0);
+  });
+
+  it('an offer that would be accepted can start a war; the player then chooses, and the result is explained', () => {
+    const s = game();
+    let war;
+    for (const p of others(s).filter((x) => x.value >= 25_000_000)) {
+      const r = makeOffer(s, p.id, terms(s, p, askingPrice(s, p)));
+      if (r.status === 'counter' && contestFor(s, p.id)) { war = contestFor(s, p.id); break; }
+      if (r.status === 'accepted') continue;
+    }
+    expect(war).toBeDefined();
+    const p = s.players[war!.playerId];
+    expect(s.inbox[0].subject).toBe(`Bidding war for ${p.name}`);
+    nextDays(s, 3);
+    settleContests(s);
+    expect(contestFor(s, p.id)).toBeUndefined();
+    expect(s.inbox[0].subject).toMatch(new RegExp(`^${p.name} chooses `));
+    expect(p.clubId === s.userClubId || war!.rivals.some((r) => r.clubId === p.clubId)).toBe(true);
+  });
+
+  it('the player picks the best offer: better wages and a bigger role win him over', () => {
+    const s = game();
+    const p = others(s).find((x) => x.value >= 20_000_000)!;
+    const low = offerScore(s, p, s.userClubId, wageDemand(s, p) * 0.8, 'Squad player');
+    const high = offerScore(s, p, s.userClubId, wageDemand(s, p) * 1.3, 'Star player');
+    expect(high).toBeGreaterThan(low);
+  });
+});

@@ -39,6 +39,8 @@ export interface Player {
   yellowCards: number;
   captain?: boolean;
   career: SeasonLine[];
+  /** Seasons trained aged 15–21, by club id and by country ('@' + id), for the registration rules (estimated until counted). */
+  trained?: Record<string, number>;
   current: { apps: number; goals: number; assists: number; ratingSum: number; /** Goalkeepers playing an hour or more without conceding. */ cleanSheets?: number; /** Player of the match awards. */ potm?: number };
   releaseClause?: number;
   /** Attribute changes this season (shown on development cards). */
@@ -203,6 +205,8 @@ export interface GameState {
   managers?: import('./managers').ManagersState;
   /** Window events already handled this season (opening news, AI winter business per country...). */
   windowLog?: Record<string, boolean>;
+  /** Your clubs' frozen registration lists, by "competition:club" (computer-run clubs use their best valid list). */
+  registration?: Record<string, string[]>;
   /** Transfer rumours before the next window. */
   rumours?: import('./market').Rumour[];
   /** The pundits' predicted tables for this season. */

@@ -1,3 +1,4 @@
+import { RegistrationCard } from './Registration';
 import { GoalsCard } from './Goals';
 import { useState } from 'react';
 import { FD } from '../ds';
@@ -13,12 +14,12 @@ import SquadTable from './SquadTable';
 import { available } from '../engine/match';
 import { tr } from '../i18n';
 
-type Tab = SquadName | 'Dynamics' | 'Loans';
-const TABS: Tab[] = ['First team', 'U21', 'U18', 'Dynamics', 'Loans'];
+type Tab = SquadName | 'Dynamics' | 'Loans' | 'Registration';
+const TABS: Tab[] = ['First team', 'U21', 'U18', 'Dynamics', 'Loans', 'Registration'];
 export default function Squad({ g, go, update, initialTab }: { g: GameState; go: (s: Screen, id?: string) => void; update: (fn: (d: GameState) => void) => void; initialTab?: string }) {
   const [tab, setTab] = useState<Tab>(TABS.includes(initialTab as Tab) ? (initialTab as Tab) : 'First team');
   const all = squadOf(g, g.userClubId);
-  const list = all.filter((p) => p.squad === (tab === 'Dynamics' || tab === 'Loans' ? tr("First team") : tab));
+  const list = all.filter((p) => p.squad === (tab === 'Dynamics' || tab === 'Loans' || tab === 'Registration' ? tr("First team") : tab));
   const wageBill = all.reduce((s, p) => s + p.wage, 0);
   const avgAge = list.reduce((s, p) => s + p.age, 0) / Math.max(1, list.length);
   const scale = tab === 'First team' ? leagueScale(g) : youthScale();
@@ -35,7 +36,7 @@ export default function Squad({ g, go, update, initialTab }: { g: GameState; go:
           ))}
         </div>
       </div>
-      {tab === 'Loans' ? <Loans g={g} go={go} update={update} /> : tab === 'Dynamics' ? <SquadDynamics g={g} go={go} update={update} /> : <>
+      {tab === 'Registration' ? <RegistrationCard g={g} go={go} update={update} /> : tab === 'Loans' ? <Loans g={g} go={go} update={update} /> : tab === 'Dynamics' ? <SquadDynamics g={g} go={go} update={update} /> : <>
       <SquadSummary g={g} list={list} scale={scale} youth={tab !== 'First team'} />
       <p className="pg-h">{tr("Stars compared to: ")}{tab === 'First team' ? leagueLabel(g, g.clubs[g.userClubId].league) : 'youth level'}{tr(" · click a player for the full profile · click a heading to sort")}</p>
       {tab === 'First team' ? <GoalsCard g={g} go={go} /> : null}

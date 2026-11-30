@@ -14,6 +14,7 @@ export const WORLD_VERSION = 1;
 export interface CountryDef { id: string; name: string; /** Name of the season-opening super cup (champions v main cup winners, or v runners-up without a main cup). false: no super cup. */ superCup?: string | false }
 export interface LeagueDef {
   id: string; name: string; short?: string; country: string; tier: number;
+  /** Squad registration rules (see registration.ts); the real-world database uses the real ones. */ registration?: import('./registration').RegRules;
   /** Spending rules: squad cost may be at most this share of income (default 1, see rules.ts). */ costLimit?: number;
   /** Automatic promotion places (0 for a country's top league). */ promote: number;
   /** Play-off places for one more promotion spot, e.g. [3, 6]. Always four clubs. */ playoff?: [number, number] | null;
@@ -25,7 +26,7 @@ export interface LeagueDef {
   split?: boolean;
 }
 export interface CupDef { id: string; name: string; country: string; /** League tiers that enter. */ tiers: number[]; /** The main cup's winner plays in the super cup and second continental competition. */ main?: boolean }
-export interface ContinentalDef { id: string; name: string; short?: string; rank: 1 | 2 | 3; size: 16 | 32 | 36; /** "league": a 36-club league phase (eight matches each, one table) instead of groups of four. */ format?: 'groups' | 'league'; /** Places per country from the top league (rank 1: top N; rank 2: the next N, and so on). */ places: Record<string, number>; /** Main cup winners also qualify (if not already in a higher competition). */ cupWinners?: boolean; /** Clubs without a league that fill any empty places, best first. */ fillers?: string[] }
+export interface ContinentalDef { id: string; name: string; short?: string; rank: 1 | 2 | 3; size: 16 | 32 | 36; /** "league": a 36-club league phase (eight matches each, one table) instead of groups of four. */ format?: 'groups' | 'league'; /** Places per country from the top league (rank 1: top N; rank 2: the next N, and so on). */ places: Record<string, number>; /** Main cup winners also qualify (if not already in a higher competition). */ cupWinners?: boolean; /** Clubs without a league that fill any empty places, best first. */ fillers?: string[]; /** Squad registration rules (see registration.ts). */ registration?: import('./registration').RegRules }
 export interface ClubDef { id: string; name: string; short?: string; country: string; league?: string; reputation: number; stadium?: string; capacity?: number; nickname?: string; founded?: number; balance?: number; /** Badge colours, e.g. ["#ef0107", "#ffffff"]. */ colours?: [string, string]; /** A reserve side (Jong Ajax, Benfica B): plays in the league but can't be promoted. */ reserve?: boolean }
 export interface PlayerDef {
   name: string; club: string; pos: string; age: number; nationality?: string;

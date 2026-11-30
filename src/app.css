@@ -847,3 +847,14 @@ kbd { display: inline-block; padding: 1px 6px; border: 1px solid var(--line-stro
 .fa-row { display: grid; grid-template-columns: minmax(110px, 1fr) 3fr; gap: 12px; align-items: center; }
 .fa-row dt { font-weight: 600; }
 .fa-row dd { margin: 0; display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; }
+
+/* squad registration */
+.reg__rules { margin: 0 0 10px; padding-left: 18px; color: var(--fd-text-muted, inherit); }
+.reg__counts { margin: 0 0 12px; display: flex; flex-wrap: wrap; gap: 8px 20px; }
+.reg__count dt { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; opacity: .8; }
+.reg__count dd { margin: 0; }
+.reg__count.is-bad dd, .reg__bad { color: var(--fd-danger, #ff6b6b); }
+.reg__list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 4px; }
+.reg__row label { display: flex; gap: 10px; align-items: center; min-height: 32px; }
+.reg__row input { width: 18px; height: 18px; flex: none; }
+.reg__row.is-out { opacity: .75; }

@@ -48,6 +48,7 @@ import { afterFriendly, makeFriendlyOffers, sharpness, inHouseEdge, fadeFansAbro
 import { afterDerby, derbyName, REAL_RIVALRIES } from './rivalries';
 import { REAL_REFEREES } from '../data/real/referees';
 import { refereeFor } from './referees';
+import { compsFor, eligibleBench, eligibleEleven, freezeLists, noteTrainingSeason, rulesFor } from './registration';
 import { moraleBonus, styleTilt, talkMultiplier, youthDevelopmentBoost, youthIntakeBonus } from './style';
 import { recordSeason, recordTransfer } from './records';
 import { afterMatch, afterSeason, afterTournament } from './achievements';
@@ -397,7 +398,9 @@ function setupCore(state: GameState, f: Fixture) {
   const te = effects(state.training);
   const uh = f.homeId === state.userClubId, ua = f.awayId === state.userClubId;
   const hs = sideShape(state, f.homeId), aw = sideShape(state, f.awayId);
-  const hx = xiFor(state, f.homeId, hs.formation), ax = xiFor(state, f.awayId, aw.formation);
+  // only players registered for this competition (and within any limit on foreign players on the pitch)
+  const reg = (id: string, xi: Player[], formation: Formation) => eligibleEleven(state, id, f.comp, xi.map((p) => p.id), formation).map((x) => state.players[x]);
+  const hx = reg(f.homeId, xiFor(state, f.homeId, hs.formation), hs.formation), ax = reg(f.awayId, xiFor(state, f.awayId, aw.formation), aw.formation);
   const hr = hs.roles ?? aiRoles(state, f.homeId, hs.formation, hx), ar = aw.roles ?? aiRoles(state, f.awayId, aw.formation, ax);
   const H = state.clubs[f.homeId], A = state.clubs[f.awayId];
   const tilt = { ...styleTilt(state), talk: talkMultiplier(state) * motivationFactor(state) };
@@ -411,8 +414,8 @@ function setupCore(state: GameState, f: Fixture) {
   const conditions = forecast(state, f);
   const mods: MatchMods = { conditions, derby, homeBoost: uh ? te.matchBoost * sharp * plan * fam : managerBoost(state, f.homeId) * aiFam * rivalEdge(state, f, f.homeId), awayBoost: ua ? te.matchBoost * sharp * plan * fam : managerBoost(state, f.awayId) * aiFam * rivalEdge(state, f, f.awayId), homeInjury: uh ? te.injury : 1, awayInjury: ua ? te.injury : 1, neutral: f.neutral, knockout: f.ko, referee: refereeFor(state, f) };
   return {
-    home: { xi: hx, bench: benchFor(state, f.homeId, hx), formation: hs.formation, roles: hr, name: H.name, user: uh, ...(uh && neverGiveUp(state) ? { resolve: RESOLVE } : {}), captain: armbandFor(state, f.homeId, hx.map((p) => p.id)), ...(ua && prep.marked ? { marked: prep.marked } : {}), ...(uh ? { tilt, takers: takersOf(state), instr: withDefaults(state.instructions), defFormation: state.defFormation, ...(state.routines ? { routines: state.routines } : {}) } : {}) },
-    away: { xi: ax, bench: benchFor(state, f.awayId, ax), formation: aw.formation, roles: ar, name: A.name, user: ua, ...(ua && neverGiveUp(state) ? { resolve: RESOLVE } : {}), captain: armbandFor(state, f.awayId, ax.map((p) => p.id)), ...(uh && prep.marked ? { marked: prep.marked } : {}), ...(ua ? { tilt, takers: takersOf(state), instr: withDefaults(state.instructions), defFormation: state.defFormation, ...(state.routines ? { routines: state.routines } : {}) } : {}) },
+    home: { xi: hx, bench: eligibleBench(state, f.homeId, f.comp, hx.map((p) => p.id), benchFor(state, f.homeId, hx)), formation: hs.formation, roles: hr, name: H.name, user: uh, ...(uh && neverGiveUp(state) ? { resolve: RESOLVE } : {}), captain: armbandFor(state, f.homeId, hx.map((p) => p.id)), ...(ua && prep.marked ? { marked: prep.marked } : {}), ...(uh ? { tilt, takers: takersOf(state), instr: withDefaults(state.instructions), defFormation: state.defFormation, ...(state.routines ? { routines: state.routines } : {}) } : {}) },
+    away: { xi: ax, bench: eligibleBench(state, f.awayId, f.comp, ax.map((p) => p.id), benchFor(state, f.awayId, ax)), formation: aw.formation, roles: ar, name: A.name, user: ua, ...(ua && neverGiveUp(state) ? { resolve: RESOLVE } : {}), captain: armbandFor(state, f.awayId, ax.map((p) => p.id)), ...(uh && prep.marked ? { marked: prep.marked } : {}), ...(ua ? { tilt, takers: takersOf(state), instr: withDefaults(state.instructions), defFormation: state.defFormation, ...(state.routines ? { routines: state.routines } : {}) } : {}) },
     venue: (uh && stadiumName(state)) || H.stadium, mods,
   };
 }
@@ -488,7 +491,7 @@ function playSlot(state: GameState, live?: { fixtureId: string; lm: LiveMatch })
     let result: MatchResult, conditions: Record<string, number>;
     if (!people.length && quickFor(state, compInfo(state, f.comp))) {
       // a match in a league you don't follow: the quick model (no live match to set up)
-      const side = (id: string) => { const sh = sideShape(state, id), xi = xiFor(state, id, sh.formation); return { id, xi, bench: benchFor(state, id, xi), formation: sh.formation, boost: managerBoost(state, id) }; };
+      const side = (id: string) => { const sh = sideShape(state, id), xi = eligibleEleven(state, id, f.comp, xiFor(state, id, sh.formation).map((p) => p.id), sh.formation).map((x) => state.players[x]); return { id, xi, bench: eligibleBench(state, id, f.comp, xi.map((p) => p.id), benchFor(state, id, xi)), formation: sh.formation, boost: managerBoost(state, id) }; };
       ({ result, conditions } = quickResult(createRng(rng.int(0, 2 ** 31 - 1)), side(f.homeId), side(f.awayId), { neutral: f.neutral, knockout: f.ko, derby: !!derbyName(state, f.homeId, f.awayId), weather: effectOf(forecast(state, f)), strict: refereeFor(state, f)?.strictness }));
     } else {
       let lm: LiveMatch;
@@ -746,7 +749,12 @@ function windowNews(state: GameState, winter: Map<string, string[]>) {
       ] });
     }
     if (d === w.to && once(`deadline-${w.name}`)) addMessage(state, { category: 'transfers', from: 'Director of football', subject: `Deadline day: the ${w.label} closes tonight`, body: ['Any deal still to be done has to be done today. Follow the day live: late bids for our players, agents calling, and every deal around the league as it happens.'], link: { screen: 'deadline', label: 'Follow deadline day live' } });
+    // squad registration: a reminder a week before the close, and the lists are frozen when it shuts
+    if (d === addDays(w.to, -7) && compsFor(state, us.id).length && once(`reg-remind-${w.name}`))
+      addMessage(state, { category: 'transfers', from: 'Director of football', subject: 'Squad registration closes in a week', body: [`Our lists for ${compsFor(state, us.id).map((c) => rulesFor(state, c)!.name).join(' and ')} are frozen when the ${w.label} closes. Check them on the Squad screen (Registration): anyone not registered can't play in that competition until the next window.`], link: { screen: 'squad', label: 'Squad registration' } });
     if (d > w.to && once(`closed-${w.name}`)) {
+      const notes = freezeLists(state, us.id);
+      if (notes.length) addMessage(state, { category: 'transfers', from: 'Director of football', subject: 'Squad lists registered', body: notes });
       state.negotiations = {};
       addMessage(state, { category: 'transfers', from: 'Director of football', subject: `The ${w.label} has closed`, body: ['No more signings until the next window. Bids still open have lapsed.'] });
     }
@@ -997,6 +1005,7 @@ function rollover(state: GameState) {
     p.current = { apps: 0, goals: 0, assists: 0, ratingSum: 0 };
     p.yellowCards = 0; p.suspendedFor = 0;
   }
+  noteTrainingSeason(state); // a season towards being homegrown / locally trained, for players aged 15 to 21
   returnLoans(state);
   expireContracts(state);
   for (const p of Object.values(state.players)) {

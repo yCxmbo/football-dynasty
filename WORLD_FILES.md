@@ -92,3 +92,7 @@ Clubs with fewer than 22 first-team players get generated players to fill their 
 
 When you load a file, the start screen lists problems that stop it loading (for example promotion and relegation that don't balance) and notes on what will be filled in. Fix the file and load it again.
 - `manager` (optional): the club's head coach, `{ "name": "José Mourinho", "nationality": "POR", "age": 63 }`. Clubs without one get a generated coach.
+
+## First season's continental entrants
+
+`firstQualified` (optional) maps a continental competition's id to club ids, e.g. `{ "ucl": ["fra-psg", "esp-realmadrid", …] }`. In the first season these clubs take their country's places first (in the order given); any place left is filled by reputation, as without it.

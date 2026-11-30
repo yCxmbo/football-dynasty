@@ -311,6 +311,16 @@ export const LOAN_TERMS: Record<string, LoanTerms> = {
   'Mohamed Amoura': { option: 20_000_000 }, 'Omari Hutchinson': { option: 40_000_000 }, 'Jonathan David': { option: 25_000_000 },
 };
 
+/** Clubs in the continental competitions the first season (2026–27 in Europe and Asia, 2026 in the Americas), from
+    the competitions' Wikipedia pages: they take their country's places first; any place left is filled by reputation. */
+export const QUALIFIED: Record<string, string[]> = {
+  ucl: ['fra-psg', 'esp-realmadrid', 'eng-liverpool', 'ita-inter', 'eng-mancity', 'eng-arsenal', 'esp-barcelona', 'esp-atletico', 'ger-dortmund', 'ita-roma', 'por-sporting', 'eng-astonvilla', 'por-porto', 'eng-manutd', 'bel-brugge', 'esp-betis', 'ned-psv', 'ned-feyenoord', 'fra-lille', 'eur-bodo', 'ita-napoli', 'ger-leipzig', 'esp-villarreal', 'tur-fenerbahce', 'eur-shakhtar', 'tur-galatasaray', 'eur-slavia', 'ger-stuttgart', 'eur-aek', 'ita-como', 'fra-lens'],
+  uel: ['ger-leverkusen', 'por-benfica', 'ita-juventus', 'ita-milan', 'fra-lyon', 'ned-az', 'eur-olympiacos', 'esp-realsociedad', 'fra-marseille', 'eur-ferencvaros', 'eur-plzen', 'bel-usg', 'eur-dinamozagreb', 'eur-salzburg', 'sco-celtic', 'eur-spartaprague', 'fra-rennes', 'bel-anderlecht', 'eur-sturm', 'eur-lech', 'eng-crystalpalace', 'eng-bournemouth', 'eng-sunderland', 'ger-hoffenheim', 'tur-besiktas', 'por-torreense', 'ned-nec'],
+  lib: ['bra-flamengo', 'bra-palmeiras', 'arg-boca', 'sam-penarol', 'sam-nacionaluy', 'bra-fluminense', 'arg-lanus', 'arg-estudiantes', 'bra-corinthians', 'bra-cruzeiro', 'arg-central', 'arg-platense', 'bra-mirassol'],
+  nacc: ['mex-toluca', 'mex-tigres', 'usa-nashville', 'usa-miami', 'usa-sandiego', 'usa-seattle', 'usa-philadelphia', 'usa-cincinnati', 'usa-vancouver', 'mex-monterrey', 'mex-america', 'mex-cruzazul', 'mex-pumas', 'usa-galaxy', 'usa-lafc', 'mex-puebla'],
+  acl: ['ksa-ahli', 'asi-alain', 'asi-alsadd', 'ksa-nassr', 'ksa-hilal', 'ksa-qadsiah', 'ksa-ittihad', 'asi-jeonbuk', 'asi-buriram', 'asi-shanghaiport'],
+};
+
 /** Head coaches in 2026/27 (as of November 2026): [club id, name, nationality], from the personnel tables of each league's
     2026–27 (2026 in the Americas) Wikipedia page. Clubs not listed get a generated coach, as before. */
 export const COACHES: Array<[string, string, string]> = [

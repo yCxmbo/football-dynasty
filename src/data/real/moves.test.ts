@@ -92,4 +92,13 @@ describe('real world 2026/27', () => {
     expect(m.byClub['eng-arsenal']).toBeUndefined(); // that's you
     expect(Object.values(s.clubs).some((c) => c.coach)).toBe(false); // used once, not kept in the save
   });
+
+  it('starts the continental competitions with the real 2026/27 entrants', () => {
+    const s = newGame({ seed: 5, userClubId: 'eng-brentford', managerName: 'T', currency: 'GBP', world: w, source: 'real' });
+    const q = s.qualified;
+    expect(q.ucl).toEqual(expect.arrayContaining(['eng-liverpool', 'eng-arsenal', 'eng-astonvilla', 'fra-psg', 'fra-lens', 'esp-betis', 'ita-como']));
+    expect(q.ucl).not.toContain('eng-chelsea'); // Chelsea aren't in the 2026–27 Champions League
+    expect(q.lib).toContain('bra-mirassol');
+    expect(q.acl.filter((id) => id.startsWith('ksa-')).sort()).toEqual(['ksa-ahli', 'ksa-hilal', 'ksa-nassr', 'ksa-qadsiah']); // the first four of the five real Saudi entrants (the game has four places)
+  });
 });

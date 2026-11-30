@@ -40,6 +40,8 @@ export interface PlayerDef {
 export interface WorldDef {
   format: typeof WORLD_FORMAT; version: number; name: string; startYear?: number;
   countries: CountryDef[]; leagues: LeagueDef[]; cups: CupDef[]; continental: ContinentalDef[]; clubs: ClubDef[]; players?: PlayerDef[];
+  /** The first season's continental entrants, by competition id: they take their country's places before anyone else. */
+  firstQualified?: Record<string, string[]>;
   /** Named derbies between two club ids, e.g. { "a": "arsenal", "b": "tottenham", "name": "North London derby" }. */
   rivalries?: Array<{ a: string; b: string; name: string }>;
   /** Referees by country id; strictness (0.7–1.3, 1 = average) is optional. Countries without enough get generated names. */

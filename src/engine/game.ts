@@ -96,7 +96,7 @@ export function newGame(opts: NewGameOpts): GameState {
     knowledge: {}, scouting: [], shortlist: [], transferListed: [], bids: [], negotiations: {}, installments: [],
     training: defaultTraining(), ledger: emptyLedger(),
   };
-  state.qualified = qualifiers(state, true);
+  state.qualified = qualifiers(state, true, def.firstQualified);
   ensureCoefficients(state);
   buildComps(state);
   state.calendar = makeCalendar(state, year);

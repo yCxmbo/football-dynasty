@@ -500,7 +500,7 @@ export function promotionsAndRelegations(s: GameState) {
 }
 
 /** Next season's continental places and super cup pairings. First season: by reputation. */
-export function qualifiers(s: GameState, firstSeason = false) {
+export function qualifiers(s: GameState, firstSeason = false, real?: Record<string, string[]>) {
   const q: Record<string, string[]> = {};
   const taken = new Set<string>();
   const order = (country: string) => {
@@ -516,13 +516,16 @@ export function qualifiers(s: GameState, firstSeason = false) {
   for (const k of [...s.world.continental].sort((a, b) => a.rank - b.rank)) {
     q[k.id] = [];
     for (const [country, n] of Object.entries(k.places)) {
-      const list = order(country);
+      // the first season can start from the real entrants (world file); places left over go by reputation
+      const top = topLeague(s, country)?.id;
+      const fixed = firstSeason ? (real?.[k.id] ?? []).filter((id) => s.clubs[id]?.country === country && s.clubs[id].league === top && !taken.has(id)) : [];
+      const list = fixed.length ? [...fixed, ...order(country).filter((id) => !fixed.includes(id))] : order(country);
       const winner = k.cupWinners ? mainCupWinner(country) : undefined;
       if (winner && !taken.has(winner)) { q[k.id].push(winner); taken.add(winner); }
-      let i = used[country] ?? 0;
+      let i = fixed.length ? 0 : used[country] ?? 0;
       let added = winner && q[k.id].includes(winner) ? 1 : 0;
       while (added < n && i < list.length) { const id = list[i++]; if (!taken.has(id)) { q[k.id].push(id); taken.add(id); added++; } }
-      used[country] = i;
+      if (!fixed.length) used[country] = i; // (with real entrants, `taken` keeps the next competition from repeating a club)
     }
   }
   for (const country of s.world.countries) {

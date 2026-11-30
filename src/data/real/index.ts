@@ -13,7 +13,7 @@ import { EUROPE_REST, SOUTH_AMERICA_REST, ASIA_REST } from './fillers';
 import type { RC, RCountry, RFillers } from './types';
 import { REAL_RIVALRIES } from '../../engine/rivalries';
 import { REAL_REFEREES } from './referees';
-import { COACHES, LEAGUE_CHANGES, LEAGUE_MOVES, LOAN_TERMS, LOANS, NEW, NEW_CLUBS, RATINGS, SALES } from './season2026';
+import { COACHES, QUALIFIED, LEAGUE_CHANGES, LEAGUE_MOVES, LOAN_TERMS, LOANS, NEW, NEW_CLUBS, RATINGS, SALES } from './season2026';
 
 export const REAL_COUNTRIES: RCountry[] = [ENGLAND, SPAIN, ITALY, GERMANY, FRANCE, PORTUGAL, NETHERLANDS, BELGIUM, TURKEY, SCOTLAND, BRAZIL, ARGENTINA, USA, SAUDI, MEXICO];
 const FILLERS: RFillers[] = [EUROPE_REST, SOUTH_AMERICA_REST, ASIA_REST];
@@ -104,19 +104,22 @@ export function realWorld(): WorldDef {
   for (const f of FILLERS) fill[f.id] = [...f.clubs].sort((a, b) => b.rep - a.rep).map((rc) => addClub(f.id, rc));
   applySeason2026(clubs, players, seen);
   const leagues = REAL_COUNTRIES.flatMap((k) => k.leagues.map(({ clubs: _c, ...l0 }) => { const l = { ...l0, ...LEAGUE_CHANGES[l0.id] }; return { ...l, country: k.id, playoff: l.playoff ?? null }; }));
+  // the real entrants come first among the fillers too (clubs from countries without their own leagues here)
+  const realFirst = (comp: string, list: string[]) => [...(QUALIFIED[comp] ?? []).filter((id) => list.includes(id)), ...list.filter((id) => !(QUALIFIED[comp] ?? []).includes(id))];
   cached = {
     format: WORLD_FORMAT, version: WORLD_VERSION, name: 'Real world 2026/27', startYear: 2026,
     countries: [...REAL_COUNTRIES.map((k) => ({ id: k.id, name: k.name, superCup: k.superCup })), ...FILLERS.map((f) => ({ id: f.id, name: f.name }))],
     leagues,
     cups: REAL_COUNTRIES.flatMap((k) => k.cups.map((cup) => ({ ...cup, country: k.id }))),
     continental: [
-      { id: 'ucl', name: 'UEFA Champions League', short: 'Champions League', rank: 1, size: 36, format: 'league', places: { eng: 4, esp: 4, ita: 4, ger: 4, fra: 3, por: 2, ned: 2, bel: 1, tur: 1, sco: 1 }, fillers: fill.eur },
-      { id: 'uel', name: 'UEFA Europa League', short: 'Europa League', rank: 2, size: 36, format: 'league', places: { eng: 2, esp: 2, ita: 2, ger: 2, fra: 2, por: 2, ned: 2, bel: 2, tur: 2, sco: 1 }, cupWinners: true, fillers: fill.eur },
-      { id: 'lib', name: 'Copa Libertadores', short: 'Libertadores', rank: 1, size: 16, places: { bra: 6, arg: 6 }, fillers: fill.sam },
+      { id: 'ucl', name: 'UEFA Champions League', short: 'Champions League', rank: 1, size: 36, format: 'league', places: { eng: 4, esp: 4, ita: 4, ger: 4, fra: 3, por: 2, ned: 2, bel: 1, tur: 1, sco: 1 }, fillers: realFirst('ucl', fill.eur) },
+      { id: 'uel', name: 'UEFA Europa League', short: 'Europa League', rank: 2, size: 36, format: 'league', places: { eng: 2, esp: 2, ita: 2, ger: 2, fra: 2, por: 2, ned: 2, bel: 2, tur: 2, sco: 1 }, cupWinners: true, fillers: realFirst('uel', fill.eur) },
+      { id: 'lib', name: 'Copa Libertadores', short: 'Libertadores', rank: 1, size: 16, places: { bra: 6, arg: 6 }, fillers: realFirst('lib', fill.sam) },
       { id: 'nacc', name: 'CONCACAF Champions Cup', short: 'Champions Cup', rank: 1, size: 16, places: { mex: 8, usa: 8 } },
-      { id: 'acl', name: 'AFC Champions League Elite', short: 'ACL Elite', rank: 1, size: 16, places: { ksa: 4 }, fillers: fill.asi },
+      { id: 'acl', name: 'AFC Champions League Elite', short: 'ACL Elite', rank: 1, size: 16, places: { ksa: 4 }, fillers: realFirst('acl', fill.asi) },
     ],
     clubs, players,
+    firstQualified: QUALIFIED,
     rivalries: REAL_RIVALRIES,
     referees: REAL_REFEREES,
   };

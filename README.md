@@ -244,6 +244,7 @@ The sidebar is grouped into sections: Team (squad, tactics, training, academy, s
   - *Settings → Match detail → Every league in full* plays everything minute by minute.
   - The same seed always plays out the same way (there's a test for it).
 - **Match day:** your match is simulated minute by minute as you watch (pause, 1×, 2×, 4×, sim to end), with commentary, stats, live ratings and each player's condition.
+- **Penalty shootouts:** a knockout tie you are watching that ends level goes to a shootout you manage. Before the first kick you set your order (each taker shows his chance to score); then you take your kicks one at a time, choosing to place it or power it, and press for the other side's. Their keeper's habit is shown: one who dives early is beaten more often by placement, one who waits and reads the kick by power. Five kicks each, then sudden death, each kick announced to screen readers. A kick goes in about three times in four, more for good takers with Penalties and Composure and less against a good keeper. Ties between computer-run clubs are still settled at once, and a shootout you leave unfinished is played out when you continue.
   - **Make substitution** pauses the match and lets you swap any player on the pitch for one on the bench (5 subs).
   - Substitutions change the rest of the match. Injured players are replaced automatically, and computer-run sides make their own changes.
   - Nothing is saved until full time. You can leave to check tactics and come back with *Back to match*.

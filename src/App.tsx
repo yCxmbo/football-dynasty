@@ -154,6 +154,12 @@ function Game({ lang, first }: { lang: Lang; first?: FirstAction }) {
     return () => window.removeEventListener('popstate', onPop);
   }, []);
   const [live, setLive] = useState<LiveState | null>(null);
+  // browser tests only (a flag they set): change the live match, e.g. to reach a drawn knockout tie
+  useEffect(() => {
+    let on = false; try { on = localStorage.getItem('fd-e2e') === '1'; } catch { /* storage blocked */ }
+    if (!on) return;
+    (window as unknown as { __fdE2E?: unknown }).__fdE2E = { patchLive: (fn: (lm: LiveState['lm']) => void) => setLive((prev) => { if (!prev) return prev; const lm = structuredClone(prev.lm); fn(lm); return { ...prev, lm }; }) };
+  }, []);
   const [sim, setSim] = useState<string | null>(null);
   /** Two managers: the hand-over screen between turns. */
   const [handover, setHandover] = useState(false);

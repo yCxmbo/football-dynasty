@@ -858,3 +858,17 @@ kbd { display: inline-block; padding: 1px 6px; border: 1px solid var(--line-stro
 .reg__row label { display: flex; gap: 10px; align-items: center; min-height: 32px; }
 .reg__row input { width: 18px; height: 18px; flex: none; }
 .reg__row.is-out { opacity: .75; }
+
+/* penalty shootout */
+.so__live { font-size: 18px; font-weight: 600; margin: 0 0 10px; }
+.so__kicks { display: grid; gap: 6px; margin-bottom: 12px; }
+.so__row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.so__team { min-width: 140px; font-weight: 600; }
+.so__dot { width: 22px; height: 22px; display: inline-grid; place-items: center; border-radius: 50%; font-size: 13px; }
+.so__dot.is-in { background: var(--fd-success, #2fbf71); color: #06210f; }
+.so__dot.is-out { background: var(--fd-danger, #e05d5d); color: #2b0707; }
+.so__order { margin: 6px 0 12px; padding-left: 22px; display: grid; gap: 4px; }
+.so__order li > span:first-child { margin-right: 8px; }
+.so__order li { display: list-item; }
+.so__btns { display: inline-flex; gap: 4px; vertical-align: middle; }
+.so__act { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }

@@ -53,6 +53,7 @@ export interface LiveMatch {
   rng: number; minute: number; done: boolean; neutral: boolean; knockout: boolean; venue: string; derby?: string; /** The referee (cards and penalties scale with his strictness). */ referee?: { name: string; strictness: number };
   home: LiveSide; away: LiveSide;
   score: [number, number]; pens?: [number, number]; events: MatchEvent[]; order: number;
+  /** A shootout you are taking part in, kick by kick (see shootout functions below). */ shootout?: Shootout;
   /** Matchday weather and pitch, if known. */
   cond?: Conditions;
   /** Minutes per tick: AI_STEP for computer-only matches, 1 (default) for yours. */
@@ -526,6 +527,8 @@ function sendOff(lm: LiveMatch, key: SideKey, id: string, m: number, text: strin
 function finish(lm: LiveMatch, rng: Rng) {
   lm.done = true;
   push(lm, { minute: lm.minute, type: 'whistle', text: `Full time: ${lm.home.name} ${lm.score[0]}–${lm.score[1]} ${lm.away.name}.` });
+  // a tie you are in goes to a shootout you manage, kick by kick; computer-only ties are settled at once
+  if (lm.knockout && lm.score[0] === lm.score[1] && (lm.home.user || lm.away.user)) { startShootout(lm); return; }
   if (lm.knockout && lm.score[0] === lm.score[1]) {
     const taker = (s: LiveSide) => { const ps = onPitch(s).slice(1).map((id) => lm.players[id]); return ps.reduce((a, p) => a + p.attrs.Composure + p.attrs.Penalties, 0) / Math.max(1, ps.length) / 40; };
     const keeper = (s: LiveSide) => { const g = s.xi[0] ? lm.players[s.xi[0]!] : undefined; return g ? (g.attrs['One on Ones'] + g.attrs.Reflexes) / 40 : 0.3; };
@@ -581,6 +584,7 @@ export function changeTactic(lm: LiveMatch, key: SideKey, tc: { formation: Forma
 }
 
 export function toResult(lm: LiveMatch, homeId: string, awayId: string): { result: MatchResult; conditions: Record<string, number> } {
+  if (lm.shootout && !lm.pens) while (!lm.pens) takeKick(lm); // a shootout left unfinished is played out
   const side = (key: SideKey): PlayerRating[] => Object.entries(lm.perf)
     .filter(([id]) => lm.sideOf[id] === key)
     .map(([id, p]) => ({ playerId: id, rating: ratingOf(lm, id, key), goals: p.goals, assists: p.assists, card: p.card, subbedOff: p.offAt !== undefined && p.card !== 'red' ? p.offAt : undefined, subbedOn: p.onAt > 0 ? p.onAt : undefined, injured: p.injured, minutes: (p.offAt ?? 90) - p.onAt }));
@@ -715,4 +719,84 @@ function breakAway(lm: LiveMatch, rng: Rng, key: SideKey, r: Routines, m: number
   lm.perf[sc.id].goals++; lm.score[oi]++; lm.stats.shots[oi]++; lm.stats.onTarget[oi]++; lm.stats.xg[oi] += 0.35;
   push(lm, { minute: m, type: 'goal', side: ok, playerId: sc.id, player: surname(sc.name), score: [...lm.score] as [number, number], text: `Caught on the break from the set piece! ${sc.name} races clear and scores.` });
   noteChance(lm, oi as 0 | 1, 'counter', true, surname(sc.name));
+}
+
+
+/* ---------- penalty shootouts you manage ----------
+   Five kicks each, taking turns (home first), then sudden death. You choose your order before the first kick and
+   whether each of your takers places it or goes for power; the other side chooses for itself. A kick goes in about
+   three times in four: more for a taker with good Penalties and Composure, less against a good keeper, and a little
+   more if the choice beats the keeper's habit (a keeper who dives early is beaten by placement, one who waits and
+   reads the kick by power). */
+export type Aim = 'place' | 'power';
+export interface ShootoutKick { side: 0 | 1; id: string; scored: boolean; aim: Aim; text: string }
+export interface Shootout { order: [string[], string[]]; kicks: ShootoutKick[] }
+
+/** A side's default order: its best penalty takers first, the keeper last. */
+export function defaultOrder(lm: LiveMatch, key: SideKey): string[] {
+  const ids = onPitch(lm[key]);
+  const gk = lm[key].xi[0];
+  return ids.filter((id) => id !== gk).sort((a, b) => penaltyChance(lm.players[b]) - penaltyChance(lm.players[a])).concat(gk && ids.includes(gk) ? [gk] : []);
+}
+function startShootout(lm: LiveMatch) {
+  lm.shootout = { order: [defaultOrder(lm, 'home'), defaultOrder(lm, 'away')], kicks: [] };
+  push(lm, { minute: lm.minute, type: 'whistle', text: 'It goes to penalties.' });
+}
+/** The keeper's habit, from his attributes. */
+export const keeperHabit = (lm: LiveMatch, key: SideKey): 'early' | 'reads' => { const g = lm[key].xi[0] ? lm.players[lm[key].xi[0]!] : undefined; return g && g.attrs.Composure >= 13 ? 'reads' : 'early'; };
+/** Chance a kick goes in. */
+export function kickChance(lm: LiveMatch, side: 0 | 1, id: string, aim: Aim) {
+  const keeperKey: SideKey = side === 0 ? 'away' : 'home';
+  const g = lm[keeperKey].xi[0] ? lm.players[lm[keeperKey].xi[0]!] : undefined;
+  const keeper = g ? (g.attrs['One on Ones'] + g.attrs.Reflexes) / 40 : 0.3;
+  const habit = keeperHabit(lm, keeperKey);
+  const read = (aim === 'place' && habit === 'early') || (aim === 'power' && habit === 'reads') ? 0.05 : -0.03;
+  return clamp(penaltyChance(lm.players[id]) + 0.03 - keeper * 0.12 + read, 0.5, 0.93);
+}
+/** Score so far, whether it is over, and who kicks next. */
+export function shootoutState(lm: LiveMatch) {
+  const so = lm.shootout;
+  const score: [number, number] = [0, 0], taken: [number, number] = [0, 0];
+  for (const k of so?.kicks ?? []) { taken[k.side]++; if (k.scored) score[k.side]++; }
+  const side: 0 | 1 = taken[0] > taken[1] ? 1 : 0;
+  let over = false;
+  if (taken[0] <= 5 && taken[1] <= 5 && !(taken[0] === 5 && taken[1] === 5)) {
+    // can either side still catch up within five kicks each?
+    if (score[0] + (5 - taken[0]) < score[1] || score[1] + (5 - taken[1]) < score[0]) over = true;
+  }
+  if (taken[0] === taken[1] && taken[0] >= 5 && score[0] !== score[1]) over = true;
+  const order = so ? so.order[side] : [];
+  const next = order.length ? order[taken[side] % order.length] : undefined;
+  return { score, taken, over, next: over ? undefined : { side, id: next } };
+}
+/** Your order (before the first kick): the ids given first, then anyone left out in the default order. */
+export function setShootoutOrder(lm: LiveMatch, key: SideKey, ids: string[]) {
+  const so = lm.shootout; if (!so || so.kicks.length) return;
+  const all = defaultOrder(lm, key);
+  const si = key === 'home' ? 0 : 1;
+  so.order[si] = [...ids.filter((x) => all.includes(x)), ...all.filter((x) => !ids.includes(x))];
+}
+/** Takes the next kick (the aim is chosen for the computer's takers, or if not given). */
+export function takeKick(lm: LiveMatch, aim?: Aim) {
+  const so = lm.shootout; if (!so || lm.pens) return;
+  const st = shootoutState(lm);
+  if (st.over || !st.next?.id) { endShootout(lm); return; }
+  const rng = createRng(lm.rng ^ (0x51ab + so.kicks.length * 7919));
+  const { side, id } = st.next;
+  const a: Aim = aim ?? (rng.chance(0.5) ? 'place' : 'power');
+  const scored = rng.chance(kickChance(lm, side, id, a));
+  const p = lm.players[id], key: SideKey = side === 0 ? 'home' : 'away';
+  const gk = lm[side === 0 ? 'away' : 'home'].xi[0];
+  const keeper = gk ? surname(lm.players[gk].name) : 'the keeper';
+  const text = scored
+    ? rng.pick(a === 'place' ? [`${p.name} rolls it into the corner.`, `${p.name} sends ${keeper} the wrong way.`] : [`${p.name} smashes it high into the net.`, `${p.name} hits it hard and true.`])
+    : rng.pick(a === 'place' ? [`${keeper} reads it and saves from ${p.name}!`, `${p.name} drags it wide!`] : [`${p.name} blazes it over the bar!`, `${keeper} gets a strong hand to ${p.name}'s kick!`]);
+  so.kicks.push({ side, id, scored, aim: a, text });
+  push(lm, { minute: lm.minute, type: 'whistle', side: key, playerId: id, player: surname(p.name), text: `Penalty shootout: ${text}` });
+  if (shootoutState(lm).over) endShootout(lm);
+}
+function endShootout(lm: LiveMatch) {
+  const { score } = shootoutState(lm);
+  lm.pens = score;
+  push(lm, { minute: lm.minute, type: 'whistle', text: `${score[0] > score[1] ? lm.home.name : lm.away.name} win ${Math.max(...score)}–${Math.min(...score)} on penalties.` });
 }

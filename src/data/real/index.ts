@@ -12,6 +12,7 @@ import { SAUDI } from './saudi';
 import { EUROPE_REST, SOUTH_AMERICA_REST, ASIA_REST } from './fillers';
 import type { RC, RCountry, RFillers } from './types';
 import { REAL_RIVALRIES } from '../../engine/rivalries';
+import { REAL_REFEREES } from './referees';
 
 export const REAL_COUNTRIES: RCountry[] = [ENGLAND, SPAIN, ITALY, GERMANY, FRANCE, PORTUGAL, NETHERLANDS, BELGIUM, TURKEY, SCOTLAND, BRAZIL, ARGENTINA, USA, SAUDI, MEXICO];
 const FILLERS: RFillers[] = [EUROPE_REST, SOUTH_AMERICA_REST, ASIA_REST];
@@ -51,6 +52,7 @@ export function realWorld(): WorldDef {
     ],
     clubs, players,
     rivalries: REAL_RIVALRIES,
+    referees: REAL_REFEREES,
   };
   return cached;
 }

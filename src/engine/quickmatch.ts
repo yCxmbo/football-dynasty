@@ -27,7 +27,7 @@ function strength(s: QuickSide) {
   return (n ? sum / n : 60) * Math.min(1, 0.6 + n * 0.0364) * s.boost;
 }
 
-export function quickResult(rng: Rng, home: QuickSide, away: QuickSide, o: { neutral?: boolean; knockout?: boolean; derby?: boolean; weather: WeatherEffect }): { result: MatchResult; conditions: Record<string, number> } {
+export function quickResult(rng: Rng, home: QuickSide, away: QuickSide, o: { neutral?: boolean; knockout?: boolean; derby?: boolean; weather: WeatherEffect; /** The referee's strictness (1 = average). */ strict?: number }): { result: MatchResult; conditions: Record<string, number> } {
   const th = strength(home), ta = strength(away), ratio = th / Math.max(1, ta);
   const lam = [(o.neutral ? (QUICK.home + QUICK.away) / 2 : QUICK.home) * Math.pow(ratio, QUICK.power) * o.weather.xg, (o.neutral ? (QUICK.home + QUICK.away) / 2 : QUICK.away) * Math.pow(1 / ratio, QUICK.power) * o.weather.xg].map((x) => clamp(x, 0.15, 5));
   const shared = poisson(rng, QUICK.shared);
@@ -53,9 +53,9 @@ export function quickResult(rng: Rng, home: QuickSide, away: QuickSide, o: { neu
     stats.shots[si] = shots; stats.onTarget[si] = n + Math.round((shots - n) * 0.38); stats.xg[si] = Math.round(lam[si] * 100) / 100;
     stats.corners[si] = poisson(rng, 5 * clamp(lam[si] / 1.3, 0.6, 1.6)); stats.fouls[si] = poisson(rng, (o.derby ? 15 : 11) * o.weather.fouls);
     // cards
-    const yellows = poisson(rng, QUICK.yellow * (o.derby ? 1.4 : 1) * o.weather.fouls);
+    const yellows = poisson(rng, QUICK.yellow * (o.derby ? 1.4 : 1) * o.weather.fouls * (o.strict ?? 1));
     for (let y = 0; y < yellows; y++) { const p = rng.pick(s.xi); if (!perf[p.id].card) { perf[p.id].card = 'yellow'; stats.yellow[si]++; } }
-    if (rng.chance(QUICK.red * (o.derby ? 1.4 : 1))) {
+    if (rng.chance(QUICK.red * (o.derby ? 1.4 : 1) * (o.strict ?? 1))) {
       const p = rng.pick(s.xi.filter((x) => POS_GROUP[x.pos] !== 'GK'));
       if (p) { if (perf[p.id].card === 'yellow') stats.yellow[si]--; perf[p.id].card = 'red'; stats.red[si]++; const m = rng.int(30, 89); perf[p.id].subbedOff = m; perf[p.id].minutes = m; events.push({ minute: m, order: 0, type: 'red', side: si ? 'away' : 'home', playerId: p.id, player: surname(p.name), text: '' }); }
     }

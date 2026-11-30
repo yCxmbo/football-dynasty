@@ -2,7 +2,7 @@ import type { Position } from './ratings';
 import type { Formation } from './match';
 import type { ContinentalDef, CountryDef, CupDef, LeagueDef } from './worlddef';
 
-export interface WorldMeta { name: string; source: 'builtin' | 'real' | 'import'; userCountry: string; countries: CountryDef[]; leagues: LeagueDef[]; cups: CupDef[]; continental: ContinentalDef[]; /** Named derbies. */ rivalries?: import('./rivalries').Rivalry[] }
+export interface WorldMeta { name: string; source: 'builtin' | 'real' | 'import'; userCountry: string; countries: CountryDef[]; leagues: LeagueDef[]; cups: CupDef[]; continental: ContinentalDef[]; /** Named derbies. */ rivalries?: import('./rivalries').Rivalry[]; /** Referees by country (see referees.ts). */ referees?: import('./worlddef').RefereeDef[] }
 
 export type Currency = 'EUR' | 'USD' | 'GBP';
 export type Squad = 'First team' | 'U21' | 'U18';

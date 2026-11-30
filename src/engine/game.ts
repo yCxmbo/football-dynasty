@@ -46,6 +46,8 @@ import { jobOffers, managerReputation, tidySelection } from './nationaljob';
 import { monthlyLoanReports, returnLoans } from './loans';
 import { afterFriendly, makeFriendlyOffers, sharpness, inHouseEdge, fadeFansAbroad } from './friendlies';
 import { afterDerby, derbyName, REAL_RIVALRIES } from './rivalries';
+import { REAL_REFEREES } from '../data/real/referees';
+import { refereeFor } from './referees';
 import { moraleBonus, styleTilt, talkMultiplier, youthDevelopmentBoost, youthIntakeBonus } from './style';
 import { recordSeason, recordTransfer } from './records';
 import { afterMatch, afterSeason, afterTournament } from './achievements';
@@ -85,7 +87,7 @@ export function newGame(opts: NewGameOpts): GameState {
   const state: GameState = {
     version: 3, seed: opts.seed, rngState: rng.state(), year, matchday: 1, userClubId: opts.userClubId, managerName: opts.managerName, currency: opts.currency,
     clubs, players, fixtures: [], calendar: [], leagueWeeks: 38, comps: {}, cups: {}, groups: {}, qualified: {},
-    world: { name: def.name, source: opts.source ?? (opts.world ? 'import' : 'builtin'), userCountry, countries: def.countries, leagues: def.leagues, cups: def.cups, continental: structuredClone(def.continental) /* its places change with the country rankings */, rivalries: (def.rivalries ?? []).filter((r) => def.clubs.some((c) => c.id === r.a) && def.clubs.some((c) => c.id === r.b)) },
+    world: { name: def.name, source: opts.source ?? (opts.world ? 'import' : 'builtin'), userCountry, countries: def.countries, leagues: def.leagues, cups: def.cups, continental: structuredClone(def.continental) /* its places change with the country rankings */, rivalries: (def.rivalries ?? []).filter((r) => def.clubs.some((c) => c.id === r.a) && def.clubs.some((c) => c.id === r.b)), ...(def.referees?.length ? { referees: def.referees } : {}) },
     inbox: [], history: {}, trophies: {}, lineup: [], formation: '4-3-3', nextId, autoRotate: true,
     manager: { since: year, w: 0, d: 0, l: 0, trophies: [] },
     knowledge: {}, scouting: [], shortlist: [], transferListed: [], bids: [], negotiations: {}, installments: [],
@@ -407,7 +409,7 @@ function setupCore(state: GameState, f: Fixture) {
   // how well the squad knows the tactic (computer-run sides play theirs every week)
   const fam = uh || ua ? familiarityFactor(familiarity(state)) * atmosphereFactor(atmosphere(state)) : 1, aiFam = familiarityFactor(90);
   const conditions = forecast(state, f);
-  const mods: MatchMods = { conditions, derby, homeBoost: uh ? te.matchBoost * sharp * plan * fam : managerBoost(state, f.homeId) * aiFam * rivalEdge(state, f, f.homeId), awayBoost: ua ? te.matchBoost * sharp * plan * fam : managerBoost(state, f.awayId) * aiFam * rivalEdge(state, f, f.awayId), homeInjury: uh ? te.injury : 1, awayInjury: ua ? te.injury : 1, neutral: f.neutral, knockout: f.ko };
+  const mods: MatchMods = { conditions, derby, homeBoost: uh ? te.matchBoost * sharp * plan * fam : managerBoost(state, f.homeId) * aiFam * rivalEdge(state, f, f.homeId), awayBoost: ua ? te.matchBoost * sharp * plan * fam : managerBoost(state, f.awayId) * aiFam * rivalEdge(state, f, f.awayId), homeInjury: uh ? te.injury : 1, awayInjury: ua ? te.injury : 1, neutral: f.neutral, knockout: f.ko, referee: refereeFor(state, f) };
   return {
     home: { xi: hx, bench: benchFor(state, f.homeId, hx), formation: hs.formation, roles: hr, name: H.name, user: uh, ...(uh && neverGiveUp(state) ? { resolve: RESOLVE } : {}), captain: armbandFor(state, f.homeId, hx.map((p) => p.id)), ...(ua && prep.marked ? { marked: prep.marked } : {}), ...(uh ? { tilt, takers: takersOf(state), instr: withDefaults(state.instructions), defFormation: state.defFormation, ...(state.routines ? { routines: state.routines } : {}) } : {}) },
     away: { xi: ax, bench: benchFor(state, f.awayId, ax), formation: aw.formation, roles: ar, name: A.name, user: ua, ...(ua && neverGiveUp(state) ? { resolve: RESOLVE } : {}), captain: armbandFor(state, f.awayId, ax.map((p) => p.id)), ...(uh && prep.marked ? { marked: prep.marked } : {}), ...(ua ? { tilt, takers: takersOf(state), instr: withDefaults(state.instructions), defFormation: state.defFormation, ...(state.routines ? { routines: state.routines } : {}) } : {}) },
@@ -487,7 +489,7 @@ function playSlot(state: GameState, live?: { fixtureId: string; lm: LiveMatch })
     if (!people.length && quickFor(state, compInfo(state, f.comp))) {
       // a match in a league you don't follow: the quick model (no live match to set up)
       const side = (id: string) => { const sh = sideShape(state, id), xi = xiFor(state, id, sh.formation); return { id, xi, bench: benchFor(state, id, xi), formation: sh.formation, boost: managerBoost(state, id) }; };
-      ({ result, conditions } = quickResult(createRng(rng.int(0, 2 ** 31 - 1)), side(f.homeId), side(f.awayId), { neutral: f.neutral, knockout: f.ko, derby: !!derbyName(state, f.homeId, f.awayId), weather: effectOf(forecast(state, f)) }));
+      ({ result, conditions } = quickResult(createRng(rng.int(0, 2 ** 31 - 1)), side(f.homeId), side(f.awayId), { neutral: f.neutral, knockout: f.ko, derby: !!derbyName(state, f.homeId, f.awayId), weather: effectOf(forecast(state, f)), strict: refereeFor(state, f)?.strictness }));
     } else {
       let lm: LiveMatch;
       const watched = live && live.fixtureId === f.id ? live.lm : state.pendingLive?.[f.id];
@@ -649,7 +651,7 @@ function postMatchMessages(state: GameState, f: Fixture) {
   } else if (f.round === 'Final') line2 = won ? `${us.name} win ${withThe(comp.name)}!` : `Heartbreak in ${withThe(comp.name)} final.`;
   else line2 = won ? `${us.name} are through in ${withThe(comp.name)}.` : `${us.name} are out of ${withThe(comp.name)} (${f.round.toLowerCase()}).`;
   addMessage(state, { category: 'media', from: `${us.name.split(' ')[0]} Gazette`, subject: `${word === 'win' ? 'Fans celebrate' : word === 'draw' ? 'Honours even in' : 'Frustration after'} ${gf}\u2013${ga}${pens} ${word} ${userHome || f.neutral ? 'against' : 'at'} ${them.name}`,
-    body: [`${comp.name}, ${f.round}: ${us.name} ${gf > ga ? 'beat' : gf === ga ? 'drew with' : 'lost to'} ${them.name} ${gf}\u2013${ga}${pens}.`, line2, ...(r.events.some((e) => e.text.startsWith('Late drama')) ? ['Decided in the dying minutes.'] : [])] });
+    body: [`${comp.name}, ${f.round}: ${us.name} ${gf > ga ? 'beat' : gf === ga ? 'drew with' : 'lost to'} ${them.name} ${gf}\u2013${ga}${pens}.`, line2, ...(r.events.some((e) => e.text.startsWith('Late drama')) ? ['Decided in the dying minutes.'] : []), ...(refereeFor(state, f) ? [`Referee: ${refereeFor(state, f)!.name}.`] : [])] });
   const mine = userHome ? r.ratings.home : r.ratings.away;
   for (const pr of mine) {
     const p = state.players[pr.playerId];
@@ -1277,6 +1279,7 @@ export function bestLineup(state: GameState, formation: Formation = state.format
 /** Fills fields added after v0.2 so older saves keep working. (v1 saves can't be converted: see store.ts.) */
 export function migrate(state: GameState): GameState {
   if (!state.world.rivalries && state.world.source === 'real') state.world.rivalries = REAL_RIVALRIES.filter((r) => state.clubs[r.a] && state.clubs[r.b]);
+  if (!state.world.referees && state.world.source === 'real') state.world.referees = REAL_REFEREES;
   if (state.world.source !== 'builtin') reserveNames(Object.values(state.players).filter((p) => !p.filler && !p.id.startsWith('nt-')).map((p) => p.name));
   for (const p of Object.values(state.players)) if (p.nationality && p.nationality.length > 3) p.nationality = nationCode(p.nationality) ?? p.nationality;
   state.knowledge ??= {}; state.scouting ??= []; state.shortlist ??= []; state.transferListed ??= [];

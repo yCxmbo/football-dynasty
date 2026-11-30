@@ -1,5 +1,6 @@
 import { forecast } from '../engine/game';
 import { describe as describeWeather } from '../engine/weather';
+import { refereeFor, strictLabel } from '../engine/referees';
 import { FOCUS, focusValue, oppositionReport, setPrep } from '../engine/opposition';
 import { FORMATION_LAYOUT } from '../engine/match';
 import type { Fixture, GameState } from '../engine/types';
@@ -10,6 +11,7 @@ import { tr, trMsg } from '../i18n';
 /** The assistant's report on the next opponent. `compact` shows the essentials only (Home). */
 export default function OppReport({ g, f, go, compact, update }: { g: GameState; f: Fixture; go: (s: Screen, id?: string) => void; compact?: boolean; update?: (fn: (d: GameState) => void) => void }) {
   const r = oppositionReport(g, f);
+  const ref = refereeFor(g, f);
   if (!r) return null;
   const opp = g.clubs[r.oppId];
   const edge = (n: number) => <span className={n >= 4 ? 'pred-up' : n <= -4 ? 'pred-down' : 'fd-muted'}>{n > 0 ? `+${n}` : n}</span>;
@@ -26,6 +28,7 @@ export default function OppReport({ g, f, go, compact, update }: { g: GameState;
         {' '}{tr("· Pundits: win ")}{r.odds.win}{tr("% · draw ")}{r.odds.draw}{tr("% · loss ")}{r.odds.loss}%
       </p>
       <p className="hm-note" style={{ margin: '0 0 6px' }}>{tr("Forecast: ")}{trMsg(describeWeather(forecast(g, f)))}</p>
+      {ref ? <p className="hm-note" style={{ margin: '0 0 6px' }}>{tr('Referee: {0} ({1})', { 0: ref.name, 1: tr(strictLabel(ref)) })}{strictLabel(ref) === 'strict' ? tr(' · hard tackling costs more cards today') : ''}</p> : null}
       <p className="hm-note" style={{ margin: '0 0 6px' }}>{tr("Our edge: attack v their defence ")}{edge(r.edges.attack)}{tr(" · midfield ")}{edge(r.edges.midfield)}{tr(" · defence v their attack ")}{edge(r.edges.defence)}</p>
       <ul className="opp__advice">{r.advice.map((a, i) => <li key={i}>{trMsg(a)}</li>)}</ul>
       <p className="hm-note" style={{ margin: '6px 0 0' }}>

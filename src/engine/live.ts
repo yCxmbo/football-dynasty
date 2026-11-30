@@ -50,7 +50,7 @@ export interface LiveSide { /** "Never give up": a little more threat from 75′
 export interface LiveMatch {
   /** Minutes added at the end of the second half (set when 90 is reached). */
   added?: number;
-  rng: number; minute: number; done: boolean; neutral: boolean; knockout: boolean; venue: string; derby?: string;
+  rng: number; minute: number; done: boolean; neutral: boolean; knockout: boolean; venue: string; derby?: string; /** The referee (cards and penalties scale with his strictness). */ referee?: { name: string; strictness: number };
   home: LiveSide; away: LiveSide;
   score: [number, number]; pens?: [number, number]; events: MatchEvent[]; order: number;
   /** Matchday weather and pitch, if known. */
@@ -99,9 +99,9 @@ export function createLive(seed: number, home: { xi: Player[]; bench: Player[]; 
   for (const p of away.xi) perf[p.id] = { base: 6.3 + rng.normal(0, 0.3), goals: 0, assists: 0, saves: 0, onAt: 0 };
   const side = (s: typeof home, boost = 1, injury = 1): LiveSide => ({ formation: s.formation, xi: s.xi.map((p) => p.id), bench: s.bench.map((p) => p.id), subsUsed: 0, boost, injury, user: !!s.user, name: s.name, ...(s.resolve ? { resolve: s.resolve } : {}), ...(s.tilt ? { atk: s.tilt.atk, def: s.tilt.def, talk: s.tilt.talk } : {}), ...(s.captain ? { captain: s.captain } : {}), ...(s.takers ? { takers: s.takers } : {}), ...(s.instr ? { instr: { ...s.instr } } : {}), roles: fixRoles(s.formation, s.roles), ...(s.defFormation && s.defFormation !== s.formation ? { defFormation: s.defFormation } : {}), ...(s.marked ? { marked: s.marked } : {}), ...(s.routines ? { routines: s.routines } : {}) });
   return {
-    rng: rng.state(), minute: 0, done: false, neutral: !!mods.neutral, knockout: !!mods.knockout, venue, ...(mods.derby ? { derby: mods.derby } : {}), ...(mods.conditions ? { cond: mods.conditions } : {}),
+    rng: rng.state(), minute: 0, done: false, neutral: !!mods.neutral, knockout: !!mods.knockout, venue, ...(mods.derby ? { derby: mods.derby } : {}), ...(mods.conditions ? { cond: mods.conditions } : {}), ...(mods.referee ? { referee: mods.referee } : {}),
     home: side(home, mods.homeBoost, mods.homeInjury), away: side(away, mods.awayBoost, mods.awayInjury),
-    score: [0, 0], events: [{ minute: 0, order: 0, type: 'whistle', text: (mods.derby ? `Derby day: ${mods.derby}. Kick-off at ${venue}, and the noise is deafening.` : mods.neutral ? 'Kick-off at the national stadium.' : `Kick-off at ${venue}.`) + (mods.conditions && mods.conditions.weather !== 'clear' && mods.conditions.weather !== 'cloudy' ? ` ${WEATHER_WORD[mods.conditions.weather]}, ${mods.conditions.temp}°C, ${mods.conditions.pitch} pitch.` : '') }], order: 1,
+    score: [0, 0], events: [{ minute: 0, order: 0, type: 'whistle', text: (mods.derby ? `Derby day: ${mods.derby}. Kick-off at ${venue}, and the noise is deafening.` : mods.neutral ? 'Kick-off at the national stadium.' : `Kick-off at ${venue}.`) + (mods.conditions && mods.conditions.weather !== 'clear' && mods.conditions.weather !== 'cloudy' ? ` ${WEATHER_WORD[mods.conditions.weather]}, ${mods.conditions.temp}°C, ${mods.conditions.pitch} pitch.` : '') + (mods.referee ? ` Referee: ${mods.referee.name}.` : '') }], order: 1,
     stats: { shots: [0, 0], onTarget: [0, 0], xg: [0, 0], corners: [0, 0], fouls: [0, 0], possession: 0, passAcc: [0, 0] },
     players, perf, sideOf,
     ...(home.user || away.user ? { analysis: { xg: [[0, 0]], chances: [] } as MatchAnalysis } : {}),
@@ -396,7 +396,7 @@ export function tick(lm: LiveMatch) {
       lm.score[si]++; lm.stats.shots[si]++; lm.stats.onTarget[si]++;
       push(lm, { minute: m, type, side: key, playerId: sc.id, player: surname(sc.name), score: [...lm.score] as [number, number], text });
     };
-    if (rng.chance(0.15 * press[si] * per)) {
+    if (rng.chance(0.15 * press[si] * per * (lm.referee?.strictness ?? 1))) {
       const tk = setPieceTaker(lm, s, 'pen');
       if (tk) {
         const p = penaltyChance(tk);
@@ -457,13 +457,15 @@ export function tick(lm: LiveMatch) {
     if (s.shout && m >= s.shout.until) { s.boost = Math.round((s.boost / s.shout.factor) * 10000) / 10000; delete s.shout; }
     if (rng.chance((lm.derby ? 15 : 11) * ef.fouls * hard * per)) lm.stats.fouls[si]++;
     // cards (derbies are hotter)
-    if (rng.chance((lm.derby ? 2.4 : 1.7) * ef.fouls * hard * per)) {
+    // a strict referee books more, and punishes hard tackling and pressing a little more again
+    const ref = lm.referee?.strictness ?? 1, refCards = ref * (1 + (hard - 1) * (ref - 1) * 2);
+    if (rng.chance((lm.derby ? 2.4 : 1.7) * ef.fouls * hard * per * refCards)) {
       const p = rng.weighted(pl, (x) => (x.attrs.Aggression + (POS_GROUP[x.pos] === 'GK' ? -15 : 0)) * (x.hothead ? 1.8 : 1));
       const perf = lm.perf[p.id];
       const victim = onPitch(other)[0] ? lm.players[rng.pick(onPitch(other))] : undefined;
       if (perf.card === 'yellow' && rng.chance(0.3)) sendOff(lm, key, p.id, m, `${p.name} is sent off for a second yellow card!`);
       else if (!perf.card) { perf.card = 'yellow'; push(lm, { minute: m, type: 'yellow', side: key, playerId: p.id, player: surname(p.name), text: `${p.name} is booked for a late challenge${victim ? ` on ${surname(victim.name)}` : ''}.` }); }
-    } else if (rng.chance(0.025 * per)) {
+    } else if (rng.chance(0.025 * per * ref)) {
       const p = rng.pick(pl.filter((x) => POS_GROUP[x.pos] !== 'GK'));
       if (p && !lm.perf[p.id].card) sendOff(lm, key, p.id, m, `Straight red! ${p.name} is off for a dangerous tackle.`);
     }

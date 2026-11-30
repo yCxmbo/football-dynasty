@@ -3032,4 +3032,11 @@ export const es: Record<string, string> = {
   "Win trophies to raise it. A top nation that goes out in the group stage, or fails to qualify, will dismiss you.": "Gana títulos para aumentarla. Una gran selección que caiga en la fase de grupos, o no se clasifique, te destituirá.",
   "next tournament": "próximo torneo",
   "and": "y",
+  "Referee: {0} ({1})": "Árbitro: {0} ({1})",
+  "Referee: {0}": "Árbitro: {0}",
+  "Referee: {0}.": "Árbitro: {0}.",
+  "strict": "estricto",
+  "average": "normal",
+  "lenient": "permisivo",
+  "· hard tackling costs more cards today": "· hoy el juego duro cuesta más tarjetas",
 };

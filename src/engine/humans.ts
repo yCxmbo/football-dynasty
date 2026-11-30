@@ -99,10 +99,18 @@ export function endTurn(s: GameState): boolean {
   swapTo(s, next);
   return false;
 }
-/** After the day has moved on: the first manager starts the new day. */
-export function newTurns(s: GameState) {
+/** After the day has moved on: the first manager starts the new day (or the one a sim stopped for). */
+export function newTurns(s: GameState, first = 0) {
   const hs = hotSeat(s);
   if (!hs) return;
   hs.done = [];
-  swapTo(s, 0);
+  swapTo(s, first);
+}
+/** After a sim: the manager whose message stopped it, if any. */
+export function stoppedFor(s: GameState): number {
+  const hs = hotSeat(s);
+  if (!hs) return 0;
+  let found = 0;
+  forEachHuman(s, (i) => { if (s.simStop) found = i; });
+  return found;
 }

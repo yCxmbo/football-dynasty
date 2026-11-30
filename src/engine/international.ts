@@ -123,7 +123,7 @@ function bracket(n: number): number[] {
 }
 
 export interface TournamentRun {
-  tournament: Tournament; messages: string[]; userPlayers: Array<{ id: string; name: string; nation: string; reached: string }>;
+  tournament: Tournament; messages: string[]; /** How far each nation got. */ reached: Record<string, string>; userPlayers: Array<{ id: string; name: string; nation: string; reached: string }>;
   /** Your national team, if you manage one that could take part. */ userNation?: { code: string; reached: string };
   /** Caps and goals per player in the world, applied by applyTournament. */ caps: Record<string, { apps: number; goals: number }>;
 }
@@ -268,7 +268,7 @@ export function* tournamentSteps(s: GameState, rng: Rng, id: TournamentId, year:
   ];
   let userNation: TournamentRun['userNation'];
   if (job && spec.confeds[NATION[job.code].confed] !== undefined) userNation = { code: job.code, reached: reached.get(job.code) ?? 'Did not qualify' };
-  return { tournament: t, messages, userPlayers, userNation, caps: Object.fromEntries(caps) };
+  return { tournament: t, messages, reached: Object.fromEntries(field.map((c) => [c, reached.get(c) ?? 'Group stage'])), userPlayers, userNation, caps: Object.fromEntries(caps) };
 }
 
 /** Applies a finished tournament to the world: caps, goals, titles and morale; your national team's record. */

@@ -85,7 +85,8 @@ export function cupGate(s: GameState, f: Fixture) {
   const H = s.clubs[f.homeId], A = s.clubs[f.awayId];
   const book = (c: Club, amount: number, kind: 'gate' | 'tv') => {
     c.balance += amount;
-    if (c.id === s.userClubId) s.ledger.income[kind] += amount;
+    // either manager's club (in a head-to-head the other one is swapped in to book it)
+    if (isHuman(s, c.id)) asClub(s, c.id, () => { s.ledger.income[kind] += amount; });
   };
   if (f.neutral) { const half = Math.round((60000 * 45) / 2); book(H, half, 'gate'); book(A, half, 'gate'); }
   else if (H.id === s.userClubId) { const g = expectedGate(s, f); book(H, g.income, 'gate'); f.gate = { crowd: g.crowd, capacity: g.capacity, income: g.income }; if (s.matchPricing) delete s.matchPricing[f.id]; }

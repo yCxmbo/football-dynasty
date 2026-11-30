@@ -545,7 +545,7 @@ function playSlot(state: GameState, live?: { fixtureId: string; lm: LiveMatch })
     weeklyFamiliarity(state);
     });
     managerNews(state, [], weeklyAppointments(state, createRng((state.rngState ^ (state.matchday * 0x9e37)) >>> 0)));
-    if (slot.week === state.leagueWeeks - 4) rumourNews(state, makeRumours(state, createRng((state.rngState ^ 0x72756e) >>> 0), 'Summer'), 'Summer');
+    if (slot.week === state.leagueWeeks - 4) { const list = makeRumours(state, createRng((state.rngState ^ 0x72756e) >>> 0), 'Summer'); forEachHuman(state, () => rumourNews(state, list, 'Summer')); }
   }
   let uf: Fixture | undefined, first = true;
   forEachHuman(state, () => {
@@ -693,7 +693,12 @@ function windowNews(state: GameState, winter: Map<string, string[]>) {
   for (const n of youthNews(state, youthDay(state))) addMessage(state, { category: 'youth', from: 'Head of youth development', ...n, link: { screen: 'youth', label: 'Academy' } });
   const fmt = (iso: string) => new Date(iso + 'T12:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' });
   for (const w of windowsFor(us.country, year)) {
-    if (w.name === 'Winter' && d >= addDays(w.from, -21) && d <= w.to && !log[`${year}:rumours-winter`] && (log[`${year}:rumours-winter`] = true)) rumourNews(state, makeRumours(state, createRng((state.rngState ^ 0x72756d) >>> 0), 'January'), 'January');
+    if (w.name === 'Winter' && d >= addDays(w.from, -21) && d <= w.to && once('rumours-winter')) {
+      // made once for the world; each manager gets their own news of them
+      const made = log[`${year}:rumours-made-January`];
+      log[`${year}:rumours-made-January`] = true;
+      rumourNews(state, made ? (state.rumours ?? []).filter((r) => r.window === 'January') : makeRumours(state, createRng((state.rngState ^ 0x72756d) >>> 0), 'January'), 'January');
+    }
     if (d >= w.from && d <= w.to && once(`open-${w.name}`)) {
       const expiring = squadOf(state, state.userClubId).filter((p) => p.squad === 'First team' && p.contractEnd <= year);
       addMessage(state, { category: 'transfers', from: 'Director of football', subject: `The ${w.label} is open`, body: [
@@ -885,12 +890,16 @@ function rollover(state: GameState) {
   state.summer = undefined;
   for (const run of playSummer(state, rng, played)) {
     const t = run.tournament;
-    const mine = run.userPlayers;
+    forEachHuman(state, () => {
+    // each manager hears about their own players
+    const mine = Object.entries(t.squads).flatMap(([code, ids]) => ids.filter((pid) => state.players[pid]?.clubId === state.userClubId)
+      .map((pid) => ({ id: pid, name: state.players[pid].name, nation: code, reached: run.reached[code] ?? 'Group stage' })));
     addMessage(state, { category: 'media', from: 'International desk', subject: `${NATION[t.winner].name} win the ${t.name}`, body: [
       ...run.messages,
       ...(mine.length ? [`${mine.length} of our players went: ${mine.map((p) => `${p.name} (${NATION[p.nation].name}, ${p.reached.toLowerCase()})`).join(', ')}.`] : ['None of our players were called up.']),
       ...mine.filter((p) => p.reached === 'Winners').map((p) => `${p.name} is a champion with ${NATION[p.nation].name}!`),
     ] });
+    });
     const un = run.userNation;
     if (un && state.nationalJob) {
       const nation = NATION[un.code].name;

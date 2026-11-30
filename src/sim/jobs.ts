@@ -1,4 +1,5 @@
 /* Simulation jobs, shared by the background worker and the main-thread fallback. */
+import { forEachHuman } from '../engine/humans';
 import { formatDate } from '../engine/fixtures';
 import { advanceDay, migrate, seasonOver, startNewSeason, today, todaysFixture } from '../engine/game';
 import { withSquadIndex } from '../engine/index';
@@ -19,7 +20,7 @@ export type SimJob = { kind: 'ahead'; until: 'next' | 'through' | 'week' | 'mont
 export async function runJob(d: GameState, job: SimJob, onProgress: (label: string) => void, shouldStop: () => boolean) {
   migrate(d); // restores per-world setup that isn't part of the save (e.g. reserved real names)
   if (job.kind === 'rollover') { startNewSeason(d); return d; }
-  delete d.simStop;
+  forEachHuman(d, () => { delete d.simStop; });
   const days = job.until === 'week' ? 7 : job.until === 'month' ? 28 : Infinity;
   let passed = 0;
   // already on a match day and asked for the next one: that is today's
@@ -31,14 +32,21 @@ export async function runJob(d: GameState, job: SimJob, onProgress: (label: stri
     withSquadIndex(d, () => {
       while (!seasonOver(d) && !d.career?.sacked && passed < days && Date.now() - t0 < 50) {
         const mine = !!todaysFixture(d);
-        const top = d.inbox[0]?.id;
+        const tops: string[] = [];
+        forEachHuman(d, (i) => { tops[i] = d.inbox[0]?.id; });
         advanceDay(d);
         passed++;
-        // a long sim stops for the messages you asked to be stopped for (not when going to or through your match)
+        // a long sim stops for the messages you asked to be stopped for (not when going to or through your match);
+        // with two managers, for either one's (by their own rules)
         if (job.until !== 'next' && job.until !== 'through') {
-          const fresh = d.inbox.slice(0, Math.max(0, d.inbox.findIndex((m) => m.id === top)));
-          const hit = (top ? fresh : d.inbox).map((m) => ({ m, why: stopReason(d, m) })).find((x) => x.why);
-          if (hit) { d.simStop = { reason: hit.why!, messageId: hit.m.id }; done = true; return; }
+          forEachHuman(d, (i) => {
+            if (done) return;
+            const top = tops[i];
+            const fresh = d.inbox.slice(0, Math.max(0, d.inbox.findIndex((m) => m.id === top)));
+            const hit = (top ? fresh : d.inbox).map((m) => ({ m, why: stopReason(d, m) })).find((x) => x.why);
+            if (hit) { d.simStop = { reason: hit.why!, messageId: hit.m.id }; done = true; }
+          });
+          if (done) return;
         }
         if ((job.until === 'through' && mine) || (job.until === 'next' && todaysFixture(d))) { done = true; return; }
       }

@@ -1,6 +1,6 @@
 import { Component, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { FD } from './ds';
-import { endTurn, hotSeat, newTurns } from './engine/humans';
+import { endTurn, hotSeat, newTurns, stoppedFor } from './engine/humans';
 import { Handover, TurnChip } from './screens/HotSeat';
 import { currentDate, markRead, newGame, playMatchday, promote, seasonOver, setAutoRotate, setTactics, startUserMatch, advanceDay, todaysFixture, daysToNextMatch } from './engine/game';
 import type { Formation } from './engine/match';
@@ -207,7 +207,7 @@ function Game({ lang }: { lang: Lang }) {
     stopSim.current = run.stop;
     let d: GameState;
     try { d = await run.result; } catch { setSim(null); return; }
-    if (hotSeat(d)) { newTurns(d); setHandover(true); }
+    if (hotSeat(d)) { newTurns(d, stoppedFor(d)); setHandover(true); }
     setGame(d);
     setSim(null);
     if (d.simStop && !d.career?.sacked) {

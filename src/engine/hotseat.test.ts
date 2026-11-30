@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { builtinWorld } from './builtin';
 import { addManager, newGame, playMatchday, seasonOver, startNewSeason } from './game';
-import { endTurn, hotSeat, isHuman, newTurns, swapTo, USER_KEYS } from './humans';
+import { endTurn, hotSeat, isHuman, newTurns, stoppedFor, swapTo, USER_KEYS } from './humans';
+import { DEFAULT_PREFS } from './prefs';
+import { runJob } from '../sim/jobs';
 import { managerOf } from './managers';
 
 const game = () => {
@@ -62,6 +64,8 @@ describe('two managers, one save', () => {
     expect(managerOf(s, b)).toBeUndefined();
     startNewSeason(s);
     expect(s.inbox.some((m) => m.subject.startsWith('New season'))).toBe(true);
+    const intl = s.inbox.filter((m) => m.from === 'International desk').length;
+    bOf(s, () => expect(s.inbox.filter((m) => m.from === 'International desk').length).toBe(intl));
     bOf(s, () => {
       expect(s.userClubId).toBe(b);
       expect(s.inbox.some((m) => m.subject.startsWith('New season'))).toBe(true);
@@ -70,5 +74,22 @@ describe('two managers, one save', () => {
     });
     expect(s.history[b][0].isYou).toBe(true);
     expect(s.history[b][0].manager).toBe('Ben');
+  }, 60000);
+
+  it('a long sim stops for the second manager’s messages too, by their own rules', async () => {
+    const { s } = game();
+    s.prefs = { ...DEFAULT_PREFS, stop: Object.fromEntries(Object.keys(DEFAULT_PREFS.stop).map((k) => [k, false])) as typeof DEFAULT_PREFS.stop }; // the first manager never stops
+    await runJob(s, { kind: 'ahead', until: 'season' }, () => {}, () => false);
+    expect(seasonOver(s)).toBe(false);
+    expect(stoppedFor(s)).toBe(1);
+    bOf(s, () => { expect(s.simStop).toBeDefined(); expect(s.inbox.some((m) => m.id === s.simStop!.messageId)).toBe(true); });
+  }, 60000);
+
+  it('both managers hear the winter rumours', () => {
+    const { s } = game();
+    for (let g = 0; g < 400 && !seasonOver(s) && !s.inbox.some((m) => m.from === 'Transfer rumours'); g++) playMatchday(s);
+    for (let g = 0; g < 3; g++) playMatchday(s);
+    expect(s.inbox.some((m) => m.from === 'Transfer rumours')).toBe(true);
+    bOf(s, () => expect(s.inbox.some((m) => m.from === 'Transfer rumours')).toBe(true));
   }, 60000);
 });

@@ -13,10 +13,12 @@ describe('real world 2026/27', () => {
   it('starts in 2026/27', () => {
     expect(w.startYear).toBe(2026);
   });
-  it('keeps every league the size its fixtures are made for', () => {
+  it('has every league at its real 2026/27 size (Belgium 18 and 15, Argentina 30; the rest unchanged)', () => {
+    const real: Record<string, number> = { bel1: 18, bel2: 15, arg1: 30, arg2: 20 };
     for (const k of REAL_COUNTRIES) for (const l of k.leagues) {
-      expect([l.id, w.clubs.filter((c) => c.league === l.id).length]).toEqual([l.id, l.clubs.length]);
+      expect([l.id, w.clubs.filter((c) => c.league === l.id).length]).toEqual([l.id, real[l.id] ?? l.clubs.length]);
     }
+    expect(w.leagues.find((l) => l.id === 'arg1')?.single).toBe(true);
   });
   it('has no player twice and no player at a missing club', () => {
     const names = players.map((p) => p.name);
@@ -44,12 +46,14 @@ describe('real world 2026/27', () => {
     const ps = Object.values(s.players);
     const nwaneri = ps.find((p) => p.name === 'Ethan Nwaneri')!;
     expect([nwaneri.clubId, nwaneri.loan?.from]).toEqual(['ger-dortmund', 'eng-arsenal']);
-    const other = ps.find((p) => p.loan && p !== nwaneri)!;
-    other.loan!.obligation = true;
-    const buyer = other.clubId, deals = s.records?.deals?.length ?? 0;
+    const kean = ps.find((p) => p.name === 'Moise Kean')!;
+    expect([kean.clubId, kean.loan?.from, kean.loan?.obligation]).toEqual(['ita-como', 'ita-fiorentina', true]);
+    const bound = ps.filter((p) => p.loan?.obligation);
+    expect(bound.length).toBe(LOANS.filter((l) => l[3]).length);
+    const buyers = new Map(bound.map((p) => [p, p.clubId])), deals = s.records?.deals?.length ?? 0;
     returnLoans(s);
     expect([nwaneri.clubId, nwaneri.loan]).toEqual(['eng-arsenal', undefined]);
-    expect([other.clubId, other.loan]).toEqual([buyer, undefined]);
-    expect(s.records?.deals?.length ?? 0).toBe(deals + 1);
+    for (const [p, club] of buyers) expect([p.name, p.clubId, p.loan]).toEqual([p.name, club, undefined]);
+    expect(s.records?.deals?.length ?? 0).toBe(deals + bound.length);
   });
 });

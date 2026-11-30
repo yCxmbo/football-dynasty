@@ -43,8 +43,9 @@ Ids are short strings you choose. They must be unique and are how everything ref
 | `tv` | League TV money per matchday, in euros. |
 | `titlePlayoff` | Optional `{ "name": "MLS Cup Playoffs", "trophy": "MLS Cup", "shield": "Supporters' Shield" }`: the top eight play off for the title (1 v 8, 4 v 5, 2 v 7, 3 v 6, at the better seed's ground). The winner is champion and gets `trophy`; `shield`, if set, goes to the club top of the table. Needs at least 8 clubs. |
 | `split` | Optional `true`: Scottish-style split. Everyone plays everyone three times, then the top and bottom halves play each other once more, and clubs stay in their half of the table. |
+| `single` | Optional `true`: everyone plays everyone once (one round robin), for very big leagues such as Argentina's 30 clubs. A league with an odd number of clubs gives one club a bye each round. |
 
-A league needs an even number of clubs, at least 4.
+A league needs at least 4 clubs. An odd number works (one club has a bye each round), except in a split league, which needs an even number.
 
 ### Cups
 

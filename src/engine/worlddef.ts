@@ -24,6 +24,8 @@ export interface LeagueDef {
   titlePlayoff?: { name: string; trophy: string; shield?: string } | null;
   /** Scottish-style split: everyone plays everyone three times, then the top and bottom halves play each other once more; clubs stay in their half. */
   split?: boolean;
+  /** One round robin instead of two (everyone plays everyone once), for very big leagues such as Argentina's 30. */
+  single?: boolean;
 }
 export interface CupDef { id: string; name: string; country: string; /** League tiers that enter. */ tiers: number[]; /** The main cup's winner plays in the super cup and second continental competition. */ main?: boolean }
 export interface ContinentalDef { id: string; name: string; short?: string; rank: 1 | 2 | 3; size: 16 | 32 | 36; /** "league": a 36-club league phase (eight matches each, one table) instead of groups of four. */ format?: 'groups' | 'league'; /** Places per country from the top league (rank 1: top N; rank 2: the next N, and so on). */ places: Record<string, number>; /** Main cup winners also qualify (if not already in a higher competition). */ cupWinners?: boolean; /** Clubs without a league that fill any empty places, best first. */ fillers?: string[]; /** Squad registration rules (see registration.ts). */ registration?: import('./registration').RegRules }
@@ -78,7 +80,7 @@ export function validateWorld(raw: unknown): Validation {
     if (!countries.has(l.country)) fail(`League "${l.name}" has unknown country "${l.country}".`);
     const n = w.clubs!.filter((c) => c.league === l.id).length;
     if (n < 4) fail(`League "${l.name}" has ${n} clubs; it needs at least 4.`);
-    if (n % 2) fail(`League "${l.name}" has ${n} clubs; use an even number.`);
+    if (n % 2 && l.split) fail(`League "${l.name}" has ${n} clubs; a split league needs an even number.`);
     if (l.playoff && (l.playoff[1] - l.playoff[0] !== 3 || l.playoff[0] <= l.promote)) fail(`League "${l.name}": "playoff" must be four places just below the automatic promotion places, e.g. [3, 6].`);
     if (l.promote + (l.playoff ? 4 : 0) + l.relegate > n) fail(`League "${l.name}": promotion, play-off and relegation places add up to more than its ${n} clubs.`);
   }

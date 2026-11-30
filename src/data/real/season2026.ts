@@ -3,12 +3,11 @@
    transfer pages of major outlets); it may contain mistakes, and anything not confirmed was left out.
    Club ids are "<country>-<club id>" as in the country files, e.g. "eng-arsenal". Ages in the country files are
    as of 2025/26 and are moved on a year; NEW players' ages are as of 2026/27. */
-import { c, reserve, type P, type RC } from './types';
+import { c, reserve, type P, type RC, type RL } from './types';
 
 /** Promotion, relegation and play-offs of 2025/26: [club id, its 2026/27 league id], or null for a club that left
-    the divisions the game has. Belgium's top flight grew to 18 clubs in 2026/27; the game keeps 16, so only the
-    champions (Beveren) go up. Argentina's top flight has 30 clubs; the game has its 20 best known split over two
-    divisions, so only Godoy Cruz (relegated) and Gimnasia Mendoza swap. */
+    the divisions the game has. Belgium's top flight grew to 18 clubs in 2026/27 (Beveren, Kortrijk and Lommel up);
+    Argentina's has 30 (see LEAGUE_CHANGES), and the game's Primera Nacional holds 20 of the real 36. */
 export const LEAGUE_MOVES: Array<[string, string | null]> = [
   ['eng-coventry', 'eng1'], ['eng-ipswich', 'eng1'], ['eng-hull', 'eng1'],
   ['eng-westham', 'eng2'], ['eng-burnley', 'eng2'], ['eng-wolves', 'eng2'], ['eng-bolton', 'eng2'], ['eng-cardiff', 'eng2'], ['eng-lincoln', 'eng2'],
@@ -25,7 +24,7 @@ export const LEAGUE_MOVES: Array<[string, string | null]> = [
   ['por-avs', 'por2'], ['por-tondela', 'por2'],
   ['ned-ado', 'ned1'], ['ned-cambuur', 'ned1'], ['ned-willem', 'ned1'],
   ['ned-heracles', 'ned2'], ['ned-nac', 'ned2'], ['ned-volendam', 'ned2'],
-  ['bel-beveren', 'bel1'],
+  ['bel-beveren', 'bel1'], ['bel-kortrijk', 'bel1'], ['bel-lommel', 'bel1'],
   ['bel-dender', 'bel2'],
   ['tur-amed', 'tur1'], ['tur-corum', 'tur1'], ['tur-erzurum', 'tur1'],
   ['tur-antalya', 'tur2'], ['tur-karagumruk', 'tur2'], ['tur-kayseri', 'tur2'],
@@ -35,15 +34,22 @@ export const LEAGUE_MOVES: Array<[string, string | null]> = [
   ['ksa-damac', 'ksa2'], ['ksa-najma', 'ksa2'], ['ksa-okhdood', 'ksa2'],
   ['bra-athleticopr', 'bra1'], ['bra-chapecoense', 'bra1'], ['bra-coritiba', 'bra1'], ['bra-remo', 'bra1'],
   ['bra-ceara', 'bra2'], ['bra-fortaleza', 'bra2'], ['bra-juventude', 'bra2'], ['bra-sport', 'bra2'],
-  ['arg-gimnasiam', 'arg1'],
+  ['arg-gimnasiam', 'arg1'], ['arg-aldosivi', 'arg1'], ['arg-tucuman', 'arg1'], ['arg-banfield', 'arg1'], ['arg-barracas', 'arg1'], ['arg-centralcba', 'arg1'],
+  ['arg-riestra', 'arg1'], ['arg-rivadavia', 'arg1'], ['arg-instituto', 'arg1'], ['arg-sarmiento', 'arg1'],
   ['arg-godoycruz', 'arg2'],
   // down to a division the game doesn't have (or, Mazatlán, its place sold to Atlante)
-  ['eng-exeter', null], ['eng-northampton', null], ['eng-portvale', null], ['eng-rotherham', null], ['esp-cultural', null], ['esp-huesca', null],
+  ['bel-rwdm', null], ['ksa-batin', null], ['ksa-arabi', null], ['ksa-ohod', null], ['eng-exeter', null], ['eng-northampton', null], ['eng-portvale', null], ['eng-rotherham', null], ['esp-cultural', null], ['esp-huesca', null],
   ['esp-mirandes', null], ['esp-zaragoza', null], ['ita-bari', null], ['ita-pescara', null], ['ita-reggiana', null], ['ita-spezia', null],
   ['ger-dusseldorf', null], ['ger-munster', null], ['fra-amiens', null], ['fra-bastia', null], ['por-oliveirense', null], ['por-pacos', null],
   ['tur-adanads', null], ['tur-hatay', null], ['tur-sakarya', null], ['tur-serik', null], ['sco-airdrie', null], ['sco-rosscounty', null],
   ['bra-amazonas', null], ['bra-ferroviaria', null], ['bra-paysandu', null], ['bra-voltaredonda', null], ['mex-mazatlan', null],
 ];
+
+/** League format changes for 2026/27 (merged over the country file's league). Argentina's 30-club top flight
+    really plays two short tournaments; the game plays it as one round robin, everyone meeting once (29 rounds). */
+export const LEAGUE_CHANGES: Record<string, Partial<Pick<RL, 'promote' | 'relegate' | 'playoff' | 'split' | 'single'>>> = {
+  arg1: { single: true },
+};
 
 /** Clubs new to the game's divisions in 2026/27: [country, league id, club]. Names are made up, like the others. */
 export const NEW_CLUBS: Array<[string, string, RC]> = [
@@ -75,6 +81,21 @@ export const NEW_CLUBS: Array<[string, string, RC]> = [
   ['bra', 'bra2', c('nautico', 'Recife Timbu', 'NAU', 32, ['#E2001A', '#FFFFFF'], 'Aflitos Ground', 22856)],
   ['bra', 'bra2', c('pontepreta', 'Campinas Macaca', 'PON', 32, ['#000000', '#FFFFFF'], 'Moisés Lucarelli Ground', 19728)],
   ['bra', 'bra2', c('saobernardo', 'São Bernardo Tigre', 'SBE', 28, ['#FFD700', '#000000'], 'Primeiro de Maio Ground', 15159)],
+  ['bel', 'bel2', c('hasselt', 'Hasselt Sporting', 'HAS', 22, ['#E2001A', '#FFFFFF'], 'Stedelijk Hasselt Ground', 4000)],
+  ['bel', 'bel2', c('virton', 'Gaume Excelsior', 'VIR', 22, ['#00A650', '#FFFFFF'], 'Yvan Georges Ground', 4000)],
+  ['arg', 'arg1', c('estudiantesrc', 'Río Cuarto Celestes', 'ERC', 34, ['#87CEEB', '#FFFFFF'], 'Antonio Candini Ground', 15000)],
+  ['arg', 'arg2', c('rafaela', 'Rafaela Crema', 'RAF', 32, ['#87CEEB', '#FFFFFF'], 'Monumental de Barrio Alberdi', 16000)],
+  ['arg', 'arg2', c('gimnasiaj', 'Jujuy Lobo', 'GJU', 30, ['#003DA5', '#FFFFFF'], '23 de Agosto Ground', 23200)],
+  ['arg', 'arg2', c('nuevachicago', 'Mataderos Torito', 'NCH', 30, ['#00A650', '#000000'], 'Republica de Mataderos Road', 28500)],
+  ['arg', 'arg2', c('temperley', 'Temperley Celestes', 'TEM', 28, ['#87CEEB', '#FFFFFF'], 'Beranger Ground', 13000)],
+  ['arg', 'arg2', c('patronato', 'Paraná Santo', 'PAT', 30, ['#E2001A', '#000000'], 'Grella Ground', 22000)],
+  ['arg', 'arg2', c('losandes', 'Lomas Milrayitas', 'LAN', 26, ['#E2001A', '#FFFFFF'], 'Eduardo Gallardón Ground', 36000)],
+  ['arg', 'arg2', c('defbelgrano', 'Núñez Dragón', 'DEB', 26, ['#E2001A', '#000000'], 'Juan Pasquale Ground', 7000)],
+  ['arg', 'arg2', c('maipu', 'Maipú Cruzado', 'MAI', 26, ['#E2001A', '#003DA5'], 'Higinio Sperdutti Ground', 8000)],
+  ['arg', 'arg2', c('almagro', 'Almagro Tricolor', 'ALM', 26, ['#003DA5', '#FFFFFF'], 'Tres de Febrero Ground', 19000)],
+  ['ksa', 'ksa2', c('saqer', 'Buraidah Falcons', 'SAQ', 22, ['#003DA5', '#FFFFFF'], 'Buraidah Club Ground', 5000)],
+  ['ksa', 'ksa2', c('jeel', 'Al-Hasa Generation', 'JEE', 22, ['#00A650', '#FFFFFF'], 'Prince Abdullah bin Jalawi Ground', 7000)],
+  ['ksa', 'ksa2', c('hajer', 'Al-Hasa Hajar', 'HAJ', 22, ['#E2001A', '#FFFFFF'], 'Hajer Club Ground', 5000)],
   ['mex', 'mex1', c('atlante', 'Atlante Potros', 'ATE', 40, ['#003DA5', '#E2001A'], 'Ciudad de los Deportes Road', 33000)],
 ];
 
@@ -188,12 +209,15 @@ export const SALES: Array<[string, string | null]> = [
   ['Toby Alderweireld', null], ['Wesley Saïd', null],
 ];
 
-/** Loans for 2026/27: [player, from club id, to club id (null: a club not in the database), obligation to buy?]. */
+/** Loans for 2026/27: [player, from club id, to club id (null: a club not in the database), obligation to buy?].
+    Obligations (true) are those the clubs or reliable outlets reported as an obligation, including ones that apply
+    once appearance or sporting targets are met (checked September–November 2026 against club statements, BBC,
+    Sky Sports, ESPN, Record, A Bola and Football Italia); an option to buy is left as an ordinary loan. */
 export const LOANS: Array<[string, string, string | null, boolean?]> = [
   ['Jarne Steuckers', 'bel-genk', 'ger-bochum'], ['Promise David', 'bel-usg', 'eng-brighton'],
   ['Ethan Nwaneri', 'eng-arsenal', 'ger-dortmund'], ['Evann Guessand', 'eng-astonvilla', 'eng-crystalpalace'],
-  ['Lesley Ugochukwu', 'eng-burnley', 'tur-galatasaray'], ['Lyle Foster', 'eng-burnley', null],
-  ['Alejandro Garnacho', 'eng-chelsea', 'eng-astonvilla'], ['Benoît Badiashile', 'eng-chelsea', 'ita-napoli'],
+  ['Lesley Ugochukwu', 'eng-burnley', 'tur-galatasaray', true], ['Lyle Foster', 'eng-burnley', null],
+  ['Alejandro Garnacho', 'eng-chelsea', 'eng-astonvilla', true], ['Benoît Badiashile', 'eng-chelsea', 'ita-napoli'],
   ['Dário Essugo', 'eng-chelsea', 'fra-strasbourg'], ['Mamadou Sarr', 'eng-chelsea', 'esp-realsociedad'],
   ['Mykhailo Mudryk', 'eng-chelsea', 'eng-tottenham'], ['Robert Sánchez', 'eng-chelsea', 'ita-como'],
   ['Dilane Bakwa', 'eng-forest', 'fra-lille'], ['Sammie Szmodics', 'eng-ipswich', 'eng-derby'],
@@ -202,14 +226,14 @@ export const LOANS: Array<[string, string, string | null, boolean?]> = [
   ['Omar Marmoush', 'eng-mancity', 'eng-tottenham'], ['Altay Bayındır', 'eng-manutd', null],
   ['André Onana', 'eng-manutd', 'tur-trabzon'], ['Nick Woltemade', 'eng-newcastle', 'ita-juventus'],
   ['Simon Adingra', 'eng-sunderland', 'ned-ajax'], ['Guglielmo Vicario', 'eng-tottenham', 'ita-juventus'],
-  ['Kevin Danso', 'eng-tottenham', 'eng-sunderland'], ['Pape Matar Sarr', 'eng-tottenham', 'ita-juventus'],
+  ['Kevin Danso', 'eng-tottenham', 'eng-sunderland', true], ['Pape Matar Sarr', 'eng-tottenham', 'ita-juventus', true],
   ['Aaron Wan-Bissaka', 'eng-westham', 'eng-astonvilla'], ['Jean-Clair Todibo', 'eng-westham', 'fra-lens'],
   ['Niclas Füllkrug', 'eng-westham', null], ['Hwang Hee-chan', 'eng-wolves', 'ger-schalke'],
   ['Tolu Arokodare', 'eng-wolves', 'ned-ajax'], ['Arthur Okonkwo', 'eng-wrexham', 'eng-charlton'],
-  ['Clément Lenglet', 'esp-atletico', 'por-benfica'], ['José María Giménez', 'esp-atletico', 'esp-deportivo'],
+  ['Clément Lenglet', 'esp-atletico', 'por-benfica', true], ['José María Giménez', 'esp-atletico', 'esp-deportivo'],
   ['Marc Casadó', 'esp-barcelona', 'esp-deportivo'], ['Marc-André ter Stegen', 'esp-barcelona', 'ned-ajax'],
   ['Ronald Araújo', 'esp-barcelona', 'eng-liverpool'], ['Franco Mastantuono', 'esp-realmadrid', 'ita-fiorentina'],
-  ['Rafa Mir', 'esp-sevilla', null], ['Leonardo Balerdi', 'fra-marseille', 'ita-roma'],
+  ['Rafa Mir', 'esp-sevilla', null], ['Leonardo Balerdi', 'fra-marseille', 'ita-roma', true],
   ['Thilo Kehrer', 'fra-monaco', 'ned-ajax'], ['Melvin Bard', 'fra-nice', 'eng-leeds'],
   ['Lucas Stassin', 'fra-saintetienne', 'esp-sevilla'], ['Mathis Amougou', 'fra-strasbourg', 'fra-toulouse'],
   ['Charlie Cresswell', 'fra-toulouse', 'fra-rennes'], ['Kristijan Jakić', 'ger-augsburg', 'eur-paok'],
@@ -219,13 +243,13 @@ export const LOANS: Array<[string, string, string | null, boolean?]> = [
   ['Arthur', 'ger-leverkusen', 'ger-werder'], ['Samuel Mbangula', 'ger-werder', 'ita-bologna'],
   ['Kamil Grabara', 'ger-wolfsburg', 'ita-juventus'], ['Mohamed Amoura', 'ger-wolfsburg', 'fra-nice'],
   ['Thijs Dallinga', 'ita-bologna', 'ger-koln'], ['Álvaro Morata', 'ita-como', 'esp-leganes'],
-  ['Albert Guðmundsson', 'ita-fiorentina', 'ita-lazio'], ['Moise Kean', 'ita-fiorentina', 'ita-como'],
+  ['Albert Guðmundsson', 'ita-fiorentina', 'ita-lazio'], ['Moise Kean', 'ita-fiorentina', 'ita-como', true],
   ['Pietro Comuzzo', 'ita-fiorentina', 'ita-torino'], ['Robin Gosens', 'ita-fiorentina', 'ger-schalke'],
   ['Davide Frattesi', 'ita-inter', 'ita-lazio'], ['Jonathan David', 'ita-juventus', 'esp-atletico'],
   ['João Mário', 'ita-juventus', 'ita-fiorentina'], ['Loïs Openda', 'ita-juventus', 'fra-lyon'],
   ['Michele Di Gregorio', 'ita-juventus', 'eng-bournemouth'], ['Boulaye Dia', 'ita-lazio', 'fra-rennes'],
   ['Christopher Nkunku', 'ita-milan', 'ger-leipzig'], ['Samuele Ricci', 'ita-milan', 'ita-como'],
-  ['Santiago Giménez', 'ita-milan', 'por-porto'], ['Youssouf Fofana', 'ita-milan', 'esp-sevilla'],
+  ['Santiago Giménez', 'ita-milan', 'por-porto', true], ['Youssouf Fofana', 'ita-milan', 'esp-sevilla'],
   ['Angeliño', 'ita-roma', 'esp-deportivo'], ['Artem Dovbyk', 'ita-roma', 'ita-bologna'],
   ['Abdoulaye Camara', 'ita-udinese', 'ned-ajax'], ['Jordan Zemura', 'ita-udinese', 'eng-watford'],
   ['Thomas Kristensen', 'ita-udinese', 'ita-atalanta'], ['Josip Šutalo', 'ned-ajax', 'ita-lazio'],

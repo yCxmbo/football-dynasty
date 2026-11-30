@@ -13,7 +13,7 @@ import { EUROPE_REST, SOUTH_AMERICA_REST, ASIA_REST } from './fillers';
 import type { RC, RCountry, RFillers } from './types';
 import { REAL_RIVALRIES } from '../../engine/rivalries';
 import { REAL_REFEREES } from './referees';
-import { LEAGUE_MOVES, LOANS, NEW, NEW_CLUBS, RATINGS, SALES } from './season2026';
+import { LEAGUE_CHANGES, LEAGUE_MOVES, LOANS, NEW, NEW_CLUBS, RATINGS, SALES } from './season2026';
 
 export const REAL_COUNTRIES: RCountry[] = [ENGLAND, SPAIN, ITALY, GERMANY, FRANCE, PORTUGAL, NETHERLANDS, BELGIUM, TURKEY, SCOTLAND, BRAZIL, ARGENTINA, USA, SAUDI, MEXICO];
 const FILLERS: RFillers[] = [EUROPE_REST, SOUTH_AMERICA_REST, ASIA_REST];
@@ -80,7 +80,7 @@ export function realWorld(): WorldDef {
   const fill: Record<string, string[]> = {};
   for (const f of FILLERS) fill[f.id] = [...f.clubs].sort((a, b) => b.rep - a.rep).map((rc) => addClub(f.id, rc));
   applySeason2026(clubs, players, seen);
-  const leagues = REAL_COUNTRIES.flatMap((k) => k.leagues.map(({ clubs: _c, ...l }) => ({ ...l, country: k.id, playoff: l.playoff ?? null })));
+  const leagues = REAL_COUNTRIES.flatMap((k) => k.leagues.map(({ clubs: _c, ...l0 }) => { const l = { ...l0, ...LEAGUE_CHANGES[l0.id] }; return { ...l, country: k.id, playoff: l.playoff ?? null }; }));
   cached = {
     format: WORLD_FORMAT, version: WORLD_VERSION, name: 'Real world 2026/27', startYear: 2026,
     countries: [...REAL_COUNTRIES.map((k) => ({ id: k.id, name: k.name, superCup: k.superCup })), ...FILLERS.map((f) => ({ id: f.id, name: f.name }))],

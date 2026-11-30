@@ -26,11 +26,15 @@ export const leaguesOf = (s: GameState, country: string) => s.world.leagues.filt
 export const topLeague = (s: GameState, country: string) => leaguesOf(s, country)[0];
 export const isLeague = (s: GameState, id: CompId) => compInfo(s, id).kind === 'league';
 export const userLeague = (s: GameState) => s.clubs[s.userClubId].league;
-export const leagueRounds = (n: number) => 2 * (n - 1);
-/** Rounds in a league this season: a double round robin, or three rounds plus the split (12 clubs: 33 + 5). */
+/** Rounds in one round robin (an odd number of clubs means a bye each round). */
+const legRounds = (n: number) => (n % 2 ? n : n - 1);
+export const leagueRounds = (n: number) => 2 * legRounds(n);
+/** Rounds in a league this season: a double round robin, a single one (`single`, for very big leagues), or three
+    rounds plus the split (12 clubs: 33 + 5). */
 export function roundsOf(s: GameState, leagueId: string) {
   const n = clubsInLeague(s, leagueId).length;
-  return leagueDef(s, leagueId)?.split ? 3 * (n - 1) + (n / 2 - 1) : leagueRounds(n);
+  const def = leagueDef(s, leagueId);
+  return def?.split ? 3 * (n - 1) + (n / 2 - 1) : def?.single ? legRounds(n) : leagueRounds(n);
 }
 
 /** Knockout round names for a number of entrants; a first round thins the field to a power of two. */
@@ -283,7 +287,7 @@ export function setupSeason(s: GameState, rng: Rng) {
   for (const l of s.world.leagues) {
     const rr = roundRobin(clubsInLeague(s, l.id));
     // split leagues play a third round (first half again, home and away swapped from the season's start)
-    const rounds = l.split ? [...rr, ...rr.slice(0, rr.length / 2).map((ps) => ps.map(([h, a]) => [a, h] as [string, string]))] : rr;
+    const rounds = l.split ? [...rr, ...rr.slice(0, rr.length / 2).map((ps) => ps.map(([h, a]) => [a, h] as [string, string]))] : l.single ? rr.slice(0, rr.length / 2) : rr;
     rounds.forEach((pairs, i) => pairs.forEach(([h, a]) => add(s, l.id, `Matchday ${i + 1}`, h, a)));
   }
   for (const c of Object.values(s.comps)) {

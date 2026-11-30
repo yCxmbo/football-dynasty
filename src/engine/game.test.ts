@@ -159,7 +159,7 @@ describe('worlds', () => {
     expect(clubsInLeague(s, 'esp2').length).toBe(22);
     for (const id of downMore) expect(s.clubs[id].league, id).toMatch(/^(bel|ksa|arg)2$/);
     for (const id of [...upKsa, upBel]) expect(s.clubs[id].league, id).toMatch(/1$/);
-    for (const [l, n] of [['bel1', 16], ['bel2', 16], ['ksa1', 18], ['ksa2', 18], ['arg1', 20], ['arg2', 20]] as const) expect(clubsInLeague(s, l).length, l).toBe(n);
+    for (const [l, n] of [['bel1', 18], ['bel2', 15], ['ksa1', 18], ['ksa2', 18], ['arg1', 30], ['arg2', 20]] as const) expect(clubsInLeague(s, l).length, l).toBe(n);
     expect(Object.values(s.clubs).filter((c) => c.reserve && s.clubs[c.id].league === 'bel1')).toEqual([]);
   }, 120_000);
   it('generated players and staff never take a real player\'s name', () => {

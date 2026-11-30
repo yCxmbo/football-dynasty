@@ -1,3 +1,4 @@
+import { LeadersCard } from './Leaders';
 import { neverGiveUp } from '../engine/game';
 import { useState } from 'react';
 import { FD } from '../ds';
@@ -28,6 +29,7 @@ export default function SquadDynamics({ g, go, update }: { g: GameState; go: (s:
   return (
     <div className="pg-stack" style={{ gap: 16, marginTop: 12 }}>
       <TeamMeeting g={g} update={update} />
+      <LeadersCard g={g} update={update} />
       <p className="pg-card hm-note" style={{ margin: 0 }}>{neverGiveUp(g) ? tr('✓ Never give up: {0} comebacks this season from behind at 75 minutes. A little more threat late on when behind.', { 0: g.lateShows!.n }) : tr('Comebacks this season from behind at 75 minutes: {0} of 3 for the "never give up" spirit (a little more threat late on when behind).', { 0: g.lateShows?.year === g.year ? g.lateShows.n : 0 })}</p>
       <section className="pg-card">
         <div className="aw-head">

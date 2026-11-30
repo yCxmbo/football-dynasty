@@ -335,6 +335,8 @@ export interface GameState {
   lateShows?: { year: number; n: number };
   /** Players you chose to keep in for the next match, whatever the rotation advice (rotation.ts). */
   rotationKeep?: { fixtureId: string; ids: string[] };
+  /** Your vice-captains (the captain carries the armband flag; leadership.ts). */
+  leaders?: { vices: string[] };
   /** Your last in-house game (first team v reserves). */
   inHouse?: import('./inhouse').InHouseGame;
   /** Matches already watched live today by a manager whose turn has ended (played for real when the day moves on). */

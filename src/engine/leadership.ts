@@ -16,6 +16,41 @@ export function captainOf(s: GameState, clubId: string): Player | undefined {
 
 const down = (m: Player['morale']): Player['morale'] => (m === 'high' ? 'ok' : 'low');
 
+/* The leadership group: the captain and up to two vice-captains. Strong leaders (Leadership 14+) calm the
+   dressing room and rally it in a bad run; when the captain isn't playing, the first vice on the pitch wears the
+   armband. Naming a weak, very young or unhappy vice-captain can rub senior players up the wrong way. */
+export const STRONG_LEADER = 14;
+/** Your vice-captains (those still at the club). */
+export const vicesOf = (s: GameState) => (s.leaders?.vices ?? []).filter((id) => s.players[id]?.clubId === s.userClubId && !s.players[id].captain);
+/** Captain and vices, in order. */
+export function leaderGroup(s: GameState): Player[] {
+  const cap = captainOf(s, s.userClubId);
+  return [...(cap ? [cap] : []), ...vicesOf(s).map((id) => s.players[id])];
+}
+export const strongLeaders = (s: GameState) => leaderGroup(s).filter((p) => lead(p) >= STRONG_LEADER).length;
+/** Who wears the armband in a match: the captain if he plays, else the first vice-captain who does. */
+export function armbandFor(s: GameState, clubId: string, xi: string[]): string | undefined {
+  const cap = captainOf(s, clubId);
+  if (clubId !== s.userClubId) return cap?.id;
+  return [cap?.id, ...vicesOf(s)].find((id) => id && xi.includes(id)) ?? cap?.id;
+}
+/** Names your vice-captains (up to two). Returns what the dressing room made of it, or an error. */
+export function setViceCaptains(s: GameState, ids: string[]): string {
+  const list = [...new Set(ids)].filter(Boolean);
+  if (list.length > 2) return 'Two vice-captains at most.';
+  for (const id of list) { const p = s.players[id]; if (!p || p.clubId !== s.userClubId || p.squad !== 'First team') return 'Vice-captains must be first-team players at the club.'; if (p.captain) return 'He is already the captain.'; }
+  s.leaders = { vices: list };
+  const notes: string[] = [];
+  for (const id of list) {
+    const p = s.players[id];
+    if (lead(p) < 10 || p.age < 21 || p.morale === 'low') {
+      const senior = firstTeam(s, s.userClubId).filter((x) => x.id !== p.id && !list.includes(x.id) && !x.captain && x.age >= 28).sort((a, b) => lead(b) - lead(a))[0];
+      if (senior) { senior.morale = down(senior.morale); notes.push(`${senior.name} feels overlooked: he expected to be asked before ${p.name}.`); }
+    } else if (p.morale !== 'high') p.morale = 'high';
+  }
+  return [list.length ? `Vice-captains: ${list.map((id) => s.players[id].name).join(' and ')}.` : 'No vice-captains.', ...notes].join(' ');
+}
+
 /** Gives the armband to a player. Returns what the dressing room made of it. */
 export function setCaptain(s: GameState, playerId: string): string {
   const p = s.players[playerId];

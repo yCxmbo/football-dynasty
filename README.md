@@ -33,6 +33,7 @@ The browser checks (`e2e/`) play the game in Chromium against `vite preview`:
 - a four-week sim;
 - a whole live match with the keyboard alone (and one on a phone);
 - rotation advice applied with the keyboard;
+- picking a captain and vice-captains;
 - two managers passing the device and doing a deal;
 - Spanish messages;
 - a new version arriving (two builds: the notice, then Reload switching over);
@@ -209,6 +210,11 @@ The sidebar is grouped into sections: Team (squad, tactics, training, academy, s
   - his agent (one who likes a big move favours bigger clubs).
 
   You're told who won and why. The offer screen shows the competing clubs. The other way round, a club bidding for one of your players is now and then joined by a second; accepting one turns down the other (`src/engine/contests.ts`).
+- **Captaincy group:** on Squad → Dynamics, pick a captain and up to two vice-captains:
+  - each strong leader (Leadership 14+) in the group takes a quarter off how freely unrest spreads, down to 40%;
+  - in a run of three league games without a win, strong leaders can rally players who are down;
+  - when the captain isn't playing, the first vice-captain on the pitch wears the armband;
+  - naming a weak, very young or unhappy vice-captain can upset a senior player who expected the role.
 - **Rotation advice:** before each match, Home (when there's something to suggest) and Tactics list who to rest and why:
   - a starter worn out (under 72% fit);
   - a bigger match (a derby, a strong opponent, a continental night or a late cup round) within three days;

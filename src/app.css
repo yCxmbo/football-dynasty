@@ -838,3 +838,6 @@ kbd { display: inline-block; padding: 1px 6px; border: 1px solid var(--line-stro
 .rot { display: grid; gap: 10px; }
 .rot__head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
 .rot__row { display: flex; justify-content: space-between; align-items: center; gap: 8px 16px; flex-wrap: wrap; }
+
+/* leaders */
+.ldr__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }

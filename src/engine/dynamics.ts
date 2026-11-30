@@ -1,6 +1,7 @@
 /* Squad dynamics for your club: who has influence in the dressing room, who is happy and why, the groups that
    form, and mentoring. The atmosphere this adds up to nudges performances; unhappy leaders and groups spread
    their mood. */
+import { leaderGroup, STRONG_LEADER, strongLeaders } from './leadership';
 import { squadOf } from './index';
 import { createRng, type Rng } from './rng';
 import { developStep } from './training';
@@ -124,9 +125,11 @@ export function weeklyDynamics(s: GameState, week: number): string[] {
   const byId = new Map(moods.map((m) => [m.id, m]));
   const ft = firstTeam(s);
   const nudgeDown = (p: Player) => { if (p.morale === 'high') p.morale = 'ok'; else if (p.morale === 'ok') p.morale = 'low'; };
+  // strong leaders in the captaincy group keep unrest from spreading (each takes a quarter off, down to 40%)
+  const calm = unrestFactor(s);
   // an unhappy team leader drags others down
   for (const m of moods.filter((x) => x.tier === 'Team leader' && x.score <= -2)) {
-    if (!rng.chance(0.15)) continue;
+    if (!rng.chance(0.15 * calm)) continue;
     const others = ft.filter((p) => p.id !== m.id && p.morale !== 'low');
     const hit: Player[] = [];
     for (let i = 0; i < 2 && others.length; i++) hit.push(others.splice(rng.int(0, others.length - 1), 1)[0]);
@@ -135,11 +138,21 @@ export function weeklyDynamics(s: GameState, week: number): string[] {
   }
   // an unhappy group pulls its own members down
   for (const g of groups(s, moods).filter((x) => x.mood <= -1)) {
-    if (!rng.chance(0.2)) continue;
+    if (!rng.chance(0.2 * calm)) continue;
     const target = g.members.map((id) => s.players[id]).find((p) => p && p.morale !== 'low' && (byId.get(p.id)?.score ?? 0) >= 0);
     if (target) { nudgeDown(target); news.push(`The ${groupLabel(g.name)} are unsettled, and ${target.name} has been drawn in.`); }
   }
+  // a bad run (three league games without a win): strong leaders rally players who are down
+  const recent = s.fixtures.filter((f) => f.result && f.comp === s.clubs[s.userClubId]?.league && (f.homeId === s.userClubId || f.awayId === s.userClubId)).sort((a, b) => b.matchday - a.matchday).slice(0, 3);
+  const won = (f: (typeof recent)[number]) => { const si = f.homeId === s.userClubId ? 0 : 1; return f.result!.score[si] > f.result!.score[1 - si]; };
+  if (recent.length === 3 && !recent.some(won)) for (const l of leaderGroup(s).filter((p) => (p.attributes.Leadership ?? 10) >= STRONG_LEADER)) {
+    const low = ft.find((p) => p.morale === 'low' && p.id !== l.id);
+    if (low && rng.chance(0.3)) { low.morale = 'ok'; news.push(`${l.name} rallies the dressing room after the bad run: ${low.name} is lifted.`); }
+  }
   return news;
 }
+
+/** How freely unrest spreads (1 = as usual): strong leaders in the captaincy group take a quarter off each, down to 40%. */
+export const unrestFactor = (s: GameState) => Math.max(0.4, 1 - 0.25 * strongLeaders(s));
 
 export const groupLabel = (name: string) => (name.length === 3 ? `${nationName(name)} players` : name.toLowerCase());

@@ -40,7 +40,7 @@ import { nationRanking, playSummer } from './international';
 import { summerStep } from './summer';
 import { jobOffers, managerReputation, tidySelection } from './nationaljob';
 import { monthlyLoanReports, returnLoans } from './loans';
-import { afterFriendly, makeFriendlyOffers, sharpness } from './friendlies';
+import { afterFriendly, makeFriendlyOffers, sharpness, inHouseEdge } from './friendlies';
 import { afterDerby, derbyName, REAL_RIVALRIES } from './rivalries';
 import { moraleBonus, styleTilt, talkMultiplier, youthDevelopmentBoost, youthIntakeBonus } from './style';
 import { recordSeason, recordTransfer } from './records';
@@ -374,7 +374,7 @@ function setupCore(state: GameState, f: Fixture) {
   const hr = hs.roles ?? aiRoles(state, f.homeId, hs.formation, hx), ar = aw.roles ?? aiRoles(state, f.awayId, aw.formation, ax);
   const H = state.clubs[f.homeId], A = state.clubs[f.awayId];
   const tilt = { ...styleTilt(state), talk: talkMultiplier(state) * motivationFactor(state) };
-  const sharp = sharpness(state, state.calendar[f.matchday - 1]?.week ?? 0);
+  const sharp = sharpness(state, state.calendar[f.matchday - 1]?.week ?? 0) * inHouseEdge(state, state.calendar[f.matchday - 1]?.date);
   const derby = derbyName(state, f.homeId, f.awayId);
   // following the assistant's suggested formation gives a small edge
   const prep = (uh || ua) && f.comp !== 'friendly' ? prepFor(state, f) : { boost: 1, marked: undefined };

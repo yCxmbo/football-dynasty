@@ -5,6 +5,8 @@ import { DAYS, LEARNABLE, PRESETS, SESSIONS, effects, focusOptions, injuryRisk, 
 import { ROLE_BY_ID, ROLES } from '../engine/roles';
 import type { Day, GameState, Intensity, Player, SessionType } from '../engine/types';
 import { tr } from '../i18n';
+import { cantPlayInHouse, playInHouse } from '../engine/inhouse';
+import { formatDate } from '../engine/fixtures';
 
 const focusLabel = (f?: string) => (f?.startsWith('role:') ? `${ROLE_BY_ID[f.slice(5)]?.name ?? tr("Role")} (role)` : f);
 /** Roles a player could train for: those that can be played in his position, and its wide/central equivalents. */
@@ -52,6 +54,7 @@ export default function Training({ g, update }: { g: GameState; update: (fn: (d:
         <div className="pg-card"><span className="pg-h">{tr("Match sharpness")}</span><strong className={e.matchBoost > 1.005 ? 'fd-ok' : ''}>{e.matchBoost >= 1 ? '+' : ''}{((e.matchBoost - 1) * 100).toFixed(1)}%</strong><span className="hm-note">{tr("from match prep, tactics and set pieces")}</span></div>
         <div className="pg-card"><span className="pg-h">{tr("Days off")}</span><strong className={e.restDays === 0 ? 'fd-money--neg' : 'fd-ok'}>{e.restDays}</strong><span className="hm-note">{e.restDays === 0 ? tr("Players will get tired and unhappy") : tr("Rest and recovery keep morale up")}</span></div>
       </div>
+      <InHouseCard g={g} update={update} />
       <section>
         <h2 className="pg-h">{tr("Player development · individual focus")}</h2>
         <p className="hm-note" style={{ marginBottom: 12 }}>{tr("Young players grow every few matchdays. An individual focus puts most of that growth into one attribute, or into a role's key attributes.")}</p>
@@ -113,3 +116,23 @@ function LearnPosition({ g, update }: { g: GameState; update: (fn: (d: GameState
   );
 }
 export { DAYS };
+
+/** First team v reserves: a midweek game to sharpen the starters and give the fringe a chance. */
+function InHouseCard({ g, update }: { g: GameState; update: (fn: (d: GameState) => void) => void }) {
+  const why = cantPlayInHouse(g);
+  const last = g.inHouse;
+  const name = (id: string) => g.players[id]?.name ?? '';
+  return (
+    <section className="pg-card ih" aria-labelledby="ih-h">
+      <div className="ih__text">
+        <h2 className="pg-h" id="ih-h">{tr('In-house game')}</h2>
+        <p className="hm-note" style={{ margin: 0 }}>{tr('Your first eleven against the next best players in the squad. The starters are a little sharper for the next match, reserves who play well are lifted, and there is a small risk of knocks. One a week, not the day before a match.')}</p>
+        {last ? <p className="hm-note" style={{ margin: '8px 0 0' }}>{tr('Last game, {0}: first team {1}–{2} reserves.', { 0: formatDate(last.date), 1: last.score[0], 2: last.score[1] })} {last.impressed.length ? tr('Impressed: {0}.', { 0: last.impressed.map(name).join(', ') }) : ''}</p> : null}
+      </div>
+      <div className="ih__act">
+        <FD.Button icon="play" disabled={!!why} onClick={() => update((d) => { playInHouse(d); })}>{tr('Play an in-house game')}</FD.Button>
+        {why ? <span className="hm-note">{tr(why)}</span> : null}
+      </div>
+    </section>
+  );
+}

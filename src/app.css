@@ -783,3 +783,8 @@ kbd { display: inline-block; padding: 1px 6px; border: 1px solid var(--line-stro
 .hs-add__field { display: grid; gap: 4px; min-width: 0; flex: 1 1 180px; }
 .hs-add__field .fd-input { width: 100%; }
 @media (max-width: 640px) { .hs-chip { display: none; } }
+
+/* in-house game card (Training) */
+.ih { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between; }
+.ih__text { flex: 1 1 320px; min-width: 0; }
+.ih__act { display: grid; gap: 6px; justify-items: start; }

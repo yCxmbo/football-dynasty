@@ -63,3 +63,11 @@ export function afterFriendly(s: GameState, f: Fixture) {
 
 /** Sharpness from friendlies: a small boost in the first five league weeks. */
 export const sharpness = (s: GameState, week: number) => (week >= 1 && week <= 5 ? 1 + Math.min(MAX_FRIENDLIES, s.preseason ?? 0) * 0.01 : 1);
+
+/** The edge an in-house game (inhouse.ts) gives your starters in a match within the following week: half a percent. */
+export function inHouseEdge(s: GameState, matchDate: string | undefined) {
+  const d = s.inHouse?.date;
+  if (!d || !matchDate) return 1;
+  const gap = (Date.parse(matchDate) - Date.parse(d)) / 86_400_000;
+  return gap > 0 && gap <= 7 ? 1.005 : 1;
+}

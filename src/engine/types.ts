@@ -321,6 +321,8 @@ export interface GameState {
   nextId: number;
   /** Two managers on one save (hot-seat): see humans.ts. The other manager's personal fields live there. */
   hotSeat?: import('./humans').HotSeat;
+  /** Your last in-house game (first team v reserves). */
+  inHouse?: import('./inhouse').InHouseGame;
   /** Matches already watched live today by a manager whose turn has ended (played for real when the day moves on). */
   pendingLive?: Record<string, import('./live').LiveMatch>;
 }

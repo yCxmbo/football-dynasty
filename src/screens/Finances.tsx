@@ -9,6 +9,9 @@ import Sponsors from './Sponsors';
 import { clauseLines } from '../engine/deals';
 import { tr } from '../i18n';
 import { Attendances } from './Matchday';
+import { costRatio, strikesOf } from '../engine/rules';
+import { formatDate } from '../engine/fixtures';
+import { dateOf } from '../engine/windows';
 
 const INCOME: Array<[keyof Ledger['income'], string]> = [['gate', 'Gate receipts'], ['tv', 'TV money'], ['sponsorship', 'Sponsorship'], ['merchandise', 'Merchandise'], ['prize', 'Prize money'], ['sales', 'Player sales']];
 const EXPENSES: Array<[keyof Ledger['expenses'], string]> = [['wages', 'Player wages'], ['staff', 'Staff and upkeep'], ['facilities', 'Building work'], ['transfers', 'Transfer fees']];
@@ -55,6 +58,7 @@ export default function Finances({ g, update }: { g: GameState; update: (fn: (d:
       <Sponsors g={g} update={update} />
       <Deals g={g} />
       <Attendances g={g} />
+      <SpendingCard g={g} />
       <div className="fn-grid">
         <Breakdown title={tr("Income")} rows={INCOME.map(([k, l]) => [l, L.income[k]])} cur={cur} />
         <Breakdown title={tr("Expenses")} rows={EXPENSES.map(([k, l]) => [l, L.expenses[k] ?? 0])} cur={cur} />
@@ -89,6 +93,41 @@ function Deals({ g }: { g: GameState }) {
         <div><span className="pg-h">{tr("Still to come in")}</span><strong><FD.Money amount={toCur(owed, cur)} currency={cur} /></strong></div>
       </div>
       {lines.length ? <ul className="med-log" style={{ marginTop: 10 }}>{lines.map((l, i) => <li key={i}><strong>{l.name}:</strong> {l.t}</li>)}</ul> : null}
+    </section>
+  );
+}
+
+/** Spending rules: squad cost against income, with the league's limit marked. */
+function SpendingCard({ g }: { g: GameState }) {
+  const club = g.clubs[g.userClubId];
+  if (!club?.league) return null;
+  const r = costRatio(g, g.userClubId);
+  const pct = Math.round(r.ratio * 100), lim = Math.round(r.limit * 100);
+  const scale = Math.max(120, pct + 10);
+  const over = r.ratio > r.limit;
+  const strikes = strikesOf(g, g.userClubId);
+  const ban = g.rules?.bans[g.userClubId];
+  const banned = !!ban && dateOf(g) <= ban;
+  const cur = g.currency;
+  return (
+    <section className="pg-card sp" aria-labelledby="sp-h">
+      <h2 className="pg-h" id="sp-h">{tr('Spending rules')}</h2>
+      <p className="hm-note" style={{ marginTop: 0 }}>{tr("Wages for a year plus a third of this season's net transfer spend, against a year's income. Judged at the end of the season: a warning, then a fine, then a transfer ban, then points off.")}</p>
+      <div className="sp__row">
+        <strong className="sp__big">{pct}%</strong>
+        <span className={'sp__status ' + (over ? 'fd-money--neg' : 'fd-ok')}>{over ? '▲ ' + tr('Over the limit of {0}%', { 0: lim }) : '✓ ' + tr('Within the limit of {0}%', { 0: lim })}</span>
+      </div>
+      <div className="sp__track" role="img" aria-label={tr('Squad cost {0}% of income; the limit is {1}%.', { 0: pct, 1: lim })}>
+        <span className={'sp__bar' + (over ? ' sp__bar--over' : '')} style={{ width: `${Math.min(100, (pct / scale) * 100)}%` }} />
+        <span className="sp__limit" style={{ left: `${(lim / scale) * 100}%` }} />
+      </div>
+      <dl className="sp__facts">
+        <div><dt>{tr('Wages (a year)')}</dt><dd><FD.Money amount={toCur(r.wages, cur)} currency={cur} /></dd></div>
+        <div><dt>{tr('Transfers (a third of net spend)')}</dt><dd><FD.Money amount={toCur(r.transfers, cur)} currency={cur} /></dd></div>
+        <div><dt>{tr('Income (a year)')}</dt><dd><FD.Money amount={toCur(r.income, cur)} currency={cur} /></dd></div>
+        <div><dt>{tr('Seasons over the limit')}</dt><dd>{strikes}</dd></div>
+      </dl>
+      {banned ? <p className="sp__ban" role="status">{tr('Transfer ban until {0}: no signing or borrowing players.', { 0: formatDate(ban!) })}</p> : null}
     </section>
   );
 }

@@ -176,6 +176,7 @@ The sidebar is grouped into sections: Team (squad, tactics, training, academy, s
 - **Player search** (Transfers): every first-teamer in the world, filtered by position, age range, asking price, ability (as far as your scouts know, so hidden ability never shows), league, nationality, contract ending, free agents and fully scouted players, and sorted by value, known ability, price, age, contract or name. Name and save up to eight searches; the last search stays when you come back from a player.
 - **Pre-season friendlies and tours:** before the first game, arrange up to three from the offers on Home: home friendlies against lower-league clubs (gate money) or tours to the USA, the Middle East and Asia, or Europe against big clubs (a big fee and a little reputation). They're played on the weekends before the season, don't count for stats, records or the board, and each one sharpens your team for the first five league weeks.
 - **In-house games:** once a week (not on or the day before a match day), play your first eleven against the next best players in the squad from the Training screen. Nothing counts for stats or records; the starters are half a percent sharper for the next match within the week, reserves who rate 7.2 or more are lifted, everyone who plays is a little more tired, and there's a small risk of knocks (`src/engine/inhouse.ts`).
+- **Spending rules:** every league caps squad cost: a year's wages plus a third of the season's net transfer spend, against a year's expected income. The limit is 90% (a league can set its own `costLimit` in a world file); most clubs run at 55–80%. It's judged at the end of each season. Each season over the limit moves a club up a ladder (a warning, a fine of 5% of a year's income, a ban on buying and borrowing for the coming summer window, then six points off), and a season within it steps back down. The board warns you halfway through a season if you're over. Computer clubs are judged too, but after a fine they cut their wage budget and start again. The Finances screen shows the ratio against the limit (`src/engine/rules.ts`).
 - **Calendar:** dated slots for the whole season (league weekends, cup and continental midweeks, play-offs, finals). Shorter leagues are spread over the same season. Every match in the world is played, not just your league.
   - *Play match* plays your next game.
   - *Continue* skips days when you don't play.
@@ -330,6 +331,7 @@ src/
     loans.ts       loans out and in, recalls, returns at season end
     friendlies.ts  pre-season friendlies and tours
     inhouse.ts     in-house games: first team v reserves
+    rules.ts       spending rules: squad cost against income, the breach ladder
     rivalries.ts   named derbies, their effects and head-to-head records
     style.ts       coaching styles and their effects
     records.ts     all-time world records

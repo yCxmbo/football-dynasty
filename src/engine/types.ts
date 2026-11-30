@@ -74,7 +74,7 @@ export interface Training { week: Record<Day, SessionType[]>; intensity: Intensi
 
 export interface Ledger {
   income: { gate: number; tv: number; sponsorship: number; merchandise: number; prize: number; sales: number };
-  expenses: { wages: number; staff: number; transfers: number; facilities?: number };
+  expenses: { wages: number; staff: number; transfers: number; facilities?: number; /** Spending-rule fines (rules.ts). */ fines?: number };
   balanceHistory: number[];
 }
 
@@ -321,6 +321,8 @@ export interface GameState {
   nextId: number;
   /** Two managers on one save (hot-seat): see humans.ts. The other manager's personal fields live there. */
   hotSeat?: import('./humans').HotSeat;
+  /** Spending rules: each club's rung on the ladder, and transfer bans (rules.ts). */
+  rules?: import('./rules').RulesState;
   /** Your last in-house game (first team v reserves). */
   inHouse?: import('./inhouse').InHouseGame;
   /** Matches already watched live today by a manager whose turn has ended (played for real when the day moves on). */

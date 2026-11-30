@@ -14,6 +14,7 @@ export const WORLD_VERSION = 1;
 export interface CountryDef { id: string; name: string; /** Name of the season-opening super cup (champions v main cup winners, or v runners-up without a main cup). false: no super cup. */ superCup?: string | false }
 export interface LeagueDef {
   id: string; name: string; short?: string; country: string; tier: number;
+  /** Spending rules: squad cost may be at most this share of income (default 1, see rules.ts). */ costLimit?: number;
   /** Automatic promotion places (0 for a country's top league). */ promote: number;
   /** Play-off places for one more promotion spot, e.g. [3, 6]. Always four clubs. */ playoff?: [number, number] | null;
   /** Relegation places (0 for a country's bottom league). */ relegate: number;

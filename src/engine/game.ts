@@ -1,4 +1,5 @@
 import { makeRumours, runMarket } from './market';
+import { costRatio, judgeSpending } from './rules';
 import { addSecondManager, asClub, forEachHuman, hotSeat, isHuman, otherCtx, type ManagerCtx } from './humans';
 import { windowsFor } from './windows';
 import { prepFor } from './opposition';
@@ -501,6 +502,12 @@ function playSlot(state: GameState, live?: { fixtureId: string; lm: LiveMatch })
     if (leagueIds.has(state.clubs[state.userClubId]?.league ?? '')) noteCourse(state);
     for (const p of squadOf(state, state.userClubId)) if (p.morale === 'low' && rng.chance(moraleRecoveryChance(state) + moraleBonus(state))) p.morale = 'ok';
     weeklyMood(state, rng, slot.week);
+    if (slot.week === Math.round(state.leagueWeeks / 2) && state.clubs[state.userClubId]?.league) {
+      const cr = costRatio(state, state.userClubId);
+      if (cr.ratio > cr.limit) addMessage(state, { category: 'board', from: 'The board', role: state.clubs[state.userClubId].name, subject: 'Spending rules: we are over the limit', body: [
+        `Our squad cost is running at ${Math.round(cr.ratio * 100)}% of income, over the league's limit of ${Math.round(cr.limit * 100)}%.`,
+        'It is judged at the end of the season: cut the wage bill or sell before then. See the Finances screen.'] });
+    }
     { const news = weeklyDynamics(state, slot.week); if (news.length) addMessage(state, { category: 'media', from: 'Assistant manager', role: 'Dressing room', subject: news.length > 1 ? 'Dressing-room news' : news[0].split(':')[0].replace(/\.$/, '').slice(0, 120), body: [...news, 'See the Dynamics tab on the Squad screen.'] }); }
     { const learned = positionTrainingWeek(state); if (learned.length) addMessage(state, { category: 'training', from: 'Head coach', role: 'Training ground', subject: learned[0].replace(/\.$/, ''), body: learned }); }
     for (const msg of trainingWeek(rng, state, squadOf(state, state.userClubId))) addMessage(state, { category: 'training', from: 'Head coach', role: 'Training ground', subject: 'Training update', body: [msg] });
@@ -714,6 +721,22 @@ function windowNews(state: GameState, winter: Map<string, string[]>) {
   }
 }
 
+/** The spending rules' verdicts at the season's turn, for the manager swapped in: their own, and their league's. */
+function spendingNews(state: GameState, verdicts: import('./rules').Verdict[]) {
+  const us = state.clubs[state.userClubId];
+  const pct = (x: number) => `${Math.round(x * 100)}%`;
+  const mine = verdicts.find((v) => v.clubId === us.id);
+  if (mine) addMessage(state, { category: 'board', from: 'League office', role: 'Spending rules', subject: mine.deduction ? 'Spending rules: points deducted' : mine.banUntil ? 'Spending rules: a transfer ban' : mine.fine ? 'Spending rules: a fine' : 'Spending rules: a warning', body: [
+    `Our squad cost was ${pct(mine.ratio)} of income, over the league's limit of ${pct(mine.limit)}.`,
+    ...(mine.fine ? [`The league has fined us ${Math.round(mine.fine / 1e5) / 10}M.`] : ['This is a warning: a second season over the limit brings a fine.']),
+    ...(mine.banUntil ? [`We may not sign or borrow players until the summer window closes on ${mine.banUntil}.`] : mine.fine ? ['A third season over the limit brings a transfer ban.'] : []),
+    ...(mine.deduction ? [`The league has taken ${mine.deduction} points off us for next season.`] : []),
+    'See the Finances screen.'], link: { screen: 'finances', label: 'Finances' } });
+  const others = verdicts.filter((v) => v.clubId !== us.id && !isHuman(state, v.clubId) && state.clubs[v.clubId]?.league === us.league);
+  if (others.length) addMessage(state, { category: 'media', from: 'Football news', subject: `Spending rules: ${others.length} ${others.length === 1 ? 'club' : 'clubs'} over the limit`, body:
+    others.map((v) => `${state.clubs[v.clubId].name}: ${pct(v.ratio)} of income, ${v.fine ? `fined ${Math.round(v.fine / 1e5) / 10}M` : 'a warning'}.`) });
+}
+
 function seasonEndMessage(state: GameState) {
   const us = state.clubs[state.userClubId];
   if (!us.league) return;
@@ -880,6 +903,7 @@ function rollover(state: GameState) {
   });
   const tables = Object.fromEntries(state.world.leagues.map((l) => [l.id, leagueTableOf(state, l.id)]));
   const moneyAll = seasonFinances(state, tables);
+  const verdicts = judgeSpending(state); // the spending rules, on this season's books
   { const moves = updateCoefficients(state); forEachHuman(state, () => coefficientNews(state, moves)); } // places for next season follow the country rankings
   const nextQualified = qualifiers(state);
 
@@ -1022,6 +1046,7 @@ function rollover(state: GameState) {
       `With your reputation (${managerReputation(state)}), these national teams would appoint you alongside your club job: ${offers.map((o) => NATION[o.code].name).join(', ')}.`,
       'See International → National team to take a job, pick your squad and formation.'] });
   }
+  spendingNews(state, verdicts);
   });
 }
 

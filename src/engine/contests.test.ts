@@ -43,7 +43,7 @@ describe('bidding wars', () => {
     nextDays(s, 3);
     settleContests(s);
     expect(contestFor(s, p.id)).toBeUndefined();
-    expect(s.inbox[0].subject).toMatch(new RegExp(`^${p.name} chooses `));
+    expect(s.inbox[0].subject.startsWith(`${pName(p)} chooses `)).toBe(true);
     expect(p.clubId === s.userClubId || war!.rivals.some((r) => r.clubId === p.clubId)).toBe(true);
   });
 

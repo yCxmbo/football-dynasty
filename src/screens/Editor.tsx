@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { isPaCode, paRange } from '../engine/potential';
 import { FD } from '../ds';
 import { ATTRIBUTE_GROUPS } from '../engine/ratings';
 import { editCareer, editClub, editPlayer } from '../engine/editor';
@@ -6,7 +7,7 @@ import { BADGES, MGR_ATTRS, profileOf, type Badge } from '../engine/manager';
 import { FREE_AGENT, type GameState, type Player } from '../engine/types';
 import { fromCur, toCur } from '../store';
 import type { Screen } from './shared';
-import { tr } from '../i18n';
+import { tr, trMsg } from '../i18n';
 
 const POS: Player['pos'][] = ['GK', 'CB', 'LB', 'RB', 'DM', 'CM', 'AM', 'LW', 'RW', 'ST'];
 
@@ -23,7 +24,7 @@ export default function Editor({ g, go, update }: { g: GameState; go: (s: Screen
           {(['player', 'club', 'career'] as const).map((t) => <button key={t} type="button" role="tab" aria-selected={tab === t} className={'fd-seg__opt' + (tab === t ? ' is-on' : '')} onClick={() => { setTab(t); setMsg(''); }}>{t === 'player' ? tr("Player") : t === 'club' ? tr("Club") : tr("Your career")}</button>)}
         </div>
       </div>
-      {msg ? <p className={msg.startsWith('Saved') ? 'fd-ok' : 'fd-warn'} role="status">{msg}</p> : null}
+      {msg ? <p className={msg.startsWith('Saved') ? 'fd-ok' : 'fd-warn'} role="status">{trMsg(msg)}</p> : null}
       {tab === 'player' ? <PlayerEditor g={g} apply={apply} go={go} /> : tab === 'club' ? <ClubEditor g={g} apply={apply} /> : <CareerEditor g={g} apply={apply} />}
     </div>
   );
@@ -44,6 +45,9 @@ function PlayerEditor({ g, apply, go }: { g: GameState; apply: (fn: (d: GameStat
   const [form, setForm] = useState<Record<string, number | string>>({});
   const pick = (x: Player) => { setId(x.id); setQ(''); setForm({ name: x.name, age: x.age, pos: x.pos, potential: x.potential, wage: toCur(x.wage, g.currency), contractEnd: x.contractEnd, clubId: x.clubId, ...Object.fromEntries(Object.entries(x.attributes).map(([k, v]) => [`a:${k}`, v])) }); };
   const set = (k: string, v: number | string) => setForm((f) => ({ ...f, [k]: v }));
+  // after saving a range code, show the potential that was rolled
+  useEffect(() => { if (p && Number(form.potential) < 0) setForm((f) => ({ ...f, potential: p.potential })); }, [p?.potential]); // eslint-disable-line react-hooks/exhaustive-deps
+  const pot = Number(form.potential);
   const clubs = useMemo(() => Object.values(g.clubs).sort((a, b) => a.name.localeCompare(b.name)), [g.clubs]);
   return (
     <section className="pg-card">
@@ -55,7 +59,12 @@ function PlayerEditor({ g, apply, go }: { g: GameState; apply: (fn: (d: GameStat
             <Text label={tr("Name")} value={String(form.name)} onChange={(v) => set('name', v)} />
             <Num label={tr("Age")} value={Number(form.age)} min={15} max={45} onChange={(v) => set('age', v)} />
             <label className="ed-field"><span className="fd-label">{tr("Position")}</span><select className="fd-input" value={String(form.pos)} onChange={(e) => set('pos', e.target.value)}>{POS.map((x) => <option key={x}>{x}</option>)}</select></label>
-            <Num label={tr("Potential (1–200, hidden in game)")} value={Number(form.potential)} min={1} max={200} onChange={(v) => set('potential', v)} />
+            <div className="ed-field">
+              <Num label={tr("Potential (1–200 or a range code, hidden in game)")} value={pot} min={-95} max={200} onChange={(v) => set('potential', v)} />
+              {pot < 0 ? (isPaCode(pot)
+                ? <span className="fd-field__hint">{tr("{0} = a potential from {1} to {2}, rolled when you save", { 0: pot, 1: paRange(pot)[0], 2: paRange(pot)[1] })}</span>
+                : <span className="fd-field__hint fd-field__hint--warn">{tr("Range codes are -1 to -10 and -15 to -95 (-85 = 140–170)")}</span>) : null}
+            </div>
             <Num label={tr("Wage a week ({0})", { 0: g.currency })} value={Number(form.wage)} min={0} onChange={(v) => set('wage', v)} />
             <Num label={tr("Contract until (season starting)")} value={Number(form.contractEnd)} min={g.year} max={g.year + 6} onChange={(v) => set('contractEnd', v)} />
             <label className="ed-field"><span className="fd-label">{tr("Club")}</span><select className="fd-input" value={String(form.clubId)} onChange={(e) => set('clubId', e.target.value)}><option value={FREE_AGENT}>{tr("Free agent")}</option>{clubs.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>

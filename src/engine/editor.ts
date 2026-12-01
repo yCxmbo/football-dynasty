@@ -1,5 +1,8 @@
 /* The in-game editor: change a player, a club or your own career. Any edit marks the career as edited. */
 import { marketValue } from './valuation';
+import { isPaCode, rollPotential } from './potential';
+import { createRng } from './rng';
+import { dateOf } from './windows';
 import { ATTRIBUTE_GROUPS, abilityFromAttributes } from './ratings';
 import { noteJoined } from './index';
 import { profileOf, type Badge } from './manager';
@@ -8,7 +11,8 @@ import { FREE_AGENT, type GameState, type Player } from './types';
 export const ALL_ATTRS = [...new Set(Object.values(ATTRIBUTE_GROUPS).flat())] as string[];
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, Math.round(v)));
 
-export interface PlayerEdit { name?: string; age?: number; pos?: Player['pos']; potential?: number; wage?: number; contractEnd?: number; clubId?: string; attributes?: Record<string, number> }
+export interface PlayerEdit { name?: string; age?: number; pos?: Player['pos'];
+  /** 1–200, or a negative Football Manager code (-1 to -10, -15 to -95): a potential inside its range is rolled. */ potential?: number; wage?: number; contractEnd?: number; clubId?: string; attributes?: Record<string, number> }
 /** Applies changes to a player; ability and value are worked out again from the result. */
 export function editPlayer(s: GameState, id: string, e: PlayerEdit): string | null {
   const p = s.players[id];
@@ -19,7 +23,12 @@ export function editPlayer(s: GameState, id: string, e: PlayerEdit): string | nu
   if (e.pos) { p.pos = e.pos; p.positions = { ...p.positions, [e.pos]: 'natural' }; }
   if (e.attributes) for (const [k, v] of Object.entries(e.attributes)) if (ALL_ATTRS.includes(k)) p.attributes[k] = clamp(v, 1, 20);
   p.ability = abilityFromAttributes(p.attributes, p.pos);
-  if (e.potential !== undefined) p.potential = clamp(e.potential, 1, 200);
+  if (e.potential !== undefined && e.potential < 0) {
+    if (!isPaCode(e.potential)) return `Potential ${e.potential} isn't a range code. Use 1–200, or -1 to -10 or -15 to -95 (-85 = 140–170).`;
+    // the same roll every time for this save, player and day (the editor checks an edit on a copy first)
+    const h = [...`${id}:${dateOf(s)}:${e.potential}`].reduce((a, ch) => Math.imul(a ^ ch.charCodeAt(0), 16777619) >>> 0, 2166136261);
+    p.potential = rollPotential(createRng((s.seed ^ h) >>> 0), e.potential, p.ability);
+  } else if (e.potential !== undefined) p.potential = clamp(e.potential, 1, 200);
   p.potential = Math.max(p.potential, p.ability);
   if (e.wage !== undefined) p.wage = clamp(e.wage, 0, 5_000_000);
   if (e.contractEnd !== undefined) p.contractEnd = clamp(e.contractEnd, s.year, s.year + 6);

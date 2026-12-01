@@ -1,5 +1,9 @@
 /* Spanish (Spain). Keys are the English interface text (see src/i18n/index.ts). */
 export const es: Record<string, string> = {
+  "Potential (1–200 or a range code, hidden in game)": "Potencial (1–200 o un código de rango, oculto en el juego)",
+  "{0} = a potential from {1} to {2}, rolled when you save": "{0} = un potencial entre {1} y {2}, sorteado al guardar",
+  "Range codes are -1 to -10 and -15 to -95 (-85 = 140–170)": "Los códigos de rango van de -1 a -10 y de -15 a -95 (-85 = 140–170)",
+  "Potential {0} isn't a range code. Use 1–200, or -1 to -10 or -15 to -95 (-85 = 140–170).": "El potencial {0} no es un código de rango. Usa 1–200, o de -1 a -10 o de -15 a -95 (-85 = 140–170).",
   "Stars: your staff's view, against your best players": "Estrellas: la opinión de tu cuerpo técnico, frente a tus mejores jugadores",
   "Signed this season: not for sale until next summer": "Fichado esta temporada: no se vende hasta el próximo verano",
   "Contract ends this summer": "El contrato termina este verano",

@@ -26,4 +26,17 @@ describe('editor', () => {
     expect(s.managerProfile!.badge).toBe('Pro');
     expect(s.managerProfile!.attrs.tactics).toBe(20);
   });
+  it('takes a Football Manager range code for potential: rolled inside the range, the same on the check and the save', () => {
+    const s = newGame({ seed: 7, userClubId: 'ash', managerName: 'T', currency: 'EUR' });
+    const p = squadOf(s, 'ash').filter((x) => x.ability < 140).sort((a, b) => a.age - b.age)[0];
+    const copy = structuredClone(s);
+    expect(editPlayer(copy, p.id, { potential: -85 })).toBeNull();
+    expect(editPlayer(s, p.id, { potential: -85 })).toBeNull();
+    expect(p.potential).toBeGreaterThanOrEqual(140);
+    expect(p.potential).toBeLessThanOrEqual(170);
+    expect(copy.players[p.id].potential).toBe(p.potential);
+    expect(editPlayer(s, p.id, { potential: -12 })).toMatch(/isn't a range code/);
+    expect(editPlayer(s, p.id, { potential: -1 })).toBeNull();
+    expect(p.potential).toBe(Math.max(p.ability, p.potential)); // never below his ability
+  });
 });

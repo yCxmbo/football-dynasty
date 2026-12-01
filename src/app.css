@@ -893,3 +893,7 @@ kbd { display: inline-block; padding: 1px 6px; border: 1px solid var(--line-stro
 .fd-panel__header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: var(--space-2); }
 .fd-panel__header .pg-h { margin: 0; }
 @media (prefers-reduced-motion: reduce) { .fd-metric-card { transition: none; } .fd-metric-card--interactive:hover { transform: none; } }
+
+
+/* Keep compact metric supporting text readable when it contains status badges. */
+.hm-stat .fd-metric-card__detail { white-space: normal; overflow: visible; text-overflow: clip; }

@@ -872,3 +872,28 @@ kbd { display: inline-block; padding: 1px 6px; border: 1px solid var(--line-stro
 .so__order li { display: list-item; }
 .so__btns { display: inline-flex; gap: 4px; vertical-align: middle; }
 .so__act { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+
+/* Reusable UI kit components: dashboard integration */
+.fd-section-heading { display: flex; align-items: center; min-height: 18px; }
+.fd-metric-card { position: relative; isolation: isolate; transition: border-color .16s ease, background-color .16s ease, transform .16s ease; }
+.fd-metric-card::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 3px; border-radius: var(--radius-md) 0 0 var(--radius-md); background: transparent; }
+.fd-metric-card--teal::before { background: var(--teal); }
+.fd-metric-card--gold::before, .fd-metric-card--warning::before { background: var(--gold); }
+.fd-metric-card--interactive:hover { border-color: var(--teal); background: color-mix(in srgb, var(--surface-raised) 90%, var(--teal)); transform: translateY(-1px); }
+.fd-metric-card--interactive:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+.fd-metric-card__detail { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.fd-status-badge { display: inline-flex; align-items: center; min-height: 19px; padding: 2px 7px; border: 1px solid currentColor; border-radius: var(--radius-pill); font-size: 10px; font-weight: 700; line-height: 1.2; white-space: nowrap; }
+.fd-status-badge--success { color: var(--teal); background: color-mix(in srgb, var(--teal) 10%, transparent); }
+.fd-status-badge--warning { color: var(--warn); background: color-mix(in srgb, var(--warn) 10%, transparent); }
+.fd-status-badge--danger { color: var(--loss); background: color-mix(in srgb, var(--loss) 10%, transparent); }
+.fd-status-badge--info { color: var(--teal); background: color-mix(in srgb, var(--teal) 8%, transparent); }
+.fd-status-badge--neutral { color: var(--ink-muted); background: var(--surface-sunken); }
+.fd-panel { min-width: 0; }
+.fd-panel__header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: var(--space-2); }
+.fd-panel__header .pg-h { margin: 0; }
+@media (prefers-reduced-motion: reduce) { .fd-metric-card { transition: none; } .fd-metric-card--interactive:hover { transform: none; } }
+
+
+/* Keep compact metric supporting text readable when it contains status badges. */
+.hm-stat .fd-metric-card__detail { white-space: normal; overflow: visible; text-overflow: clip; }

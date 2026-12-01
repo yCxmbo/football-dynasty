@@ -1,4 +1,8 @@
 import { pName } from '../engine/namesakes';
+import MetricCard from '../components/ui/MetricCard';
+import SectionHeading from '../components/ui/SectionHeading';
+import StatusBadge from '../components/ui/StatusBadge';
+import Panel from '../components/ui/Panel';
 import { RotationCard } from './Rotation';
 import { FD } from '../ds';
 import { formatDate } from '../engine/fixtures';
@@ -81,15 +85,15 @@ export default function Home({ g, go, onPlay, onSimNext, update }: { g: GameStat
       <div className="pg-head"><div><h1 className="pg-title">{greeting}</h1><p className="pg-sub">{lead}</p></div>{over ? <FD.Button icon="trophy" variant="secondary" onClick={() => go('review')}>{tr("Season review")}</FD.Button> : null}</div>
       {guideVisible(g) ? <Guide g={g} go={go} update={update} /> : null}
       <div className="hm-strip">
-        <div className="hm-stat"><span className="fd-label">{tr("Form")}</span><span className="hm-form">{form.length ? form.map((f, i) => <span key={i} className={`fd-form fd-form--${f}`}>{tr(f)}</span>) : <span className="fd-muted">{tr("No games yet")}</span>}</span></div>
-        <div className="hm-stat"><span className="fd-label">{tr("League")}</span><strong>{played ? ordinal(pos) : '—'}</strong><span className="fd-muted">{tr('target {0}', { 0: trMsg(target.text) })}</span></div>
-        <button type="button" className="hm-stat hm-stat--btn" onClick={() => go('squad')}><span className="fd-label">{tr("Dressing room")}</span><strong>{tr(atmosphereWord(atm))}</strong><span className="fd-muted">{mine.filter((p) => p.morale === 'low' && p.squad === 'First team').length} {tr('unhappy')}</span></button>
-        <button type="button" className="hm-stat hm-stat--btn" onClick={() => go('finances')}><span className="fd-label">{tr("Supporters")}</span><strong>{tr(fanWord(g.fans?.mood ?? 60))}</strong><span className="fd-muted">{g.fans?.notes[0] ?? tr("Ticket prices on Finances")}</span></button>
-        <button type="button" className={'hm-stat hm-stat--btn' + (decisions ? ' is-alert' : '')} onClick={() => go('inbox')}><span className="fd-label">{tr("Decisions waiting")}</span><strong>{decisions}</strong><span className="fd-muted">{decisions ? tr("Bids and questions in your inbox") : tr("Nothing needs you")}</span></button>
+        <MetricCard label={tr("Form")} value={<span className="hm-form">{form.length ? form.map((f, i) => <span key={i} className={`fd-form fd-form--${f}`}>{tr(f)}</span>) : <span className="fd-muted">{tr("No games yet")}</span>}</span>} />
+        <MetricCard label={tr("League")} value={played ? ordinal(pos) : '—'} detail={tr('target {0}', { 0: trMsg(target.text) })} onClick={() => go('table')} tone="teal" />
+        <MetricCard label={tr("Dressing room")} value={tr(atmosphereWord(atm))} detail={<>{mine.filter((p) => p.morale === 'low' && p.squad === 'First team').length} {tr('unhappy')}</>} onClick={() => go('squad')} />
+        <MetricCard label={tr("Supporters")} value={tr(fanWord(g.fans?.mood ?? 60))} detail={g.fans?.notes[0] ?? tr("Ticket prices on Finances")} onClick={() => go('finances')} />
+        <MetricCard label={tr("Decisions waiting")} value={decisions} detail={decisions ? <><StatusBadge tone="warning">{tr("Action needed")}</StatusBadge> {tr("Bids and questions in your inbox")}</> : <StatusBadge tone="success">{tr("All clear")}</StatusBadge>} onClick={() => go('inbox')} tone={decisions ? 'warning' : 'default'} />
       </div>
       <div className="hm-grid">
         <div className="hm-col">
-          <h2 className="pg-h">{tr("Next match")}</h2>
+          <SectionHeading>{tr("Next match")}</SectionHeading>
           {next ? <FD.FixtureCard {...fixtureCardProps(g, next)} action={isNow ? <FD.Button size="sm" icon="play" onClick={onPlay}>{tr("Play match")}</FD.Button> : <FD.Button size="sm" variant="secondary" icon="sim" onClick={onSimNext}>{daysAway ? `In ${daysAway} ${daysAway === 1 ? 'day' : 'days'} · go to it` : tr("Go to it")}</FD.Button>} />
             : <div className="pg-card hm-note">{over ? tr("No more league matches this season.") : tr("No match this week.")}</div>}
           {next && next.comp !== 'friendly' ? <OppReport g={g} f={next} go={go} compact /> : null}
@@ -97,7 +101,7 @@ export default function Home({ g, go, onPlay, onSimNext, update }: { g: GameStat
           <RotationCard g={g} update={update} />
           <MatchdayCard g={g} update={update} />
           {g.matchday === 1 && ((g.friendlyOffers?.length ?? 0) > 0 || friendliesArranged(g).length > 0) && <>
-            <h2 className="pg-h">{tr("Pre-season friendlies")}</h2>
+            <SectionHeading>{tr("Pre-season friendlies")}</SectionHeading>
             <div className="pg-card hm-pre">
               <p className="hm-note" style={{ margin: 0 }}>{tr("Arrange up to ")}{MAX_FRIENDLIES}{tr(" before the first game: they don't count for stats, each one sharpens the team for the opening weeks, and tours pay well and raise your profile abroad.")} {tr('One tour a summer.')}</p>
               {friendliesArranged(g).sort((a, b) => a.matchday - b.matchday).map((f) => (
@@ -112,7 +116,7 @@ export default function Home({ g, go, onPlay, onSimNext, update }: { g: GameStat
             </div>
           </>}
           {(coming.length > 0 || dates.length > 0) && <>
-            <h2 className="pg-h">{tr("Coming up")}</h2>
+            <SectionHeading>{tr("Coming up")}</SectionHeading>
             <ul className="pg-card hm-list hm-coming">
               {coming.map((f) => {
                 const home = f.homeId === us, opp = g.clubs[home ? f.awayId : f.homeId], d = g.calendar[f.matchday - 1]?.date ?? f.date;
@@ -132,16 +136,16 @@ export default function Home({ g, go, onPlay, onSimNext, update }: { g: GameStat
             </ul>
           </>}
           {last && <>
-            <h2 className="pg-h">{tr("Last result")}</h2>
+            <SectionHeading>{tr("Last result")}</SectionHeading>
             <FD.FixtureCard {...fixtureCardProps(g, last)} action={<FD.Button size="sm" variant="ghost" onClick={() => go('match', last.id)}>{tr("Match report")}</FD.Button>} />
           </>}
         </div>
         <div className="hm-col">
-          <h2 className="pg-h">{leagueLabel(g, club.league)}</h2>
+          <SectionHeading>{leagueLabel(g, club.league)}</SectionHeading>
           <FD.LeagueTable compact rows={table.map((r) => ({ ...r }))} zones={zonesFor(g, club.league)} />
           <button className="pg-link" style={{ alignSelf: 'flex-start' }} onClick={() => go('table')}>{tr("Full table")}</button>
           {cups.length > 0 && <>
-            <h2 className="pg-h">{tr("Cups")}</h2>
+            <SectionHeading>{tr("Cups")}</SectionHeading>
             <div className="pg-card hm-fin">
               {cups.map(({ c, r }) => {
                 const out = r !== 'Winners' && g.cups[c]?.exits[club.id];
@@ -149,15 +153,14 @@ export default function Home({ g, go, onPlay, onSimNext, update }: { g: GameStat
               })}
             </div>
           </>}
-          <h2 className="pg-h">{tr("Board")}</h2>
-          <div className="pg-card hm-board">
+          <Panel title={tr("Board")} className="hm-board">
             <div className="hm-board__row"><span className="pg-h">{tr("Board confidence")}</span><strong className={conf >= 60 ? 'fd-ok' : conf >= 40 ? 'fd-warn' : 'fd-money--neg'}>{confWord}</strong></div>
             <span className="fd-meter fd-meter--wide"><span className={`fd-meter__bar fd-meter__bar--${conf >= 60 ? 'low' : conf >= 40 ? 'medium' : 'high'}`} style={{ width: conf + '%' }} /></span>
             <p className="hm-note">{tr("Target: ")}{trMsg(target.text)}. {played ? tr('Currently {0}.', { 0: ordinal(pos) }) : ''}</p>
-          </div>
+          </Panel>
         </div>
         <div className="hm-col">
-          <h2 className="pg-h">{tr("Inbox")}</h2>
+          <SectionHeading>{tr("Inbox")}</SectionHeading>
           <ul className="pg-card hm-list">
             {unread.length ? unread.map((m) => (
               <li key={m.id} className="hm-item"><button onClick={() => go('inbox', m.id)}>
@@ -165,7 +168,7 @@ export default function Home({ g, go, onPlay, onSimNext, update }: { g: GameStat
                 <span className="hm-item__text"><strong>{trMsg(m.subject)}</strong><span className="fd-muted">{trMsg(m.from)} · {trDate(m.date)}</span></span>
               </button></li>)) : <li className="hm-item hm-note">{tr("No unread messages.")}</li>}
           </ul>
-          <h2 className="pg-h">{tr("Squad alerts")}</h2>
+          <SectionHeading>{tr("Squad alerts")}</SectionHeading>
           <ul className="pg-card hm-list">
             {alerts.length ? alerts.map((a) => (
               <li key={a.t} className="hm-item"><button onClick={() => { const to = (a as { screen?: Screen }).screen; if (to) go(to); else go('player', a.id); }}>
@@ -173,13 +176,12 @@ export default function Home({ g, go, onPlay, onSimNext, update }: { g: GameStat
                 <span className="hm-item__text"><strong>{a.t}</strong><span className="fd-muted">{a.s}</span></span>
               </button></li>)) : <li className="hm-item hm-note">{tr("Everyone is fit and available.")}</li>}
           </ul>
-          <h2 className="pg-h">{tr("Finances")}</h2>
-          <div className="pg-card hm-fin">
+          <Panel title={tr("Finances")} className="hm-fin">
             <div><span className="pg-h">{tr("Balance")}</span><strong><FD.Money amount={toCur(club.balance, cur)} currency={cur} /></strong></div>
             <div><span className="pg-h">{tr("Transfer budget")}</span><strong><FD.Money amount={toCur(club.transferBudget, cur)} currency={cur} /></strong></div>
             <div><span className="pg-h">{tr("Profit this season")}</span><strong><FD.Money amount={toCur(Object.values(g.ledger.income).reduce((a, b) => a + b, 0) - Object.values(g.ledger.expenses).reduce((a, b) => a + b, 0), cur)} currency={cur} signed /></strong></div>
             <div><span className="pg-h">{tr("Wage bill")}</span><strong><FD.Money amount={toCur(mine.reduce((s, p) => s + p.wage, 0), cur)} currency={cur} perWeek /></strong></div>
-          </div>
+          </Panel>
         </div>
       </div>
     </div>

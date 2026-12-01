@@ -81,6 +81,8 @@ describe('live match', () => {
     for (const id of lm[key].xi) {
       if (!id || lm.players[id].pos === 'GK') continue;
       lm.players[id].condition = 35;
+      // Make the starters clearly below the available fresh replacements.
+      lm.players[id].ability = 50;
     }
     for (const id of lm[key].bench) {
       lm.players[id].condition = 100;

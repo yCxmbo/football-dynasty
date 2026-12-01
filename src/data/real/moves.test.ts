@@ -37,6 +37,10 @@ describe('real world 2026/27', () => {
     for (const id of ['esp-realmadrid', 'eng-mancity', 'eng-arsenal', 'ger-bayern', 'fra-psg', 'ksa-nassr', 'ksa-hilal']) {
       expect([id, costRatio(s, id).ratio < costRatio(s, id).limit]).toEqual([id, true]);
     }
+    // and every other club starts within it too (estimated income carries real wage bills and reserve sides), bar
+    // Fenerbahçe, whose real revenue doesn't cover its wages
+    const over = Object.values(s.clubs).filter((c) => c.league && costRatio(s, c.id).ratio > costRatio(s, c.id).limit).map((c) => c.id);
+    expect(over).toEqual(['tur-fenerbahce']);
   });
   it('starts in 2026/27', () => {
     expect(w.startYear).toBe(2026);

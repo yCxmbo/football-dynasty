@@ -1,6 +1,6 @@
 import { makeRumours, runMarket } from './market';
 import { pName, tagNamesakes } from './namesakes';
-import { costRatio, judgeSpending } from './rules';
+import { carryStartingWages, costRatio, judgeSpending } from './rules';
 import { storyDay } from './stories';
 import { goalsWeek, judgeGoals, setGoals } from './goals';
 import { settleContests } from './contests';
@@ -113,6 +113,7 @@ export function newGame(opts: NewGameOpts): GameState {
   if (opts.style) state.managerStyle = opts.style;
   profileOf(state); // starting attributes follow the style
   startGuide(state);
+  carryStartingWages(state); // before a scenario, which may put a club over on purpose
   if (opts.scenario) applyScenario(state, opts.scenario);
   makeFriendlyOffers(state, rng);
   for (const p of Object.values(players)) p.caStart = p.ability;

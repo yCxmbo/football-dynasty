@@ -8,7 +8,7 @@
    Computer-run clubs follow it too, but after a fine they cut wages and start again. */
 import { asClub, isHuman } from './humans';
 import { clubsInLeague, leagueDef, leagueTableOf, roundsOf } from './competitions';
-import { attendance, merchandisePerWeek, sponsorshipPerWeek, ticketPrice } from './finance';
+import { attendance, baseCommercialPerYear, merchandisePerWeek, sponsorshipPerWeek, ticketPrice } from './finance';
 import { wageBillOf } from './index';
 import type { GameState } from './types';
 import { dateOf, windowsFor } from './windows';
@@ -36,6 +36,25 @@ export function costRatio(s: GameState, clubId: string): CostRatio {
     transfers = Math.max(0, (s.ledger?.expenses.transfers ?? 0) - (s.ledger?.income.sales ?? 0)) / 3;
   });
   return { ratio: (wages + transfers) / Math.max(1, income), limit: costLimit(s, l.id), wages, transfers, income };
+}
+
+/** The share of income a club's starting wages are kept within, where the world gives wages its model can't carry. */
+export const STARTING_WAGE_SHARE = 0.85;
+
+/** A new game: a club whose starting wages (a real wage bill, a reserve side funded by its parent) are more than its
+    modelled income can carry gets estimated commercial income to carry them at 85%, moving with its reputation as
+    real figures do. Clubs with real commercial figures or owners' funding keep them. Returns the clubs changed. */
+export function carryStartingWages(s: GameState): string[] {
+  const out: string[] = [];
+  for (const c of Object.values(s.clubs)) {
+    if (!c.league || c.commercial || c.ownerFunding) continue;
+    const r = costRatio(s, c.id);
+    if (r.ratio <= STARTING_WAGE_SHARE) continue;
+    const extra = r.wages / STARTING_WAGE_SHARE - r.income;
+    c.commercial = { perYear: Math.round(baseCommercialPerYear(c.reputation) + extra), reputation: c.reputation, estimated: true };
+    out.push(c.id);
+  }
+  return out;
 }
 
 /** The rung a club is on (0: in the clear). */

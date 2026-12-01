@@ -108,7 +108,7 @@ export interface Club {
   /** Owners' money a week, booked as sponsorship (state-backed clubs such as Saudi Arabia's PIF clubs). */
   ownerFunding?: number;
   /** Real sponsorship and merchandise a year, at the reputation it had then (moves with reputation from there). */
-  commercial?: { perYear: number; reputation: number };
+  commercial?: { perYear: number; reputation: number; /** Estimated to carry the starting wages, not a real figure. */ estimated?: boolean };
   transferBudget: number;
   wageBudget: number; // weekly
   /** Tier of the club's league (1 = top), 0 for clubs that only play continental football. */

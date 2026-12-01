@@ -1,3 +1,4 @@
+import { bonusPerGame } from '../engine/bonuses';
 import { pName } from '../engine/namesakes';
 import { compareIds, toggleCompare } from './compareStore';
 import { buyBackFor, clauseLines } from '../engine/deals';
@@ -73,8 +74,9 @@ export default function PlayerScreen({ g, id, go, act, update }: { g: GameState;
       {otherManagersPlayer(g, p.id) ? <ManagerDealCard g={g} p={p} update={update} /> : null}
       <GoalLine g={g} p={p} />
       {g.clubs[p.clubId] || p.clubId === 'free' ? <AgentLine g={g} p={p} /> : null}
-      {(p.releaseClause || p.preContract || (mine && wantsOut(g, p))) && (
+      {(p.releaseClause || p.bonus || p.preContract || (mine && wantsOut(g, p))) && (
         <p className="pg-card loan-note">
+          {p.bonus ? tr("Bonus: {0} a year on top of his wage, {1} for each game he plays. ", { 0: FD.formatMoney(toCur(p.bonus, g.currency), g.currency), 1: FD.formatMoney(toCur(bonusPerGame(p), g.currency), g.currency) }) : ''}
           {p.releaseClause ? tr("Release clause: {0}{1}. ", { 0: FD.formatMoney(toCur(p.releaseClause, g.currency), g.currency), 1: mine ? tr(" (any club paying it in full can take him)") : tr(" (pay it in full, up front, and his club cannot refuse)") }) : ''}
           {p.preContract ? tr("Has agreed to join {0} on a free in the summer. ", { 0: g.clubs[p.preContract]?.name }) : ''}
           {!p.preContract && mine && wantsOut(g, p) ? tr("In the last year of his contract and wants to move on: he won't renew.") : ''}

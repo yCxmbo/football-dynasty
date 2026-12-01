@@ -38,6 +38,7 @@ export interface PlayerDef {
   name: string; club: string; pos: string; age: number; nationality?: string;
   /** Either ability (1–200), overall (1–100) or attributes (1–20). */ ability?: number; overall?: number; potential?: number;
   attributes?: Record<string, number>; number?: number; wage?: number; contractEnd?: number; squad?: Squad;
+  /** Yearly bonus in euros on top of the wage, paid as an appearance bonus. */ bonus?: number; /** Release clause in euros. */ releaseClause?: number;
   /** On loan at `club` from this club id for the season; with an obligation to buy, the move becomes permanent in the summer. */
   loanFrom?: string; /** true, or a target that makes it apply (appearances, share of games, club staying up). */ loanObligation?: boolean | import('./loans').LoanTarget; /** Option to buy at the loan's end, fee in euros. */ loanOption?: number;
 }
@@ -179,6 +180,8 @@ export function buildWorld(def: WorldDef, rng: Rng, year: number, userCountry: s
     p.number = numberFor(club.id, pd.number);
     p.wage = pd.wage ?? (squad === 'First team' ? wageFor(ca, club.reputation) : p.wage);
     p.contractEnd = pd.contractEnd ? clamp(pd.contractEnd - 1, year, year + 6) : p.contractEnd;
+    if (pd.bonus && pd.bonus > 0) p.bonus = Math.round(pd.bonus);
+    if (pd.releaseClause && pd.releaseClause > 0) p.releaseClause = Math.round(pd.releaseClause);
     p.value = valueFor(ca, p.potential, p.age);
     if (pd.loanFrom && clubs[pd.loanFrom] && pd.loanFrom !== club.id) p.loan = { from: pd.loanFrom, until: year, squad: 'First team', at: { date: `${year}-08-01`, apps: 0, goals: 0, assists: 0, ratingSum: 0, ability: ca }, ...(pd.loanObligation ? { obligation: pd.loanObligation } : {}), ...(pd.loanOption ? { option: { fee: pd.loanOption } } : {}) };
     players[p.id] = p;

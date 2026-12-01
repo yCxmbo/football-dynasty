@@ -1,0 +1,73 @@
+{
+  "_about": "Hand corrections for the contracts pipeline, each checked against its source. See README.md.",
+  "salaryleaksClubs": {
+    "_about": "SalaryLeaks club slug -> game club id, where the id doesn't look like the club's name.",
+    "los-angeles-fc": "usa-lafc",
+    "ny-red-bulls": "usa-nyrb",
+    "nec-nijmegen": "ned-nec"
+  },
+  "clubAliases": {
+    "_about": "Names a game club goes by in Wikipedia headings, beyond its id.",
+    "bel-usg": [
+      "union saint",
+      "union sint",
+      "union sg",
+      "unionsg"
+    ],
+    "bra-atleticomg": [
+      "atletico mineiro",
+      "atlético mineiro",
+      "galo"
+    ],
+    "mex-america": [
+      "club america",
+      "américa"
+    ],
+    "bra-saopaulo": [
+      "sao paulo",
+      "são paulo"
+    ],
+    "bra-internacional": [
+      "inter"
+    ],
+    "eng-astonvilla": [
+      "aston villa"
+    ],
+    "esp-athletic": [
+      "athletic"
+    ]
+  },
+  "wikipediaDrop": {
+    "_about": "Contracts the Wikipedia rules picked up wrongly: a previous club's deal, a deal already over.",
+    "Marc-André ter Stegen|GER": "Barcelona's contract, under season headings",
+    "Luca Pfeiffer|GER": "Elversberg's contract",
+    "Álvaro Morata|ESP": "Milan's contract; the Spanish word \"como\" matched Como",
+    "Lucca Brughmans|BEL": "Genk's contract; he is Liverpool's",
+    "James Rodríguez|COL": "deal ran to June 2026, option to December 2026"
+  },
+  "wikipediaSet": {
+    "_about": "End years set by hand from the article's sentence: [June it ends, source sentence, language].",
+    "Samuele Ricci|ITA": [
+      2029,
+      "He signed a contract until 30 June 2029, with an option in the club's favour for an extension until 30 June 2030",
+      "en"
+    ],
+    "Antone Bossenberry|CAN": [
+      2029,
+      "through to the 2028–29 MLS season, with further club options",
+      "en"
+    ],
+    "Yuri Alberto|BRA": [
+      2030,
+      "No dia 24 de julho, Yuri Alberto teve seu contrato renovado até julho de 2030.",
+      "pt"
+    ]
+  },
+  "clauseDrop": {
+    "_about": "Release clauses the rules picked up wrongly.",
+    "Carlos Espí|ESP": "Levante's clause, which Real Madrid paid"
+  },
+  "clauseSet": {
+    "_about": "Release clauses set by hand: [euros, source sentence, language]."
+  }
+}

@@ -828,6 +828,7 @@ export const fr: Record<string, string> = {
   "Regroup": "Se regrouper",
   "Reject": "Refuser",
   "Release clause": "Clause libératoire",
+  "Bonus: {0} a year on top of his wage, {1} for each game he plays.": "Prime : {0} par an en plus de son salaire, {1} par match joué.",
   "Release clause: {0}{1}.": "Clause libératoire : {0}{1}.",
   "Reload": "Recharger",
   "Remove": "Retirer",

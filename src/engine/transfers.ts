@@ -229,6 +229,7 @@ export function completeTransfer(s: GameState, p: Player, o: OfferTerms) {
     number: freeNumber(s, s.userClubId), captain: false, releaseClause: o.releaseClause || undefined, joined: s.year,
     morale: 'high', injuredFor: p.injuredFor, suspendedFor: 0,
   } satisfies Partial<Player>);
+  delete p.bonus;
   s.scouting = s.scouting.filter((id) => id !== p.id);
   s.shortlist = s.shortlist.filter((id) => id !== p.id);
   delete s.knowledge[p.id];
@@ -394,7 +395,7 @@ export function expireContracts(s: GameState) {
       inbox(s, { category: 'transfers', from: 'Director of football', subject: `${pName(p)} leaves on a free transfer`, body: [`${pName(p)}'s contract has run out and he has left the club.`] });
       s.lineup = s.lineup.filter((id) => id !== p.id);
     }
-    p.clubId = FREE_AGENT; noteJoined(s, p); p.captain = false; p.squad = 'First team'; p.contractType = 'full-time';
+    p.clubId = FREE_AGENT; delete p.bonus; noteJoined(s, p); p.captain = false; p.squad = 'First team'; p.contractType = 'full-time';
   }
 }
 

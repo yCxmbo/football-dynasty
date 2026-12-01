@@ -8,6 +8,7 @@ import { managers } from '../../engine/managers';
 import { pName } from '../../engine/namesakes';
 import { createLive } from '../../engine/live';
 import { costRatio } from '../../engine/rules';
+import { payAppearanceBonus } from '../../engine/bonuses';
 
 describe('real world 2026/27', () => {
   const w = realWorld();
@@ -21,6 +22,14 @@ describe('real world 2026/27', () => {
     const s = newGame({ seed: 1, userClubId: 'eng-arsenal', managerName: 'T', currency: 'EUR', world: w, source: 'builtin' });
     const p = Object.values(s.players).find((x) => x.name === 'Bukayo Saka')!;
     expect([p.wage, p.contractEnd]).toEqual([359_200, 2029]); // the game's contractEnd is the season it ends: 2029/30
+    expect(p.bonus).toBe(4_670_000); // £3.9M a year on top
+    const cubarsi = Object.values(s.players).find((x) => x.name === 'Pau Cubarsí')!;
+    expect(cubarsi.releaseClause).toBe(500_000_000); // Wikipedia: a 500 million euro buyout clause
+    // appearance bonuses: 1/30 of the yearly bonus a game, from the club's balance, never more than the yearly sum
+    const before = s.clubs['eng-arsenal'].balance;
+    for (let i = 0; i < 40; i++) payAppearanceBonus(s, p);
+    expect(before - s.clubs['eng-arsenal'].balance).toBe(4_670_000);
+    expect(s.ledger.expenses.wages).toBe(4_670_000);
     // with real wages, the elite's commercial income and the Saudi owners' money keep them within the spending limit
     for (const id of ['esp-realmadrid', 'eng-mancity', 'eng-arsenal', 'ger-bayern', 'fra-psg', 'ksa-nassr', 'ksa-hilal']) {
       expect([id, costRatio(s, id).ratio < costRatio(s, id).limit]).toEqual([id, true]);

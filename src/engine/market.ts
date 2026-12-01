@@ -30,7 +30,8 @@ export function marketFee(s: GameState, p: Player) {
 
 /** Players worth chasing: first-teamers at computer-run clubs (or yours, for rumours), best first. */
 export function marketPool(s: GameState, includeUser = false) {
-  return Object.values(s.players).filter((p) => p.squad === 'First team' && !p.loan && !p.preContract && p.age >= 18 && p.age <= 30 && p.ability >= 90
+  // not a player his club signed this season: no club sells on a new signing in the same window
+  return Object.values(s.players).filter((p) => p.squad === 'First team' && !p.loan && !p.preContract && p.joined !== s.year && p.age >= 18 && p.age <= 30 && p.ability >= 90
     && s.clubs[p.clubId]?.league && (includeUser || !isHuman(s, p.clubId))).sort((a, b) => b.ability - a.ability);
 }
 
@@ -66,12 +67,12 @@ export function completeDeal(s: GameState, p: Player, buyerId: string, fee: numb
   settleSale(s, p.id, seller.id, fee);
   Object.assign(p, { clubId: buyerId, number: freeNumber(s, buyerId), captain: false, joined: s.year, morale: 'high', contractEnd: Math.max(p.contractEnd, s.year + 4),
     wage: Math.max(p.wage, wageFor(p.ability, buyer.reputation)) });
-  delete p.releaseClause;
+  delete p.releaseClause; delete p.bonus;
   noteJoined(s, p);
   const ft = firstTeam(s, buyerId);
   if (ft.length > 25) {
     const out = ft.filter((x) => x.id !== p.id && x.pos === p.pos).sort((a, b) => a.ability - b.ability)[0] ?? ft.filter((x) => x.id !== p.id).sort((a, b) => a.ability - b.ability)[0];
-    if (out) { Object.assign(out, { clubId: FREE_AGENT, captain: false }); noteJoined(s, out); }
+    if (out) { Object.assign(out, { clubId: FREE_AGENT, captain: false }); delete out.bonus; noteJoined(s, out); }
   }
   s.rumours = (s.rumours ?? []).filter((r) => r.playerId !== p.id);
 }

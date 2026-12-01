@@ -4,6 +4,7 @@ import { costRatio, judgeSpending } from './rules';
 import { storyDay } from './stories';
 import { goalsWeek, judgeGoals, setGoals } from './goals';
 import { settleContests } from './contests';
+import { payAppearanceBonus } from './bonuses';
 import { addSecondManager, asClub, forEachHuman, hotSeat, isHuman, otherCtx, type ManagerCtx } from './humans';
 import { windowsFor } from './windows';
 import { prepFor } from './opposition';
@@ -626,6 +627,7 @@ function applyResult(state: GameState, f: Fixture, rng: ReturnType<typeof create
     // friendlies don't count: only a knock can carry over
     if (friendly) { if (pr.injured) { p.injuredFor = 1 + rng.int(0, 2); recordInjury(state, p, 'match'); } continue; }
     p.current.apps++; p.current.goals += pr.goals; p.current.assists += pr.assists; p.current.ratingSum += pr.rating;
+    payAppearanceBonus(state, p);
     if (pr.card === 'yellow') { p.yellowCards++; if (p.yellowCards % 5 === 0) p.suspendedFor = 2; }
     if (pr.card === 'red') p.suspendedFor = 2; // counts down once after this slot → misses 1
     if (pr.injured) { p.injuredFor = Math.max(1, Math.round((1 + rng.int(1, 4) + Math.round(p.hidden.injuryProneness / 8)) * (p.clubId === state.userClubId ? injuryLengthFactor(state) : 1))); recordInjury(state, p, 'match'); }
@@ -1154,6 +1156,7 @@ function refillSquad(state: GameState, rng: ReturnType<typeof createRng>, c: Clu
       const fa = at >= 0 ? list.splice(at, 1)[0] : undefined;
       if (fa) {
         Object.assign(fa, { clubId: c.id, number: freeNumber(state, c.id), wage: wageFor(fa.ability, c.reputation), contractEnd: state.year + 2, joined: state.year });
+        delete fa.bonus;
         noteJoined(state, fa);
         continue;
       }
@@ -1197,7 +1200,7 @@ function aiTransfers(state: GameState, rng: ReturnType<typeof createRng>) {
       const p = makePlayer(rng, { id: `p${state.nextId++}`, clubId: c.id, pos: weakest.pos, ca, pa: ca + rng.int(0, 8), age, squad: 'First team', number: weakest.number, year: state.year, reputation: c.reputation, country: c.country });
       p.joined = state.year;
       state.players[p.id] = p; noteJoined(state, p);
-      Object.assign(weakest, { clubId: FREE_AGENT, captain: false });
+      Object.assign(weakest, { clubId: FREE_AGENT, captain: false }); delete weakest.bonus;
       noteJoined(state, weakest);
       c.balance -= fee; spend -= fee;
     }

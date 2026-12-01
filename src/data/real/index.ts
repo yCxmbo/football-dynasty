@@ -75,7 +75,14 @@ function applySeason2026(clubs: ClubDef[], players: PlayerDef[], seen: Set<strin
   for (const [id, name, nationality] of COACHES) { const c = byId.get(id); if (c) c.manager = { name, nationality }; else SEASON_PROBLEMS.push(`coach: no club ${id}`); }
   for (const [name, overall, potential] of RATINGS) { const p = find(name, 'rating'); if (p) { p.overall = overall; if (potential) p.potential = potential; } }
   for (const [id, perWeek] of Object.entries(OWNER_FUNDING)) { const c = byId.get(id); if (c) c.ownerFunding = perWeek; else SEASON_PROBLEMS.push(`owner funding: no club ${id}`); }
-  for (const [name, wage, end] of CONTRACTS) { const p = find(name, 'contract'); if (p) { if (wage !== null) p.wage = wage; if (end !== null) p.contractEnd = end; } }
+  for (const [name, wage, end, bonus, clause] of CONTRACTS) {
+    const p = find(name, 'contract');
+    if (!p) continue;
+    if (wage !== null) p.wage = wage;
+    if (end !== null) p.contractEnd = end;
+    if (bonus) p.bonus = bonus;
+    if (clause) p.releaseClause = clause;
+  }
   if (drop.size) { const kept = players.filter((p) => !drop.has(p)); players.length = 0; players.push(...kept); }
 }
 

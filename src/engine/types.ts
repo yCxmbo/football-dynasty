@@ -43,8 +43,10 @@ export interface Player {
   career: SeasonLine[];
   /** Seasons trained aged 15–21, by club id and by country ('@' + id), for the registration rules (estimated until counted). */
   trained?: Record<string, number>;
-  current: { apps: number; goals: number; assists: number; ratingSum: number; /** Goalkeepers playing an hour or more without conceding. */ cleanSheets?: number; /** Player of the match awards. */ potm?: number };
+  current: { apps: number; goals: number; assists: number; ratingSum: number; /** Goalkeepers playing an hour or more without conceding. */ cleanSheets?: number; /** Player of the match awards. */ potm?: number; /** Bonus paid this season (euros). */ bonusPaid?: number };
   releaseClause?: number;
+  /** Yearly bonus in euros on top of his wage (a real contract's), paid as an appearance bonus; a new contract ends it. */
+  bonus?: number;
   /** Attribute changes this season (shown on development cards). */
   progress?: Record<string, number>;
   /** Current Ability at the start of the season. */

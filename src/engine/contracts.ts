@@ -47,7 +47,7 @@ export function triggerClauses(s: GameState, rng: Rng) {
     buyer.transferBudget -= fee; buyer.balance -= fee;
     us.balance += fee; us.transferBudget += Math.round(fee * 0.6);
     if (s.ledger) s.ledger.income.sales += fee;
-    p.clubId = buyer.id; p.releaseClause = undefined; p.captain = false; p.joined = s.year; p.contractEnd = s.year + 4;
+    p.clubId = buyer.id; p.releaseClause = undefined; delete p.bonus; p.captain = false; p.joined = s.year; p.contractEnd = s.year + 4;
     noteJoined(s, p);
     s.lineup = s.lineup.filter((id) => id !== p.id);
     s.transferListed = s.transferListed.filter((id) => id !== p.id);
@@ -77,7 +77,7 @@ export function preContracts(s: GameState, rng: Rng) {
 export function honourPreContract(s: GameState, p: Player) {
   const to = p.preContract && s.clubs[p.preContract];
   if (!to) return false;
-  p.clubId = to.id; p.preContract = undefined; p.contractEnd = s.year + 3; p.wage = Math.round(p.wage * 1.15); p.joined = s.year + 1; p.captain = false;
+  p.clubId = to.id; p.preContract = undefined; delete p.bonus; p.contractEnd = s.year + 3; p.wage = Math.round(p.wage * 1.15); p.joined = s.year + 1; p.captain = false;
   noteJoined(s, p);
   return true;
 }

@@ -9,6 +9,7 @@ import { STYLES, setStyle, styleOf } from '../engine/style';
 import { scenarioInfo } from '../engine/scenarios';
 import { BADGES, MGR_ATTRS, licenceNeeded, licencePenalty, nextBadge, profileOf, startBadge, studyProgress, untilLabel } from '../engine/manager';
 import { managerReputation } from '../engine/nationaljob';
+import { legacyOf } from '../engine/legacy';
 import { favouriteFor, topManagers } from '../engine/managers';
 import { nationName } from '../engine/nations';
 import { seasonLabel, type GameState } from '../engine/types';
@@ -34,6 +35,7 @@ export default function Career({ g, go, update }: { g: GameState; go: (s: Screen
   const spell = currentSpell(g);
   const conf = boardConfidence(g, boardTarget(g, g.userClubId));
   const rep = managerReputation(g);
+  const legacy = legacyOf(g);
   // the ten most relevant: the biggest clubs that might realistically hire you
   const vacancies = c.vacancies.filter((id) => g.clubs[id] && id !== g.userClubId && g.clubs[id].reputation >= rep - 30)
     .sort((a, b) => g.clubs[b].reputation - g.clubs[a].reputation).slice(0, 10);
@@ -70,6 +72,7 @@ export default function Career({ g, go, update }: { g: GameState; go: (s: Screen
       <div>
         <h1 className="pg-title">{tr("Manager career")}</h1>
         <p className="hm-note" style={{ margin: 0 }}>{g.managerName}{tr(" · reputation ")}{rep} · {g.manager.w} won, {g.manager.d} drawn, {g.manager.l}{tr(" lost · ")}{g.manager.trophies.length} trophies</p>
+        <p className="hm-note" style={{ margin: 0 }}><button type="button" className="pg-link" onClick={() => go('legacy')}>{tr('Dynasty score {0} · {1}', { 0: legacy.score, 1: tr(legacy.rank.title) })}</button></p>
       </div>
 
       {c.sacked ? (

@@ -41,6 +41,7 @@ const StatsHub = lazy(() => import('./screens/StatsHub'));
 const Calendar = lazy(() => import('./screens/Calendar'));
 import { windowsFor } from './engine/windows';
 const Records = lazy(() => import('./screens/Records'));
+const Legacy = lazy(() => import('./screens/Legacy'));
 import Tip, { TIPS } from './screens/Tip';
 import { simulate } from './sim/client';
 const NationalMatch = lazy(() => import('./screens/NationalMatch'));
@@ -60,7 +61,7 @@ import { noteVisit } from './engine/guide';
 import { deadlinePending } from './engine/deadline';
 import { isTyping, shortcutAction, SHORTCUT_HELP } from './screens/shortcuts';
 /** Screens that don't depend on having a club, still open while you're out of work. */
-const OPEN_WHEN_OUT = new Set<string>(['career', 'inbox', 'table', 'stats', 'records', 'settings', 'review']);
+const OPEN_WHEN_OUT = new Set<string>(['career', 'inbox', 'table', 'stats', 'records', 'settings', 'review', 'legacy']);
 import { NAV, type Screen, NAV_LABEL } from './screens/shared';
 import { getLang, LangContext, loadLang, setLang, tr, type Lang, trMsg } from './i18n';
 
@@ -341,6 +342,7 @@ function Game({ lang, first }: { lang: Lang; first?: FirstAction }) {
     case 'table': body = <Table g={g} go={go} />; break;
     case 'nationalMatch': body = <NationalMatch key={`${g.summer?.results.length}`} g={g} go={go} update={update} />; break;
     case 'records': body = <Records g={g} go={go} />; break;
+    case 'legacy': body = <Legacy g={g} go={go} />; break;
     case 'stats': body = <StatsHub key={param ?? ''} g={g} go={go} initialView={param === 'compare' ? 'compare' : undefined} />; break;
     case 'calendar': body = <Calendar g={g} go={go} notes={windowsFor(g.clubs[g.userClubId].country, g.year).flatMap((w) => [{ date: w.from, text: `${w.label.replace(/^./, (c) => c.toUpperCase())} opens`, tone: 'teal' as const }, { date: w.to, text: tr("Deadline day"), tone: 'gold' as const }])} />; break;
     case 'club': body = <ClubScreen key={param} g={g} id={param} go={go} />; break;

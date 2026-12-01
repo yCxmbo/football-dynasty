@@ -129,6 +129,7 @@ The sidebar is grouped into sections: Team (squad, tactics, training, academy, s
 
   The career carries on as normal afterwards.
 - **Home dashboard:** your form, league position against the target, the dressing-room mood and how many decisions are waiting, then the next match with the opposition report, what's coming up (your next fixtures and the transfer-window dates), the last result, the table, cups, the board, unread mail, squad alerts and finances.
+- **Legacy** (You section, and linked from Career): one running dynasty score for your whole career, across every club, with a rank from Newcomer to Legend of the game. Points come from seasons in charge (10 each), league finishes (more the higher the division), trophies (by kind and division, up to half again with a small club), promotions (+40) and relegations (−30), being sacked (−15), young players given regular games, loyalty (from a fifth season at one club), manager awards, players who retire a legend under you and achievements. The screen shows where the points came from, a chart of points by season (with a table view) and a timeline of your career. It is worked out from what a save already keeps, so careers from before it existed have their score at once (`src/engine/legacy.ts`).
 - **You as a manager** (Career screen): six attributes from 1 to 20, which start from your coaching style and grow with experience:
   - Tactical knowledge: the squad learns your shapes faster.
   - Motivating: team talks land better.

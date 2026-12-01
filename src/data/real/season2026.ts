@@ -249,6 +249,17 @@ export const SALES: Array<[string, string | null]> = [
   ['Weverton', 'bra-gremio'], ['Yasin Özcan', 'tur-besiktas'], ['Youssef En-Nesyri', 'ksa-ittihad'],
   ['Yves Bissouma', 'ned-ajax'], ['Zeki Çelik', 'ita-juventus'], ['Álvaro Fidalgo', 'esp-betis'],
   ['Ángel Correa', 'arg-river'],
+  // Found by comparing every player outside the leagues already checked with the current club on his Wikipedia page,
+  // and kept only where ESPN's player search agrees (November 2026).
+  ['Juan Cuadrado', null], ['Yahia Fofana', 'tur-rizespor'], ['In-beom Hwang', 'por-porto'],
+  ['Krzysztof Piątek', null], ['Rafa Silva', 'por-benfica'], ['Çağlar Söyüncü', 'tur-corum'],
+  ['James Tavernier', null], ['Jorge Sánchez', 'mex-atlas'], ['Ángel Sepúlveda', 'mex-chivas'],
+  ['Paulinho', 'bra-palmeiras'], ['Ashley Phillips', 'eng-middlesbrough'],
+  ['Malamine Efekele', null], ['Ken Izekor', null], ['Luca Pfeiffer', 'ger-elversberg'],
+  ['Ismaël Bennacer', null], ['Kristian Hlynsson', 'ned-twente'], ['Ezequiel Bullaude', 'mex-santoslaguna'],
+  ['Ilias Sebaoui', 'bel-stvv'], ['Neraysho Kasanwirjo', null], ['Joël Drommel', 'ned-twente'],
+  ['Cengiz Ünder', 'tur-corum'], ['Emre Demir', 'tur-alanya'], ['Haydar Karataş', 'tur-kocaeli'],
+  ['Victor Nelsson', null], ['Max Thompson', null],
 ];
 
 /** Loans for 2026/27: [player, from club id, to club id (null: a club not in the database), obligation to buy?].

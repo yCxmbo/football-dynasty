@@ -34,6 +34,8 @@ export const es: Record<string, string> = {
   "A transfer window opening or closing": "Una ventana de fichajes que se abre o se cierra",
   "A whipped ball for a flick or glance: rewards Heading.": "Un balón tenso para peinarla o rozarla: premia el Cabeceo.",
   "A world file lists countries, leagues, cups, continental competitions, clubs and (optionally) players. Clubs without enough players get generated ones. Only import names and data you have the right to use.": "Un archivo de mundo incluye países, ligas, copas, competiciones continentales, clubes y (opcionalmente) jugadores. Los clubes sin suficientes jugadores reciben jugadores generados. Importa solo nombres y datos que tengas derecho a usar.",
+  "Action needed": "Se requiere acción",
+  "All clear": "Todo en orden",
   "Ability": "Calidad",
   "Ability (as known)": "Calidad (según se conoce)",
   "Ability and value are worked out again from the attributes when you save.": "La calidad y el valor se recalculan a partir de los atributos al guardar.",

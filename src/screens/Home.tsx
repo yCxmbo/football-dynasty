@@ -1,4 +1,8 @@
 import { pName } from '../engine/namesakes';
+import MetricCard from '../components/ui/MetricCard';
+import SectionHeading from '../components/ui/SectionHeading';
+import StatusBadge from '../components/ui/StatusBadge';
+import Panel from '../components/ui/Panel';
 import { RotationCard } from './Rotation';
 import { FD } from '../ds';
 import { formatDate } from '../engine/fixtures';
@@ -81,15 +85,15 @@ export default function Home({ g, go, onPlay, onSimNext, update }: { g: GameStat
       <div className="pg-head"><div><h1 className="pg-title">{greeting}</h1><p className="pg-sub">{lead}</p></div>{over ? <FD.Button icon="trophy" variant="secondary" onClick={() => go('review')}>{tr("Season review")}</FD.Button> : null}</div>
       {guideVisible(g) ? <Guide g={g} go={go} update={update} /> : null}
       <div className="hm-strip">
-        <div className="hm-stat"><span className="fd-label">{tr("Form")}</span><span className="hm-form">{form.length ? form.map((f, i) => <span key={i} className={`fd-form fd-form--${f}`}>{tr(f)}</span>) : <span className="fd-muted">{tr("No games yet")}</span>}</span></div>
-        <div className="hm-stat"><span className="fd-label">{tr("League")}</span><strong>{played ? ordinal(pos) : '—'}</strong><span className="fd-muted">{tr('target {0}', { 0: trMsg(target.text) })}</span></div>
-        <button type="button" className="hm-stat hm-stat--btn" onClick={() => go('squad')}><span className="fd-label">{tr("Dressing room")}</span><strong>{tr(atmosphereWord(atm))}</strong><span className="fd-muted">{mine.filter((p) => p.morale === 'low' && p.squad === 'First team').length} {tr('unhappy')}</span></button>
-        <button type="button" className="hm-stat hm-stat--btn" onClick={() => go('finances')}><span className="fd-label">{tr("Supporters")}</span><strong>{tr(fanWord(g.fans?.mood ?? 60))}</strong><span className="fd-muted">{g.fans?.notes[0] ?? tr("Ticket prices on Finances")}</span></button>
-        <button type="button" className={'hm-stat hm-stat--btn' + (decisions ? ' is-alert' : '')} onClick={() => go('inbox')}><span className="fd-label">{tr("Decisions waiting")}</span><strong>{decisions}</strong><span className="fd-muted">{decisions ? tr("Bids and questions in your inbox") : tr("Nothing needs you")}</span></button>
+        <MetricCard label={tr("Form")} value={<span className="hm-form">{form.length ? form.map((f, i) => <span key={i} className={`fd-form fd-form--${f}`}>{tr(f)}</span>) : <span className="fd-muted">{tr("No games yet")}</span>}</span>} />
+        <MetricCard label={tr("League")} value={played ? ordinal(pos) : '—'} detail={tr('target {0}', { 0: trMsg(target.text) })} onClick={() => go('table')} tone="teal" />
+        <MetricCard label={tr("Dressing room")} value={tr(atmosphereWord(atm))} detail={<>{mine.filter((p) => p.morale === 'low' && p.squad === 'First team').length} {tr('unhappy')}</>} onClick={() => go('squad')} />
+        <MetricCard label={tr("Supporters")} value={tr(fanWord(g.fans?.mood ?? 60))} detail={g.fans?.notes[0] ?? tr("Ticket prices on Finances")} onClick={() => go('finances')} />
+        <MetricCard label={tr("Decisions waiting")} value={decisions} detail={decisions ? <><StatusBadge tone="warning">{tr("Action needed")}</StatusBadge> {tr("Bids and questions in your inbox")}</> : <StatusBadge tone="success">{tr("All clear")}</StatusBadge>} onClick={() => go('inbox')} tone={decisions ? 'warning' : 'default'} />
       </div>
       <div className="hm-grid">
         <div className="hm-col">
-          <h2 className="pg-h">{tr("Next match")}</h2>
+          <SectionHeading>{tr("Next match")}</SectionHeading>
           {next ? <FD.FixtureCard {...fixtureCardProps(g, next)} action={isNow ? <FD.Button size="sm" icon="play" onClick={onPlay}>{tr("Play match")}</FD.Button> : <FD.Button size="sm" variant="secondary" icon="sim" onClick={onSimNext}>{daysAway ? `In ${daysAway} ${daysAway === 1 ? 'day' : 'days'} · go to it` : tr("Go to it")}</FD.Button>} />
             : <div className="pg-card hm-note">{over ? tr("No more league matches this season.") : tr("No match this week.")}</div>}
           {next && next.comp !== 'friendly' ? <OppReport g={g} f={next} go={go} compact /> : null}

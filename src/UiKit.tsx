@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import './ui-kit.css';
 
 type BadgeTone = 'teal' | 'gold' | 'blue' | 'red' | 'muted';
@@ -8,11 +8,11 @@ const players = [
   { name: 'James Wilson', pos: 'CB', age: 28, ovr: 79, pot: 79, value: '€4.8M', status: 'Suspended' },
   { name: 'Lucas Brown', pos: 'GK', age: 25, ovr: 76, pot: 83, value: '€3.1M', status: 'Available' },
 ];
-function Badge({ children, tone = 'muted' }: { children: React.ReactNode; tone?: BadgeTone }) {
+function Badge({ children, tone = 'muted' }: { children: ReactNode; tone?: BadgeTone }) {
   return <span className={'uk-badge uk-badge--' + tone}>{children}</span>;
 }
 function Section({ id, title, description, children }: { id: string; title: string; description: string; children: React.ReactNode }) {
-  return <section className="uk-section" id={id}><div className="uk-section__head"><div><p className="uk-eyebrow">{id.replaceAll('-', ' ')}</p><h2>{title}</h2><p>{description}</p></div><a href="#top" className="uk-toplink">Back to top ↑</a></div>{children}</section>;
+  return <section className="uk-section" id={id}><div className="uk-section__head"><div><p className="uk-eyebrow">{id.replace(/-/g, ' ')}</p><h2>{title}</h2><p>{description}</p></div><a href="#top" className="uk-toplink">Back to top ↑</a></div>{children}</section>;
 }
 function StatCard({ label, value, delta, icon }: { label: string; value: string; delta: string; icon: string }) {
   return <article className="uk-stat"><div className="uk-stat__top"><span>{label}</span><span className="uk-stat__icon">{icon}</span></div><strong>{value}</strong><small className="uk-positive">{delta}</small></article>;
@@ -72,6 +72,6 @@ export default function UiKit() {
       <div className="uk-grid uk-grid--2"><article className="uk-panel uk-stack"><h3>Notifications</h3><div className="uk-alert uk-alert--success">✓ Transfer completed · Ethan Cole has joined your club.</div><div className="uk-alert uk-alert--warning">! Contract warning · One player expires this summer.</div><div className="uk-alert uk-alert--error">× Offer rejected · The club declined your bid.</div><div className="uk-row"><button className="uk-btn uk-btn--primary uk-btn--sm" onClick={()=>notify('Transfer completed successfully')}>Success toast</button><button className="uk-btn uk-btn--secondary uk-btn--sm" onClick={()=>notify('Your shortlist has been updated')}>Info toast</button></div></article><article className="uk-panel uk-stack"><h3>Skeleton & empty state</h3><div className="uk-skeleton"><i/><span><b/><small/></span></div><div className="uk-empty"><span>♧</span><b>No players shortlisted</b><p>Scout the transfer market to find players for your squad.</p><button className="uk-btn uk-btn--secondary uk-btn--sm">Explore scouting</button></div></article></div>
     </Section>
     <footer className="uk-footer">FOOTBALL DYNASTY · COMPONENT LIBRARY <span>Designed for the long game.</span></footer>
-    </div></div>{showModal&&<DemoModal onClose={()=>setShowModal(false)}/ >}{toast&&<div className="uk-toast" role="status">{toast}</div>}
+    </div></div>{showModal&&<DemoModal onClose={()=>setShowModal(false)} />}{toast&&<div className="uk-toast" role="status">{toast}</div>}
   </main>;
 }

@@ -117,16 +117,15 @@ export default function Match({ g, id, live, setLive, go, onFinish }: {
   const side = isLive && lm ? lm[view.key as 'home' | 'away'] : undefined;
   return (
     <>
-      <div className="mt">
-        <div className="mt-head">
-          <FD.MatchScoreboard {...view.match} />
-          <MatchBar final={view.match.status === 'FT'} speed={speed} onSpeedChange={setSpeed}
-            onSimToEnd={() => setLive((prev) => { if (!prev) return prev; const next = structuredClone(prev.lm); while (!next.done) tick(next); return { ...prev, lm: next }; })}
-            onTactics={() => go('tactics')}
-            subsLeft={side ? MAX_SUBS - side.subsUsed : undefined}
-            onSubstitute={() => setSubOpen(true)}
-            onContinue={() => (isLive ? onFinish() : go('fixtures'))} />
-        </div>
+      <FD.MatchDay
+        match={view.match} stats={view.stats} ratings={view.ratings}
+        speed={speed} onSpeedChange={setSpeed} quietFeed={textMode}
+        onSimToEnd={() => setLive((prev) => { if (!prev) return prev; const next = structuredClone(prev.lm); while (!next.done) tick(next); return { ...prev, lm: next }; })}
+        onTactics={() => go('tactics')}
+        subsLeft={side ? MAX_SUBS - side.subsUsed : undefined}
+        onSubstitute={() => setSubOpen(true)}
+        onContinue={() => (isLive ? onFinish() : go('fixtures'))}
+      >
         {isLive && lm && lm.done && lm.shootout ? <ShootoutPanel lm={lm} userKey={userKey} setLm={(fn) => setLive((prev) => { if (!prev) return prev; const next = structuredClone(prev.lm); fn(next); return { ...prev, lm: next }; })} /> : null}
         {isLive && lm ? (
           <div className="mp-wrap">
@@ -171,14 +170,13 @@ export default function Match({ g, id, live, setLive, go, onFinish }: {
         ) : null}
         {isLive && lm && side && !lm.done ? <Touchline lm={lm} sideKey={view.key as 'home' | 'away'} setLive={setLive} /> : null}
         {isLive && lm && side && !lm.done ? <AssistantCard lm={lm} sideKey={view.key as 'home' | 'away'} quality={staffRating(g, 'assistant')} setLive={setLive} paused={!!(subOpen || talk)} /> : null}
-        <MatchFeed match={view.match} stats={view.stats} ratings={view.ratings} quiet={textMode} />
-        {(() => {
-          const an = isLive && lm ? lm.analysis : f.result?.analysis;
-          if (!an || an.xg.length < 2) return null;
-          const us = f.homeId === g.userClubId ? 0 : 1;
-          return <MatchAnalysis a={an} names={[g.clubs[f.homeId].name, g.clubs[f.awayId].name]} shorts={[g.clubs[f.homeId].short, g.clubs[f.awayId].short]} us={us} instr={(isLive && lm ? lm[us ? 'away' : 'home'].instr : undefined) ?? g.instructions} live={!!(isLive && lm && !lm.done)} />;
-        })()}
-      </div>
+      </FD.MatchDay>
+      {(() => {
+        const an = isLive && lm ? lm.analysis : f.result?.analysis;
+        if (!an || an.xg.length < 2) return null;
+        const us = f.homeId === g.userClubId ? 0 : 1;
+        return <MatchAnalysis a={an} names={[g.clubs[f.homeId].name, g.clubs[f.awayId].name]} shorts={[g.clubs[f.homeId].short, g.clubs[f.awayId].short]} us={us} instr={(isLive && lm ? lm[us ? 'away' : 'home'].instr : undefined) ?? g.instructions} live={!!(isLive && lm && !lm.done)} />;
+      })()}
       {talk && isLive && lm && (
         <div className="sub-backdrop" role="dialog" aria-modal="true" aria-label={tr("Team talk")} ref={(el) => { if (el && !el.contains(document.activeElement)) el.querySelector<HTMLButtonElement>('button')?.focus(); }}>
           <div className="pg-card talk-panel">
@@ -312,46 +310,5 @@ function Touchline({ lm, sideKey, setLive }: { lm: LiveMatch; sideKey: 'home' | 
         ) : null}
       </div>
     </section>
-  );
-}
-
-
-const SPEEDS: [string, string][] = [['pause', 'Pause'], ['1', '1×'], ['2', '2×'], ['4', '4×']];
-
-/** Speed, sim and substitution controls, kept with the scoreboard at the top of the match. */
-function MatchBar(p: { final: boolean; speed: string; onSpeedChange: (s: string) => void; onSimToEnd: () => void; onTactics: () => void; subsLeft?: number; onSubstitute: () => void; onContinue: () => void }) {
-  if (p.final) return <div className="fd-matchday__bar"><span className="fd-matchday__spacer" /><FD.Button size="sm" icon="play" onClick={p.onContinue}>{tr("Continue")}</FD.Button></div>;
-  return (
-    <div className="fd-matchday__bar">
-      <div className="fd-seg" role="radiogroup" aria-label={tr("Match speed")}>
-        {SPEEDS.map(([k, label]) => <button key={k} type="button" role="radio" aria-checked={p.speed === k} className={'fd-seg__opt' + (p.speed === k ? ' is-on' : '')} onClick={() => p.onSpeedChange(k)}>{k === 'pause' ? tr("Pause") : label}</button>)}
-      </div>
-      <FD.Button size="sm" variant="secondary" icon="sim" onClick={p.onSimToEnd}>{tr("Sim to end")}</FD.Button>
-      <span className="fd-matchday__spacer" />
-      {p.subsLeft != null ? <span className="fd-muted fd-matchday__subs">{trMsg(`${p.subsLeft} of 5 subs left`)}</span> : null}
-      <FD.Button size="sm" variant="secondary" icon="tactics" onClick={p.onTactics}>{tr("Tactics")}</FD.Button>
-      <FD.Button size="sm" icon="transfers" onClick={p.onSubstitute} disabled={p.subsLeft === 0}>{tr("Make substitution")}</FD.Button>
-    </div>
-  );
-}
-
-/** Commentary beside the stats and ratings. */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function MatchFeed({ match, stats, ratings, quiet }: { match: any; stats: unknown; ratings: unknown; quiet: boolean }) {
-  const [tab, setTab] = useState<'stats' | 'ratings'>('stats');
-  const final = match.status === 'FT';
-  const user = match.away.isUser ? match.away : match.home;
-  return (
-    <div className="fd-matchday__grid">
-      <section className="fd-matchday__feed"><h3 className="fd-panel__title">{tr("Commentary")}</h3><FD.Commentary events={match.events} quiet={quiet} /></section>
-      <section className="fd-matchday__side">
-        <div className="fd-tabs" role="tablist">
-          {(['stats', 'ratings'] as const).map((k) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={'fd-tab' + (tab === k ? ' is-on' : '')} onClick={() => setTab(k)}>{k === 'stats' ? tr("Stats") : tr("Ratings")}</button>)}
-        </div>
-        {tab === 'stats'
-          ? <FD.MatchStats stats={stats} home={match.home.short || match.home.name} away={match.away.short || match.away.name} userSide={match.away.isUser ? 'away' : 'home'} />
-          : <FD.MatchRatings players={ratings} final={final} title={trMsg(`${user.name} ratings`)} />}
-      </section>
-    </div>
   );
 }

@@ -541,3 +541,16 @@ select.fd-input { padding: 0 var(--space-2); }
 .fd-input:focus-within, select.fd-input:focus-visible { border-color: var(--teal); box-shadow: 0 0 0 3px color-mix(in srgb, var(--teal) 22%, transparent); outline: 0; }
 .fd-field > .fd-currency, .fd-field > .fd-seg { align-self: flex-start; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation-duration: 0s !important; } }
+
+/* MatchDay: scoreboard and controls in one head; whatever you pass as children sits between it and the commentary */
+.fd-matchday__head { display: flex; flex-direction: column; gap: var(--space-2); }
+@media (min-width: 900px) and (min-height: 760px) {
+  .fd-main .fd-matchday__head { position: sticky; top: calc(-1 * var(--space-6)); z-index: 3; margin: 0 calc(-1 * var(--space-6)); padding: var(--space-2) var(--space-6); background: var(--surface); border-bottom: 1px solid var(--line); }
+}
+@media (max-width: 640px) {
+  .fd-sb__main { gap: var(--space-2); padding: var(--space-2) var(--space-4) 0; }
+  .fd-sb__name { font-size: 20px; line-height: 22px; }
+  .fd-sb__score { font-size: 40px; line-height: 44px; }
+  .fd-sb__scorers { grid-template-columns: 1fr 1fr; gap: var(--space-2); padding: var(--space-2) var(--space-4) var(--space-4); }
+  .fd-matchday__bar { row-gap: var(--space-2); }
+}

@@ -810,6 +810,7 @@
     var final = p.match.status === 'FT';
     function setSpeed(s) { if (p.onSpeedChange) p.onSpeedChange(s); else ss[1](s); }
     return h('div', { className: cx('fd-matchday', p.className) },
+      h('div', { className: 'fd-matchday__head' },
       h(MatchScoreboard, p.match),
       h('div', { className: 'fd-matchday__bar' },
         !final ? h('div', { className: 'fd-seg', role: 'radiogroup', 'aria-label': 'Match speed' }, SPEEDS.map(function (s) {
@@ -819,7 +820,8 @@
         h('span', { className: 'fd-matchday__spacer' }),
         !final && p.subsLeft != null ? h('span', { className: 'fd-muted fd-matchday__subs' }, p.subsLeft + ' of 5 subs left') : null,
         !final ? h(Button, { size: 'sm', variant: 'secondary', icon: 'tactics', onClick: p.onTactics }, 'Tactics') : null,
-        !final ? h(Button, { size: 'sm', icon: 'transfers', onClick: p.onSubstitute, disabled: p.subsLeft === 0 }, 'Make substitution') : h(Button, { size: 'sm', icon: 'play', onClick: p.onContinue }, 'Continue')),
+        !final ? h(Button, { size: 'sm', icon: 'transfers', onClick: p.onSubstitute, disabled: p.subsLeft === 0 }, 'Make substitution') : h(Button, { size: 'sm', icon: 'play', onClick: p.onContinue }, 'Continue'))),
+      p.children,
       h('div', { className: 'fd-matchday__grid' },
         h('section', { className: 'fd-matchday__feed' }, h('h3', { className: 'fd-panel__title' }, 'Commentary'), h(Commentary, { events: p.match.events, quiet: p.quietFeed })),
         h('section', { className: 'fd-matchday__side' },

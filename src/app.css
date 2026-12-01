@@ -932,26 +932,13 @@ kbd { display: inline-block; padding: 1px 6px; border: 1px solid var(--line-stro
 .gl-list .pg-link { justify-self: start; text-align: left; font-weight: 600; }
 .gl .fd-meter { height: 6px; border: 0; border-radius: var(--radius-pill); }
 
-/* Live match: scoreboard and controls first, then the pitch, tactics, commentary and analysis. */
-.mt { display: flex; flex-direction: column; gap: var(--space-4); }
-.mt > * { margin-top: 0; margin-bottom: 0; }
-.mt .instr-bar, .mt .touch, .mt .mp-wrap { margin-bottom: 0; }
-.mt-head { display: flex; flex-direction: column; gap: var(--space-2); }
-/* On roomy screens the score and controls stay in view while you scroll. */
-@media (min-width: 900px) and (min-height: 760px) {
-  .mt-head { position: sticky; top: calc(-1 * var(--space-6)); z-index: 3; margin: calc(-1 * var(--space-6)) calc(-1 * var(--space-6)) 0; padding: var(--space-6) var(--space-6) var(--space-2);
-    background: var(--surface); border-bottom: 1px solid var(--line); }
-}
+/* Live match: the pitch, tactics, shouts and assistant sit inside MatchDay, between its head and the commentary. */
+.fd-matchday > .instr-bar, .fd-matchday > .touch, .fd-matchday > .mp-wrap, .fd-matchday > .asst { margin: 0; }
 @media (max-width: 640px) {
-  .mt-head .fd-sb__main { gap: var(--space-2); padding: var(--space-2) var(--space-4) 0; }
-  .mt-head .fd-sb__name { font-size: 20px; line-height: 22px; }
-  .mt-head .fd-sb__score { font-size: 40px; line-height: 44px; }
-  .mt-head .fd-sb__scorers { grid-template-columns: 1fr 1fr; gap: var(--space-2); padding: var(--space-2) var(--space-4) var(--space-4); }
-  .mt-head .fd-matchday__bar { row-gap: var(--space-2); }
   /* Option groups scroll sideways in one line instead of wrapping raggedly. */
-  .mt .instr--compact { flex-direction: column; }
-  .mt .instr--compact .instr__row { flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; max-width: 100%; }
-  .mt .fd-seg, .mt .touch__btns { flex-wrap: nowrap !important; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
-  .mt .fd-seg__opt, .mt .touch__btns > * { flex: none; }
-  .mt .match-tac { min-width: 0; }
+  .fd-matchday .instr--compact { flex-direction: column; }
+  .fd-matchday .instr--compact .instr__row { flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; max-width: 100%; }
+  .fd-matchday .fd-seg, .fd-matchday .touch__btns { flex-wrap: nowrap !important; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .fd-matchday .fd-seg__opt, .fd-matchday .touch__btns > * { flex: none; }
+  .fd-matchday .match-tac { min-width: 0; }
 }

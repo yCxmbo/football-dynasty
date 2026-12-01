@@ -78,6 +78,8 @@ export const fr: Record<string, string> = {
   "Assistant's notes": "Notes de l'adjoint",
   "Assists": "Passes décisives",
   "Ast": "PD",
+  "Action needed": "Action requise",
+  "All clear": "Tout est en ordre",
   "Attack": "Attaque",
   "Attack through": "Attaquer par",
   "Attacking": "Offensif",

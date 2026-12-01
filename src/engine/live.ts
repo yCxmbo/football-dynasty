@@ -284,6 +284,39 @@ export function captainOnPitch(lm: LiveMatch, s: LiveSide): Snap | undefined {
   return ids.map((id) => lm.players[id]).sort((a, b) => b.attrs.Leadership - a.attrs.Leadership)[0];
 }
 
+/** Selects a sensible AI change at a substitution window. It weighs fatigue, match performance,
+    positional fit and the fresh player's quality instead of replacing only the most exhausted player. */
+export function aiSubstitutionPlan(lm: LiveMatch, key: SideKey): { offId: string; onId: string } | undefined {
+  const s = lm[key];
+  if (s.user || s.subsUsed >= MAX_SUBS) return undefined;
+  const si = key === 'home' ? 0 : 1;
+  const goalDiff = lm.score[si] - lm.score[1 - si];
+  const minute = lm.minute;
+  const baseThreshold = minute < 65 ? 76 : minute < 78 ? 70 : 64;
+  const threshold = clamp(baseThreshold + (goalDiff < 0 ? 4 : goalDiff > 0 ? -3 : 0), 58, 82);
+  const candidates = onPitch(s)
+    .map((id) => lm.players[id])
+    .filter((p) => POS_GROUP[p.pos] !== 'GK')
+    .map((p) => {
+      const performance = lm.perf[p.id];
+      const rating = performance ? performance.base + performance.goals * 1.1 + performance.assists * 0.6 - (performance.card === 'red' ? 1.2 : performance.card === 'yellow' ? 0.2 : 0) : 6.3;
+      return { p, rating, urgency: (100 - p.condition) + Math.max(0, 6.1 - rating) * 5 };
+    })
+    .filter(({ p, rating }) => p.condition <= threshold || rating < 5.7)
+    .sort((a, b) => b.urgency - a.urgency);
+  for (const { p, rating } of candidates) {
+    const slot = slotsOf(s.formation)[s.xi.indexOf(p.id)];
+    const replacement = bestReplacement(lm, s, slot);
+    if (!replacement) continue;
+    const currentValue = p.ability * fitFor(p as unknown as Player, slot) * conditionFactor(p.condition);
+    const replacementValue = replacement.ability * fitFor(replacement as unknown as Player, slot) * conditionFactor(replacement.condition);
+    // A fresh substitute should not weaken the side materially; poor form can justify a small trade-off.
+    const minimumGain = rating < 5.7 ? 0.94 : 1.015;
+    if (replacementValue >= currentValue * minimumGain) return { offId: p.id, onId: replacement.id };
+  }
+  return undefined;
+}
+
 /** Who takes a set piece: the chosen taker if he's on the pitch, else the best at it. */
 export function setPieceTaker(lm: LiveMatch, s: LiveSide, kind: keyof SetPieceTakers): Snap | undefined {
   const ids = onPitch(s).filter((id) => POS_GROUP[lm.players[id].pos] !== 'GK');
@@ -496,11 +529,15 @@ export function tick(lm: LiveMatch) {
       const pp = s.roles?.[i]?.pi?.press;
       p.condition = Math.max(20, p.condition - (0.26 + (20 - p.attrs.Stamina) * 0.012) * ef.fatigue * (pp === 'more' ? 1.2 : pp === 'less' ? 0.9 : 1) * k * we.fatigue);
     }
-    // computer-run sides make changes on the hour, at 70 and 80
-    if (!s.user && (crossed(60) || crossed(70) || crossed(80)) && s.subsUsed < 3) {
-      const slots = slotsOf(s.formation);
-      const tired = onPitch(s).map((id) => lm.players[id]).filter((p) => p.condition < 68 && POS_GROUP[p.pos] !== 'GK').sort((a, b) => a.condition - b.condition)[0];
-      if (tired) { const rep = bestReplacement(lm, s, slots[s.xi.indexOf(tired.id)]); if (rep) substitute(lm, key, tired.id, rep.id); }
+    // Computer sides use the three legal substitution windows (60', 70', 80').
+    // The first two windows can include a double change; the final window uses the last available slot.
+    if (!s.user && (crossed(60) || crossed(70) || crossed(80)) && s.subsUsed < MAX_SUBS) {
+      const changes = crossed(60) || crossed(70) ? 2 : 1;
+      for (let n = 0; n < changes && s.subsUsed < MAX_SUBS; n++) {
+        const plan = aiSubstitutionPlan(lm, key);
+        if (!plan) break;
+        substitute(lm, key, plan.offId, plan.onId);
+      }
     }
   });
 

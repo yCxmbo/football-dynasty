@@ -3,7 +3,7 @@ Writes .cache/salaryleaks.json: game player name -> {wage, end, bonus, verified,
   python3 scripts/contracts/salaryleaks.py [--refresh]"""
 import html, os, re, sys
 from collections import Counter, defaultdict
-from common import RATES, cache, corrections, get, key, save, to_eur, world, words
+from common import RATES, cache, corrections, get, key, same, save, to_eur, world
 
 LEAGUES = ['english-premier-league', 'la-liga', 'bundesliga', 'italian-serie-a', 'french-ligue-1', 'liga-portugal', 'saudi-pro-league',
            'scottish-premiership-spfl', 'turkish-super-lig', 'dutch-eredivisie', 'english-championship', 'mls', 'la-liga-2', 'serie-b',
@@ -68,12 +68,6 @@ for slug, rows in clubs.items():
     elif votes: report.append(f'no club: {slug} {votes.most_common(2)}')
 
 # match players within the club (or his parent club); a name met elsewhere is someone else or a disputed move: skip
-def same(a, b):
-    A, B = words(a), words(b)
-    if A == B: return 3
-    if A and B and A[-1] == B[-1] and A[0][0] == B[0][0] and len(A[-1]) > 3: return 2  # same surname and initial
-    if (len(A) >= 2 and set(A) <= set(B)) or (len(B) >= 2 and set(B) <= set(A)): return 1  # Lee Kang-in / Kang-in Lee
-    return 0
 names = Counter(p['name'] for p in W['players'])
 out = {}
 for slug, gid in club_of.items():

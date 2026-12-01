@@ -51,6 +51,14 @@ def words(name):
 
 def key(name): return ' '.join(words(name))
 
+def same(a, b):
+    """How surely two names are one player: 3 the same, 2 same surname and initial, 1 one name's words within the other's, 0 not."""
+    A, B = words(a), words(b)
+    if A == B: return 3
+    if A and B and A[-1] == B[-1] and A[0][0] == B[0][0] and len(A[-1]) > 3: return 2
+    if (len(A) >= 2 and set(A) <= set(B)) or (len(B) >= 2 and set(B) <= set(A)): return 1  # Lee Kang-in / Kang-in Lee
+    return 0
+
 def flat(s): return ''.join(words(s))
 
 def world():

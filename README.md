@@ -362,7 +362,7 @@ The sidebar is grouped into sections: Team (squad, tactics, training, academy, s
   - Give young players an individual focus to steer their growth into one attribute. Every club's players develop about five times a season, with a smaller step in the summer.
 - **Finances:**
   - Each matchday brings gate receipts (home games), TV money, sponsorship and merchandise. It costs wages and staff for that share of the year.
-  - The biggest clubs (reputation above 80) earn much more from sponsors and shirt sales, growing steeply with standing (28M a year more at 85, 110M at 90, 280M at 96), so they can carry wage bills like the real ones. State-backed clubs (the Saudi PIF clubs and Al-Qadsiah) get their owners' money as sponsorship.
+  - The biggest clubs (reputation above 80) earn much more from sponsors and shirt sales, growing steeply with standing (28M a year more at 85, 110M at 90, 280M at 96), so they can carry wage bills like the real ones. In the real world, the 32 clubs of the Deloitte Football Money League 2026 earn their real commercial revenue instead (Real Madrid 594M a year, Arsenal 314M; for those ranked below 20th, which Deloitte gives only a total for, 32% of it), moving with their reputation from there (`src/data/real/revenue2026.ts`). State-backed clubs (the Saudi PIF clubs and Al-Qadsiah) get their owners' money as sponsorship.
   - Prize money depends on your final position.
   - At season end the board sets new transfer and wage budgets from your balance and income. Reputation rises or falls with results against expectations.
   - Clubs roughly break even, so finishing well and selling players decide whether you can spend. In debt, the transfer budget is cut.

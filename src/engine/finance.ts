@@ -16,9 +16,16 @@ export const TV_BY_DIVISION: Record<number, number> = { 1: 1_000_000, 2: 450_000
 /** Commercial income beyond the linear rate for the biggest clubs, a year: global sponsors and shirt sales grow steeply
     with standing above 80 (85: 28M, 90: 110M, 96: 282M), so the elite can carry wage bills like the real ones. */
 export const eliteCommercialPerYear = (reputation: number) => reputation > 80 ? Math.round(1_100_000 * (reputation - 80) ** 2) : 0;
-/** Sponsorship a week: by reputation, the elite's extra (70% of it), and any owners' funding booked as sponsorship. */
-export const sponsorshipPerWeek = (c: Club) => c.reputation * 5000 + Math.round(eliteCommercialPerYear(c.reputation) * 0.7 / 52) + (c.ownerFunding ?? 0);
-export const merchandisePerWeek = (c: Club) => c.reputation * 2000 + Math.round(eliteCommercialPerYear(c.reputation) * 0.3 / 52);
+/** Sponsorship and merchandise a year by reputation: 7,000 a week a point, and the elite's extra. */
+export const baseCommercialPerYear = (reputation: number) => reputation * 7000 * 52 + eliteCommercialPerYear(reputation);
+/** A club's sponsorship and merchandise a year: its real figure where the world gives one (moving with its reputation as
+    the base rate would), otherwise the base rate. */
+export const commercialPerYear = (c: Club) => c.commercial
+  ? Math.round(c.commercial.perYear * baseCommercialPerYear(c.reputation) / baseCommercialPerYear(c.commercial.reputation))
+  : baseCommercialPerYear(c.reputation);
+/** Sponsorship a week (five sevenths of commercial income), and any owners' funding booked as sponsorship. */
+export const sponsorshipPerWeek = (c: Club) => Math.round(commercialPerYear(c) * 5 / 7 / 52) + (c.ownerFunding ?? 0);
+export const merchandisePerWeek = (c: Club) => Math.round(commercialPerYear(c) * 2 / 7 / 52);
 export const staffPerWeek = (c: Club) => Math.round(c.reputation * c.reputation * 55);
 export const ticketPrice = (c: Club) => Math.round(20 + c.reputation * 0.5);
 

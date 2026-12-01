@@ -9,6 +9,7 @@ import { pName } from '../../engine/namesakes';
 import { createLive } from '../../engine/live';
 import { costRatio } from '../../engine/rules';
 import { payAppearanceBonus } from '../../engine/bonuses';
+import { merchandisePerWeek, sponsorshipPerWeek } from '../../engine/finance';
 
 describe('real world 2026/27', () => {
   const w = realWorld();
@@ -30,6 +31,8 @@ describe('real world 2026/27', () => {
     for (let i = 0; i < 40; i++) payAppearanceBonus(s, p);
     expect(before - s.clubs['eng-arsenal'].balance).toBe(4_670_000);
     expect(s.ledger.expenses.wages).toBe(4_670_000);
+    // the Money League clubs earn their real commercial revenue: Real Madrid 593.6M a year
+    expect(Math.abs((sponsorshipPerWeek(s.clubs['esp-realmadrid']) + merchandisePerWeek(s.clubs['esp-realmadrid'])) * 52 - 593_600_000)).toBeLessThan(100_000);
     // with real wages, the elite's commercial income and the Saudi owners' money keep them within the spending limit
     for (const id of ['esp-realmadrid', 'eng-mancity', 'eng-arsenal', 'ger-bayern', 'fra-psg', 'ksa-nassr', 'ksa-hilal']) {
       expect([id, costRatio(s, id).ratio < costRatio(s, id).limit]).toEqual([id, true]);

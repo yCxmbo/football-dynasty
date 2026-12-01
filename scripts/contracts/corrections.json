@@ -69,5 +69,13 @@
   },
   "clauseSet": {
     "_about": "Release clauses set by hand: [euros, source sentence, language]."
+  },
+  "moneyLeagueClubs": {
+    "_about": "Money League club name -> game club id, where matching by name fails.",
+    "Paris Saint-Germain": "fra-psg",
+    "Manchester City": "eng-mancity",
+    "Manchester United": "eng-manutd",
+    "Benfica": "por-benfica",
+    "Wolverhampton Wanderers": "eng-wolves"
   }
 }

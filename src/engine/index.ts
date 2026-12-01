@@ -54,7 +54,8 @@ export function forEachPlayer(state: GameState, fn: (p: Player) => void) {
   for (const id in state.players) fn(state.players[id]);
 }
 
-export const wageBillOf = (s: GameState, clubId: string) => squadOf(s, clubId).reduce((a, p) => a + p.wage, 0);
+/** A club's wages a week: a loanee counts at the borrower's share of his wage (his own club pays the rest, week by week). */
+export const wageBillOf = (s: GameState, clubId: string) => squadOf(s, clubId).reduce((a, p) => a + Math.round(p.wage * (p.loan?.wageShare ?? 1)), 0);
 
 /** Removes a player from the game (retired, released for good, or too old for the youth teams). */
 export function removePlayer(state: GameState, p: Player) {

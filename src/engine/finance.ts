@@ -29,7 +29,8 @@ export function attendance(c: Club, leaguePos: number, clubs: number) {
 }
 
 export { wageBillOf } from './index';
-import { wageBillOf } from './index';
+import { squadOf, wageBillOf } from './index';
+import { wageAtOwner } from './loanwages';
 import { staffWageBill } from './staff';
 import { fanBase, upkeepPerWeek } from './facilities';
 import { gateFactors } from './fans';
@@ -67,6 +68,14 @@ function clubWeek(s: GameState, c: Club, homeIds: Set<string>, positions: Record
     // your own backroom staff are on the books by name; other clubs' staff are a cost by reputation
     const wages = Math.round(wageBillOf(s, c.id) * w), staff = Math.round((c.id === s.userClubId ? staffPerWeek(c) * 0.5 + staffWageBill(s) + upkeepPerWeek(s, c.id) : staffPerWeek(c)) * w);
     c.balance += income.gate + income.tv + income.sponsorship + income.merchandise - wages - staff;
+    // the clubs that own its loanees pay their part of the loanees' wages
+    for (const p of squadOf(s, c.id)) {
+      const part = p.loan ? Math.round(wageAtOwner(p) * w) : 0;
+      const owner = part > 0 ? s.clubs[p.loan!.from] : undefined;
+      if (!owner) continue;
+      owner.balance -= part;
+      if (isHuman(s, owner.id)) asClub(s, owner.id, () => { s.ledger.expenses.wages += part; });
+    }
     if (c.id === s.userClubId) {
       const L = s.ledger;
       L.income.gate += income.gate; L.income.tv += income.tv; L.income.sponsorship += income.sponsorship; L.income.merchandise += income.merchandise;

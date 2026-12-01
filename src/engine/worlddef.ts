@@ -7,6 +7,7 @@ import { nationCode } from './nations';
 import { reserveNames } from './namepools';
 import { assignReleaseClauses } from './contracts';
 import { makeAttributes, makePlayer, valueFor, wageFor, SQUAD_TEMPLATE } from './world';
+import { affordableShare } from './loanwages';
 
 export const WORLD_FORMAT = 'football-dynasty-world';
 export const WORLD_VERSION = 1;
@@ -190,6 +191,15 @@ export function buildWorld(def: WorldDef, rng: Rng, year: number, userCountry: s
   const byClub = new Map<string, Player[]>();
   for (const p of Object.values(players)) { const l = byClub.get(p.clubId); if (l) l.push(p); else byClub.set(p.clubId, [p]); }
   const add = (p: Player) => { players[p.id] = p; const l = byClub.get(p.clubId); if (l) l.push(p); else byClub.set(p.clubId, [p]); };
+  // the first season's loans: the borrower pays what its pay structure allows (its named players' top wage, or what
+  // its level pays), the owner the rest
+  for (const p of Object.values(players)) {
+    if (!p.loan) continue;
+    const c = clubs[p.clubId];
+    const top = Math.max(wageFor(Math.min(200, 60 + c.reputation * 1.15), c.reputation), ...(byClub.get(c.id) ?? []).filter((x) => x !== p && !x.loan).map((x) => x.wage));
+    const share = affordableShare(p.wage, top);
+    if (share < 1) p.loan.wageShare = share;
+  }
   for (const c of def.clubs) {
     const club = clubs[c.id];
     const own = () => byClub.get(c.id) ?? [];
@@ -228,7 +238,7 @@ export function buildWorld(def: WorldDef, rng: Rng, year: number, userCountry: s
       }
     }
     squad = own();
-    const bill = squad.reduce((a, p) => a + p.wage, 0);
+    const bill = squad.reduce((a, p) => a + Math.round(p.wage * (p.loan?.wageShare ?? 1)), 0);
     club.wageBudget = Math.round(bill * 1.1 / 1000) * 1000;
     const best = squad.filter((p) => p.squad === 'First team').sort((a, b) => b.ability - a.ability)[0];
     if (best) best.captain = true;

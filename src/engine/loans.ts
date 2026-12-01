@@ -11,10 +11,12 @@ import { windowOpen } from './transfers';
 import { dateOf, windowsFor } from './windows';
 import { seasonLabel, type GameState, type InboxMessage, type Player, type Squad } from './types';
 import { recordTransfer } from './records';
+import { affordableShare, LOAN_SHARES, wageAtClub } from './loanwages';
 
 export interface Loan { from: string; until: number; squad: Squad; /** Where he stood when the loan began (for reports). */ at?: LoanStart;
   /** An obligation to buy: at the end the move becomes permanent, unconditionally (true) or if a target is met. */ obligation?: boolean | LoanTarget;
-  /** An option to buy at the end, for this fee (the borrowing club decides). */ option?: { fee: number } }
+  /** An option to buy at the end, for this fee (the borrowing club decides). */ option?: { fee: number };
+  /** Share of his wage the borrowing club pays (all of it if unset); his own club pays the rest. */ wageShare?: number }
 /** What turns a conditional obligation into a permanent move: appearances on loan, a share of the club's games, the club staying up. */
 export interface LoanTarget { apps?: number; share?: number; staysUp?: boolean }
 export interface LoanStart { date: string; apps: number; goals: number; assists: number; ratingSum: number; ability: number }
@@ -38,7 +40,11 @@ function message(s: GameState, m: Pick<InboxMessage, 'subject' | 'body'> & { pla
 }
 
 /** Clubs that would take one of your players on loan and play him, best first (league level, then playing time). */
-export function loanDestinations(s: GameState, p: Player) {
+/** A club's top first-team wage a week (what it pays), leaving out one player. */
+export const topWageAt = (s: GameState, clubId: string, exceptId?: string) => Math.max(0, ...squadOf(s, clubId).filter((x) => x.squad === 'First team' && x.id !== exceptId).map(wageAtClub));
+
+/** Clubs that would take him on loan, paying `share` of his wage (you pay the rest): a smaller share opens bigger wage structures. */
+export function loanDestinations(s: GameState, p: Player, share = 1) {
   const home = s.clubs[s.userClubId];
   // your feeder clubs always take him, to develop
   const feeders = (s.affiliates ?? []).filter((a) => a.kind === 'feeder' && s.clubs[a.clubId]).map((a) => ({ clubId: a.clubId, role: 'Development loan (feeder club)', country: s.clubs[a.clubId].country }));
@@ -48,6 +54,8 @@ export function loanDestinations(s: GameState, p: Player) {
     .map((c) => ({ clubId: c.id, ...roleRank(s, p, c.id), tier: tierOf(c.id), rep: c.reputation }))
     // only clubs where he'd start in his position, the strongest first
     .filter((o) => o.rank <= o.starters)
+    // and only clubs whose pay structure can take their share of his wage
+    .filter((o) => p.wage * share <= topWageAt(s, o.clubId) * 1.2)
     .sort((a, b) => b.rep - a.rep || a.rank - b.rank)
     .filter((o) => !feeders.some((f) => f.clubId === o.clubId))
     .slice(0, 6)
@@ -62,17 +70,19 @@ export function canLoanOut(s: GameState, p: Player): string | null {
   return null;
 }
 
-export function loanOut(s: GameState, playerId: string, clubId: string): string | null {
+export function loanOut(s: GameState, playerId: string, clubId: string, share = 1): string | null {
   const p = s.players[playerId];
   const err = p ? canLoanOut(s, p) : 'Player not found.';
   if (err) return err;
-  if (!loanDestinations(s, p).some((d) => d.clubId === clubId)) return `${s.clubs[clubId]?.name ?? 'That club'} doesn't want him.`;
-  p.loan = { from: s.userClubId, until: s.year, squad: p.squad, at: startOf(s, p) };
+  if (!(LOAN_SHARES as readonly number[]).includes(share)) return 'Choose how much of his wage they pay.';
+  if (!loanDestinations(s, p, share).some((d) => d.clubId === clubId)) return `${s.clubs[clubId]?.name ?? 'That club'} doesn't want him.`;
+  p.loan = { from: s.userClubId, until: s.year, squad: p.squad, at: startOf(s, p), ...(share < 1 ? { wageShare: share } : {}) };
   p.clubId = clubId; p.squad = 'First team'; p.captain = false;
   noteJoined(s, p);
   s.lineup = s.lineup.filter((id) => id !== p.id);
   s.transferListed = s.transferListed.filter((id) => id !== p.id);
-  message(s, { subject: `${pName(p)} joins ${s.clubs[clubId].name} on loan`, body: [`${pName(p)} will spend the rest of the season at ${s.clubs[clubId].name}, who pay his wages. He returns in the summer.`], playerId: p.id });
+  const who = share < 1 ? `who pay ${Math.round(share * 100)}% of his wages (we pay the rest)` : 'who pay his wages';
+  message(s, { subject: `${pName(p)} joins ${s.clubs[clubId].name} on loan`, body: [`${pName(p)} will spend the rest of the season at ${s.clubs[clubId].name}, ${who}. He returns in the summer.`], playerId: p.id });
   return null;
 }
 
@@ -102,17 +112,21 @@ export function loanInVerdict(s: GameState, p: Player): { ok: boolean; reason: s
   return { ok: true, reason: `${s.clubs[p.clubId].name} are happy for him to play regularly with you.` };
 }
 
+/** The share of his wage you'd pay borrowing him: what your pay structure allows; his club pays the rest. */
+export const loanInShare = (s: GameState, p: Player) => affordableShare(p.wage, topWageAt(s, s.userClubId, p.id));
+
 export function loanIn(s: GameState, playerId: string): string | null {
   const p = s.players[playerId];
   if (!p) return 'Player not found.';
   const v = loanInVerdict(s, p);
   if (!v.ok) return v.reason;
-  const from = p.clubId;
-  p.loan = { from, until: s.year, squad: p.squad, at: startOf(s, p) };
+  const from = p.clubId, share = loanInShare(s, p);
+  p.loan = { from, until: s.year, squad: p.squad, at: startOf(s, p), ...(share < 1 ? { wageShare: share } : {}) };
   p.clubId = s.userClubId; p.squad = 'First team'; p.captain = false; p.morale = 'high';
   noteJoined(s, p);
   s.shortlist = s.shortlist.filter((id) => id !== p.id);
-  message(s, { subject: `${pName(p)} joins on loan`, body: [`${pName(p)} (${p.pos}, ${p.age}) joins on loan from ${s.clubs[from].name} until the end of the season. We pay his wages.`], playerId: p.id });
+  const pay = share < 1 ? `We pay ${Math.round(share * 100)}% of his wages and ${s.clubs[from].name} the rest.` : 'We pay his wages.';
+  message(s, { subject: `${pName(p)} joins on loan`, body: [`${pName(p)} (${p.pos}, ${p.age}) joins on loan from ${s.clubs[from].name} until the end of the season. ${pay}`], playerId: p.id });
   return null;
 }
 

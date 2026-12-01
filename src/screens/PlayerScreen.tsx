@@ -9,7 +9,8 @@ import { FD } from '../ds';
 import { wantsOut } from '../engine/contracts';
 import { TRAIT_TEXT, traitsOf } from '../engine/traits';
 import { toCur } from '../store';
-import { canLoanOut, loanDestinations, loanIn, loanInVerdict, loanOut, recall } from '../engine/loans';
+import { canLoanOut, loanDestinations, loanIn, loanInShare, loanInVerdict, loanOut, recall } from '../engine/loans';
+import { LOAN_SHARES } from '../engine/loanwages';
 import { badgeUrl } from './badge';
 import { leagueScale, youthScale } from '../engine/game';
 import { MAX_SCOUTING, activateBuyBack, knowledgeOf, windowOpen } from '../engine/transfers';
@@ -26,6 +27,7 @@ export interface PlayerActions { promote: (id: string) => void; scout: (id: stri
 
 export default function PlayerScreen({ g, id, go, act, update }: { g: GameState; id?: string; go: (s: Screen, id?: string) => void; act: PlayerActions; update: (fn: (d: GameState) => void) => void }) {
   const [loanOpen, setLoanOpen] = useState(false);
+  const [loanShare, setLoanShare] = useState(1);
   const [note, setNote] = useState('');
   const p = id ? g.players[id] : undefined;
   if (!p) return <div className="pg-empty">{tr("This player has left the game. ")}<button className="pg-link" onClick={() => go('squad')}>{tr("Back to squad")}</button></div>;
@@ -60,7 +62,9 @@ export default function PlayerScreen({ g, id, go, act, update }: { g: GameState;
     if (!otherManagersPlayer(g, p.id)) actions.push(<FD.Button key="li" size="sm" variant="secondary" icon="transfers" onClick={() => {
       const v = loanInVerdict(g, p);
       if (!v.ok) { setNote(v.reason); return; }
-      if (window.confirm(tr("Take {0} on loan from {1} until the end of the season? You pay his wages.", { 0: p.name, 1: g.clubs[p.clubId].name }))) update((d) => { loanIn(d, p.id); });
+      const share = loanInShare(g, p);
+      const ask = share < 1 ? tr("Take {0} on loan from {1} until the end of the season? You pay {2}% of his wages and they pay the rest.", { 0: p.name, 1: g.clubs[p.clubId].name, 2: Math.round(share * 100) }) : tr("Take {0} on loan from {1} until the end of the season? You pay his wages.", { 0: p.name, 1: g.clubs[p.clubId].name });
+      if (window.confirm(ask)) update((d) => { loanIn(d, p.id); });
     }}>{tr("Ask to loan")}</FD.Button>);
   }
   actions.push(<FD.Button key="cmp" size="sm" variant="ghost" onClick={() => { if (!comparing) toggleCompare(p.id); go('stats', 'compare'); }}>{comparing ? tr("In comparison · open") : tr("Compare")}</FD.Button>);
@@ -69,7 +73,7 @@ export default function PlayerScreen({ g, id, go, act, update }: { g: GameState;
     <div className="pg-stack" style={{ gap: 16 }}>
       <FD.PlayerProfile player={profileData(g, p, g.currency)} currency={g.currency} scale={youth ? youthScale() : leagueScale(g)} actions={actions} />
       {p.loan && (
-        <p className="pg-card loan-note">{ours ? tr("On loan at {0} until the summer · {1} apps, {2} goals this season", { 0: g.clubs[p.clubId].name, 1: p.current.apps, 2: p.current.goals }) : tr("On loan from {0} until the summer", { 0: g.clubs[p.loan.from]?.name ?? 'another club' })}{loanClauseText(g, p.loan) ? ` · ${loanClauseText(g, p.loan)}` : ''}</p>
+        <p className="pg-card loan-note">{ours ? tr("On loan at {0} until the summer · {1} apps, {2} goals this season", { 0: g.clubs[p.clubId].name, 1: p.current.apps, 2: p.current.goals }) : tr("On loan from {0} until the summer", { 0: g.clubs[p.loan.from]?.name ?? 'another club' })}{loanClauseText(g, p.loan) ? ` · ${loanClauseText(g, p.loan)}` : ''}{p.loan.wageShare ? ` · ${tr("{0} pay {1}% of his wages, {2} the rest", { 0: g.clubs[p.clubId].name, 1: Math.round(p.loan.wageShare * 100), 2: g.clubs[p.loan.from]?.name ?? '' })}` : ''}</p>
       )}
       {otherManagersPlayer(g, p.id) ? <ManagerDealCard g={g} p={p} update={update} /> : null}
       <GoalLine g={g} p={p} />
@@ -85,10 +89,11 @@ export default function PlayerScreen({ g, id, go, act, update }: { g: GameState;
       {note && <p className="fd-warn" role="status">{note}</p>}
       {clauseLines(g, p.id).length ? <p className="pg-card loan-note">{clauseLines(g, p.id).join(' ')}</p> : null}
       {loanOpen && mine && !borrowed && !canLoanOut(g, p) && (() => {
-        const dest = loanDestinations(g, p);
+        const dest = loanDestinations(g, p, loanShare);
         return (
           <section className="pg-card">
             <h2 className="pg-h">{tr("Clubs that would take ")}{pName(p)}{tr(" on loan")}</h2>
+            <label className="hm-note">{tr("They pay ")}<select value={loanShare} onChange={(e) => setLoanShare(Number(e.target.value))}>{LOAN_SHARES.map((v) => <option key={v} value={v}>{tr("{0}% of his wages", { 0: Math.round(v * 100) })}</option>)}</select>{tr(" (we pay the rest; paying part of it opens clubs that couldn't afford all of it)")}</label>
             {dest.length ? (
               <table className="fd-mini"><tbody>
                 {dest.map((d) => (
@@ -96,7 +101,7 @@ export default function PlayerScreen({ g, id, go, act, update }: { g: GameState;
                     <td><span className="club-cell"><img className="club-badge" src={badgeUrl(g.clubs[d.clubId])} alt="" /><strong>{g.clubs[d.clubId].name}</strong></span></td>
                     <td className="fd-muted">{g.world.leagues.find((l) => l.id === g.clubs[d.clubId].league)?.name}</td>
                     <td className="fd-muted">{d.role}</td>
-                    <td style={{ textAlign: 'right' }}><FD.Button size="sm" onClick={() => { update((s) => { loanOut(s, p.id, d.clubId); }); setLoanOpen(false); }}>{tr("Send on loan")}</FD.Button></td>
+                    <td style={{ textAlign: 'right' }}><FD.Button size="sm" onClick={() => { update((s) => { loanOut(s, p.id, d.clubId, loanShare); }); setLoanOpen(false); }}>{tr("Send on loan")}</FD.Button></td>
                   </tr>
                 ))}
               </tbody></table>

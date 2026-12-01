@@ -3,6 +3,7 @@
    late bids for your players that lapse after two hours, and agents call with players who could be signed before
    the close. In winter this is your country's January business, done during the day rather than after it; in summer
    it is a smaller wave of late deals. A summary goes to the inbox at midnight. Moving on (or simming) finishes the day. */
+import { justSigned } from './valuation';
 import { pName } from './namesakes';
 import { isHuman } from './humans';
 import { squadOf } from './index';
@@ -96,7 +97,7 @@ function hourEvents(s: GameState) {
   if (dl.window === 'Summer' && rng.chance(0.3)) abroad(s, rng, h);
   // a late bid for one of your players: likelier as the clock runs down
   if (rng.chance(0.04 + 0.015 * (h - OPEN))) {
-    const mine = squadOf(s, s.userClubId).filter((p) => p.squad === 'First team' && !p.loan && p.injuredFor <= 0 && p.age <= 31 && !s.bids.some((b) => b.playerId === p.id && b.status === 'open'))
+    const mine = squadOf(s, s.userClubId).filter((p) => p.squad === 'First team' && !p.loan && p.injuredFor <= 0 && p.age <= 31 && !s.bids.some((b) => b.playerId === p.id && b.status === 'open') && !justSigned(s, p))
       .sort((a, b) => b.ability - a.ability).slice(0, 16);
     const p = mine.length ? mine[rng.int(0, mine.length - 1)] : undefined;
     if (p) {
@@ -148,7 +149,7 @@ function approach(s: GameState, rng: ReturnType<typeof createRng>): Player | und
   const budget = us.transferBudget * 1.1;
   const options = Object.values(s.players).filter((p) => !isHuman(s, p.clubId) && p.clubId !== FREE_AGENT && s.clubs[p.clubId]?.league && !p.loan && !p.preContract
     && p.squad === 'First team' && p.age >= 18 && p.age <= 30 && p.ability >= bar && p.ability <= bar + 18 && s.clubs[p.clubId].reputation <= us.reputation + 5
-    && marketFee(s, p) <= budget && !signingBlocked(s, p.age) && !(s.deadline?.ticker.some((t) => t.playerId === p.id)));
+    && marketFee(s, p) <= budget && !signingBlocked(s, p.age) && !justSigned(s, p) && !(s.deadline?.ticker.some((t) => t.playerId === p.id)));
   return options.length ? options[rng.int(0, options.length - 1)] : undefined;
 }
 

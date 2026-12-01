@@ -1,5 +1,6 @@
 /* World files: one format for the built-in fictional world and for worlds players import themselves
    (for example real leagues, clubs and players they have the right to use). See WORLD_FILES.md. */
+import { isPaCode, PA_CODES, potentialFor } from './potential';
 import { abilityFromAttributes, clamp, type Position } from './ratings';
 import type { Rng } from './rng';
 import type { Club, Player, Squad } from './types';
@@ -36,7 +37,8 @@ export interface ContinentalDef { id: string; name: string; short?: string; rank
 export interface ClubDef { id: string; name: string; short?: string; country: string; league?: string; reputation: number; stadium?: string; capacity?: number; nickname?: string; founded?: number; balance?: number; /** Badge colours, e.g. ["#ef0107", "#ffffff"]. */ colours?: [string, string]; /** A reserve side (Jong Ajax, Benfica B): plays in the league but can't be promoted. */ reserve?: boolean; /** The club's head coach (otherwise one is generated). */ manager?: { name: string; nationality: string; age?: number } }
 export interface PlayerDef {
   name: string; club: string; pos: string; age: number; nationality?: string;
-  /** Either ability (1–200), overall (1–100) or attributes (1–20). */ ability?: number; overall?: number; potential?: number;
+  /** Either ability (1–200), overall (1–100) or attributes (1–20). */ ability?: number; overall?: number;
+  /** On the rating's scale, or a negative Football Manager code (-1 to -10, -15 to -95) rolled afresh for each save. */ potential?: number;
   attributes?: Record<string, number>; number?: number; wage?: number; contractEnd?: number; squad?: Squad;
   /** On loan at `club` from this club id for the season; with an obligation to buy, the move becomes permanent in the summer. */
   loanFrom?: string; /** true, or a target that makes it apply (appearances, share of games, club staying up). */ loanObligation?: boolean | import('./loans').LoanTarget; /** Option to buy at the loan's end, fee in euros. */ loanOption?: number;
@@ -119,6 +121,7 @@ export function validateWorld(raw: unknown): Validation {
     if (!normalisePos(p.pos)) fail(`Player "${p.name}" has unknown position "${p.pos}" (use GK, CB, LB, RB, DM, CM, AM, LW, RW or ST).`);
     if (typeof p.age !== 'number' || p.age < 14 || p.age > 45) fail(`Player "${p.name}" needs an age from 14 to 45.`);
     if (p.ability === undefined && p.overall === undefined && !p.attributes) fail(`Player "${p.name}" needs "ability" (1–200), "overall" (1–100) or "attributes".`);
+    if (typeof p.potential === 'number' && p.potential < 0 && !isPaCode(p.potential)) fail(`Player "${p.name}" has potential ${p.potential}: a negative potential must be one of ${PA_CODES.join(', ')}.`);
     if (p.loanFrom && !clubIds.has(p.loanFrom)) warnings.push(`Player "${p.name}" is on loan from unknown club "${p.loanFrom}"; he'll be treated as ${p.club}'s own player.`);
     if (errors.length > 50) { errors.push('…and more. Fix these first.'); break; }
   }
@@ -168,12 +171,13 @@ export function buildWorld(def: WorldDef, rng: Rng, year: number, userCountry: s
       ability = abilityFromAttributes(attributes, pos);
     } else attributes = makeAttributes(rng, pos, ability!);
     const ca = abilityFromAttributes(attributes, pos);
-    const growth = pd.age < 22 ? 30 : pd.age < 26 ? 12 : pd.age < 29 ? 3 : 0;
-    // potential is on the same scale as the rating given (overall 1–100, otherwise ability 1–200)
-    const pot = pd.potential === undefined ? undefined : pd.overall !== undefined && pd.ability === undefined ? clamp(Math.round(pd.potential * 2 - 10), 1, 200) : pd.potential;
+    // potential is on the same scale as the rating given (overall 1–100, otherwise ability 1–200); a negative code
+    // (Football Manager style, e.g. -85 = 140–170) or no potential at all is rolled afresh for each save
+    const given = pd.potential === undefined || pd.potential < 0 ? pd.potential : pd.overall !== undefined && pd.ability === undefined ? clamp(Math.round(pd.potential * 2 - 10), 1, 200) : pd.potential;
+    const pa = potentialFor(rng, ca, pd.age, given);
     const squad: Squad = pd.squad ?? (club.league && pd.age <= 18 && ca < 90 ? 'U18' : 'First team');
-    const p = makePlayer(rng, { id: `p${n++}`, clubId: club.id, pos, ca, pa: pot ?? clamp(ca + growth, ca, 200), age: pd.age, squad, number: 0, year, reputation: club.reputation, country: club.country });
-    p.name = pd.name; p.attributes = attributes; p.ability = ca; p.potential = Math.max(ca, pot ?? p.potential);
+    const p = makePlayer(rng, { id: `p${n++}`, clubId: club.id, pos, ca, pa, age: pd.age, squad, number: 0, year, reputation: club.reputation, country: club.country });
+    p.name = pd.name; p.attributes = attributes; p.ability = ca; p.potential = Math.max(ca, pa);
     if (pd.nationality) p.nationality = nationCode(pd.nationality) ?? pd.nationality;
     p.number = numberFor(club.id, pd.number);
     p.wage = pd.wage ?? (squad === 'First team' ? wageFor(ca, club.reputation) : p.wage);

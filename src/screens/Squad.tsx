@@ -1,13 +1,13 @@
 import { pName } from '../engine/namesakes';
+import { starScale } from '../engine/judging';
 import { RegistrationCard } from './Registration';
 import { GoalsCard } from './Goals';
 import { useState } from 'react';
 import { FD } from '../ds';
-import { leagueScale, squadOf, youthScale } from '../engine/game';
+import { squadOf} from '../engine/game';
 import type { GameState, Squad as SquadName } from '../engine/types';
 import { toCur } from '../store';
 import { loanClauseText, type Screen } from './shared';
-import { leagueLabel } from './comp-ui';
 import { loanedOut, loanReport, recall } from '../engine/loans';
 import { windowOpen } from '../engine/transfers';
 import SquadDynamics from './SquadDynamics';
@@ -23,7 +23,7 @@ export default function Squad({ g, go, update, initialTab }: { g: GameState; go:
   const list = all.filter((p) => p.squad === (tab === 'Dynamics' || tab === 'Loans' || tab === 'Registration' ? tr("First team") : tab));
   const wageBill = all.reduce((s, p) => s + p.wage, 0);
   const avgAge = list.reduce((s, p) => s + p.age, 0) / Math.max(1, list.length);
-  const scale = tab === 'First team' ? leagueScale(g) : youthScale();
+  const scale = starScale(g);
   return (
     <div>
       <div className="pg-head">
@@ -39,7 +39,7 @@ export default function Squad({ g, go, update, initialTab }: { g: GameState; go:
       </div>
       {tab === 'Registration' ? <RegistrationCard g={g} go={go} update={update} /> : tab === 'Loans' ? <Loans g={g} go={go} update={update} /> : tab === 'Dynamics' ? <SquadDynamics g={g} go={go} update={update} /> : <>
       <SquadSummary g={g} list={list} scale={scale} youth={tab !== 'First team'} />
-      <p className="pg-h">{tr("Stars compared to: ")}{tab === 'First team' ? leagueLabel(g, g.clubs[g.userClubId].league) : 'youth level'}{tr(" · click a player for the full profile · click a heading to sort")}</p>
+      <p className="pg-h">{tr("Stars: your staff's view, against your best players")}{tr(" · click a player for the full profile · click a heading to sort")}</p>
       {tab === 'First team' ? <GoalsCard g={g} go={go} /> : null}
       <SquadTable key={tab} g={g} players={list} scale={scale} youth={tab !== 'First team'} onSelect={(id) => go('player', id)} />
       </>}

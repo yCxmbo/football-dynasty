@@ -1,5 +1,6 @@
 /* Contract drama: release clauses (Spanish clubs have one for every player), players who won't renew,
    and pre-contracts with other clubs in the final six months. */
+import { marketValue } from './valuation';
 import { pName } from './namesakes';
 import { noteJoined } from './index';
 import type { Rng } from './rng';
@@ -48,6 +49,7 @@ export function triggerClauses(s: GameState, rng: Rng) {
     us.balance += fee; us.transferBudget += Math.round(fee * 0.6);
     if (s.ledger) s.ledger.income.sales += fee;
     p.clubId = buyer.id; p.releaseClause = undefined; p.captain = false; p.joined = s.year; p.contractEnd = s.year + 4;
+    p.value = marketValue(s, p);
     noteJoined(s, p);
     s.lineup = s.lineup.filter((id) => id !== p.id);
     s.transferListed = s.transferListed.filter((id) => id !== p.id);

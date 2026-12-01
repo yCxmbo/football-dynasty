@@ -1,10 +1,11 @@
 import { registrationWarning } from '../engine/registration';
+import { judge, starScale } from '../engine/judging';
 import { contestFor } from '../engine/contests';
 import { formatDate } from '../engine/fixtures';
 import { useState } from 'react';
 import { FD } from '../ds';
 import { agentDemand, greedyAgent } from '../engine/deals';
-import { leagueScale, squadOf } from '../engine/game';
+import { squadOf } from '../engine/game';
 import { askingPrice, expectedRole, knowledgeOf, seenRange, swapValue, wageBill, wageDemand, windowOpen, type OfferTerms } from '../engine/transfers';
 import type { GameState } from '../engine/types';
 import { fromCur, toCur } from '../store';
@@ -22,7 +23,7 @@ export default function Offer({ g, id, go, submit }: { g: GameState; id?: string
   const signed = p.clubId === g.userClubId;
   const k = knowledgeOf(g, p);
   const ask = askingPrice(g, p);
-  const [lo, hi] = seenRange(p.ability, k);
+  const [lo, hi] = seenRange(judge(g, p).ca, k);
   const c = (n: number) => toCur(n, cur);
   const agent = agentDemand(p, ask, g);
   const free = !g.clubs[p.clubId];
@@ -67,7 +68,7 @@ export default function Offer({ g, id, go, submit }: { g: GameState; id?: string
         <FD.TransferOffer
           key={p.id + swap}
           player={{ name: p.name, pos: p.pos, age: p.age, club: g.clubs[p.clubId]?.name ?? tr("Free agent"), ability: Math.round((lo + hi) / 2), value: c(p.value), askingPrice: c(Math.max(0, ask - swapWorth)), wage: c(p.wage), wantsWage: c(wageDemand(g, p)) }}
-          currency={cur} scale={leagueScale(g)}
+          currency={cur} scale={starScale(g)}
           transferBudget={c(club.transferBudget)} wageBudget={c(club.wageBudget - wageBill(g))}
           initial={{ agentFee: c(agent), fee: c(Math.max(0, (neg?.lastResponse?.counter ?? ask) - swapWorth)), upfront: 100, months: 12, wage: c(wageDemand(g, p)), years: p.age >= 32 ? 1 : 3, role: expectedRole(g, p), contractType: p.age <= 19 ? 'youth' : 'full-time' }}
           response={neg?.lastResponse}

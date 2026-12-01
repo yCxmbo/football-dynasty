@@ -1,4 +1,5 @@
 import { pName } from './namesakes';
+import { justSigned, marketValue } from './valuation';
 import { maybeContest, raiseInContest } from './contests';
 import { goalWageFactor } from './goals';
 import { isHuman } from './humans';
@@ -93,7 +94,6 @@ export function askingPrice(s: GameState, p: Player) {
   const r = rankAt(s, p, p.clubId);
   let m = r <= 5 ? 1.6 : r <= 11 ? 1.35 : 1.1;
   if (p.squad !== 'First team') m = 1.2;
-  if (p.contractEnd <= s.year) m *= 0.6; // contract ends this summer
   if (s.transferListedAI?.includes(p.id)) m *= 0.8;
   return Math.max(100000, Math.round((p.value * m * priceFactor(s) * feederPrice(s, p) * agentPriceFactor(s, p)) / 100000) * 100000);
 }
@@ -145,6 +145,7 @@ export function makeOffer(s: GameState, playerId: string, o: OfferTerms): OfferO
   // 1. selling club (a release clause paid in full, up front, can't be refused)
   const clauseMet = !!p.releaseClause && o.fee >= p.releaseClause && o.upfront >= 100;
   if (p.preContract) return save(neg, { status: 'rejected', message: `${pName(p)} has already agreed to join ${clubName(s, p.preContract)} in the summer.` });
+  if (justSigned(s, p) && !clauseMet && !s.transferListedAI?.includes(p.id)) return save(neg, { status: 'rejected', message: `${clubName(s, p.clubId)} only signed ${pName(p)} this season and won't sell him until next summer${p.releaseClause ? ', unless his release clause is paid in full' : ''}.` });
   if (!isFree(p) && !clauseMet) {
     neg.attempts++;
     const ask = askingPrice(s, p);
@@ -229,6 +230,7 @@ export function completeTransfer(s: GameState, p: Player, o: OfferTerms) {
     number: freeNumber(s, s.userClubId), captain: false, releaseClause: o.releaseClause || undefined, joined: s.year,
     morale: 'high', injuredFor: p.injuredFor, suspendedFor: 0,
   } satisfies Partial<Player>);
+  p.value = marketValue(s, p);
   s.scouting = s.scouting.filter((id) => id !== p.id);
   s.shortlist = s.shortlist.filter((id) => id !== p.id);
   delete s.knowledge[p.id];
@@ -255,7 +257,7 @@ export function aiBids(s: GameState, seed: number) {
   // a rumoured interest in one of your players becomes a bid
   for (const r of (s.rumours ?? []).filter((x) => x.fromId === s.userClubId)) {
     const p = s.players[r.playerId], c = s.clubs[r.toId];
-    if (!p || !c || p.clubId !== s.userClubId) { s.rumours = s.rumours!.filter((x) => x !== r); continue; }
+    if (!p || !c || p.clubId !== s.userClubId || (justSigned(s, p) && !s.transferListed.includes(p.id))) { s.rumours = s.rumours!.filter((x) => x !== r); continue; }
     if (!rng.chance(0.3 + r.heat * 0.15) || s.bids.some((b) => b.playerId === p.id && b.status === 'open')) continue;
     const fee = Math.round((marketFee(s, p) * (0.95 + rng.next() * 0.3)) / 100000) * 100000;
     const bid = newBid(s, p, c.id, fee);
@@ -264,7 +266,7 @@ export function aiBids(s: GameState, seed: number) {
   }
   triggerClauses(s, rng);
   if (openWindow(s, s.clubs[s.userClubId]?.country)?.name === 'Winter') preContracts(s, rng);
-  const mine = userSquad(s).filter((p) => p.squad === 'First team' && !p.loan && !s.bids.some((b) => b.playerId === p.id && b.status === 'open'));
+  const mine = userSquad(s).filter((p) => p.squad === 'First team' && !p.loan && !s.bids.some((b) => b.playerId === p.id && b.status === 'open') && (!justSigned(s, p) || s.transferListed.includes(p.id)));
   for (const p of mine) {
     const listed = s.transferListed.includes(p.id);
     if (!rng.chance(listed ? 0.45 : 0.03)) continue;
@@ -367,6 +369,7 @@ export function renewContract(s: GameState, playerId: string, wage: number, year
   if (wage < want * 0.95) return `${pName(p)} turns it down. He wants about ${Math.round(want / 1000)}k a week.`;
   const over = s.matchday > s.calendar.length;
   p.wage = wage; p.contractEnd = s.year + years - (over ? 0 : 1);
+  p.value = marketValue(s, p); // a longer contract raises his value
   if (p.contractType === 'youth' && p.squad === 'First team') p.contractType = 'full-time';
   if (p.morale === 'low') p.morale = 'ok';
   inbox(s, { category: 'transfers', from: 'Director of football', subject: `${pName(p)} signs a new contract`, body: [`${pName(p)} has agreed a new deal until June ${p.contractEnd + 1} at ${Math.round(wage / 1000)}k a week.`] });

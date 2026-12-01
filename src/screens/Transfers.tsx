@@ -1,9 +1,10 @@
 import { pName } from '../engine/namesakes';
+import { judge, starScale } from '../engine/judging';
 import { ManagerDealsList } from './ManagerDeals';
 import { withSquadIndex } from '../engine/index';
 import { useMemo, useState } from 'react';
 import { FD } from '../ds';
-import { leagueScale } from '../engine/game';
+
 import { askingPrice, clubName, knowledgeOf, seenRange, toggleShortlist, windowLabel, windowOpen } from '../engine/transfers';
 import { FREE_AGENT, type GameState, type Player } from '../engine/types';
 import { fromCur, toCur } from '../store';
@@ -21,9 +22,10 @@ export function WindowBanner({ g }: { g: GameState }) {
 }
 
 export function PlayerRow({ g, p, go, children }: { g: GameState; p: Player; go: (s: Screen, id?: string) => void; children?: React.ReactNode }) {
-  const scale = leagueScale(g);
+  const scale = starScale(g);
   const k = knowledgeOf(g, p);
-  const ab = seenRange(p.ability, k), pot = seenRange(Math.max(p.potential, p.ability), k, p.ability);
+  const j = judge(g, p);
+  const ab = seenRange(j.ca, k), pot = seenRange(j.pa, k, j.ca);
   const star = (r: [number, number]) => [FD.starScore(r[0], scale), FD.starScore(r[1], scale)];
   return (
     <tr className="fx-click" onClick={() => go('player', p.id)}>
@@ -58,8 +60,8 @@ let kept: SearchFilters | null = null; // the last search, kept while the game i
 /** Searches every player in the world. Ability filters and sorting use what your scouts know (the low end of
     the estimated range), so unscouted players' hidden ability never leaks. */
 export function searchPlayers(g: GameState, f: SearchFilters, limit: number) {
-  const scale = leagueScale(g);
-  const knownStars = (p: Player) => FD.starScore(seenRange(p.ability, knowledgeOf(g, p))[0], scale);
+  const scale = starScale(g);
+  const knownStars = (p: Player) => FD.starScore(seenRange(judge(g, p).ca, knowledgeOf(g, p))[0], scale);
   const priceCap = f.maxPrice >= 1e12 ? Infinity : fromCur(f.maxPrice, g.currency);
   const needle = f.name.trim().toLowerCase();
   return withSquadIndex(g, () => {

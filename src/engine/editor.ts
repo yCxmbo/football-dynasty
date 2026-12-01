@@ -1,6 +1,6 @@
 /* The in-game editor: change a player, a club or your own career. Any edit marks the career as edited. */
+import { marketValue } from './valuation';
 import { ATTRIBUTE_GROUPS, abilityFromAttributes } from './ratings';
-import { valueFor } from './world';
 import { noteJoined } from './index';
 import { profileOf, type Badge } from './manager';
 import { FREE_AGENT, type GameState, type Player } from './types';
@@ -28,7 +28,7 @@ export function editPlayer(s: GameState, id: string, e: PlayerEdit): string | nu
     if (e.clubId !== FREE_AGENT) noteJoined(s, p);
     s.lineup = s.lineup.filter((x) => x !== p.id);
   }
-  p.value = valueFor(p.ability, p.potential, p.age);
+  p.value = marketValue(s, p);
   s.edited = true;
   return null;
 }

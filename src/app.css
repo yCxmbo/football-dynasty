@@ -992,3 +992,7 @@ kbd { display: inline-block; padding: 1px 6px; border: 1px solid var(--line-stro
 .instr--compact .fd-seg { max-width: 100%; }
 .live-tac .touch__row { flex-direction: column; align-items: flex-start; gap: 6px; }
 .live-tac .touch__pick { max-width: 100%; width: 100%; }
+
+/* Market value on the profile, with the reasons behind it */
+.value-note { font-size: 12px; padding: 2px 8px; border-radius: var(--radius-pill); background: var(--surface-sunken); border: 1px solid var(--line); color: var(--ink-muted); }
+.value-note--warn { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 45%, var(--line)); }

@@ -1,4 +1,5 @@
 import { makeRumours, runMarket } from './market';
+import { refreshValues } from './valuation';
 import { pName, tagNamesakes } from './namesakes';
 import { costRatio, judgeSpending } from './rules';
 import { storyDay } from './stories';
@@ -35,7 +36,7 @@ import { makePredictions, predictedPos, previewMessage } from './preview';
 import { bestRoles, fixRoles, type SlotRole } from './roles';
 import { ensureFamiliarity, familiarity, familiarityFactor, learnFromMatch, loadPreset, saveActive, switchTactic, weeklyFamiliarity } from './tactics';
 import { addFormerPlayer, aiFormation, managerBoost, managerOf, managers, managersAfterSeason, midSeasonSackings, userTakesOver, weeklyAppointments } from './managers';
-import { awardPremium, awardsMessage, seasonAwards } from './awards';
+import { awardsMessage, seasonAwards } from './awards';
 import { formatDate } from './fixtures';
 import { available, fitFor, pickLineup, slotsOf, type Formation, type MatchMods } from './match';
 import { AI_STEP, createLive, runToEnd, toResult, type LiveMatch } from './live';
@@ -101,6 +102,7 @@ export function newGame(opts: NewGameOpts): GameState {
   buildComps(state);
   state.calendar = makeCalendar(state, year);
   setupSeason(state, rng);
+  refreshValues(state);
   state.rngState = rng.state();
   state.lineup = pickLineup(squadOf(state, opts.userClubId));
   career(state);
@@ -741,6 +743,7 @@ function windowNews(state: GameState, winter: Map<string, string[]>) {
   const deals = winter.get(us.country);
   if (deals) marketNews(state, 'January', deals);
   if (d.endsWith('-01') && us.league && once(`loanrep-${d.slice(0, 7)}`)) monthlyLoanReports(state);
+  if (d.endsWith('-01') && once(`values-${d.slice(0, 7)}`)) refreshValues(state); // contracts run down, form changes
   lapseOptions(state);
   rivalsOf(state); // a new season or a new club brings new rivals
   for (const n of youthNews(state, youthDay(state))) addMessage(state, { category: 'youth', from: 'Head of youth development', ...n, link: { screen: 'youth', label: 'Academy' } });
@@ -1027,7 +1030,6 @@ function rollover(state: GameState) {
     p.age++;
     // your players' development history, season by season (visible attributes only)
     if (isHuman(state, p.clubId)) { (p.history ??= []).push({ season: seasonLabel(state.year + 1), ...groupAverages(p) }); if (p.history.length > 15) p.history.shift(); }
-    p.value = Math.round(valueFor(p.ability, p.potential, p.age) * awardPremium(p, label));
   }
   for (const b of state.bids) if (b.status === 'open') b.status = 'expired';
   state.negotiations = {};
@@ -1055,6 +1057,7 @@ function rollover(state: GameState) {
   });
 
   state.year++;
+  refreshValues(state); // a year older, a year less on the contract, last season's form and awards
   const summerDeals = runMarket(state, rng, 'Summer', seasonLabel(state.year));
   aiTransfers(state, rng);
   forEachHuman(state, () => marketNews(state, 'Summer', summerDeals.map((p) => p.id)));
@@ -1260,12 +1263,6 @@ export function promote(state: GameState, playerId: string, notify = true) {
 }
 
 /** Stars compare players with first-teamers in the user's division. */
-export function leagueScale(state: GameState) {
-  const l = state.clubs[state.userClubId]?.league;
-  const cas = Object.values(state.players).filter((p) => p.squad === 'First team' && state.clubs[p.clubId]?.league === l).map((p) => p.ability);
-  return { low: Math.min(...cas), high: Math.max(...cas) };
-}
-export function youthScale() { return { low: 35, high: 140 }; }
 
 export function setAutoRotate(state: GameState, on: boolean) { state.autoRotate = on; }
 export function setInstructions(state: GameState, change: Partial<Instructions>) { saveActive(state, { instr: change }); }

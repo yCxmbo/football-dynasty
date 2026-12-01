@@ -1,4 +1,5 @@
 import { tr } from '../i18n';
+import { judge } from '../engine/judging';
 import { pName } from '../engine/namesakes';
 import { nationName } from '../engine/nations';
 import { ATTRIBUTE_GROUPS, attributeWeight } from '../engine/ratings';
@@ -41,12 +42,13 @@ const TRAITS: Array<[(p: Player) => boolean, string]> = [
 ];
 
 /** Scout report in words: hidden attributes are never shown as numbers. */
-export function scoutReport(p: Player) {
+/** `pa`: the potential your staff see (judging.ts), never the hidden one. */
+export function scoutReport(p: Player, pa = p.potential) {
   const relevant = Object.entries(p.attributes).filter(([a]) => attributeWeight(a, p.pos) > 0);
   const byKey = relevant.filter(([a]) => attributeWeight(a, p.pos) >= 2).sort((a, b) => b[1] - a[1]);
   const pros = byKey.slice(0, 3).filter(([, v]) => v >= 12).map(([a, v]) => `${v >= 16 ? 'Excellent' : 'Good'} ${a.toLowerCase()}`);
   const cons = byKey.slice(-3).filter(([, v]) => v <= 10).map(([a]) => `Weak ${a.toLowerCase()}`);
-  const growth = p.potential - p.ability;
+  const growth = pa - p.ability;
   const summary = p.age >= 31 ? 'Experienced player, probably past their peak.' : growth > 40 ? 'Raw talent with a very high ceiling.' : growth > 15 ? 'Still improving and should get better.' : 'Close to their best.';
   return { summary, pros: pros.length ? pros : ['Solid all-round'], cons: cons.length ? cons : ['No clear weaknesses'], traits: TRAITS.filter(([t]) => t(p)).map(([, s]) => s) };
 }
@@ -54,6 +56,7 @@ export function scoutReport(p: Player) {
 export function profileData(state: GameState, p: Player, cur: Currency) {
   const club = state.clubs[p.clubId] ?? { name: 'Free agent' };
   const knowledge = knowledgeOf(state, p);
+  const seen = judge(state, p);
   const history = [
     ...(p.current.apps ? [{ season: seasonLabel(state.year), club: club.name, apps: p.current.apps, goals: p.current.goals, rating: p.current.ratingSum / p.current.apps }] : []),
     ...p.career,
@@ -61,10 +64,10 @@ export function profileData(state: GameState, p: Player, cur: Currency) {
   return {
     number: p.clubId === FREE_AGENT ? undefined : p.number, name: p.name, pos: p.pos, age: p.age, nationality: nationName(p.nationality),
     club: p.clubId === FREE_AGENT ? 'Free agent' : p.clubId === state.userClubId ? `${club.name} · ${p.squad}` : club.name,
-    ability: p.ability, potential: p.potential, knowledge, positions: p.positions,
+    ability: seen.ca, potential: seen.pa, knowledge, positions: p.positions,
     value: toCur(p.value, cur), wage: toCur(p.wage, cur), contractEnd: `June ${p.contractEnd + 1}`, morale: p.morale,
     foot: p.attributes['Balance'] % 3 === 0 ? 'Left' : 'Right', attributes: p.attributes,
-    report: knowledge >= 50 ? scoutReport(p) : { summary: `Scouting knowledge ${knowledge}%. Scout him for a full report.` }, history,
+    report: knowledge >= 50 ? scoutReport(p, seen.pa) : { summary: `Scouting knowledge ${knowledge}%. Scout him for a full report.` }, history,
     squad: p.squad, contractType: p.contractType,
   };
 }

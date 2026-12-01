@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { newGame, playMatchday, startNewSeason, totalMatchdays } from './game';
 import { TEAM_SLOTS, YOUNG_AGE, awardPremium } from './awards';
-import { valueFor } from './world';
+import { marketValue } from './valuation';
 import { realWorld } from '../data/real';
 
 describe('season awards', () => {
@@ -27,7 +27,8 @@ describe('season awards', () => {
     const w = s.players[a.ball[0].id];
     if (w) {
       expect(w.morale).toBe('high');
-      expect(w.value).toBe(Math.round(valueFor(w.ability, w.potential, w.age) * awardPremium(w, '2026/27')));
+      expect(w.value).toBe(marketValue(s, w)); // which includes the premium below
+      expect(marketValue(s, w)).toBeGreaterThan(marketValue(s, { ...w, awards: [] }) * 1.2);
       expect(awardPremium(w, '2026/27')).toBeGreaterThanOrEqual(1.25);
     }
     expect(a.ball.length).toBe(3);

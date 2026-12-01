@@ -1,4 +1,6 @@
 import { pName } from '../engine/namesakes';
+import { judge, starScale } from '../engine/judging';
+import { valueNotes } from '../engine/valuation';
 import { compareIds, toggleCompare } from './compareStore';
 import { buyBackFor, clauseLines } from '../engine/deals';
 import { PlayerTalk } from './Talks';
@@ -10,7 +12,7 @@ import { TRAIT_TEXT, traitsOf } from '../engine/traits';
 import { toCur } from '../store';
 import { canLoanOut, loanDestinations, loanIn, loanInVerdict, loanOut, recall } from '../engine/loans';
 import { badgeUrl } from './badge';
-import { leagueScale, youthScale } from '../engine/game';
+
 import { MAX_SCOUTING, activateBuyBack, knowledgeOf, windowOpen } from '../engine/transfers';
 import type { GameState } from '../engine/types';
 import { loanClauseText, profileData, type Screen } from './shared';
@@ -66,7 +68,7 @@ export default function PlayerScreen({ g, id, go, act, update }: { g: GameState;
   const intl = p.intl;
   return (
     <div className="pg-stack" style={{ gap: 16 }}>
-      <FD.PlayerProfile player={profileData(g, p, g.currency)} currency={g.currency} scale={youth ? youthScale() : leagueScale(g)} actions={actions} />
+      <FD.PlayerProfile player={profileData(g, p, g.currency)} currency={g.currency} scale={starScale(g)} actions={actions} />
       {p.loan && (
         <p className="pg-card loan-note">{ours ? tr("On loan at {0} until the summer · {1} apps, {2} goals this season", { 0: g.clubs[p.clubId].name, 1: p.current.apps, 2: p.current.goals }) : tr("On loan from {0} until the summer", { 0: g.clubs[p.loan.from]?.name ?? 'another club' })}{loanClauseText(g, p.loan) ? ` · ${loanClauseText(g, p.loan)}` : ''}</p>
       )}
@@ -80,6 +82,11 @@ export default function PlayerScreen({ g, id, go, act, update }: { g: GameState;
           {!p.preContract && mine && wantsOut(g, p) ? tr("In the last year of his contract and wants to move on: he won't renew.") : ''}
         </p>
       )}
+      <section className="pg-card intl-line" aria-label={tr("Market value")}>
+        <h2 className="pg-h" style={{ margin: 0 }}>{tr("Market value")}</h2>
+        <strong className="fd-money">{FD.formatMoney(toCur(p.value, g.currency), g.currency)}</strong>
+        {valueNotes(g, p, judge(g, p).pa).map(([k, a]) => <span key={k} className={'value-note' + (k.startsWith('Signed this season') ? ' value-note--warn' : '')}>{a ? tr(k, a) : tr(k)}</span>)}
+      </section>
       {note && <p className="fd-warn" role="status">{note}</p>}
       {clauseLines(g, p.id).length ? <p className="pg-card loan-note">{clauseLines(g, p.id).join(' ')}</p> : null}
       {loanOpen && mine && !borrowed && !canLoanOut(g, p) && (() => {

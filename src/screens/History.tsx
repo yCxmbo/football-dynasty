@@ -1,6 +1,7 @@
 import { useState } from 'react';
+import { starScale } from '../engine/judging';
 import { FD } from '../ds';
-import { leagueScale } from '../engine/game';
+
 import { topLeague } from '../engine/competitions';
 import { leagueLabel } from './comp-ui';
 import { badgeUrl } from './badge';
@@ -40,7 +41,7 @@ export default function History({ g }: { g: GameState }) {
         {tabs.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={'fd-tab' + (tab === k ? ' is-on' : '')} onClick={() => setTab(k)}>{tr(l)}</button>)}
       </div>
       {tab === 'seasons' && (seasons.length ? <FD.SeasonHistory seasons={seasons} /> : <div className="pg-card pg-empty">{tr("Your first season is under way. Finished seasons appear here.")}</div>)}
-      {tab === 'legends' && (legends.length ? <FD.HallOfFame legends={legends} scale={leagueScale(g)} /> : <div className="pg-card pg-empty">{tr("Players with 100 appearances for the club enter the hall of fame. Nobody has made it yet.")}</div>)}
+      {tab === 'legends' && (legends.length ? <FD.HallOfFame legends={legends} scale={starScale(g)} /> : <div className="pg-card pg-empty">{tr("Players with 100 appearances for the club enter the hall of fame. Nobody has made it yet.")}</div>)}
       {tab === 'records' && <FD.ClubRecords groups={[
         { title: tr("Players"), icon: 'squad', records: [
           topApps && total(topApps, 'apps') ? { label: tr("Most appearances"), value: total(topApps, 'apps'), holder: topApps.name } : { label: tr("Most appearances"), value: '–' },

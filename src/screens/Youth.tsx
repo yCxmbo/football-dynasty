@@ -1,10 +1,11 @@
 import { pName } from '../engine/namesakes';
+import { judge, starScale } from '../engine/judging';
 import { useEffect, useRef, useState } from 'react';
 import { FD } from '../ds';
 import { AUTO_SIGN, MAX_REGIONS, MAX_SIGN, regionFee, setRegions, togglePick, verdict } from '../engine/youth';
 import { nationName } from '../engine/nations';
 import { toCur } from '../store';
-import { squadOf, youthScale } from '../engine/game';
+import { squadOf} from '../engine/game';
 import type { GameState } from '../engine/types';
 import type { Screen } from './shared';
 import YouthLeagues from './YouthLeagues';
@@ -15,8 +16,8 @@ export default function Youth({ g, go, onPromote, update }: { g: GameState; go: 
   const ft = mine.filter((p) => p.squad === 'First team').map((p) => p.ability).sort((a, b) => a - b);
   const fringe = ft[Math.floor(ft.length * 0.25)] ?? 100; // a back-up first-teamer's level
   const row = (p: typeof mine[number]) => ({
-    id: p.id, name: p.name, pos: p.pos, age: p.age, ability: p.ability, potential: p.potential, knowledge: 90,
-    readiness: p.ability >= fringe - 5 ? 'ready' : p.ability >= fringe - 25 && p.potential >= fringe + 10 ? 'soon' : 'not',
+    id: p.id, name: p.name, pos: p.pos, age: p.age, ability: p.ability, potential: judge(g, p).pa, knowledge: 100,
+    readiness: p.ability >= fringe - 5 ? 'ready' : p.ability >= fringe - 25 && judge(g, p).pa >= fringe + 10 ? 'soon' : 'not',
   });
   // the academy's tables scroll sideways on a phone: make them reachable by keyboard
   const wrap = useRef<HTMLDivElement>(null);
@@ -33,7 +34,7 @@ export default function Youth({ g, go, onPromote, update }: { g: GameState; go: 
       </div>
       {g.clubs[g.userClubId]?.league ? <YouthLeagues g={g} go={go} /> : null}
       <Intake g={g} update={update} />
-      <div ref={wrap}><FD.YouthAcademy squads={squads} scale={youthScale()} intake={{ date: tr('Start of next season'), outlook: g.youth ? tr("{0} chosen of {1} candidates", { 0: g.youth.picked.length || AUTO_SIGN, 1: g.youth.candidates.length }) : 'Candidates presented about six weeks before the season ends' }} onPromote={(p: { id: string }) => onPromote(p.id)} /></div>
+      <div ref={wrap}><FD.YouthAcademy squads={squads} scale={starScale(g)} intake={{ date: tr('Start of next season'), outlook: g.youth ? tr("{0} chosen of {1} candidates", { 0: g.youth.picked.length || AUTO_SIGN, 1: g.youth.candidates.length }) : 'Candidates presented about six weeks before the season ends' }} onPromote={(p: { id: string }) => onPromote(p.id)} /></div>
       <p className="hm-note">{tr("Tip: click a name in the Squad screen (U21 or U18 tab) for the full profile. ")}<button className="pg-link" onClick={() => go('squad')}>{tr("Open squad")}</button></p>
     </div>
   );
@@ -71,7 +72,7 @@ function Intake({ g, update }: { g: GameState; update: (fn: (d: GameState) => vo
                 <tr key={p.id} className={on ? 'is-selected' : undefined}>
                   <td><input type="checkbox" checked={on} aria-label={`Sign ${pName(p)}`} onChange={() => { const e = togglePick(structuredClone(g), p.id); if (e) { setMsg(e); return; } setMsg(''); update((d) => { togglePick(d, p.id); }); }} /></td>
                   <td><strong>{pName(p)}</strong></td><td><span className="fd-pos">{p.pos}</span></td><td>{p.age}</td><td className="fd-muted">{nationName(p.nationality)}</td>
-                  <td><span className={`net-grade net-grade--${p.potential >= 145 ? 'A' : p.potential >= 115 ? 'B' : 'C'}`}>{verdict(p)}</span></td>
+                  <td><span className={`net-grade net-grade--${judge(g, p).pa >= 145 ? 'A' : judge(g, p).pa >= 115 ? 'B' : 'C'}`}>{verdict(p)}</span></td>
                 </tr>
               );
             })}</tbody>

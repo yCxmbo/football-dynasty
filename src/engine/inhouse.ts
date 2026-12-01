@@ -33,7 +33,8 @@ export function playInHouse(s: GameState): string | null {
   const firstIds = new Set(userLineup(s).filter((id) => squad.some((p) => p.id === id)));
   const first = squad.filter((p) => firstIds.has(p.id));
   const rest = squad.filter((p) => !firstIds.has(p.id));
-  const reservesIds = pickLineup(rest, '4-3-3');
+  // the reserves are whoever isn't in the eleven, academy players included (pickLineup only looks at first-teamers)
+  const reservesIds = pickLineup(rest.map((p) => (p.squad === 'First team' ? p : { ...p, squad: 'First team' as const })), '4-3-3');
   const reserves = reservesIds.map((id) => s.players[id]).filter(Boolean);
   if (first.length < 11 || reserves.length < 11) return 'Not enough fit players for two sides.';
   const seed = (s.seed ^ Date.parse(today(s)) / 86_400_000) >>> 0;

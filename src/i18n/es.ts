@@ -1,5 +1,14 @@
 /* Spanish (Spain). Keys are the English interface text (see src/i18n/index.ts). */
 export const es: Record<string, string> = {
+  "Stars: your staff's view, against your best players": "Estrellas: la opinión de tu cuerpo técnico, frente a tus mejores jugadores",
+  "Signed this season: not for sale until next summer": "Fichado esta temporada: no se vende hasta el próximo verano",
+  "Contract ends this summer": "El contrato termina este verano",
+  "One year left on his contract": "Le queda un año de contrato",
+  "{0} years left on his contract": "Le quedan {0} años de contrato",
+  "High potential": "Alto potencial",
+  "Past his peak age": "Ya pasó su mejor edad",
+  "In good form": "En buena forma",
+  "Poor form": "Mala forma",
   "Line-up": "Alineación",
   "Instructions": "Instrucciones",
   "Next opponent": "Próximo rival",

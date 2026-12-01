@@ -1,4 +1,5 @@
 import { pName } from '../engine/namesakes';
+import { judge } from '../engine/judging';
 import { useMemo, useState } from 'react';
 import { FD } from '../ds';
 import { available } from '../engine/match';
@@ -68,7 +69,7 @@ export default function SquadTable({ g, players, scale, youth, onSelect }: { g: 
   const views: Record<SquadView, Col[]> = {
     Overview: [
       { key: 'ca', label: tr("Ability"), sort: (p) => p.ability, cell: (p) => <FD.StarRating ability={p.ability} scale={scale} youth={youth} size={13} /> },
-      { key: 'pa', label: tr("Potential"), sort: (p) => p.potential, cell: (p) => <FD.StarRating ability={p.potential} scale={scale} youth={youth} potential size={13} /> },
+      { key: 'pa', label: tr("Potential"), sort: (p) => judge(g, p).pa, cell: (p) => <FD.StarRating ability={judge(g, p).pa} scale={scale} youth={youth} potential size={13} /> },
       { key: 'cond', label: tr("Fitness"), title: tr("Match fitness"), sort: (p) => cond(p), cell: (p) => (
         <span className="sub-cond"><span className="fd-meter"><span className={`fd-meter__bar fd-meter__bar--${cond(p) >= 75 ? 'low' : cond(p) >= 60 ? 'medium' : 'high'}`} style={{ width: cond(p) + '%' }} /></span><span className="fd-muted">{cond(p)}%</span></span>) },
       { key: 'morale', label: tr("Morale"), sort: (p) => ({ high: 2, ok: 1, low: 0 })[p.morale], cell: (p) => <span className={`sq-morale sq-morale--${p.morale}`}><FD.Icon name={p.morale === 'high' ? 'morale' : p.morale === 'ok' ? 'morale-ok' : 'morale-low'} size={14} /> {p.morale === 'high' ? tr("Good") : p.morale === 'ok' ? tr("Okay") : tr("Low")}</span> },

@@ -22,10 +22,11 @@ describe('contract talks', () => {
   it('a signed role sets playing-time expectations; rises apply in summer; clauses too', () => {
     const s = game();
     const p = fringe(s);
-    const o = { years: 3, terms: { role: 'Star player' as const, rise: 10, relegationCut: 25, minFee: p.value * 2 }, promises: [] };
+    const before = p.value;
+    const o = { years: 3, terms: { role: 'Star player' as const, rise: 10, relegationCut: 25, minFee: before * 2 }, promises: [] };
     expect(negotiate(s, p.id, { wage: Math.round(askingWage(s, p, o) * 1.01), ...o })).toBeNull();
     expect(p.terms?.role).toBe('Star player');
-    expect(p.releaseClause).toBe(p.value * 2);
+    expect(p.releaseClause).toBe(before * 2); // the clause agreed, even though the new contract raises his value
     const w = p.wage;
     summerWages(s, 'relegated');
     expect(p.wage).toBeCloseTo(w * 1.1 * 0.75, -3);

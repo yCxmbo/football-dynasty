@@ -1,10 +1,10 @@
 import { FD } from '../ds';
+import { judge, starScale } from '../engine/judging';
 import { leagueDef, leagueTableOf } from '../engine/competitions';
 import { squadOf } from '../engine/game';
 import { managerOf } from '../engine/managers';
 import { managerReputation } from '../engine/nationaljob';
 import { nationName } from '../engine/nations';
-import { knowledgeOf } from '../engine/transfers';
 import type { GameState } from '../engine/types';
 import { toCur } from '../store';
 import { badgeUrl } from './badge';
@@ -24,8 +24,7 @@ export default function ClubScreen({ g, id, go }: { g: GameState; id?: string; g
   const row = table.findIndex((r) => r.clubId === club.id);
   const mgr = managerOf(g, club.id);
   const squad = squadOf(g, club.id).filter((p) => p.squad === 'First team').sort((a, b) => b.ability - a.ability);
-  const cas = league ? Object.values(g.players).filter((p) => p.squad === 'First team' && g.clubs[p.clubId]?.league === league.id).map((p) => p.ability) : squad.map((p) => p.ability);
-  const scale = cas.length ? { low: Math.min(...cas), high: Math.max(...cas) } : { low: 40, high: 180 };
+  const scale = starScale(g); // stars against your own squad, as everywhere
   const wageBill = squadOf(g, club.id).reduce((a, p) => a + p.wage, 0);
   const value = squad.reduce((a, p) => a + p.value, 0);
   const played = g.fixtures.filter((f) => f.result && (f.homeId === club.id || f.awayId === club.id) && f.comp !== 'friendly').slice(-6).reverse();
@@ -88,7 +87,7 @@ export default function ClubScreen({ g, id, go }: { g: GameState; id?: string; g
 
       <section>
         <h2 className="pg-h">{tr("First team · ")}{squad.length}{tr(" players · squad value ")}{money(value)}{tr(" · wages ")}<FD.Money amount={toCur(wageBill, g.currency)} currency={g.currency} perWeek /></h2>
-        <FD.SquadTable players={squad.map((p) => ({ ...squadRow(p, g.currency, g.year), knowledge: mine ? 100 : knowledgeOf(g, p) }))} currency={g.currency} scale={scale} onSelect={(p: { id: string }) => go('player', p.id)} />
+        <FD.SquadTable players={squad.map((p) => { const j = judge(g, p); return { ...squadRow(p, g.currency, g.year), ability: j.ca, potential: j.pa, knowledge: j.knowledge }; })} currency={g.currency} scale={scale} onSelect={(p: { id: string }) => go('player', p.id)} />
         {!mine ? <p className="hm-note">{tr("Stars are your scouts' estimates where they don't know a player yet. Click a player for his profile, to scout him or make an offer.")}</p> : null}
       </section>
 

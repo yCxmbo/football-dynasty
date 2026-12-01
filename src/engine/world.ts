@@ -53,9 +53,15 @@ function familiarity(rng: Rng, pos: Position): Record<string, Familiarity> {
 export function wageFor(ca: number, reputation: number) {
   return Math.round((Math.pow(ca / 100, 3.2) * 17000 * (0.6 + reputation / 100)) / 500) * 500 + 1500;
 }
+/** How much of the gap between ability and potential the market pays for at each age: a lot at 17, nothing from 28. */
+export const potentialWeight = (age: number) => Math.max(0, Math.min(0.6, 0.6 - (age - 17) * 0.055));
+/** Value by age once potential is counted: flat to 28, then falling as the selling years run out. */
+export const ageValueFactor = (age: number) => (age <= 28 ? 1 : age === 29 ? 0.92 : age === 30 ? 0.84 : Math.max(0.2, 0.84 - (age - 30) * 0.14));
+/** The player himself: his ability, the part of his potential the market believes in, and his age. Contract, form and
+    club are added by marketValue (valuation.ts). */
 export function valueFor(ca: number, pa: number, age: number) {
-  const youthBonus = age < 24 ? 1 + (24 - age) * 0.07 * Math.max(0, (pa - ca) / 60) : age > 30 ? Math.max(0.25, 1 - (age - 30) * 0.18) : 1;
-  return Math.max(25000, Math.round((Math.pow(ca / 100, 4.2) * 5.5e6 * youthBonus) / 50000) * 50000);
+  const priced = ca + Math.max(0, pa - ca) * potentialWeight(age);
+  return Math.max(25000, Math.round((Math.pow(priced / 100, 4.2) * 5.5e6 * ageValueFactor(age)) / 50000) * 50000);
 }
 
 export interface MakePlayerOpts { id: string; clubId: string; pos: Position; ca: number; pa: number; age: number; squad: Squad; number: number; year: number; reputation: number; /** World country of the club: most generated players are from there. */ country?: string; /** Fixed nationality (FIFA code). */ nationality?: string }

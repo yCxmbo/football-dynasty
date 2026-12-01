@@ -1,6 +1,8 @@
 /* The transfer market between computer-run clubs: big clubs sign the best players from smaller ones, in the
    summer (at the season's turn) and in January. Rumours build before each window; many come true, and a
    rumour about one of your players brings a bid when the window opens. */
+import { justSigned } from './valuation';
+import { marketValue } from './valuation';
 import { isHuman } from './humans';
 import { noteJoined, squadOf } from './index';
 import { recordTransfer } from './records';
@@ -20,10 +22,9 @@ function level(s: GameState, clubId: string) {
   return { avg, bar: (ft[8] ?? ft[ft.length - 1] ?? 60) + 2 };
 }
 
-/** What it takes to prise a player away: his value, more with a long contract, capped by a release clause. */
-export function marketFee(s: GameState, p: Player) {
-  const years = p.contractEnd - s.year;
-  let fee = p.value * (years <= 0 ? 0.6 : years === 1 ? 1.0 : 1.2);
+/** What it takes to prise a player away: a little over his value (which counts his contract), capped by a release clause. */
+export function marketFee(_s: GameState, p: Player) {
+  let fee = p.value * 1.1;
   if (p.releaseClause && p.releaseClause < fee) fee = p.releaseClause;
   return Math.round(fee / 100_000) * 100_000;
 }
@@ -31,6 +32,7 @@ export function marketFee(s: GameState, p: Player) {
 /** Players worth chasing: first-teamers at computer-run clubs (or yours, for rumours), best first. */
 export function marketPool(s: GameState, includeUser = false) {
   return Object.values(s.players).filter((p) => p.squad === 'First team' && !p.loan && !p.preContract && p.age >= 18 && p.age <= 30 && p.ability >= 90
+    && (!justSigned(s, p) || s.transferListedAI?.includes(p.id)) // nobody sells a player they signed this season
     && s.clubs[p.clubId]?.league && (includeUser || !isHuman(s, p.clubId))).sort((a, b) => b.ability - a.ability);
 }
 
@@ -67,6 +69,7 @@ export function completeDeal(s: GameState, p: Player, buyerId: string, fee: numb
   Object.assign(p, { clubId: buyerId, number: freeNumber(s, buyerId), captain: false, joined: s.year, morale: 'high', contractEnd: Math.max(p.contractEnd, s.year + 4),
     wage: Math.max(p.wage, wageFor(p.ability, buyer.reputation)) });
   delete p.releaseClause;
+  p.value = marketValue(s, p);
   noteJoined(s, p);
   const ft = firstTeam(s, buyerId);
   if (ft.length > 25) {

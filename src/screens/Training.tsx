@@ -1,6 +1,7 @@
 import { pName } from '../engine/namesakes';
+import { judge, starScale } from '../engine/judging';
 import { FD } from '../ds';
-import { squadOf, youthScale, leagueScale } from '../engine/game';
+import { squadOf} from '../engine/game';
 import { useState } from 'react';
 import { DAYS, LEARNABLE, PRESETS, SESSIONS, effects, focusOptions, injuryRisk, positionLevel } from '../engine/training';
 import { ROLE_BY_ID, ROLES } from '../engine/roles';
@@ -18,7 +19,7 @@ function devCard(g: GameState, p: Player) {
   const changes = Object.entries(p.progress ?? {}).filter(([, d]) => d !== 0).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 4)
     .map(([attr, d]) => ({ attr, delta: d, value: p.attributes[attr] }));
   return {
-    name: p.name, pos: p.pos, age: p.age, squad: p.squad, contractType: p.contractType, ability: p.ability, potential: p.potential,
+    name: p.name, pos: p.pos, age: p.age, squad: p.squad, contractType: p.contractType, ability: p.ability, potential: judge(g, p).pa,
     trend: delta >= 2 ? 'up' : delta <= -2 ? 'down' : 'steady', period: 'season', changes, focus: focusLabel(g.training.focus[p.id]),
   };
 }
@@ -61,7 +62,7 @@ export default function Training({ g, update }: { g: GameState; update: (fn: (d:
         <p className="hm-note" style={{ marginBottom: 12 }}>{tr("Young players grow every few matchdays. An individual focus puts most of that growth into one attribute, or into a role's key attributes.")}</p>
         <div className="tg-devs">
           {developing.map((p) => (
-            <FD.DevelopmentCard key={p.id} player={devCard(g, p)} scale={p.squad === 'First team' ? leagueScale(g) : youthScale()}
+            <FD.DevelopmentCard key={p.id} player={devCard(g, p)} scale={starScale(g)}
               action={<FD.Select value={t.focus[p.id] ?? ''} label={tr("Individual focus for {0}", { 0: p.name })} options={[{ value: '', label: tr("No focus") }, ...rolesForPlayer(p).map((r) => ({ value: `role:${r.id}`, label: `Role: ${r.name}` })), ...focusOptions(p).filter((a, i, arr) => arr.indexOf(a) === i).map((a) => ({ value: a, label: a }))]}
                 onChange={(v: string) => update((d) => { if (v) d.training.focus[p.id] = v; else delete d.training.focus[p.id]; })} />} />
           ))}

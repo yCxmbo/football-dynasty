@@ -42,8 +42,9 @@ function expectation(l: LeagueDef, rank: number, size: number, world: WorldDef) 
 
 const stars = (rep: number) => Math.max(0.5, Math.min(5, Math.round(((rep - 30) / 60) * 10) / 2));
 
-export default function NewGame({ onStart, oldSave, careers = [], onLoad, onDelete, onImport }: {
+export default function NewGame({ onStart, oldSave, careers = [], onLoad, onDelete, onImport, onQuick }: {
   onStart: (o: StartOpts) => void; oldSave?: boolean; careers?: Career[]; onLoad?: (id: string) => void; onDelete?: (id: string) => void; onImport?: (text: string) => Promise<string | null>;
+  /** Opens a quick match (any two clubs, nothing saved). */ onQuick?: () => void;
 }) {
   const [source, setSource] = useState<Source>('real');
   const [imported, setImported] = useState<{ world: WorldDef; check: Validation; file: string } | null>(null);
@@ -110,7 +111,7 @@ export default function NewGame({ onStart, oldSave, careers = [], onLoad, onDele
       <section className="ng__card pg-card">
         <div className="pg-row" style={{ justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: 8 }}>
           <h1 className="pg-title">{tr("Start your dynasty")}</h1>
-          <LangSwitch />
+          <span className="pg-row" style={{ gap: 8, alignItems: 'center' }}>{onQuick ? <FD.Button size="sm" variant="ghost" onClick={onQuick}>{tr('Quick match')}</FD.Button> : null}<LangSwitch /></span>
         </div>
         {oldSave && <p className="fd-warn" role="status">{tr("Your previous save was from an older version and couldn't be loaded. Start a new career below.")}</p>}
         <div className="fd-grid2">

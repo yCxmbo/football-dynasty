@@ -42,6 +42,7 @@ const Calendar = lazy(() => import('./screens/Calendar'));
 import { windowsFor } from './engine/windows';
 const Records = lazy(() => import('./screens/Records'));
 const Legacy = lazy(() => import('./screens/Legacy'));
+const QuickMatch = lazy(() => import('./screens/QuickMatch'));
 import Tip, { TIPS } from './screens/Tip';
 import { simulate } from './sim/client';
 const NationalMatch = lazy(() => import('./screens/NationalMatch'));
@@ -104,6 +105,7 @@ function Game({ lang, first }: { lang: Lang; first?: FirstAction }) {
   const { game: g, setGame, update, loading, oldSave, careers, activeId, leave, loadCareer, deleteCareer, importSave, restore } = useGame();
   const [theme, setTheme] = useTheme();
   const [screen, setScreen] = useState<Screen>('home');
+  const [quick, setQuick] = useState(false);
   const startCareer = ({ clubId, name, currency, world, source, style, scenario }: StartOptions) => { setGame(newGame({ seed: Math.floor(Math.random() * 2 ** 31), userClubId: clubId, managerName: name, currency, world, source, style, scenario })); setScreen('home'); };
   // a first visit's choice, made on the new-game screen before the rest of the game had loaded
   const firstDone = useRef(false);
@@ -172,8 +174,12 @@ function Game({ lang, first }: { lang: Lang; first?: FirstAction }) {
   if (loading) {
     return <main className="ng ng--loading"><img className="ng__crest" src={`${import.meta.env.BASE_URL}crest-512.png`} alt={tr("Football Dynasty")} /><p className="hm-note" role="status">{tr("Loading your career…")}</p></main>;
   }
+  if (quick) {
+    keysRef.current = () => {}; // the career's shortcuts are off during a quick match
+    return <ChunkBoundary screen="quick"><Suspense fallback={<Loading />}><QuickMatch onExit={() => setQuick(false)} /></Suspense></ChunkBoundary>;
+  }
   if (!g) {
-    return <ChunkBoundary screen="new"><Suspense fallback={<Loading />}><NewGame oldSave={oldSave} careers={careers} onLoad={(id) => { void loadCareer(id); setScreen('home'); }} onDelete={(id) => void deleteCareer(id)} onImport={async (t) => { const e = await importSave(t); if (!e) setScreen('home'); return e; }} onStart={startCareer} /></Suspense></ChunkBoundary>;
+    return <ChunkBoundary screen="new"><Suspense fallback={<Loading />}><NewGame onQuick={() => setQuick(true)} oldSave={oldSave} careers={careers} onLoad={(id) => { void loadCareer(id); setScreen('home'); }} onDelete={(id) => void deleteCareer(id)} onImport={async (t) => { const e = await importSave(t); if (!e) setScreen('home'); return e; }} onStart={startCareer} /></Suspense></ChunkBoundary>;
   }
 
   const go = (s: Screen, id?: string) => {
@@ -360,7 +366,7 @@ function Game({ lang, first }: { lang: Lang; first?: FirstAction }) {
     case 'youth': body = <Youth g={g} go={go} update={update} onPromote={(id) => update((d) => promote(d, id))} />; break;
     case 'history': body = <History g={g} />; break;
     case 'inbox': body = <InboxScreen g={g} selectedId={param} go={go} onOpen={(id) => { setParam(id); update((d) => markRead(d, id)); }} onBid={(bid, ok) => update((d) => respondToBid(d, bid, ok))} onAnswer={(mid, i) => update((d) => { answer(d, mid, i); })} />; break;
-    case 'settings': body = <Settings g={g} theme={theme} setTheme={setTheme} setCurrency={(c) => update((d) => { d.currency = c; })} onNewCareer={() => { leave(); setScreen('home'); }} careers={careers} activeId={activeId} onLoad={(id) => { void loadCareer(id); setScreen('home'); }} onDelete={(id) => void deleteCareer(id)} onImport={async (t) => { const e = await importSave(t); if (!e) go('home'); return e; }} onRestore={(s) => { restore(s); setLive(null); }} update={update} onEditor={() => go('editor')} />; break;
+    case 'settings': body = <Settings g={g} theme={theme} setTheme={setTheme} setCurrency={(c) => update((d) => { d.currency = c; })} onNewCareer={() => { leave(); setScreen('home'); }} careers={careers} activeId={activeId} onLoad={(id) => { void loadCareer(id); setScreen('home'); }} onDelete={(id) => void deleteCareer(id)} onImport={async (t) => { const e = await importSave(t); if (!e) go('home'); return e; }} onRestore={(s) => { restore(s); setLive(null); }} update={update} onEditor={() => go('editor')} onQuick={() => setQuick(true)} />; break;
     default: body = <Placeholder id={screen} />;
   }
   // a first-visit tip above each main screen

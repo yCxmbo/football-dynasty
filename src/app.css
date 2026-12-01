@@ -930,3 +930,19 @@ kbd { display: inline-block; padding: 1px 6px; border: 1px solid var(--line-stro
 .mm-node { stroke: #fff; stroke-width: 0.35; }
 .mm-node.ma-us { fill: var(--ma-us); } .mm-node.ma-them { fill: var(--ma-them); }
 .mm-name { fill: #fff; font: 600 2.3px/1 var(--font-body, sans-serif); paint-order: stroke; stroke: rgba(0, 0, 0, 0.55); stroke-width: 0.5px; }
+
+/* Quick match */
+.qm { max-width: 1200px; margin: 0 auto; padding: var(--space-6) 16px; display: grid; gap: 16px; min-height: 100vh; box-sizing: border-box; }
+.qm-sides { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+@media (max-width: 700px) { .qm-sides { grid-template-columns: 1fr; } }
+.qm-side { display: grid; gap: 10px; margin: 0; min-width: 0; }
+.qm-side legend { float: left; width: 100%; padding: 0; }
+.qm-field { display: grid; gap: 4px; }
+.qm-field select { width: 100%; min-width: 0; }
+.qm-club { margin: 4px 0 0; }
+.qm-opts { display: grid; gap: 12px; justify-items: start; }
+.qm-opts .fd-seg { flex-wrap: wrap; }
+.qm-check { display: flex; gap: 8px; align-items: center; font-size: 14px; }
+.qm-bar { flex-wrap: wrap; gap: 8px; align-items: center; }
+.qm-score { font: 600 22px/28px var(--font-display); margin: 0 0 10px; }
+.qm > .fd-seg, .qm-opts > .fd-seg { justify-self: start; }

@@ -11,8 +11,8 @@ import Careers from './Careers';
 import { resetTips } from './Tip';
 import { LANGS, tr, useLang, type Lang } from '../i18n';
 
-export default function Settings({ g, theme, setTheme, setCurrency, onNewCareer, careers, activeId, onLoad, onDelete, onImport, onRestore, update, onEditor }: {
-  g: GameState; theme: Theme; setTheme: (t: Theme) => void; setCurrency: (c: Currency) => void; onNewCareer: () => void;
+export default function Settings({ g, theme, setTheme, setCurrency, onNewCareer, careers, activeId, onLoad, onDelete, onImport, onRestore, update, onEditor, onQuick }: {
+  g: GameState; theme: Theme; setTheme: (t: Theme) => void; setCurrency: (c: Currency) => void; onNewCareer: () => void; onQuick?: () => void;
   careers: Career[]; activeId: string | null; onLoad: (id: string) => void; onDelete: (id: string) => void; onImport: (text: string) => Promise<string | null>; onRestore: (s: GameState) => void; update: (fn: (d: GameState) => void) => void; onEditor: () => void;
 }) {
   const [tipsReset, setTipsReset] = useState(false);
@@ -42,7 +42,7 @@ export default function Settings({ g, theme, setTheme, setCurrency, onNewCareer,
       <div className="st__row"><div><strong>{tr("Tips")}</strong><p>{tr("Short tips appear the first time you open each screen.")}</p></div>
         <FD.Button variant="secondary" disabled={tipsReset} onClick={() => { resetTips(); setTipsReset(true); }}>{tipsReset ? tr("Tips will show again") : tr("Show tips again")}</FD.Button></div>
       <div className="st__row"><div><strong>{tr("New career")}</strong><p>{tr("Starts another career. This one stays saved below.")}</p></div>
-        <FD.Button variant="secondary" onClick={onNewCareer}>{tr("Start a new career")}</FD.Button></div>
+        <FD.Button variant="secondary" onClick={onNewCareer}>{tr("Start a new career")}</FD.Button>{onQuick ? <> <FD.Button variant="ghost" onClick={onQuick}>{tr('Quick match')}</FD.Button></> : null}</div>
       <div className="st__block">
         <strong>{tr("Your careers")}</strong>
         <Careers careers={careers} activeId={activeId} onLoad={onLoad} onDelete={onDelete} onImport={onImport} />

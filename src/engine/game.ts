@@ -434,6 +434,12 @@ export function startUserMatch(state: GameState): LiveMatch | undefined {
   return createLive((state.rngState ^ (state.matchday * 7919) ^ 0x5bd1e995) >>> 0, s.home, s.away, s.venue, s.mods);
 }
 
+/** A live match for any fixture of this save (a quick match uses it). */
+export function startFixtureLive(state: GameState, f: Fixture, seed: number): LiveMatch {
+  const s = setupFor(state, f);
+  return createLive(seed >>> 0, s.home, s.away, s.venue, s.mods);
+}
+
 /** Condition regained per day off: natural fitness helps, age and hard training slow it. */
 export function recoveryPerDay(state: GameState, p: Player) {
   return recoveryOf(p, p.clubId === state.userClubId ? recoveryExtra(state) : 0);

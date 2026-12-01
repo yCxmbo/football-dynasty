@@ -67,6 +67,8 @@ export interface Player {
   brokenPromises?: number;
   /** Your players only: what the current injury is, and whether he was rushed back. */
   injury?: import('./medical').Injury;
+  /** Family in the game: a former pro's son or a player's younger brother (lineage.ts). */
+  kin?: import('./lineage').Kin;
   /** International career: caps, goals and tournaments won. */
   intl?: { caps: number; goals: number; titles: string[] };
 }
@@ -268,6 +270,8 @@ export interface GameState {
   simStop?: { reason: string; messageId: string };
   /** Club owners that differ from the ones worked out from the club (ownership.ts): after a takeover or an investor. */
   owners?: Record<string, import('./ownership').Owner>;
+  /** Notable players who have retired anywhere since the career began (lineage.ts). */
+  formerPros?: import('./lineage').FormerPro[];
   /** Your club's legends: long-serving or decorated players who retired here. */
   legends?: import('./legends').Legend[];
   /** Next season's youth candidates (once presented) and your youth scouting regions (nation codes). */

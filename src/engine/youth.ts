@@ -4,6 +4,8 @@
    from there, for a yearly fee. */
 import { createRng } from './rng';
 import { makePlayer } from './world';
+import { generatedNationality } from './nations';
+import { applyKin, kinLine, kinPool, pickKin } from './lineage';
 import type { GameState, Player } from './types';
 
 export const CANDIDATES = 12, MAX_SIGN = 8, AUTO_SIGN = 4, MAX_REGIONS = 2;
@@ -19,11 +21,15 @@ export function makeCandidates(s: GameState, potentialBonus: number): YouthIntak
   const rng = createRng((s.seed ^ (s.year * 2654435761)) >>> 0);
   const regions = s.youthRegions ?? [];
   const candidates: Player[] = [];
+  const pool = kinPool(s);
   for (let i = 0; i < CANDIDATES; i++) {
     const fromRegion = regions.length > 0 && rng.chance(0.4);
-    const pos = POS[rng.int(0, POS.length - 1)];
+    const nationality = fromRegion ? regions[rng.int(0, regions.length - 1)] : generatedNationality(rng, c.country);
+    const kin = pickKin(s, rng, pool, nationality);
+    const pos = kin?.pos ?? POS[rng.int(0, POS.length - 1)];
     const pa = Math.max(70, Math.min(195, Math.round(rng.normal(115 + c.reputation * 0.35 + potentialBonus + (fromRegion ? 6 : 0), 20))));
-    const p = makePlayer(rng, { id: `y${s.year}-${i}`, clubId: c.id, pos, ca: rng.int(40, 70), pa, age: rng.int(15, 16), squad: 'U18', number: 0, year: s.year, reputation: c.reputation, country: c.country, ...(fromRegion ? { nationality: regions[rng.int(0, regions.length - 1)] } : {}) });
+    const p = makePlayer(rng, { id: `y${s.year}-${i}`, clubId: c.id, pos, ca: rng.int(40, 70), pa, age: rng.int(15, 16), squad: 'U18', number: 0, year: s.year, reputation: c.reputation, country: c.country, nationality });
+    if (kin) applyKin(rng, p, kin);
     candidates.push(p);
   }
   candidates.sort((a, b) => b.potential - a.potential);
@@ -41,6 +47,7 @@ function comment(cs: Player[]): string[] {
   if (best) out.push(`One to watch: ${best.name}, ${/^[AEFHILMNORSX]/.test(best.pos) ? 'an' : 'a'} ${best.pos} who ${best.potential >= 165 ? 'could be something special' : best.potential >= 145 ? 'has the makings of a fine player' : 'is the pick of the bunch'}.`);
   const keeper = cs.find((p) => p.pos === 'GK' && p.potential >= 140);
   if (keeper && keeper !== best) out.push(`${keeper.name} is the best young goalkeeper we've seen in a while.`);
+  for (const p of cs) { const k = kinLine(p); if (k) out.push(k); }
   return out;
 }
 

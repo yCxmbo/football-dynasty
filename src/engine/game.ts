@@ -1,3 +1,5 @@
+import { generatedNationality } from './nations';
+import { applyKin, kinLine, kinPool, pickKin, prosIntoManagement, rememberRetiree, type KinPool } from './lineage';
 import { impatience, worldTakeovers } from './ownership';
 import { makeRumours, runMarket } from './market';
 import { pName, tagNamesakes } from './namesakes';
@@ -1047,10 +1049,16 @@ function rollover(state: GameState) {
       if (bye) addMessage(state, { category: 'media', from: 'Club media', ...bye });
       // a respected player may move into management
       const mat = managerMaterial(p);
-      if (mat && rng.chance(0.5)) addFormerPlayer(state, p, p.career[0]?.club.replace(' (loan)', '') ?? state.clubs[p.clubId]?.name ?? 'his clubs', mat);
+      const into = !!mat && rng.chance(0.5);
+      if (into) addFormerPlayer(state, p, p.career[0]?.club.replace(' (loan)', '') ?? state.clubs[p.clubId]?.name ?? 'his clubs', mat!);
+      rememberRetiree(state, p);
+      if (into && state.formerPros?.[0]?.name === p.name) state.formerPros[0].managing = true;
       removePlayer(state, p);
     }
   }
+  // former players who retired a few seasons ago may now move into management
+  prosIntoManagement(state, rng, (f) => addFormerPlayer(state, { name: f.name, nationality: f.nationality, age: 34 + (state.year - f.retired) }, f.club,
+    { rep: clamp(Math.round(f.ability / 2.2 + f.awards * 3), 25, 80), rating: clamp(Math.round((f.attrs.Leadership ?? 10) * 0.7 + (f.attrs.Decisions ?? 10) * 0.2), 6, 16) }));
   // promotion and relegation
   for (const [id, m] of Object.entries(moves)) {
     const c = state.clubs[id];
@@ -1227,12 +1235,13 @@ function freeNumber(state: GameState, clubId: string) {
 }
 
 function youthIntake(state: GameState, rng: ReturnType<typeof createRng>) {
+  const pool = kinPool(state); // families: built once for every club's intake
   for (const c of Object.values(state.clubs)) {
     if (!c.league || (c.country !== state.world.userCountry && !isHuman(state, c.id))) continue; // youth academies are simulated in the user's country only
-    asClub(state, c.id, () => youthIntakeAt(state, rng, c));
+    asClub(state, c.id, () => youthIntakeAt(state, rng, c, pool));
   }
 }
-function youthIntakeAt(state: GameState, rng: ReturnType<typeof createRng>, c: Club) {
+function youthIntakeAt(state: GameState, rng: ReturnType<typeof createRng>, c: Club, pool: KinPool) {
   {
     // U21 players who turn 22 leave if not promoted; U18 aged 18+ move up to U21
     for (const p of [...squadOf(state, c.id)]) {
@@ -1249,13 +1258,17 @@ function youthIntakeAt(state: GameState, rng: ReturnType<typeof createRng>, c: C
     }
     const n = rng.int(3, 5);
     const names: string[] = [];
+    const kinLines: string[] = [];
     for (let i = 0; i < n; i++) {
-      const pos = rng.pick(['GK', 'CB', 'LB', 'RB', 'DM', 'CM', 'AM', 'LW', 'RW', 'ST'] as const);
+      const nationality = generatedNationality(rng, c.country);
+      const kin = pickKin(state, rng, pool, nationality);
+      const pos = kin?.pos ?? rng.pick(['GK', 'CB', 'LB', 'RB', 'DM', 'CM', 'AM', 'LW', 'RW', 'ST'] as const);
       const pa = clamp(Math.round(rng.normal(115 + c.reputation * 0.35 + (c.id === state.userClubId ? youthPotentialBonus(state) + youthFacilityBonus(state) + youthIntakeBonus(state) : 0), 20)), 70, 195);
-      const p = makePlayer(rng, { id: `p${state.nextId++}`, clubId: c.id, pos, ca: rng.int(40, 70), pa, age: rng.int(15, 16), squad: 'U18', number: freeNumber(state, c.id), year: state.year, reputation: c.reputation, country: c.country });
+      const p = makePlayer(rng, { id: `p${state.nextId++}`, clubId: c.id, pos, ca: rng.int(40, 70), pa, age: rng.int(15, 16), squad: 'U18', number: freeNumber(state, c.id), year: state.year, reputation: c.reputation, country: c.country, nationality });
+      if (kin) { applyKin(rng, p, kin); kinLines.push(kinLine(p)!); }
       state.players[p.id] = p; noteJoined(state, p); names.push(`${pName(p)} (${p.pos})`);
     }
-    if (c.id === state.userClubId) addMessage(state, { category: 'youth', from: 'Head of youth development', subject: 'Youth intake has arrived', body: [`${n} new players join the U18s: ${names.join(', ')}.`, 'Keep an eye on their development in the Academy.'] });
+    if (c.id === state.userClubId) addMessage(state, { category: 'youth', from: 'Head of youth development', subject: 'Youth intake has arrived', body: [`${n} new players join the U18s: ${names.join(', ')}.`, ...kinLines, 'Keep an eye on their development in the Academy.'] });
   }
 }
 

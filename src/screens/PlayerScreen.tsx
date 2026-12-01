@@ -70,6 +70,12 @@ export default function PlayerScreen({ g, id, go, act, update }: { g: GameState;
       {p.loan && (
         <p className="pg-card loan-note">{ours ? tr("On loan at {0} until the summer · {1} apps, {2} goals this season", { 0: g.clubs[p.clubId].name, 1: p.current.apps, 2: p.current.goals }) : tr("On loan from {0} until the summer", { 0: g.clubs[p.loan.from]?.name ?? 'another club' })}{loanClauseText(g, p.loan) ? ` · ${loanClauseText(g, p.loan)}` : ''}</p>
       )}
+      {p.kin ? (
+        <p className="pg-card loan-note">
+          {p.kin.relation === 'son' ? tr('Son of {0}', { 0: p.kin.name }) : tr('Younger brother of {0}', { 0: p.kin.name })}
+          {p.kin.id && g.players[p.kin.id] ? <> · <button type="button" className="pg-link" onClick={() => go('player', p.kin!.id)}>{tr('View')}</button></> : p.kin.club ? <span className="fd-muted"> · {p.kin.club}</span> : null}
+        </p>
+      ) : null}
       {otherManagersPlayer(g, p.id) ? <ManagerDealCard g={g} p={p} update={update} /> : null}
       <GoalLine g={g} p={p} />
       {g.clubs[p.clubId] || p.clubId === 'free' ? <AgentLine g={g} p={p} /> : null}

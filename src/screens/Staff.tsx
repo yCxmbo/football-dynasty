@@ -64,7 +64,7 @@ export default function Staff({ g, update }: { g: GameState; update: (fn: (d: Ga
           <table className="fd-mini"><tbody>
             {pool.map((m) => (
               <tr key={m.id}>
-                <td>{m.name}{m.legend ? <span className="fd-tag fd-tag--gold" style={{ marginLeft: 6 }} title={tr("A club legend: the fans will love it")}>{tr("Club legend")}</span> : null}<div className="fd-muted" style={{ fontSize: 12 }}>{nationName(m.nationality)} · {m.age}</div></td>
+                <td>{m.name}{m.legend ? <span className="fd-tag fd-tag--gold" style={{ marginLeft: 6 }} title={tr("A club legend: the fans will love it")}>{tr("Club legend")}</span> : m.formerPro ? <span className="fd-tag" style={{ marginLeft: 6 }} title={m.rival ? tr("He made his name at your rivals: the fans won't like it") : undefined}>{m.rival ? tr("Ex-rival · {0}", { 0: m.formerPro }) : tr("Former player · {0}", { 0: m.formerPro })}</span> : null}<div className="fd-muted" style={{ fontSize: 12 }}>{nationName(m.nationality)} · {m.age}</div></td>
                 <td><FD.StarRating value={stars(m.rating)} size={13} /> <span className="fd-muted">{m.rating}</span></td>
                 <td className="fd-num">{money(m.wage)}{tr("/wk")}</td>
                 <td style={{ textAlign: 'right' }}>

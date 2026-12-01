@@ -75,7 +75,8 @@ describe('live match', () => {
   it('AI substitutions target tired or underperforming outfield players and respect the five-sub limit', () => {
     const s = game(); toUserMatch(s);
     const lm = startUserMatch(s)!;
-    const key = userFixture(s)!.homeId === s.userClubId ? 'away' : 'home';
+    const key = lm.home.user ? 'away' : 'home';
+    expect(lm[key].user).toBe(false);
     // Give the AI a clear reason to refresh two outfield positions at the 60-minute window.
     for (const id of lm[key].xi) {
       if (!id || lm.players[id].pos === 'GK') continue;
@@ -85,7 +86,9 @@ describe('live match', () => {
       lm.players[id].condition = 100;
       lm.players[id].ability = 99;
     }
-    for (let i = 0; i < 60; i++) tick(lm);
+    // Jump to the first legal AI window and execute that minute, avoiding unrelated match randomness.
+    lm.minute = 59;
+    tick(lm);
     expect(lm[key].subsUsed).toBeGreaterThan(0);
     expect(lm[key].subsUsed).toBeLessThanOrEqual(MAX_SUBS);
     expect(lm[key].xi.filter(Boolean)).toHaveLength(11);

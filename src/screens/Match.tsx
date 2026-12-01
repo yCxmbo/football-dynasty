@@ -117,65 +117,68 @@ export default function Match({ g, id, live, setLive, go, onFinish }: {
   const side = isLive && lm ? lm[view.key as 'home' | 'away'] : undefined;
   return (
     <>
-      {isLive && lm && side && !lm.done ? (
-        <section className="pg-card instr-bar" aria-label={tr("Instructions during the match")}>
-          <div className="match-tac">
-            <span className="pg-h" style={{ margin: 0 }}>{tr("Tactic")}</span>
-            <div className="fd-seg" role="radiogroup" aria-label={tr("Switch tactic")}>
-              {tacticsOf(structuredClone({ tactics: g.tactics, formation: g.formation, roles: g.roles, instructions: g.instructions }) as GameState).slots.map((tc, i) => (
-                <button key={i} type="button" role="radio" aria-checked={side.formation === tc.formation && JSON.stringify(side.roles) === JSON.stringify(tc.roles)} className={'fd-seg__opt' + (side.formation === tc.formation && JSON.stringify(side.roles) === JSON.stringify(tc.roles) ? ' is-on' : '')}
-                  title={`${tc.name}: ${tc.formation}`} onClick={() => setLive((prev) => {
-                    if (!prev) return prev;
-                    const next = structuredClone(prev.lm);
-                    changeTactic(next, view.key as 'home' | 'away', { formation: tc.formation, defFormation: tc.defFormation, roles: tc.roles, instr: tc.instr, name: tc.name });
-                    return { ...prev, lm: next };
-                  })}>{trMsg(tc.name)} · {tc.formation}</button>
-              ))}
-            </div>
-            <span className="hm-note" style={{ margin: 0 }}>{tr("Now: ")}{side.formation}{side.defFormation ? tr(" ({0} without the ball)", { 0: side.defFormation }) : ''}</span>
-            <button type="button" className="pg-link" onClick={() => setAllInstr((v) => !v)}>{allInstr ? tr("Fewer instructions") : tr("More instructions")}</button>
-          </div>
-          <InstructionsPanel compact keys={allInstr ? undefined : ['mentality', 'passing', 'tempo', 'press', 'line']} value={side.instr} onChange={(c) => setLive((prev) => {
-            if (!prev) return prev;
-            const next = structuredClone(prev.lm);
-            const s = next[view.key as 'home' | 'away'];
-            s.instr = { ...(s.instr ?? DEFAULT_INSTRUCTIONS), ...c };
-            return { ...prev, lm: next };
-          })} />
-        </section>
-      ) : null}
-      {isLive && lm && side && !lm.done ? <Touchline lm={lm} sideKey={view.key as 'home' | 'away'} setLive={setLive} /> : null}
-      {isLive && lm && side && !lm.done ? <AssistantCard lm={lm} sideKey={view.key as 'home' | 'away'} quality={staffRating(g, 'assistant')} setLive={setLive} paused={!!(subOpen || talk)} /> : null}
-      {isLive && lm && lm.done && lm.shootout ? <ShootoutPanel lm={lm} userKey={userKey} setLm={(fn) => setLive((prev) => { if (!prev) return prev; const next = structuredClone(prev.lm); fn(next); return { ...prev, lm: next }; })} /> : null}
-      {isLive && lm ? (
-        <div className="mp-wrap">
-          <h2 className="sr-only" tabIndex={-1} ref={focusRef}>{tr('Live match: {0} {1}–{2} {3}, minute {4}', { 0: g.clubs[f.homeId].name, 1: lm.score[0], 2: lm.score[1], 3: g.clubs[f.awayId].name, 4: lm.minute })}</h2>
-          <KeyEventAnnouncer lm={lm} />
-          <div className="pg-row mp-toggles">
-            <button type="button" className="pg-link mp-toggle" aria-pressed={textMode} onClick={() => setTextMode(!textMode)}>{textMode ? tr('Show the full match view') : tr('Text-first view')}</button>
-            {!textMode ? <button type="button" className="pg-link mp-toggle" aria-pressed={pitch} onClick={() => setPitch(!pitch)}>{pitch ? tr("Hide pitch view") : tr("Show pitch view")}</button> : null}
-            <span className="hm-note" style={{ margin: 0 }}>{tr('Keys: P pause, 1 2 4 speed, U substitutions, K summary')}</span>
-          </div>
-          {summary ? <p className="tm__summary pg-card" role="status">{summary}</p> : null}
-          {textMode ? <TextMatch lm={lm} names={[g.clubs[f.homeId].name, g.clubs[f.awayId].name]} onSummary={() => setSummary(matchSummary(lm, [g.clubs[f.homeId].name, g.clubs[f.awayId].name]))} /> : null}
-          {pitch && !textMode ? <MatchPitch lm={lm} userSide={view.key as 'home' | 'away'} speed={subOpen || talk ? 'pause' : speed} names={[g.clubs[f.homeId].short, g.clubs[f.awayId].short]} /> : null}
+      <div className="mt">
+        <div className="mt-head">
+          <FD.MatchScoreboard {...view.match} />
+          <MatchBar final={view.match.status === 'FT'} speed={speed} onSpeedChange={setSpeed}
+            onSimToEnd={() => setLive((prev) => { if (!prev) return prev; const next = structuredClone(prev.lm); while (!next.done) tick(next); return { ...prev, lm: next }; })}
+            onTactics={() => go('tactics')}
+            subsLeft={side ? MAX_SUBS - side.subsUsed : undefined}
+            onSubstitute={() => setSubOpen(true)}
+            onContinue={() => (isLive ? onFinish() : go('fixtures'))} />
         </div>
-      ) : null}
-      <FD.MatchDay
-        match={view.match} stats={view.stats} ratings={view.ratings}
-        speed={speed} onSpeedChange={setSpeed} quietFeed={textMode}
-        onSimToEnd={() => setLive((prev) => { if (!prev) return prev; const next = structuredClone(prev.lm); while (!next.done) tick(next); return { ...prev, lm: next }; })}
-        onTactics={() => go('tactics')}
-        subsLeft={side ? MAX_SUBS - side.subsUsed : undefined}
-        onSubstitute={() => setSubOpen(true)}
-        onContinue={() => (isLive ? onFinish() : go('fixtures'))}
-      />
-      {(() => {
-        const an = isLive && lm ? lm.analysis : f.result?.analysis;
-        if (!an || an.xg.length < 2) return null;
-        const us = f.homeId === g.userClubId ? 0 : 1;
-        return <MatchAnalysis a={an} names={[g.clubs[f.homeId].name, g.clubs[f.awayId].name]} shorts={[g.clubs[f.homeId].short, g.clubs[f.awayId].short]} us={us} instr={(isLive && lm ? lm[us ? 'away' : 'home'].instr : undefined) ?? g.instructions} live={!!(isLive && lm && !lm.done)} />;
-      })()}
+        {isLive && lm && lm.done && lm.shootout ? <ShootoutPanel lm={lm} userKey={userKey} setLm={(fn) => setLive((prev) => { if (!prev) return prev; const next = structuredClone(prev.lm); fn(next); return { ...prev, lm: next }; })} /> : null}
+        {isLive && lm ? (
+          <div className="mp-wrap">
+            <h2 className="sr-only" tabIndex={-1} ref={focusRef}>{tr('Live match: {0} {1}–{2} {3}, minute {4}', { 0: g.clubs[f.homeId].name, 1: lm.score[0], 2: lm.score[1], 3: g.clubs[f.awayId].name, 4: lm.minute })}</h2>
+            <KeyEventAnnouncer lm={lm} />
+            <div className="pg-row mp-toggles">
+              <button type="button" className="pg-link mp-toggle" aria-pressed={textMode} onClick={() => setTextMode(!textMode)}>{textMode ? tr('Show the full match view') : tr('Text-first view')}</button>
+              {!textMode ? <button type="button" className="pg-link mp-toggle" aria-pressed={pitch} onClick={() => setPitch(!pitch)}>{pitch ? tr("Hide pitch view") : tr("Show pitch view")}</button> : null}
+              <span className="hm-note" style={{ margin: 0 }}>{tr('Keys: P pause, 1 2 4 speed, U substitutions, K summary')}</span>
+            </div>
+            {summary ? <p className="tm__summary pg-card" role="status">{summary}</p> : null}
+            {textMode ? <TextMatch lm={lm} names={[g.clubs[f.homeId].name, g.clubs[f.awayId].name]} onSummary={() => setSummary(matchSummary(lm, [g.clubs[f.homeId].name, g.clubs[f.awayId].name]))} /> : null}
+            {pitch && !textMode ? <MatchPitch lm={lm} userSide={view.key as 'home' | 'away'} speed={subOpen || talk ? 'pause' : speed} names={[g.clubs[f.homeId].short, g.clubs[f.awayId].short]} /> : null}
+          </div>
+        ) : null}
+        {isLive && lm && side && !lm.done ? (
+          <section className="pg-card instr-bar" aria-label={tr("Instructions during the match")}>
+            <div className="match-tac">
+              <span className="pg-h" style={{ margin: 0 }}>{tr("Tactic")}</span>
+              <div className="fd-seg" role="radiogroup" aria-label={tr("Switch tactic")}>
+                {tacticsOf(structuredClone({ tactics: g.tactics, formation: g.formation, roles: g.roles, instructions: g.instructions }) as GameState).slots.map((tc, i) => (
+                  <button key={i} type="button" role="radio" aria-checked={side.formation === tc.formation && JSON.stringify(side.roles) === JSON.stringify(tc.roles)} className={'fd-seg__opt' + (side.formation === tc.formation && JSON.stringify(side.roles) === JSON.stringify(tc.roles) ? ' is-on' : '')}
+                    title={`${tc.name}: ${tc.formation}`} onClick={() => setLive((prev) => {
+                      if (!prev) return prev;
+                      const next = structuredClone(prev.lm);
+                      changeTactic(next, view.key as 'home' | 'away', { formation: tc.formation, defFormation: tc.defFormation, roles: tc.roles, instr: tc.instr, name: tc.name });
+                      return { ...prev, lm: next };
+                    })}>{trMsg(tc.name)} · {tc.formation}</button>
+                ))}
+              </div>
+              <span className="hm-note" style={{ margin: 0 }}>{tr("Now: ")}{side.formation}{side.defFormation ? tr(" ({0} without the ball)", { 0: side.defFormation }) : ''}</span>
+              <button type="button" className="pg-link" onClick={() => setAllInstr((v) => !v)}>{allInstr ? tr("Fewer instructions") : tr("More instructions")}</button>
+            </div>
+            <InstructionsPanel compact keys={allInstr ? undefined : ['mentality', 'passing', 'tempo', 'press', 'line']} value={side.instr} onChange={(c) => setLive((prev) => {
+              if (!prev) return prev;
+              const next = structuredClone(prev.lm);
+              const s = next[view.key as 'home' | 'away'];
+              s.instr = { ...(s.instr ?? DEFAULT_INSTRUCTIONS), ...c };
+              return { ...prev, lm: next };
+            })} />
+          </section>
+        ) : null}
+        {isLive && lm && side && !lm.done ? <Touchline lm={lm} sideKey={view.key as 'home' | 'away'} setLive={setLive} /> : null}
+        {isLive && lm && side && !lm.done ? <AssistantCard lm={lm} sideKey={view.key as 'home' | 'away'} quality={staffRating(g, 'assistant')} setLive={setLive} paused={!!(subOpen || talk)} /> : null}
+        <MatchFeed match={view.match} stats={view.stats} ratings={view.ratings} quiet={textMode} />
+        {(() => {
+          const an = isLive && lm ? lm.analysis : f.result?.analysis;
+          if (!an || an.xg.length < 2) return null;
+          const us = f.homeId === g.userClubId ? 0 : 1;
+          return <MatchAnalysis a={an} names={[g.clubs[f.homeId].name, g.clubs[f.awayId].name]} shorts={[g.clubs[f.homeId].short, g.clubs[f.awayId].short]} us={us} instr={(isLive && lm ? lm[us ? 'away' : 'home'].instr : undefined) ?? g.instructions} live={!!(isLive && lm && !lm.done)} />;
+        })()}
+      </div>
       {talk && isLive && lm && (
         <div className="sub-backdrop" role="dialog" aria-modal="true" aria-label={tr("Team talk")} ref={(el) => { if (el && !el.contains(document.activeElement)) el.querySelector<HTMLButtonElement>('button')?.focus(); }}>
           <div className="pg-card talk-panel">
@@ -309,5 +312,46 @@ function Touchline({ lm, sideKey, setLive }: { lm: LiveMatch; sideKey: 'home' | 
         ) : null}
       </div>
     </section>
+  );
+}
+
+
+const SPEEDS: [string, string][] = [['pause', 'Pause'], ['1', '1×'], ['2', '2×'], ['4', '4×']];
+
+/** Speed, sim and substitution controls, kept with the scoreboard at the top of the match. */
+function MatchBar(p: { final: boolean; speed: string; onSpeedChange: (s: string) => void; onSimToEnd: () => void; onTactics: () => void; subsLeft?: number; onSubstitute: () => void; onContinue: () => void }) {
+  if (p.final) return <div className="fd-matchday__bar"><span className="fd-matchday__spacer" /><FD.Button size="sm" icon="play" onClick={p.onContinue}>{tr("Continue")}</FD.Button></div>;
+  return (
+    <div className="fd-matchday__bar">
+      <div className="fd-seg" role="radiogroup" aria-label={tr("Match speed")}>
+        {SPEEDS.map(([k, label]) => <button key={k} type="button" role="radio" aria-checked={p.speed === k} className={'fd-seg__opt' + (p.speed === k ? ' is-on' : '')} onClick={() => p.onSpeedChange(k)}>{k === 'pause' ? tr("Pause") : label}</button>)}
+      </div>
+      <FD.Button size="sm" variant="secondary" icon="sim" onClick={p.onSimToEnd}>{tr("Sim to end")}</FD.Button>
+      <span className="fd-matchday__spacer" />
+      {p.subsLeft != null ? <span className="fd-muted fd-matchday__subs">{trMsg(`${p.subsLeft} of 5 subs left`)}</span> : null}
+      <FD.Button size="sm" variant="secondary" icon="tactics" onClick={p.onTactics}>{tr("Tactics")}</FD.Button>
+      <FD.Button size="sm" icon="transfers" onClick={p.onSubstitute} disabled={p.subsLeft === 0}>{tr("Make substitution")}</FD.Button>
+    </div>
+  );
+}
+
+/** Commentary beside the stats and ratings. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function MatchFeed({ match, stats, ratings, quiet }: { match: any; stats: unknown; ratings: unknown; quiet: boolean }) {
+  const [tab, setTab] = useState<'stats' | 'ratings'>('stats');
+  const final = match.status === 'FT';
+  const user = match.away.isUser ? match.away : match.home;
+  return (
+    <div className="fd-matchday__grid">
+      <section className="fd-matchday__feed"><h3 className="fd-panel__title">{tr("Commentary")}</h3><FD.Commentary events={match.events} quiet={quiet} /></section>
+      <section className="fd-matchday__side">
+        <div className="fd-tabs" role="tablist">
+          {(['stats', 'ratings'] as const).map((k) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={'fd-tab' + (tab === k ? ' is-on' : '')} onClick={() => setTab(k)}>{k === 'stats' ? tr("Stats") : tr("Ratings")}</button>)}
+        </div>
+        {tab === 'stats'
+          ? <FD.MatchStats stats={stats} home={match.home.short || match.home.name} away={match.away.short || match.away.name} userSide={match.away.isUser ? 'away' : 'home'} />
+          : <FD.MatchRatings players={ratings} final={final} title={trMsg(`${user.name} ratings`)} />}
+      </section>
+    </div>
   );
 }

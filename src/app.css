@@ -461,7 +461,7 @@ body { background: var(--surface); color: var(--ink); font-family: var(--font-sa
 
 /* Match prep */
 .opp__prep { display: grid; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
-.opp__focus { flex-wrap: wrap; }
+.opp__focus { flex-wrap: wrap; justify-self: start; }
 .opp__prep .tac-field { max-width: 340px; }
 .opp__xi { display: grid; gap: 6px; margin-top: 12px; }
 .opp__pitch { position: relative; height: 220px; max-width: 520px; border-radius: var(--radius-md); background: var(--pitch, #1f6b43); border: 1px solid var(--line); overflow: hidden; }
@@ -964,3 +964,28 @@ select.fd-input { padding: 0 var(--space-2); }
 .fd-input:focus-within, select.fd-input:focus-visible { border-color: var(--teal); box-shadow: 0 0 0 3px color-mix(in srgb, var(--teal) 22%, transparent); outline: 0; }
 /* Toggles inside a form field keep their natural width. */
 .fd-field > .fd-currency, .fd-field > .fd-seg { align-self: flex-start; }
+
+/* Live match: scoreboard and controls first, then the pitch, tactics, commentary and analysis. */
+.mt { display: flex; flex-direction: column; gap: var(--space-4); }
+.mt > * { margin-top: 0; margin-bottom: 0; }
+.mt .instr-bar, .mt .touch, .mt .mp-wrap { margin-bottom: 0; }
+.mt-head { display: flex; flex-direction: column; gap: var(--space-2); }
+.mt-head .fd-sb { box-shadow: var(--elev-2); background: radial-gradient(600px 160px at 50% 0, color-mix(in srgb, var(--gold) 10%, transparent), transparent 70%), var(--navy); }
+/* On roomy screens the score and controls stay in view while you scroll. */
+@media (min-width: 900px) and (min-height: 760px) {
+  .mt-head { position: sticky; top: calc(-1 * var(--space-6)); z-index: 3; margin: calc(-1 * var(--space-6)) calc(-1 * var(--space-6)) 0; padding: var(--space-6) var(--space-6) var(--space-2);
+    background: var(--surface); box-shadow: 0 10px 16px -12px rgba(0,0,0,.45); }
+}
+@media (max-width: 640px) {
+  .mt-head .fd-sb__main { gap: var(--space-2); padding: var(--space-2) var(--space-4) 0; }
+  .mt-head .fd-sb__name { font-size: 20px; line-height: 22px; }
+  .mt-head .fd-sb__score { font-size: 40px; line-height: 44px; }
+  .mt-head .fd-sb__scorers { grid-template-columns: 1fr 1fr; gap: var(--space-2); padding: var(--space-2) var(--space-4) var(--space-4); }
+  .mt-head .fd-matchday__bar { row-gap: var(--space-2); }
+  /* Option groups scroll sideways in one line instead of wrapping raggedly. */
+  .mt .instr--compact { flex-direction: column; }
+  .mt .instr--compact .instr__row { flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; max-width: 100%; }
+  .mt .fd-seg, .mt .touch__btns { flex-wrap: nowrap !important; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .mt .fd-seg__opt, .mt .touch__btns > * { flex: none; }
+  .mt .match-tac { min-width: 0; }
+}

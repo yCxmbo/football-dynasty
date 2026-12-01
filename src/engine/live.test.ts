@@ -79,7 +79,11 @@ describe('live match', () => {
     // Give the AI a clear reason to refresh two outfield positions at the 60-minute window.
     for (const id of lm[key].xi) {
       if (!id || lm.players[id].pos === 'GK') continue;
-      lm.players[id].condition = 55;
+      lm.players[id].condition = 35;
+    }
+    for (const id of lm[key].bench) {
+      lm.players[id].condition = 100;
+      lm.players[id].ability = 99;
     }
     for (let i = 0; i < 60; i++) tick(lm);
     expect(lm[key].subsUsed).toBeGreaterThan(0);

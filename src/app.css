@@ -872,3 +872,95 @@ kbd { display: inline-block; padding: 1px 6px; border: 1px solid var(--line-stro
 .so__order li { display: list-item; }
 .so__btns { display: inline-flex; gap: 4px; vertical-align: middle; }
 .so__act { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+/* ---------------------------------------------------------------------------
+   Polish layer: depth, rhythm and calmer emphasis on top of the design system.
+   Tokens only, so light and dark themes both follow.
+   --------------------------------------------------------------------------- */
+:root { --elev-1: 0 1px 2px rgba(0,0,0,.18), 0 4px 14px rgba(0,0,0,.14); --elev-2: 0 2px 4px rgba(0,0,0,.2), 0 10px 28px rgba(0,0,0,.22); --ease: cubic-bezier(.2,.7,.2,1); }
+[data-theme="light"] { --elev-1: 0 1px 2px rgba(15,42,66,.06), 0 4px 14px rgba(15,42,66,.06); --elev-2: 0 2px 4px rgba(15,42,66,.08), 0 10px 28px rgba(15,42,66,.1); }
+
+/* Top bar: a soft gold hairline and shadow separate it from the page. */
+.fd-topbar { position: relative; z-index: 2; box-shadow: 0 1px 0 color-mix(in srgb, var(--gold) 35%, transparent), 0 6px 18px rgba(0,0,0,.22); }
+
+/* Main area: a faint stadium-light glow at the top instead of a flat fill. */
+.fd-main { background:
+  radial-gradient(1200px 380px at 50% -140px, color-mix(in srgb, var(--teal) 9%, transparent), transparent 70%),
+  var(--surface); }
+
+/* Scrollbars that match the theme. */
+.fd-main, .fd-sidebar, .sub-panel, .fd-table-wrap { scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+
+/* Page heading: tighter tracking and a short gold rule under the title. */
+.pg-title { letter-spacing: .01em; }
+.pg-head .pg-title::after { content: ""; display: block; width: 40px; height: 3px; margin-top: 8px; border-radius: 2px; background: var(--gold); }
+
+/* Cards: a slight top-lit gradient and a soft shadow give them depth. */
+.pg-card, .fd-table-wrap { box-shadow: var(--elev-1); }
+.pg-card { background: linear-gradient(180deg, color-mix(in srgb, var(--ink) 3%, var(--surface-raised)), var(--surface-raised) 120px); }
+.pg-h { letter-spacing: .08em; }
+
+/* Links: same colour, but a lighter underline that firms up on hover. */
+.pg-link { text-decoration-thickness: 1px; text-underline-offset: 3px; text-decoration-color: color-mix(in srgb, var(--teal) 45%, transparent); transition: text-decoration-color .15s var(--ease), color .15s var(--ease); }
+.pg-link:hover { text-decoration-color: currentColor; }
+.pg-link:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; border-radius: 2px; }
+
+/* Buttons and choices: quick, gentle transitions. */
+.fd-btn, .fd-seg__opt, .fd-currency__opt, .fd-tab, .fd-nav, .fd-chip, .ng__club, .ng__world, .sub-row, .hm-item button { transition: background-color .15s var(--ease), color .15s var(--ease), border-color .15s var(--ease), box-shadow .15s var(--ease), transform .15s var(--ease), filter .15s var(--ease); }
+.fd-btn--primary { box-shadow: 0 1px 0 rgba(255,255,255,.25) inset, 0 2px 8px color-mix(in srgb, var(--gold) 30%, transparent); }
+.fd-btn:not(:disabled):active { transform: translateY(1px); }
+.fd-tab:hover { color: var(--ink); }
+
+/* Selectable cards on the new-game screen lift on hover. */
+.ng__club, .ng__world { box-shadow: var(--elev-1); }
+.ng__club:hover, .ng__world:hover { border-color: var(--line-strong); transform: translateY(-2px); box-shadow: var(--elev-2); }
+.ng__club.is-on, .ng__world.is-on { background: linear-gradient(180deg, color-mix(in srgb, var(--gold) 10%, var(--surface-raised)), var(--surface-raised)); box-shadow: inset 0 0 0 1px var(--gold), var(--elev-2); }
+.ng__card { box-shadow: 0 20px 60px rgba(0,0,0,.45); }
+
+/* Tips: a tinted note with an accent edge rather than a loud full border. */
+.tip { position: relative; border-color: color-mix(in srgb, var(--teal) 35%, var(--line)); padding-left: calc(var(--space-4) + 4px);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--teal) 10%, var(--surface-raised)), var(--surface-raised) 70%); }
+.tip::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; border-radius: var(--radius-md) 0 0 var(--radius-md); background: var(--teal); }
+.tip__body strong { color: var(--teal); letter-spacing: .03em; }
+
+/* First-season guide: roomy rows, real checkboxes and a gold progress bar. */
+.guide .fd-meter { height: 6px; border: 0; border-radius: var(--radius-pill); }
+.guide .fd-meter__bar { background: linear-gradient(90deg, var(--gold), var(--gold-ink)); border-radius: inherit; transition: width .4s var(--ease); }
+.guide__list { gap: 2px; font-size: 14px; }
+.guide__list li { align-items: center; padding: 6px 8px; margin: 0 -8px; border-radius: var(--radius-md); transition: background-color .15s var(--ease); }
+.guide__list li:hover { background: var(--surface-sunken); }
+.guide__mark { width: 20px; height: 20px; border-width: 2px; border-color: var(--line-strong); border-radius: 6px; }
+.guide__list li.is-done .guide__mark { background: var(--teal); border-color: var(--teal); }
+.guide__list .pg-link { font-weight: 600; }
+
+/* Home: summary tiles and list rows get a touch more presence. */
+.hm-item button:hover .hm-item__icon { background: color-mix(in srgb, var(--teal) 18%, var(--surface-sunken)); }
+.hm-item__icon { transition: background-color .15s var(--ease); }
+
+.fd-table tbody tr { transition: background-color .12s var(--ease); }
+
+/* Modal panels float above a blurred backdrop. */
+.sub-backdrop { backdrop-filter: blur(3px); }
+.sub-panel { box-shadow: 0 24px 64px rgba(0,0,0,.5); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation-duration: 0s !important; }
+  .ng__club:hover, .ng__world:hover { transform: none; }
+}
+
+/* Players' goals: names left-aligned, list at body size, rows separated. */
+.gl-list { gap: 0; font-size: 14px; }
+.gl-list .gl { padding: 8px 0; border-bottom: 1px solid var(--line); }
+.gl-list .gl:last-child { border-bottom: 0; padding-bottom: 0; }
+.gl-list .pg-link { justify-self: start; text-align: left; font-weight: 600; }
+.gl .fd-meter { height: 6px; border: 0; border-radius: var(--radius-pill); }
+
+/* Native controls follow the theme (dark dropdowns, scrollbars, checkboxes). */
+:root, [data-theme="dark"] { color-scheme: dark; }
+[data-theme="light"] { color-scheme: light; }
+select.fd-input, .fd-input select { font: 500 14px/20px var(--font-sans); }
+select.fd-input { padding: 0 var(--space-2); }
+.fd-input { transition: border-color .15s var(--ease), box-shadow .15s var(--ease); }
+.fd-input:focus-within, select.fd-input:focus-visible { border-color: var(--teal); box-shadow: 0 0 0 3px color-mix(in srgb, var(--teal) 22%, transparent); outline: 0; }
+/* Toggles inside a form field keep their natural width. */
+.fd-field > .fd-currency, .fd-field > .fd-seg { align-self: flex-start; }

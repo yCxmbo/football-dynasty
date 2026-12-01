@@ -1,5 +1,5 @@
-import { StrictMode } from 'react';
-import UiKit from './UiKit';
+import { StrictMode, lazy, Suspense } from 'react';
+const UiKit = lazy(() => import('./UiKit'));
 import { createRoot } from 'react-dom/client';
 import './ds';
 import './app.css';
@@ -14,7 +14,7 @@ function returning() {
 }
 const root = createRoot(document.getElementById('root')!);
 if (new URLSearchParams(window.location.search).get('ui-kit') === '1') {
-  root.render(<StrictMode><UiKit /></StrictMode>);
+  root.render(<StrictMode><Suspense fallback={<div role="status">Loading UI kit…</div>}><UiKit /></Suspense></StrictMode>);
 } else {
 const shell = returning() ? import('./App') : import('./FirstRun');
 

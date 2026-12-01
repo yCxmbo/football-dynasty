@@ -34,7 +34,7 @@ export const leagueRounds = (n: number) => 2 * legRounds(n);
 export function roundsOf(s: GameState, leagueId: string) {
   const n = clubsInLeague(s, leagueId).length;
   const def = leagueDef(s, leagueId);
-  if (def?.zones) return 2 * (legRounds(Math.ceil(n / 2)) + 1);
+  if (def?.zones) return 2 * (legRounds(Math.ceil(n / 2)) + 2);
   return def?.split ? 3 * (n - 1) + (n / 2 - 1) : def?.single ? legRounds(n) : leagueRounds(n);
 }
 
@@ -57,8 +57,9 @@ export function zonesOf(s: GameState, leagueId: string): [string[], string[]] {
   (s.zones ??= {})[leagueId] = z;
   return z;
 }
-/** The rounds of one tournament: each zone's round robin, then the interzonal derby round (the clubs paired by zone order). */
-function zoneRounds(z: [string[], string[]]): Array<Array<[string, string]>> {
+/** The rounds of one tournament: each zone's round robin, the interzonal derby round (the clubs paired by zone order), and
+    a second, drawn interzonal round (each club against another club of the other zone, a different draw each season). */
+function zoneRounds(z: [string[], string[]], draw: number): Array<Array<[string, string]>> {
   const a = roundRobin(z[0]), b = roundRobin(z[1]);
   const n = Math.max(a.length, b.length) / 2;
   const rounds: Array<Array<[string, string]>> = [];
@@ -66,6 +67,13 @@ function zoneRounds(z: [string[], string[]]): Array<Array<[string, string]>> {
   const derby: Array<[string, string]> = [];
   for (let i = 0; i < Math.min(z[0].length, z[1].length); i++) derby.push(i % 2 ? [z[1][i], z[0][i]] : [z[0][i], z[1][i]]);
   rounds.push(derby);
+  const m = Math.min(z[0].length, z[1].length);
+  if (m > 1) {
+    const shift = 1 + (Math.abs(draw) % (m - 1)); // never the derby pairing
+    const drawn: Array<[string, string]> = [];
+    for (let i = 0; i < m; i++) drawn.push(i % 2 ? [z[0][i], z[1][(i + shift) % m]] : [z[1][(i + shift) % m], z[0][i]]);
+    rounds.splice(Math.floor(n / 2), 0, drawn); // midway through the tournament
+  }
   return rounds;
 }
 /** A zone's table in one tournament (half 0 = Apertura, 1 = Clausura); interzonal games count for each side's zone. */
@@ -360,7 +368,7 @@ export function setupSeason(s: GameState, rng: Rng) {
   for (const l of s.world.leagues) {
     if (l.zones) {
       // Apertura (rounds 1..n), then the Clausura: the same games, home and away swapped
-      const ap = zoneRounds(zonesOf(s, l.id));
+      const ap = zoneRounds(zonesOf(s, l.id), s.seed * 31 + s.year * 7);
       [...ap, ...ap.map((ps) => ps.map(([h, a]) => [a, h] as [string, string]))].forEach((pairs, i) => pairs.forEach(([h, a]) => add(s, l.id, `Matchday ${i + 1}`, h, a)));
       continue;
     }

@@ -179,7 +179,7 @@ function Game({ lang, first }: { lang: Lang; first?: FirstAction }) {
     return <ChunkBoundary screen="quick"><Suspense fallback={<Loading />}><QuickMatch onExit={() => setQuick(false)} /></Suspense></ChunkBoundary>;
   }
   if (!g) {
-    return <ChunkBoundary screen="new"><Suspense fallback={<Loading />}><NewGame onQuick={() => setQuick(true)} oldSave={oldSave} careers={careers} onLoad={(id) => { void loadCareer(id); setScreen('home'); }} onDelete={(id) => void deleteCareer(id)} onImport={async (t) => { const e = await importSave(t); if (!e) setScreen('home'); return e; }} onStart={startCareer} /></Suspense></ChunkBoundary>;
+    return <ChunkBoundary screen="new"><Suspense fallback={<Loading />}><NewGame onQuick={() => setQuick(true)} oldSave={oldSave} careers={careers} onLoad={(id) => { void loadCareer(id); setScreen('home'); }} onDelete={(id) => void deleteCareer(id)} onImport={async (t, keep) => { const e = await importSave(t, keep); if (!e) setScreen('home'); return e; }} onStart={startCareer} /></Suspense></ChunkBoundary>;
   }
 
   const go = (s: Screen, id?: string) => {
@@ -366,7 +366,7 @@ function Game({ lang, first }: { lang: Lang; first?: FirstAction }) {
     case 'youth': body = <Youth g={g} go={go} update={update} onPromote={(id) => update((d) => promote(d, id))} />; break;
     case 'history': body = <History g={g} />; break;
     case 'inbox': body = <InboxScreen g={g} selectedId={param} go={go} onOpen={(id) => { setParam(id); update((d) => markRead(d, id)); }} onBid={(bid, ok) => update((d) => respondToBid(d, bid, ok))} onAnswer={(mid, i) => update((d) => { answer(d, mid, i); })} />; break;
-    case 'settings': body = <Settings g={g} theme={theme} setTheme={setTheme} setCurrency={(c) => update((d) => { d.currency = c; })} onNewCareer={() => { leave(); setScreen('home'); }} careers={careers} activeId={activeId} onLoad={(id) => { void loadCareer(id); setScreen('home'); }} onDelete={(id) => void deleteCareer(id)} onImport={async (t) => { const e = await importSave(t); if (!e) go('home'); return e; }} onRestore={(s) => { restore(s); setLive(null); }} update={update} onEditor={() => go('editor')} onQuick={() => setQuick(true)} />; break;
+    case 'settings': body = <Settings g={g} theme={theme} setTheme={setTheme} setCurrency={(c) => update((d) => { d.currency = c; })} onNewCareer={() => { leave(); setScreen('home'); }} careers={careers} activeId={activeId} onLoad={(id) => { void loadCareer(id); setScreen('home'); }} onDelete={(id) => void deleteCareer(id)} onImport={async (t, keep) => { const e = await importSave(t, keep); if (!e) go('home'); return e; }} onRestore={(s) => { restore(s); setLive(null); }} update={update} onEditor={() => go('editor')} onQuick={() => setQuick(true)} />; break;
     default: body = <Placeholder id={screen} />;
   }
   // a first-visit tip above each main screen

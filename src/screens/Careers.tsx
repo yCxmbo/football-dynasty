@@ -2,10 +2,11 @@ import { useRef, useState } from 'react';
 import { FD } from '../ds';
 import type { Career } from '../store';
 import { tr } from '../i18n';
+import SyncPanel from './SyncPanel';
 
 /** Saved careers with load and delete, plus importing a save file. */
 export default function Careers({ careers, activeId, onLoad, onDelete, onImport }: {
-  careers: Career[]; activeId?: string | null; onLoad: (id: string) => void; onDelete: (id: string) => void; onImport: (text: string) => Promise<string | null>;
+  careers: Career[]; activeId?: string | null; onLoad: (id: string) => void; onDelete: (id: string) => void; onImport: (text: string, keepId?: string) => Promise<string | null>;
 }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [error, setError] = useState('');
@@ -36,6 +37,7 @@ export default function Careers({ careers, activeId, onLoad, onDelete, onImport 
         <FD.Button variant="secondary" onClick={() => fileRef.current?.click()}>{tr("Import a save file…")}</FD.Button>
       </div>
       {error && <p className="fd-warn" role="alert">{error}</p>}
+      <SyncPanel careers={careers} onImport={onImport} />
     </div>
   );
 }

@@ -5,6 +5,7 @@ import { seasonLabel, type Currency, type GameState } from './engine/types';
 import { idbDel, idbGetGame, idbPutGame } from './idb';
 import { fromFileText, toFileText } from './savecodec';
 import { autoBackup, deleteAllSlots } from './saves';
+import { syncCareer } from './sync';
 
 /* Saves: several careers in IndexedDB, with a small list of them in localStorage.
    The old single save in localStorage is moved over on first start. */
@@ -83,6 +84,7 @@ export function useGame() {
     return idbPutGame(sid, g).then(() => {
       saveFailed = false;
       void autoBackup(sid, g).catch(() => undefined); // daily and season-start backups
+      syncCareer(sid, g, document.visibilityState === 'hidden'); // the sync folder, if one is set up (sync.ts)
       const list = [careerOf(sid, g), ...readCareers().filter((c) => c.id !== sid)];
       writeCareers(list); setCareers(list);
     }).catch(() => { saveFailed = true; });
@@ -134,15 +136,16 @@ export function useGame() {
   }, []);
 
   /** Reads an exported save file and opens it as a new career. Returns an error message, or null. */
-  const importSave = useCallback(async (text: string): Promise<string | null> => {
+  const importSave = useCallback(async (text: string, keepId?: string): Promise<string | null> => {
     try {
       // this version's files (packed), plain JSON, or the older lz-string files
       const s = (await fromFileText(text)) ?? (JSON.parse(text.trim().startsWith('{') ? text : decompressFromBase64(text.trim()) ?? '') as GameState);
       if (s.version !== VERSION || !s.clubs || !s.players) return 'This file is not a save from this version of Football Dynasty.';
       save();
-      const id = `c${Date.now()}`;
+      // a career opened from the sync folder keeps its id (replacing this device's copy), so it keeps one file there
+      const id = keepId ?? `c${Date.now()}`;
       await idbPutGame(id, s);
-      const list = [careerOf(id, s), ...readCareers()];
+      const list = [careerOf(id, s), ...readCareers().filter((c) => c.id !== id)];
       writeCareers(list); setCareers(list);
       activeId.current = id; setActive(id); setGameState(migrate(s));
       return null;

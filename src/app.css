@@ -946,3 +946,8 @@ kbd { display: inline-block; padding: 1px 6px; border: 1px solid var(--line-stro
 .qm-bar { flex-wrap: wrap; gap: 8px; align-items: center; }
 .qm-score { font: 600 22px/28px var(--font-display); margin: 0 0 10px; }
 .qm > .fd-seg, .qm-opts > .fd-seg { justify-self: start; }
+
+/* Sync folder */
+.sync { display: grid; gap: 8px; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); justify-items: start; }
+.sync .fd-mini { width: 100%; }
+.sync-note { margin-top: 12px; }

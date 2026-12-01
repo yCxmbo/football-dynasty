@@ -13,7 +13,7 @@ import { LANGS, tr, useLang, type Lang } from '../i18n';
 
 export default function Settings({ g, theme, setTheme, setCurrency, onNewCareer, careers, activeId, onLoad, onDelete, onImport, onRestore, update, onEditor, onQuick }: {
   g: GameState; theme: Theme; setTheme: (t: Theme) => void; setCurrency: (c: Currency) => void; onNewCareer: () => void; onQuick?: () => void;
-  careers: Career[]; activeId: string | null; onLoad: (id: string) => void; onDelete: (id: string) => void; onImport: (text: string) => Promise<string | null>; onRestore: (s: GameState) => void; update: (fn: (d: GameState) => void) => void; onEditor: () => void;
+  careers: Career[]; activeId: string | null; onLoad: (id: string) => void; onDelete: (id: string) => void; onImport: (text: string, keepId?: string) => Promise<string | null>; onRestore: (s: GameState) => void; update: (fn: (d: GameState) => void) => void; onEditor: () => void;
 }) {
   const [tipsReset, setTipsReset] = useState(false);
   return (

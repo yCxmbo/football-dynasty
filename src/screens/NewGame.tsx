@@ -9,6 +9,7 @@ import { SCENARIOS, type ScenarioId } from '../engine/scenarios';
 import Careers from './Careers';
 import type { Career } from '../store';
 import { LANGS, tr, useLang, type Lang } from '../i18n';
+import { syncSupported } from '../sync';
 
 type Source = 'real' | 'builtin' | 'import';
 export interface StartOpts { clubId: string; name: string; currency: Currency; world: WorldDef; source: Source; style: ManagerStyle; scenario?: ScenarioId }
@@ -43,7 +44,7 @@ function expectation(l: LeagueDef, rank: number, size: number, world: WorldDef) 
 const stars = (rep: number) => Math.max(0.5, Math.min(5, Math.round(((rep - 30) / 60) * 10) / 2));
 
 export default function NewGame({ onStart, oldSave, careers = [], onLoad, onDelete, onImport, onQuick }: {
-  onStart: (o: StartOpts) => void; oldSave?: boolean; careers?: Career[]; onLoad?: (id: string) => void; onDelete?: (id: string) => void; onImport?: (text: string) => Promise<string | null>;
+  onStart: (o: StartOpts) => void; oldSave?: boolean; careers?: Career[]; onLoad?: (id: string) => void; onDelete?: (id: string) => void; onImport?: (text: string, keepId?: string) => Promise<string | null>;
   /** Opens a quick match (any two clubs, nothing saved). */ onQuick?: () => void;
 }) {
   const [source, setSource] = useState<Source>('real');
@@ -102,7 +103,7 @@ export default function NewGame({ onStart, oldSave, careers = [], onLoad, onDele
   return (
     <main className="ng">
       <img className="ng__crest" src={`${import.meta.env.BASE_URL}crest-512.png`} alt={tr("Football Dynasty")} />
-      {onLoad && onDelete && onImport && (careers.length > 0) && (
+      {onLoad && onDelete && onImport && (careers.length > 0 || syncSupported()) && (
         <section className="ng__card pg-card">
           <h1 className="pg-title">{tr("Continue a career")}</h1>
           <Careers careers={careers} onLoad={onLoad} onDelete={onDelete} onImport={onImport} />

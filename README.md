@@ -38,9 +38,12 @@ The browser checks (`e2e/`) play the game in Chromium against `vite preview`:
 - Spanish messages;
 - a new version arriving (two builds: the notice, then Reload switching over);
 - a quick match played to the end, leaving the career untouched;
+- a sync folder: the career written there, deleted here, and opened from it again;
 - an axe accessibility check of the main screens.
 
 Each fails on a page error or horizontal overflow. They run on every push before the deploy; a failure keeps screenshots and a trace as a build artifact.
+
+**Sync folder** (Settings, under your careers, and on the new-game screen; Chrome, Edge and other Chromium browsers on a computer): choose a folder that Dropbox, Google Drive, OneDrive or iCloud Drive syncs, and every career is also written there as a save file while you play (about every 30 seconds, and when the page is hidden). On another computer, choose the same synced folder: its careers are listed, marked when they're newer than that device's copy, and open with one click (a career keeps its id, so it keeps one file in the folder). The game sends nothing anywhere itself; the cloud drive's app does the syncing. Browsers ask again for access to the folder on a later visit (*Carry on syncing*). Elsewhere, *Export save file* and *Import a save file* do the same by hand (`src/sync.ts`).
 
 The game saves automatically in the browser (IndexedDB), and you can keep several careers: Settings → *Start a new career* keeps the current one, and *Your careers* loads or deletes them. *Export save file* downloads a compact backup (`.fdsave`, about 2–3 MB) that *Import a save file* opens on any device (older `.fdsave` files and plain JSON still import). Saves are packed before they are stored: attributes and career lines become arrays and the whole thing is gzip-compressed, so a real-world career five seasons in takes about 2 MB in the browser instead of about 25 MB, and opens in well under a second. Saves stored by older versions still load (`src/savecodec.ts`). Saves from the older single-slot version are moved over automatically. Saves are written a moment after you stop clicking and whenever the tab is hidden. Saves from before the multi-country worlds can't be converted; the game says so.
 

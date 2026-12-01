@@ -3159,4 +3159,6 @@ export const es: Record<string, string> = {
   "Matchday": "Jornada",
   "Tables": "Tablas",
   "{0} · Annual table": "{0} · Tabla anual",
+  "Action needed": "Se requiere acción",
+  "All clear": "Todo en orden",
 };

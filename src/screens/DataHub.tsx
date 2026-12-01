@@ -1,4 +1,5 @@
 import { pName } from '../engine/namesakes';
+import { ChartNav } from './ChartNav';
 import { useState } from 'react';
 import { dataHub, type MatchLine, type SourceLine } from '../engine/datahub';
 import type { GameState } from '../engine/types';
@@ -58,7 +59,10 @@ function XgChart({ ms, go }: { ms: MatchLine[]; go: (s: Screen, id?: string) => 
       <h2 className="pg-h">{tr("xG for and against, match by match")}</h2>
       <div className="dh-legend"><span><i className="dh-key dh-key--for" />{tr("xG for")}</span><span><i className="dh-key dh-key--against" />{tr("xG against")}</span></div>
       <div className="sr-chart">
-        <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={tr("xG for and against over {0} matches. Total for {1}, against {2}.", { 0: ms.length, 1: ms.reduce((a, m) => a + m.xgf, 0).toFixed(1), 2: ms.reduce((a, m) => a + m.xga, 0).toFixed(1) })} onMouseLeave={() => setHover(null)}>
+        <ChartNav label={tr("xG for and against over {0} matches. Total for {1}, against {2}.", { 0: ms.length, 1: ms.reduce((a, m) => a + m.xgf, 0).toFixed(1), 2: ms.reduce((a, m) => a + m.xga, 0).toFixed(1) })} count={ms.length} index={hover} setIndex={setHover}
+          describe={(i) => tr('Match {0}, {1} {2}: {3}–{4}, xG {5}–{6}', { 0: i + 1, 1: ms[i].home ? tr('home to') : tr('away at'), 2: ms[i].opp, 3: ms[i].gf, 4: ms[i].ga, 5: ms[i].xgf.toFixed(1), 6: ms[i].xga.toFixed(1) })}
+          onActivate={(i) => go('match', ms[i].id)} activateHint={tr('Enter opens the match.')}>
+        <svg viewBox={`0 0 ${W} ${H}`} onMouseLeave={() => setHover(null)}>
           {ticks.map((v) => <g key={v}><line x1={L} x2={W - R} y1={y(v)} y2={y(v)} className="sr-grid-line" /><text x={L - 8} y={y(v) + 4} textAnchor="end" className="sr-axis">{v}</text></g>)}
           <text x={L} y={H - 6} className="sr-axis">{tr("Match 1")}</text>
           <text x={W - R} y={H - 6} textAnchor="end" className="sr-axis">{tr("Match ")}{ms.length}</text>
@@ -75,6 +79,7 @@ function XgChart({ ms, go }: { ms: MatchLine[]; go: (s: Screen, id?: string) => 
           <text x={x(last) + 8} y={y(ms[last].xga) + (ms[last].xga > ms[last].xgf ? -2 : 12)} className="sr-end">{ms[last].xga.toFixed(1)}</text>
           {ms.map((m, i) => <rect key={m.id} x={x(i) - (W - L - R) / Math.max(1, ms.length) / 2} y={T} width={(W - L - R) / Math.max(1, ms.length)} height={H - T - B} fill="transparent" style={{ cursor: 'pointer' }} onMouseEnter={() => setHover(i)} onClick={() => go('match', m.id)}><title>{`${m.home ? 'v' : 'at'} ${m.opp}: ${m.gf}–${m.ga}, xG ${m.xgf}–${m.xga}`}</title></rect>)}
         </svg>
+        </ChartNav>
         {h ? <span className="sr-tip dh-tip" style={{ left: `${(x(hover!) / W) * 100}%` }}>{h.home ? 'v' : 'at'} {h.opp} · <strong>{h.gf}–{h.ga}</strong>{tr(" · xG ")}{h.xgf.toFixed(1)}–{h.xga.toFixed(1)}</span> : null}
       </div>
       <details className="sr-table"><summary>{tr("Show as a table")}</summary>

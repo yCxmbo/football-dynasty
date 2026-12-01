@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { ChartNav } from './ChartNav';
 import { FD } from '../ds';
 import { seasonCardData, type SeasonCard } from '../engine/seasoncard';
 import { canShareFiles, downloadCard, drawSeasonCard, shareCard } from './shareCard';
@@ -110,7 +111,9 @@ function Course({ course, of }: { course: number[]; of: number }) {
       <h2 className="pg-h">{tr("League position, week by week")}</h2>
       <p className="hm-note" style={{ marginTop: 0 }}>{tr("Highest ")}{ordinal(best)}{tr(", lowest ")}{ordinal(worst)}.</p>
       <div className="sr-chart">
-        <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={tr("League position over {0} weeks: from {1} to {2}, best {3}, worst {4}.", { 0: course.length, 1: ordinal(course[0]), 2: ordinal(course[last]), 3: ordinal(best), 4: ordinal(worst) })} onMouseLeave={() => setHover(null)}>
+        <ChartNav label={tr("League position over {0} weeks: from {1} to {2}, best {3}, worst {4}.", { 0: course.length, 1: ordinal(course[0]), 2: ordinal(course[last]), 3: ordinal(best), 4: ordinal(worst) })} count={course.length} index={hover} setIndex={setHover}
+          describe={(k) => tr('Week {0}: {1}', { 0: k + 1, 1: ordinal(course[k]) })}>
+        <svg viewBox={`0 0 ${W} ${H}`} onMouseLeave={() => setHover(null)}>
           {ticks.map((tk) => (
             <g key={tk}>
               <line x1={L} x2={W - R} y1={y(tk)} y2={y(tk)} className="sr-grid-line" />
@@ -123,8 +126,9 @@ function Course({ course, of }: { course: number[]; of: number }) {
           <circle cx={x(last)} cy={y(course[last])} r={4} className="sr-dot" />
           <text x={x(last) + 8} y={y(course[last]) + 4} className="sr-end">{ordinal(course[last])}</text>
           {hover !== null ? <circle cx={x(hover)} cy={y(course[hover])} r={5} className="sr-dot" /> : null}
-          {course.map((p, k) => <rect key={k} x={x(k) - (W - L - R) / course.length / 2} y={T - 6} width={(W - L - R) / Math.max(1, course.length)} height={H - T - B + 12} fill="transparent" onMouseEnter={() => setHover(k)} onFocus={() => setHover(k)}><title>{`Week ${k + 1}: ${ordinal(p)}`}</title></rect>)}
+          {course.map((p, k) => <rect key={k} x={x(k) - (W - L - R) / course.length / 2} y={T - 6} width={(W - L - R) / Math.max(1, course.length)} height={H - T - B + 12} fill="transparent" onMouseEnter={() => setHover(k)}><title>{`Week ${k + 1}: ${ordinal(p)}`}</title></rect>)}
         </svg>
+        </ChartNav>
         {hover !== null ? <span className="sr-tip" style={{ left: `${(x(hover) / W) * 100}%` }}>{tr("Week ")}{hover + 1}: <strong>{ordinal(course[hover])}</strong></span> : null}
       </div>
       <details className="sr-table"><summary>{tr("Show as a table")}</summary>

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { ChartNav } from './ChartNav';
 import { analysisNotes, bySource } from '../engine/analysis';
 import type { Instructions } from '../engine/instructions';
 import type { MatchAnalysis as Data } from '../engine/types';
@@ -55,8 +56,9 @@ export default function MatchAnalysis({ a, names, shorts, us, instr, live }: { a
         <span className="ma-key"><span className="ma-dot" />{tr("Goal")}</span>
       </div>
       <div className="ma-chart" ref={boxRef}>
-        <svg ref={svgRef} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={tr("Expected goals over the match: {0} {1}, {2} {3}", { 0: names[0], 1: end[0].toFixed(2), 2: names[1], 3: end[1].toFixed(2) })}
-          onPointerMove={onMove} onPointerLeave={() => setHover(null)}>
+        <ChartNav label={tr("Expected goals over the match: {0} {1}, {2} {3}", { 0: names[0], 1: end[0].toFixed(2), 2: names[1], 3: end[1].toFixed(2) })} count={last + 1} index={hover} setIndex={setHover}
+          describe={(m) => tr('Minute {0}: {1} {2} xG, {3} {4} xG; score {5}–{6}', { 0: m, 1: names[0], 2: a.xg[m][0].toFixed(2), 3: names[1], 4: a.xg[m][1].toFixed(2), 5: goalsBy(m, 0), 6: goalsBy(m, 1) })}>
+        <svg ref={svgRef} viewBox={`0 0 ${W} ${H}`} onPointerMove={onMove} onPointerLeave={() => setHover(null)}>
           {ticks.map((t) => (
             <g key={t}>
               <line className="ma-grid" x1={PAD.l} x2={W - PAD.r} y1={y(t)} y2={y(t)} />
@@ -75,6 +77,7 @@ export default function MatchAnalysis({ a, names, shorts, us, instr, live }: { a
           {([0, 1] as const).map((s) => <text key={s} className="ma-end" x={x(last) + 8} y={ly[s] + 4}>{end[s].toFixed(2)}</text>)}
           {hover !== null ? <line className="ma-cross" x1={x(hover)} x2={x(hover)} y1={PAD.t} y2={H - PAD.b} /> : null}
         </svg>
+        </ChartNav>
         {hover !== null && hv ? (
           <div className="ma-tip" style={{ left: `${(x(hover) / W) * 100}%` }} role="status">
             <strong>{hover}′</strong>

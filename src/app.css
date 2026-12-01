@@ -951,3 +951,11 @@ kbd { display: inline-block; padding: 1px 6px; border: 1px solid var(--line-stro
 .sync { display: grid; gap: 8px; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); justify-items: start; }
 .sync .fd-mini { width: 100%; }
 .sync-note { margin-top: 12px; }
+.fans__cursor { stroke: var(--ink-muted); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.lg-bar.is-cur { fill: var(--gold); }
+.mm-cur { fill: none; stroke: #fff; stroke-width: 0.6; }
+.mm-shot.is-cur { stroke: #fff; stroke-width: 0.8; fill-opacity: 0.6; }
+.mm-link.is-cur { stroke: #fff; opacity: 1 !important; }
+/* charts you can read point by point (ChartNav) */
+.chart-nav { border-radius: var(--radius-md); }
+.chart-nav:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }

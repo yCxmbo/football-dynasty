@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ChartNav } from './ChartNav';
 import { HEAT_COLS, HEAT_ROWS, passMap } from '../engine/flow';
 import type { MatchAnalysis } from '../engine/types';
 import { tr } from '../i18n';
@@ -8,6 +9,7 @@ import { tr } from '../i18n';
    summary for screen readers and a table view. */
 
 const PW = 105, PH = 68; // pitch in metres
+const SRC_LABEL: Record<string, string> = { open: 'Open play', counter: 'Counter-attack', penalty: 'Penalty', corner: 'Corner', 'free kick': 'Free kick' };
 
 function Pitch({ half, children, label }: { half?: boolean; children: React.ReactNode; label: string }) {
   const w = half ? PW / 2 : PW;
@@ -38,6 +40,8 @@ const zoneName = (col: number, row: number) => {
 export default function MatchMaps({ a, names, us }: { a: MatchAnalysis; names: [string, string]; us: 0 | 1 }) {
   const [tab, setTab] = useState<'heat' | 'shots' | 'passes'>('heat');
   const [whose, setWhose] = useState<0 | 1>(us);
+  const [cur, setCur] = useState<number | null>(null);
+  const pickTab = (t: typeof tab) => { setTab(t); setCur(null); };
   if (!a.heat && !a.chances.some((c) => c.x !== undefined)) return null;
   const them = (1 - us) as 0 | 1;
   // from your side's point of view: you attack left to right
@@ -53,6 +57,8 @@ export default function MatchMaps({ a, names, us }: { a: MatchAnalysis; names: [
     return { col, row, share: v / total };
   });
   const maxShare = Math.max(0.0001, ...cells.map((c) => c.share));
+  // read zone by zone along the pitch: your goal to theirs, left to right
+  const byZone = cells.map((c, i) => [c.col * HEAT_ROWS + c.row, i]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
   const thirds = [0, 1, 2].map((t) => Math.round(cells.filter((c) => Math.floor(c.col / 2) === t).reduce((x, c) => x + c.share, 0) * 100));
   const top = [...cells].sort((x, y) => y.share - x.share)[0];
   const heatLabel = tr('Where the ball was: {0}% in your defensive third, {1}% in midfield, {2}% in the attacking third; most of all in {3}.', { 0: thirds[0], 1: thirds[1], 2: thirds[2], 3: top ? zoneName(top.col, top.row) : '' });
@@ -85,15 +91,18 @@ export default function MatchMaps({ a, names, us }: { a: MatchAnalysis; names: [
     <div className="mm">
       <div className="mm-tabs" role="tablist" aria-label={tr('Pitch maps')}>
         {([['heat', tr('Territory')], ['shots', tr('Shot map')], ['passes', tr('Pass map')]] as const).map(([k, label]) => (
-          <button key={k} type="button" role="tab" aria-selected={tab === k} className={`mm-tab${tab === k ? ' is-on' : ''}`} onClick={() => setTab(k)}>{label}</button>
+          <button key={k} type="button" role="tab" aria-selected={tab === k} className={`mm-tab${tab === k ? ' is-on' : ''}`} onClick={() => pickTab(k)}>{label}</button>
         ))}
       </div>
       {tab === 'heat' ? (
         <>
+          <ChartNav label={heatLabel} count={cells.length} index={cur} setIndex={setCur} describe={(i) => tr('{0}: {1}% of the match', { 0: zoneName(cells[byZone[i]].col, cells[byZone[i]].row), 1: Math.round(cells[byZone[i]].share * 100) })}>
           <Pitch label={heatLabel}>
+            {cur !== null ? <rect className="mm-cur" x={(cells[byZone[cur]].col * PW) / HEAT_COLS} y={(cells[byZone[cur]].row * PH) / HEAT_ROWS} width={PW / HEAT_COLS} height={PH / HEAT_ROWS} /> : null}
             {cells.map((c, i) => <rect key={i} className="mm-heat" x={(c.col * PW) / HEAT_COLS} y={(c.row * PH) / HEAT_ROWS} width={PW / HEAT_COLS} height={PH / HEAT_ROWS} style={{ opacity: (c.share / maxShare) * 0.75 }} />)}
             <text className="mm-arrow" x={PW / 2} y={PH - 2.5} textAnchor="middle">{tr('{0} attack →', { 0: names[us] })}</text>
           </Pitch>
+          </ChartNav>
           <p className="hm-note">{heatLabel}</p>
           <details className="ma-table">
             <summary className="fd-label">{tr('As a table')}</summary>
@@ -104,13 +113,15 @@ export default function MatchMaps({ a, names, us }: { a: MatchAnalysis; names: [
         </>
       ) : tab === 'shots' ? (
         <>
+          <ChartNav label={shotLabel} count={shots.length} index={cur} setIndex={setCur} describe={(i) => { const c = shots[i]; return tr('{0}′ {1} ({2}): {3}, {4} m out, {5} xG{6}', { 0: c.m, 1: c.player ?? '', 2: names[c.side], 3: tr(SRC_LABEL[c.src]), 4: Math.round(Math.hypot(c.x!, (c.y ?? 0) * 20)), 5: (c.v ?? 0).toFixed(2), 6: c.goal ? ` · ${tr('Goal')}` : '' }); }}>
           <Pitch label={shotLabel}>
             {shots.map((c, i) => { const p = spot(c); return (
-              <circle key={i} className={`mm-shot ${c.side === us ? 'ma-us' : 'ma-them'}${c.goal ? ' is-goal' : ''}`} cx={p.x} cy={p.y} r={0.9 + (c.v ?? 0.1) * 4}>
-                <title>{`${c.m}′ ${c.player ?? ''} · ${tr(c.src === 'open' ? 'Open play' : c.src === 'counter' ? 'Counter-attack' : c.src === 'penalty' ? 'Penalty' : c.src === 'corner' ? 'Corner' : 'Free kick')} · ${(c.v ?? 0).toFixed(2)} xG${c.goal ? ` · ${tr('Goal')}` : ''}`}</title>
+              <circle key={i} className={`mm-shot ${c.side === us ? 'ma-us' : 'ma-them'}${c.goal ? ' is-goal' : ''}${cur === i ? ' is-cur' : ''}`} cx={p.x} cy={p.y} r={0.9 + (c.v ?? 0.1) * 4}>
+                <title>{`${c.m}′ ${c.player ?? ''} · ${tr(SRC_LABEL[c.src])} · ${(c.v ?? 0).toFixed(2)} xG${c.goal ? ` · ${tr('Goal')}` : ''}`}</title>
               </circle>
             ); })}
           </Pitch>
+          </ChartNav>
           <div className="ma-legend" aria-hidden="true">
             <span className="ma-key"><span className="ma-swatch ma-us" />{names[us]} →</span>
             <span className="ma-key">← <span className="ma-swatch ma-them" />{names[them]}</span>
@@ -128,10 +139,11 @@ export default function MatchMaps({ a, names, us }: { a: MatchAnalysis; names: [
       ) : (
         <>
           <div className="mm-toggle" role="group" aria-label={tr('Whose passes')}>
-            {([us, them] as const).map((sd) => <button key={sd} type="button" aria-pressed={whose === sd} className={`mm-tab${whose === sd ? ' is-on' : ''}`} onClick={() => setWhose(sd)}>{names[sd]}</button>)}
+            {([us, them] as const).map((sd) => <button key={sd} type="button" aria-pressed={whose === sd} className={`mm-tab${whose === sd ? ' is-on' : ''}`} onClick={() => { setWhose(sd); setCur(null); }}>{names[sd]}</button>)}
           </div>
+          <ChartNav label={passLabel} count={pm?.links.length ?? 0} index={cur} setIndex={setCur} describe={(i) => { const [p, q, n] = pm!.links[i]; return tr('{0} and {1}: {2} moves together', { 0: p, 1: q, 2: n }); }}>
           <Pitch label={passLabel}>
-            {pm?.links.map(([p, q, n], i) => { const A = pos.get(p), B = pos.get(q); return A && B ? <line key={i} className={`mm-link ${mine ? 'ma-us' : 'ma-them'}`} x1={A.x} y1={A.y} x2={B.x} y2={B.y} style={{ strokeWidth: 0.4 + (n / maxLink) * 2.2, opacity: 0.35 + (n / maxLink) * 0.55 }} /> : null; })}
+            {pm?.links.map(([p, q, n], i) => { const A = pos.get(p), B = pos.get(q); return A && B ? <line key={i} className={`mm-link ${mine ? 'ma-us' : 'ma-them'}${cur === i ? ' is-cur' : ''}`} x1={A.x} y1={A.y} x2={B.x} y2={B.y} style={{ strokeWidth: 0.4 + (n / maxLink) * 2.2, opacity: 0.35 + (n / maxLink) * 0.55 }} /> : null; })}
             {pm?.nodes.map((n) => { const p = pos.get(n.n)!; return (
               <g key={n.n}>
                 <circle className={`mm-node ${mine ? 'ma-us' : 'ma-them'}`} cx={p.x} cy={p.y} r={2.2} />
@@ -140,6 +152,7 @@ export default function MatchMaps({ a, names, us }: { a: MatchAnalysis; names: [
             ); })}
             <text className="mm-arrow" x={PW / 2} y={PH - 2.5} textAnchor="middle">{mine ? tr('{0} attack →', { 0: names[whose] }) : tr('← {0} attack', { 0: names[whose] })}</text>
           </Pitch>
+          </ChartNav>
           <p className="hm-note">{passLabel} {tr('Lines: who combined most; dots: average positions.')}</p>
           {pm?.links.length ? (
             <details className="ma-table">

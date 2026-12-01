@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { ChartNav } from './ChartNav';
 import { groupAverages } from '../engine/training';
 import type { Player } from '../engine/types';
 import { tr } from '../i18n';
@@ -46,8 +47,9 @@ export default function DevelopmentChart({ p }: { p: Player }) {
       <h2 className="pg-h">{tr("Development")}</h2>
       <div className="ma-legend" aria-hidden="true">{SERIES.map((s) => <span key={s.k} className="ma-key"><span className={`ma-swatch ${s.cls}`} />{tr(s.label)}</span>)}</div>
       <div className="ma-chart" ref={boxRef}>
-        <svg viewBox={`0 0 ${W} ${H}`} style={{ height: H }} role="img" onPointerMove={onMove} onPointerLeave={() => setHover(null)}
-          aria-label={tr('Attribute averages: {0}', { 0: SERIES.map((s) => `${tr(s.label)} ${last[s.k]}`).join(', ') })}>
+        <ChartNav label={tr('Attribute averages: {0}', { 0: SERIES.map((s) => `${tr(s.label)} ${last[s.k].toFixed(1)}`).join(', ') })} count={n} index={hover} setIndex={setHover}
+          describe={(i) => `${points[i].season === 'Now' ? tr('Now') : points[i].season}: ${SERIES.map((s) => `${tr(s.label)} ${points[i][s.k].toFixed(1)}`).join(', ')}`}>
+        <svg viewBox={`0 0 ${W} ${H}`} style={{ height: H }} onPointerMove={onMove} onPointerLeave={() => setHover(null)}>
           {ticks.map((v) => (
             <g key={v}><line className="ma-grid" x1={PAD.l} x2={W - PAD.r} y1={y(v)} y2={y(v)} /><text className="ma-axis" x={PAD.l - 6} y={y(v) + 4} textAnchor="end">{v}</text></g>
           ))}
@@ -61,6 +63,7 @@ export default function DevelopmentChart({ p }: { p: Player }) {
           {ends.map(({ s, y: yy }) => <text key={s.k} className="ma-end" x={x(n - 1) + 9} y={yy + 4}>{s.label.slice(0, 4)}. {last[s.k].toFixed(1)}</text>)}
           {hover !== null ? <line className="ma-cross" x1={x(hover)} x2={x(hover)} y1={PAD.t} y2={H - PAD.b} /> : null}
         </svg>
+        </ChartNav>
         {hover !== null ? (
           <div className="ma-tip" style={{ left: `${(x(hover) / W) * 100}%` }} role="status">
             <strong>{points[hover].season}</strong>

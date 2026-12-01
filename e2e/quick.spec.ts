@@ -23,6 +23,15 @@ test('quick match: any two clubs, played to the end, and the career is untouched
   await page.getByRole('button', { name: 'Continue' }).last().click();
   await expect(page.locator('.qm-result')).toBeVisible();
   await expect(page.locator('.qm-score')).toContainText(/\d+–\d+/);
+  // the xG chart reads point by point from the keyboard
+  const chart = page.locator('.ma .chart-nav').first();
+  await chart.focus();
+  await chart.press('Home');
+  await expect(chart.locator('[aria-live]')).toContainText('Minute 0:');
+  await chart.press('Shift+ArrowRight');
+  await expect(chart.locator('[aria-live]')).toContainText('Minute 10:');
+  await chart.press('Escape');
+  await expect(chart.locator('[aria-live]')).toHaveText('');
   await page.getByRole('button', { name: 'Leave' }).first().click();
   await expect(page.locator('.fd-main')).toBeVisible();
   expect(await page.locator('.fd-topbar, header').first().innerText()).toBe(date);

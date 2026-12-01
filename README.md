@@ -390,7 +390,8 @@ The sidebar is grouped into sections: Team (squad, tactics, training, academy, s
   - team talks and substitutions take focus when they open (Escape closes substitutions), and focus returns to the match afterwards. A whole match can be played with the keyboard alone.
 - **Colour:** good and bad news never rely on colour alone (a marker or word goes with it), and text keeps at least 4.5:1 contrast.
 - **Motion:** if your system asks for reduced motion, the pitch view and tactics board stop animating.
-- **Known gaps:** charts give full detail in their table views rather than to screen readers directly, and the design system's own components were audited, not redesigned.
+- **Charts:** every chart with points to read (the xG timeline, the pitch maps, development, the season's course, the data hub, the supporters' trend and the legacy chart) is one stop in the tab order that reads out its summary; the arrow keys then step through its points one by one (Shift for ten at a time, Home and End, Escape to stop), each read aloud and shown with the chart's crosshair or highlight, and Enter opens a match from the data hub. The table views stay as well (`src/screens/ChartNav.tsx`).
+- **Known gaps:** the design system's own components were audited, not redesigned.
 
 ## Rating system
 

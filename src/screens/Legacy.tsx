@@ -1,4 +1,5 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
+import { ChartNav } from './ChartNav';
 import { legacyOf, RANKS, type LegacyEvent, type Legacy as LegacyT } from '../engine/legacy';
 import type { GameState } from '../engine/types';
 import type { Screen } from './shared';
@@ -40,6 +41,7 @@ const H = 170, PAD = { l: 34, r: 8, t: 10, b: 24 };
 
 function SeasonChart({ l }: { l: LegacyT }) {
   const pts = l.seasons;
+  const [cur, setCur] = useState<number | null>(null);
   const W = Math.max(280, pts.length * 38 + PAD.l + PAD.r);
   const hi = Math.max(20, ...pts.map((p) => p.points)), lo = Math.min(0, ...pts.map((p) => p.points));
   const y = (v: number) => PAD.t + ((hi - v) / Math.max(1, hi - lo)) * (H - PAD.t - PAD.b);
@@ -54,19 +56,21 @@ function SeasonChart({ l }: { l: LegacyT }) {
       <h2 className="pg-h">{tr('Points by season')}</h2>
       {pts.length ? (
         <div className="lg-chart">
-          <svg viewBox={`0 0 ${W} ${H}`} style={{ height: H, minWidth: Math.min(W, 640) }} role="img" aria-label={summary}>
+          <ChartNav label={summary} count={pts.length} index={cur} setIndex={setCur} describe={(i) => tr('{0}, {1}: {2} points', { 0: pts[i].season, 1: pts[i].club, 2: pts[i].points })}>
+          <svg viewBox={`0 0 ${W} ${H}`} style={{ height: H, minWidth: Math.min(W, 640) }}>
             <line className="ma-grid" x1={PAD.l} x2={W - PAD.r} y1={y(0)} y2={y(0)} />
             <text className="ma-axis" x={PAD.l - 6} y={y(hi) + 4} textAnchor="end">{hi}</text>
             <text className="ma-axis" x={PAD.l - 6} y={y(0) + 4} textAnchor="end">0</text>
             {pts.map((p, i) => (
               <g key={p.season}>
-                <rect className={p.points >= 0 ? 'lg-bar' : 'lg-bar is-neg'} x={x(i)} width={bw} y={Math.min(y(p.points), y(0))} height={Math.max(1, Math.abs(y(p.points) - y(0)))} rx={2}>
+                <rect className={`${p.points >= 0 ? 'lg-bar' : 'lg-bar is-neg'}${cur === i ? ' is-cur' : ''}`} onMouseEnter={() => setCur(i)} onMouseLeave={() => setCur(null)} x={x(i)} width={bw} y={Math.min(y(p.points), y(0))} height={Math.max(1, Math.abs(y(p.points) - y(0)))} rx={2}>
                   <title>{`${p.season} · ${p.club}: ${p.points}`}</title>
                 </rect>
                 {pts.length <= 12 || i % 2 === 0 ? <text className="ma-axis" x={x(i) + bw / 2} y={H - 8} textAnchor="middle">{p.season.slice(2)}</text> : null}
               </g>
             ))}
           </svg>
+          </ChartNav>
         </div>
       ) : null}
       <p className="hm-note">{summary}</p>

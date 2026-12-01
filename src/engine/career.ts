@@ -1,3 +1,4 @@
+import { impatience } from './ownership';
 import { licencePenalty } from './manager';
 /* A manager's career across clubs: board confidence carried between seasons, the sack, offers from other
    clubs, applying for vacancies, and moving to a new club (in any country). */
@@ -138,7 +139,7 @@ export const confidenceWord = (c: number) => (c >= 80 ? 'Very pleased' : c >= 60
 
 /** Mid-season: a board whose confidence has collapsed sacks you (not before the first third of the season). */
 export function midSeasonVerdict(s: GameState, target: Target, week: number) {
-  return week >= Math.round(s.leagueWeeks / 3) && boardConfidence(s, target) < 12;
+  return week >= Math.round(s.leagueWeeks / 3) && boardConfidence(s, target) < 12 + impatience(s, s.userClubId) / 2;
 }
 
 /** End of season: new trust from the final position and trophies. Returns whether you are sacked. */
@@ -148,7 +149,7 @@ export function seasonVerdict(s: GameState, target: Target, outcome: { pos: numb
   let trust = Math.round(c.trust * 0.35 + perf * 0.65) + outcome.trophies * 6 + (outcome.champion ? 10 : 0) + (outcome.promoted ? 12 : 0) - (outcome.relegated ? 40 : 0);
   trust = clamp(trust, 0, 100);
   c.trust = trust;
-  return trust < 25;
+  return trust < 25 + impatience(s, s.userClubId);
 }
 
 /** Clubs whose own season went badly enough to change manager (by league target), any country. */

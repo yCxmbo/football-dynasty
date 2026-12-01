@@ -8,6 +8,7 @@ describe('league formats', () => {
     const s = newGame({ seed: 61, userClubId: 'usa-miami', managerName: 'T', currency: 'USD', world: realWorld(), source: 'real' });
     expect(s.comps['tp-usa1'].name).toBe('MLS Cup Playoffs');
     expect(s.comps['tp-mex1'].name).toBe('Liguilla');
+    s.owners = { 'usa-miami': { kind: 'members', name: 'the club\'s members' } }; // a patient board: this is about the formats, not the sack
     for (let guard = 0; !seasonOver(s) && !s.career?.sacked && guard < 400; guard++) playMatchday(s);
     for (const lg of ['usa1', 'mex1']) {
       const fx = s.fixtures.filter((f) => f.comp === `tp-${lg}`);

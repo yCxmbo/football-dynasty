@@ -266,6 +266,8 @@ export interface GameState {
   prefs?: import('./prefs').Prefs;
   /** Set when a sim stopped early: why, and the message that stopped it. */
   simStop?: { reason: string; messageId: string };
+  /** Club owners that differ from the ones worked out from the club (ownership.ts): after a takeover or an investor. */
+  owners?: Record<string, import('./ownership').Owner>;
   /** Your club's legends: long-serving or decorated players who retired here. */
   legends?: import('./legends').Legend[];
   /** Next season's youth candidates (once presented) and your youth scouting regions (nation codes). */

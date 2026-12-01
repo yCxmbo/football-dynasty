@@ -1,3 +1,4 @@
+import { impatience, worldTakeovers } from './ownership';
 import { makeRumours, runMarket } from './market';
 import { pName, tagNamesakes } from './namesakes';
 import { costRatio, judgeSpending } from './rules';
@@ -917,7 +918,7 @@ function rollover(state: GameState) {
       // the club vision: each objective judged, moving the board's trust
       const vj = judgeVision(state);
       c.trust = clamp(c.trust + vj.trust, 0, 100);
-      if (!sacked && c.trust < 25) sacked = true;
+      if (!sacked && c.trust < 25 + impatience(state, us.id)) sacked = true;
       addMessage(state, { category: 'board', from: 'The board', role: us.name, subject: `Club vision: ${vj.trust >= 0 ? 'on course' : 'falling short'}`, body: [
         ...vj.lines, vj.trust >= 0 ? `The board's trust in you rises (${vj.trust >= 0 ? '+' : ''}${vj.trust}).` : `The board's trust in you falls (${vj.trust}).`] });
       if (!sacked) {
@@ -958,6 +959,15 @@ function rollover(state: GameState) {
     afterSeason(state, { promoted: moves[state.userClubId]?.dir === 'promoted', champion: Object.values(champions).includes(state.userClubId) });
   });
   const tables = Object.fromEntries(state.world.leagues.map((l) => [l.id, leagueTableOf(state, l.id)]));
+  // computer-run clubs changing hands: the news reaches each manager for their own country
+  {
+    const tk = worldTakeovers(state, createRng((state.rngState ^ 0x0b1e5) >>> 0), (id) => isHuman(state, id));
+    forEachHuman(state, () => {
+      const home = state.clubs[state.userClubId]?.country;
+      const news = tk.filter((t) => state.clubs[t.clubId].country === home).slice(0, 5);
+      if (news.length) addMessage(state, { category: 'media', from: 'Football news', subject: news.length === 1 ? 'A club changes hands' : 'Clubs change hands', body: news.map((t) => t.text) });
+    });
+  }
   const moneyAll = seasonFinances(state, tables);
   const verdicts = judgeSpending(state); // the spending rules, on this season's books
   { const moves = updateCoefficients(state); forEachHuman(state, () => coefficientNews(state, moves)); } // places for next season follow the country rankings

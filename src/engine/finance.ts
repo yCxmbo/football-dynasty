@@ -1,3 +1,4 @@
+import { applyOwner } from './ownership';
 import { tvFee } from './tv';
 /* Club finances: weekly income and costs for every club; budgets and prize money at season end. */
 import { clamp } from './ratings';
@@ -126,6 +127,8 @@ export function seasonFinances(s: GameState, tables: Record<string, TableRow[]>)
       c.wageBudget = Math.round(Math.max(bill * (c.balance > 0 ? 1.02 : 0.95), affordable) / 1000) * 1000;
       const base = c.reputation * c.reputation * 2500 * (c.balance > 0 ? 1 : 0.3);
       c.transferBudget = Math.round(clamp(Math.max(0, c.balance) * 0.35 + base, 250_000, 250_000_000) / 50_000) * 50_000;
+      // the owners' hand: money put in, tighter or looser budgets, player sales to reinvest
+      applyOwner(s, c.id, isHuman(s, c.id) ? asClub(s, c.id, () => s.ledger?.income.sales ?? 0) : 0);
       if (isHuman(s, c.id)) {
         asClub(s, c.id, () => { s.ledger.income.prize += prize; });
         summary[c.id] = { prize, transferBudget: c.transferBudget, wageBudget: c.wageBudget, reputation: c.reputation, repChange, balance: c.balance };

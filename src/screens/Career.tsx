@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { OwnerPanel } from './Owners';
 import { FD } from '../ds';
 import { acceptOffer, applyChance, boardConfidence, career, clubLine, confidenceWord, currentSpell, interviewForJob, interviewQuestions, managerWage, requestNewContract, resign } from '../engine/career';
 import { toCur } from '../store';
@@ -15,7 +16,7 @@ import { nationName } from '../engine/nations';
 import { seasonLabel, type GameState } from '../engine/types';
 import { badgeUrl } from './badge';
 import type { Screen } from './shared';
-import { tr } from '../i18n';
+import { tr, trMsg } from '../i18n';
 import { RivalsCard } from './Rivals';
 import { StoryHistory } from './Stories';
 
@@ -282,7 +283,7 @@ function VisionCard({ g, conf, update }: { g: GameState; conf: number; update: (
   return (
     <section className="pg-card">
       <h2 className="pg-h">{tr("Club vision")}</h2>
-      {v.owners ? <p className="hm-note" style={{ marginTop: 0 }}>{v.owners}</p> : null}
+      <OwnerPanel g={g} />
       <table className="fd-mini"><tbody>
         {v.goals.map((x, i) => (
           <tr key={i}><td>{tr(x.text)}{x.kind === 'league' && x.by ? <span className="fd-muted"> (by {seasonLabel(x.by)})</span> : null}</td><td>{chip(x.status)}</td><td className="fd-muted">{x.last ?? ''}</td></tr>
@@ -293,7 +294,7 @@ function VisionCard({ g, conf, update }: { g: GameState; conf: number; update: (
         {REQUESTS.map((r) => <FD.Button key={r.id} size="sm" variant="secondary" disabled={asked} onClick={() => ask(r.id)} title={tr(r.desc)}>{tr(r.label)}</FD.Button>)}
         <span className="hm-note" style={{ margin: 0 }}>{asked ? tr("You have been to the board this season.") : tr("One request a season; the board weighs its trust in you and the finances.")}</span>
       </div>
-      {note ? <p className="fd-warn" role="status" style={{ marginBottom: 0 }}>{note}</p> : null}
+      {note ? <p className="fd-warn" role="status" style={{ marginBottom: 0 }}>{trMsg(note)}</p> : null}
     </section>
   );
 }

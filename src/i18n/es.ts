@@ -1,5 +1,7 @@
 /* Spanish (Spain). Keys are the English interface text (see src/i18n/index.ts). */
 export const es: Record<string, string> = {
+  "Potential at least": "Potencial mínimo",
+  "Minimum potential in stars": "Potencial mínimo en estrellas",
   "Potential (1–200 or a range code, hidden in game)": "Potencial (1–200 o un código de rango, oculto en el juego)",
   "{0} = a potential from {1} to {2}, rolled when you save": "{0} = un potencial entre {1} y {2}, sorteado al guardar",
   "Range codes are -1 to -10 and -15 to -95 (-85 = 140–170)": "Los códigos de rango van de -1 a -10 y de -15 a -95 (-85 = 140–170)",

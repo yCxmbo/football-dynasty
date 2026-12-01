@@ -1,5 +1,7 @@
 /* French (France). Keys are the English interface text (see src/i18n/index.ts). */
 export const fr: Record<string, string> = {
+  "Potential at least": "Potentiel minimum",
+  "Minimum potential in stars": "Potentiel minimum en étoiles",
   "Potential (1–200 or a range code, hidden in game)": "Potentiel (1–200 ou un code de plage, caché en jeu)",
   "{0} = a potential from {1} to {2}, rolled when you save": "{0} = un potentiel entre {1} et {2}, tiré au sort à l'enregistrement",
   "Range codes are -1 to -10 and -15 to -95 (-85 = 140–170)": "Les codes de plage vont de -1 à -10 et de -15 à -95 (-85 = 140–170)",

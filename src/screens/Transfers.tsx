@@ -5,7 +5,7 @@ import { withSquadIndex } from '../engine/index';
 import { useMemo, useState } from 'react';
 import { FD } from '../ds';
 
-import { askingPrice, clubName, knowledgeOf, seenRange, toggleShortlist, windowLabel, windowOpen } from '../engine/transfers';
+import { askingPrice, clubName, knowledgeOf, toggleShortlist, windowLabel, windowOpen } from '../engine/transfers';
 import { FREE_AGENT, type GameState, type Player } from '../engine/types';
 import { fromCur, toCur } from '../store';
 import type { Screen } from './shared';
@@ -24,17 +24,15 @@ export function WindowBanner({ g }: { g: GameState }) {
 export function PlayerRow({ g, p, go, children }: { g: GameState; p: Player; go: (s: Screen, id?: string) => void; children?: React.ReactNode }) {
   const scale = starScale(g);
   const k = knowledgeOf(g, p);
-  const j = judge(g, p);
-  const ab = seenRange(j.ca, k), pot = seenRange(j.pa, k, j.ca);
-  const star = (r: [number, number]) => [FD.starScore(r[0], scale), FD.starScore(r[1], scale)];
+  const j = judge(g, p); // one rating each: your staff's estimate, not a range
   return (
     <tr className="fx-click" onClick={() => go('player', p.id)}>
       <td><strong>{pName(p)}</strong>{g.shortlist.includes(p.id) ? <span className="fd-tag fd-tag--gold" style={{ marginLeft: 6 }}>{tr("Shortlist")}</span> : null}</td>
       <td className="fd-muted">{clubName(g, p.clubId)}</td>
       <td><span className="fd-pos">{p.pos}</span></td>
       <td className="fd-num">{p.age}</td>
-      <td><FD.StarRating range={star(ab)} size={14} /></td>
-      <td><FD.StarRating range={star(pot)} potential size={14} /></td>
+      <td><FD.StarRating ability={j.ca} scale={scale} size={14} /></td>
+      <td><FD.StarRating ability={j.pa} scale={scale} potential size={14} /></td>
       <td className="fd-num fd-muted">{k}%</td>
       <td className="fd-num">{p.clubId === FREE_AGENT ? <span className="fd-ok">{tr("Free")}</span> : <FD.Money amount={toCur(askingPrice(g, p), g.currency)} currency={g.currency} />}</td>
       <td className="fd-num" onClick={(e) => e.stopPropagation()}>{children}</td>
@@ -53,15 +51,16 @@ export function PlayerTable({ children }: { children: React.ReactNode }) {
   );
 }
 
-const SORTS: Array<[SearchFilters['sort'], string]> = [['value', 'Market value'], ['stars', 'Ability (as known)'], ['price', 'Asking price'], ['age', 'Youngest'], ['contract', 'Contract ending'], ['name', 'Name']];
-const DEFAULTS = (budget: number): SearchFilters => ({ pos: 'All', minAge: 15, maxAge: 40, maxPrice: budget, minStars: 0, league: 'all', nation: 'all', expiring: false, freeOnly: false, scouted: false, name: '', sort: 'value' });
+const STAR_STEPS = [0, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5];
+const SORTS: Array<[SearchFilters['sort'], string]> = [['value', 'Market value'], ['stars', 'Ability (as known)'], ['potential', 'Potential'], ['price', 'Asking price'], ['age', 'Youngest'], ['contract', 'Contract ending'], ['name', 'Name']];
+const DEFAULTS = (budget: number): SearchFilters => ({ pos: 'All', minAge: 15, maxAge: 40, maxPrice: budget, minStars: 0, minPotStars: 0, league: 'all', nation: 'all', expiring: false, freeOnly: false, scouted: false, name: '', sort: 'value' });
 let kept: SearchFilters | null = null; // the last search, kept while the game is open (Back returns to it)
 
-/** Searches every player in the world. Ability filters and sorting use what your scouts know (the low end of
-    the estimated range), so unscouted players' hidden ability never leaks. */
+/** Searches every player in the world. Ability and potential filters and sorting use your staff's estimate in
+    stars (judging.ts), so hidden ability never leaks. */
 export function searchPlayers(g: GameState, f: SearchFilters, limit: number) {
   const scale = starScale(g);
-  const knownStars = (p: Player) => FD.starScore(seenRange(judge(g, p).ca, knowledgeOf(g, p))[0], scale);
+  const stars = (p: Player) => { const j = judge(g, p); return { ab: FD.starScore(j.ca, scale), pot: FD.starScore(j.pa, scale) }; };
   const priceCap = f.maxPrice >= 1e12 ? Infinity : fromCur(f.maxPrice, g.currency);
   const needle = f.name.trim().toLowerCase();
   return withSquadIndex(g, () => {
@@ -75,11 +74,11 @@ export function searchPlayers(g: GameState, f: SearchFilters, limit: number) {
       if (f.league !== 'all' && g.clubs[p.clubId]?.league !== f.league) return false;
       if (f.scouted && knowledgeOf(g, p) < 100) return false;
       if (needle && !p.name.toLowerCase().includes(needle)) return false;
-      if (f.minStars && knownStars(p) < f.minStars) return false;
+      if ((f.minStars || f.minPotStars) && (stars(p).ab < f.minStars || stars(p).pot < (f.minPotStars ?? 0))) return false;
       return askingPrice(g, p) <= priceCap;
     });
     const key: Record<SearchFilters['sort'], (p: Player) => number | string> = {
-      value: (p) => -p.value, price: (p) => askingPrice(g, p), age: (p) => p.age, stars: (p) => -knownStars(p), contract: (p) => p.contractEnd, name: (p) => p.name,
+      value: (p) => -p.value, price: (p) => askingPrice(g, p), age: (p) => p.age, stars: (p) => -stars(p).ab, potential: (p) => -stars(p).pot, contract: (p) => p.contractEnd, name: (p) => p.name,
     };
     const k = key[f.sort];
     return { total: list.length, rows: list.sort((a, b) => { const x = k(a), y = k(b); return typeof x === 'string' ? x.localeCompare(String(y)) : x - (y as number) || b.value - a.value; }).slice(0, limit) };
@@ -125,7 +124,12 @@ export default function Transfers({ g, go, update }: { g: GameState; go: (s: Scr
         <FD.Field label={tr("Max asking price")}><FD.MoneyInput value={f.maxPrice} onChange={(v: number) => set({ maxPrice: v })} currency={g.currency} label={tr("Maximum asking price")} /></FD.Field>
         <FD.Field label={tr("Ability at least")}>
           <select className="fd-input" value={f.minStars} aria-label={tr("Minimum ability in stars")} onChange={(e) => set({ minStars: Number(e.target.value) })}>
-            {[0, 1, 2, 2.5, 3, 3.5, 4, 4.5].map((v) => <option key={v} value={v}>{v ? `${v} stars` : tr("Any")}</option>)}
+            {STAR_STEPS.map((v) => <option key={v} value={v}>{v ? `${v} ★` : tr("Any")}</option>)}
+          </select>
+        </FD.Field>
+        <FD.Field label={tr("Potential at least")}>
+          <select className="fd-input" value={f.minPotStars ?? 0} aria-label={tr("Minimum potential in stars")} onChange={(e) => set({ minPotStars: Number(e.target.value) })}>
+            {STAR_STEPS.map((v) => <option key={v} value={v}>{v ? `${v} ★` : tr("Any")}</option>)}
           </select>
         </FD.Field>
         <FD.Field label={tr("League")}>

@@ -1,4 +1,5 @@
 import { effectOf, styleFactor, WEATHER_WORD, type Conditions } from './weather';
+import { noteFlow, shotSpot } from './flow';
 import { pName } from './namesakes';
 import { aerial, cornerFactor, counterRisk, freeKickFactor, type Routines } from './routines';
 import { fixRoles, instrEffect, ROLE_BY_ID, roleFactor, roleStars, slotShape, type SlotRole } from './roles';
@@ -254,7 +255,7 @@ function noteChance(lm: LiveMatch, si: 0 | 1, src: ChanceSource, goal: boolean, 
     const share = 0.12 + (me.instr?.onWin === 'counter' ? 0.18 : 0) + (them.instr?.line === 'high' ? 0.12 : 0) + (them.instr?.mentality === 'attacking' || them.instr?.mentality === 'positive' ? 0.05 : 0);
     if (((lm.minute * 31 + si * 17 + lm.stats.shots[si] * 7) % 100) / 100 < share) s = 'counter';
   }
-  lm.analysis.chances.push({ m: lm.minute, side: si, src: s, goal, ...(player ? { player } : {}) });
+  lm.analysis.chances.push({ m: lm.minute, side: si, src: s, goal, ...(player ? { player } : {}), ...shotSpot(lm, si, s, goal) });
 }
 
 /** The role a player has in his current slot. */
@@ -504,7 +505,7 @@ export function tick(lm: LiveMatch) {
     }
   });
 
-  if (lm.analysis) lm.analysis.xg.push([Math.round(lm.stats.xg[0] * 100) / 100, Math.round(lm.stats.xg[1] * 100) / 100]);
+  if (lm.analysis) { lm.analysis.xg.push([Math.round(lm.stats.xg[0] * 100) / 100, Math.round(lm.stats.xg[1] * 100) / 100]); noteFlow(lm, k); }
   if (crossed(45)) push(lm, { minute: 45, type: 'whistle', text: `Half time: ${lm.home.name} ${lm.score[0]}–${lm.score[1]} ${lm.away.name}.` });
   // late drama: a goal from the 88th minute that wins it or saves it
   if (m >= 88) (['home', 'away'] as const).forEach((key, si) => {

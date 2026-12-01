@@ -153,7 +153,15 @@ export interface PlayerRating { playerId: string; rating: number; goals: number;
 export interface MatchStats { possession: [number, number]; shots: [number, number]; onTarget: [number, number]; xg: [number, number]; corners: [number, number]; fouls: [number, number]; yellow: [number, number]; red: [number, number]; passAcc: [number, number] }
 export type ChanceSource = 'open' | 'counter' | 'penalty' | 'free kick' | 'corner';
 /** Kept for your matches: cumulative xG at each minute and every shot with where it came from. */
-export interface MatchAnalysis { xg: Array<[number, number]>; chances: Array<{ m: number; side: 0 | 1; src: ChanceSource; goal: boolean; player?: string }> }
+export interface MatchAnalysis {
+  xg: Array<[number, number]>;
+  /** Each shot: minute, side, source, goal, shooter; its spot (metres out, across −1…1) and a rough xG (flow.ts). */
+  chances: Array<{ m: number; side: 0 | 1; src: ChanceSource; goal: boolean; player?: string; x?: number; y?: number; v?: number }>;
+  /** Minutes the ball spent in each zone: 6 along the pitch (home goal first) by 3 across (flow.ts). */
+  heat?: number[];
+  /** Running totals for the pass map: possession so far, each player's summed position and minutes, and combinations. */
+  flow?: { poss: number; nodes: [Record<string, { n: string; x: number; y: number; t: number }>, Record<string, { n: string; x: number; y: number; t: number }>]; pairs: [Record<string, number>, Record<string, number>] };
+}
 export interface MatchResult { score: [number, number]; pens?: [number, number]; winnerId?: string; events: MatchEvent[]; stats: MatchStats; ratings: { home: PlayerRating[]; away: PlayerRating[] }; analysis?: MatchAnalysis }
 
 export interface InboxMessage { id: string; category: 'board' | 'transfers' | 'scouting' | 'medical' | 'media' | 'training' | 'youth' | 'match' | 'finance'; from: string; role?: string; date: string; subject: string; body: string[]; unread: boolean; bidId?: string; playerId?: string; /** A question to answer (press conference, player request). */ choice?: import('./media').Choice; /** A screen to open from the message (and what to show there). */ link?: { screen: string; label: string; id?: string } }

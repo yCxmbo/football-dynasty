@@ -908,3 +908,25 @@ kbd { display: inline-block; padding: 1px 6px; border: 1px solid var(--line-stro
 .own-panel .own-line { margin: 0; }
 .own-facts { display: flex; flex-wrap: wrap; gap: 2px 0; margin: 0; padding: 0; list-style: none; font-size: 13px; color: var(--ink-muted); }
 .own-facts li + li::before { content: "·"; padding: 0 8px; }
+
+/* Pitch maps (match analysis) */
+.mm { display: grid; gap: 8px; margin-top: 12px; }
+.mm-tabs, .mm-toggle { display: flex; flex-wrap: wrap; gap: 6px; }
+.mm-tab { font: 600 13px/18px var(--font-body, inherit); padding: 4px 12px; border-radius: var(--radius-pill); border: 1px solid var(--line); background: var(--surface-sunken); color: var(--ink); cursor: pointer; }
+.mm-tab.is-on { border-color: var(--teal); background: var(--surface-raised); }
+.mm-tab:focus-visible { outline: 2px solid var(--teal); outline-offset: 1px; }
+.mm-pitch { width: 100%; max-height: 360px; display: block; border-radius: var(--radius-md); }
+.mm-grass { fill: #2f6b3a; }
+[data-theme="light"] .mm-grass { fill: #4e8f5a; }
+.mm-lines rect, .mm-lines line, .mm-lines circle { fill: none; stroke: rgba(255, 255, 255, 0.55); stroke-width: 0.3; }
+.mm-lines .mm-spot { fill: rgba(255, 255, 255, 0.7); }
+.mm-heat { fill: #f2c94c; }
+.mm-arrow { fill: rgba(255, 255, 255, 0.85); font: 600 2.6px/1 var(--font-display); }
+.mm-shot { stroke-width: 0.35; fill-opacity: 0.15; }
+.mm-shot.ma-us { stroke: var(--ma-us); fill: var(--ma-us); } .mm-shot.ma-them { stroke: var(--ma-them); fill: var(--ma-them); }
+.mm-shot.is-goal { fill-opacity: 1; stroke: #fff; }
+.mm-link { stroke-linecap: round; }
+.mm-link.ma-us { stroke: var(--ma-us); } .mm-link.ma-them { stroke: var(--ma-them); }
+.mm-node { stroke: #fff; stroke-width: 0.35; }
+.mm-node.ma-us { fill: var(--ma-us); } .mm-node.ma-them { fill: var(--ma-them); }
+.mm-name { fill: #fff; font: 600 2.3px/1 var(--font-body, sans-serif); paint-order: stroke; stroke: rgba(0, 0, 0, 0.55); stroke-width: 0.5px; }

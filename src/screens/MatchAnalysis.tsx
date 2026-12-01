@@ -3,6 +3,7 @@ import { analysisNotes, bySource } from '../engine/analysis';
 import type { Instructions } from '../engine/instructions';
 import type { MatchAnalysis as Data } from '../engine/types';
 import { tr } from '../i18n';
+import MatchMaps from './MatchMaps';
 
 const H = 220, PAD = { l: 34, r: 52, t: 14, b: 24 };
 
@@ -81,6 +82,7 @@ export default function MatchAnalysis({ a, names, shorts, us, instr, live }: { a
           </div>
         ) : null}
       </div>
+      <MatchMaps a={a} names={names} us={us} />
       <div className="ma-grid2">
         <div>
           <h3 className="ma-sub">{tr("Shots by source")}</h3>

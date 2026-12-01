@@ -1,4 +1,5 @@
 import { StrictMode } from 'react';
+import UiKit from './UiKit';
 import { createRoot } from 'react-dom/client';
 import './ds';
 import './app.css';
@@ -12,12 +13,17 @@ function returning() {
   try { return JSON.parse(localStorage.getItem('football-dynasty:careers') ?? '[]').length > 0 || !!localStorage.getItem('football-dynasty:save:v1'); } catch { return true; }
 }
 const root = createRoot(document.getElementById('root')!);
+if (new URLSearchParams(window.location.search).get('ui-kit') === '1') {
+  root.render(<StrictMode><UiKit /></StrictMode>);
+} else {
 const shell = returning() ? import('./App') : import('./FirstRun');
 
 // a saved Spanish or Portuguese choice loads its dictionary first (English starts at once)
 void Promise.all([langReady, shell]).then(([, m]) => { const Root = m.default as () => JSX.Element; root.render(<StrictMode><Root /></StrictMode>); });
 
 // offline play once loaded (production builds only)
+}
+
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => registerWorker(`${import.meta.env.BASE_URL}sw.js`));
 }

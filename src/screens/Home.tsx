@@ -180,8 +180,8 @@ export default function Home({ g, go, onPlay, onSimNext, update }: { g: GameStat
             <div><span className="pg-h">{tr("Balance")}</span><strong><FD.Money amount={toCur(club.balance, cur)} currency={cur} /></strong></div>
             <div><span className="pg-h">{tr("Transfer budget")}</span><strong><FD.Money amount={toCur(club.transferBudget, cur)} currency={cur} /></strong></div>
             <div><span className="pg-h">{tr("Profit this season")}</span><strong><FD.Money amount={toCur(Object.values(g.ledger.income).reduce((a, b) => a + b, 0) - Object.values(g.ledger.expenses).reduce((a, b) => a + b, 0), cur)} currency={cur} signed /></strong></div>
-            <div><span className="pg-h">{tr("Wage bill")}</span><strong><FD.Money amount={toCur(mine.reduce((s, p) => s + p.wage, 0), cur)} currency={cur} perWeek /></strong></Panel>
-          </div>
+            <div><span className="pg-h">{tr("Wage bill")}</span><strong><FD.Money amount={toCur(mine.reduce((s, p) => s + p.wage, 0), cur)} currency={cur} perWeek /></strong></div>
+          </Panel>
         </div>
       </div>
     </div>

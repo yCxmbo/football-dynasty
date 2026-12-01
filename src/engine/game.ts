@@ -93,7 +93,7 @@ export function newGame(opts: NewGameOpts): GameState {
   const state: GameState = {
     version: 3, seed: opts.seed, rngState: rng.state(), year, matchday: 1, userClubId: opts.userClubId, managerName: opts.managerName, currency: opts.currency,
     clubs, players, fixtures: [], calendar: [], leagueWeeks: 38, comps: {}, cups: {}, groups: {}, qualified: {},
-    world: { name: def.name, source: opts.source ?? (opts.world ? 'import' : 'builtin'), userCountry, countries: def.countries, leagues: def.leagues, cups: def.cups, continental: structuredClone(def.continental) /* its places change with the country rankings */, rivalries: (def.rivalries ?? []).filter((r) => def.clubs.some((c) => c.id === r.a) && def.clubs.some((c) => c.id === r.b)), ...(def.referees?.length ? { referees: def.referees } : {}) },
+    world: { name: def.name, source: opts.source ?? (opts.world ? 'import' : 'builtin'), userCountry, countries: def.countries, leagues: def.leagues, cups: def.cups, continental: structuredClone(def.continental) /* its places change with the country rankings */, rivalries: (def.rivalries ?? []).filter((r) => def.clubs.some((c) => c.id === r.a) && def.clubs.some((c) => c.id === r.b)), ...(def.referees?.length ? { referees: def.referees } : {}), ...(def.women ? { women: true } : {}) },
     inbox: [], history: {}, trophies: {}, lineup: [], formation: '4-3-3', nextId, autoRotate: true,
     manager: { since: year, w: 0, d: 0, l: 0, trophies: [] },
     knowledge: {}, scouting: [], shortlist: [], transferListed: [], bids: [], negotiations: {}, installments: [],
@@ -1183,7 +1183,7 @@ function refillSquad(state: GameState, rng: ReturnType<typeof createRng>, c: Clu
       }
       const age = rng.int(22, 29);
       const ca = clamp(Math.round(rng.normal(60 + c.reputation * 1.1, 8)), 60, 185);
-      const p = makePlayer(rng, { id: `p${state.nextId++}`, clubId: c.id, pos: pos as Player['pos'], ca, pa: ca + rng.int(0, 10), age, squad: 'First team', number: freeNumber(state, c.id), year: state.year, reputation: c.reputation, country: c.country });
+      const p = makePlayer(rng, { female: !!state.world.women, id: `p${state.nextId++}`, clubId: c.id, pos: pos as Player['pos'], ca, pa: ca + rng.int(0, 10), age, squad: 'First team', number: freeNumber(state, c.id), year: state.year, reputation: c.reputation, country: c.country });
       state.players[p.id] = p; noteJoined(state, p);
       if (c.id === state.userClubId) addMessage(state, { category: 'transfers', from: 'Director of football', subject: `${pName(p)} (${p.pos}) joins on a free transfer`, body: [`To keep the squad at full strength, we have signed ${pName(p)}, ${p.age}, a ${p.pos}.`] });
     }
@@ -1218,7 +1218,7 @@ function aiTransfers(state: GameState, rng: ReturnType<typeof createRng>) {
       const ca = clamp(Math.round(level + rng.int(0, 12)), 60, 190);
       const fee = valueFor(ca, ca + 5, age);
       if (fee > spend) break;
-      const p = makePlayer(rng, { id: `p${state.nextId++}`, clubId: c.id, pos: weakest.pos, ca, pa: ca + rng.int(0, 8), age, squad: 'First team', number: weakest.number, year: state.year, reputation: c.reputation, country: c.country });
+      const p = makePlayer(rng, { female: !!state.world.women, id: `p${state.nextId++}`, clubId: c.id, pos: weakest.pos, ca, pa: ca + rng.int(0, 8), age, squad: 'First team', number: weakest.number, year: state.year, reputation: c.reputation, country: c.country });
       p.joined = state.year;
       state.players[p.id] = p; noteJoined(state, p);
       Object.assign(weakest, { clubId: FREE_AGENT, captain: false });
@@ -1270,8 +1270,8 @@ function youthIntakeAt(state: GameState, rng: ReturnType<typeof createRng>, c: C
       const kin = pickKin(state, rng, pool, nationality);
       const pos = kin?.pos ?? rng.pick(['GK', 'CB', 'LB', 'RB', 'DM', 'CM', 'AM', 'LW', 'RW', 'ST'] as const);
       const pa = clamp(Math.round(rng.normal(115 + c.reputation * 0.35 + (c.id === state.userClubId ? youthPotentialBonus(state) + youthFacilityBonus(state) + youthIntakeBonus(state) : 0), 20)), 70, 195);
-      const p = makePlayer(rng, { id: `p${state.nextId++}`, clubId: c.id, pos, ca: rng.int(40, 70), pa, age: rng.int(15, 16), squad: 'U18', number: freeNumber(state, c.id), year: state.year, reputation: c.reputation, country: c.country, nationality });
-      if (kin) { applyKin(rng, p, kin); kinLines.push(kinLine(p)!); }
+      const p = makePlayer(rng, { female: !!state.world.women, id: `p${state.nextId++}`, clubId: c.id, pos, ca: rng.int(40, 70), pa, age: rng.int(15, 16), squad: 'U18', number: freeNumber(state, c.id), year: state.year, reputation: c.reputation, country: c.country, nationality });
+      if (kin) { applyKin(rng, p, kin, !!state.world.women); kinLines.push(kinLine(p)!); }
       state.players[p.id] = p; noteJoined(state, p); names.push(`${pName(p)} (${p.pos})`);
     }
     if (c.id === state.userClubId) addMessage(state, { category: 'youth', from: 'Head of youth development', subject: 'Youth intake has arrived', body: [`${n} new players join the U18s: ${names.join(', ')}.`, ...kinLines, 'Keep an eye on their development in the Academy.'] });

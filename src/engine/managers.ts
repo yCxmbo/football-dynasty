@@ -33,10 +33,10 @@ export function managers(s: GameState): ManagersState {
   return s.managers!;
 }
 
-function newManager(rng: Rng, m: ManagersState, rep: number, country?: string, age?: number): AIManager {
+function newManager(rng: Rng, m: ManagersState, rep: number, country?: string, age?: number, female = false): AIManager {
   const nation = generatedNationality(rng, country);
   const r = clamp(Math.round(rep), 15, 95);
-  const mgr: AIManager = { id: `m${m.next++}`, name: nameFor(rng, nation), nation, age: age ?? rng.int(36, 62), rating: clamp(Math.round(r / 5.5 + rng.normal(1.5, 2)), 4, 20), rep: r, w: 0, d: 0, l: 0, trophies: [], spells: [] };
+  const mgr: AIManager = { id: `m${m.next++}`, name: nameFor(rng, nation, female), nation, age: age ?? rng.int(36, 62), rating: clamp(Math.round(r / 5.5 + rng.normal(1.5, 2)), 4, 20), rep: r, w: 0, d: 0, l: 0, trophies: [], spells: [] };
   m.all[mgr.id] = mgr;
   return mgr;
 }
@@ -68,7 +68,7 @@ export function initManagers(s: GameState, rng: Rng) {
   s.managers = m;
   for (const c of Object.values(s.clubs)) {
     if (c.id === s.userClubId) { delete c.coach; continue; } // you replace him
-    const mgr = newManager(rng, m, c.reputation + rng.normal(0, 7), c.country, c.coach?.age);
+    const mgr = newManager(rng, m, c.reputation + rng.normal(0, 7), c.country, c.coach?.age, !!s.world.women);
     if (c.coach) { mgr.name = c.coach.name; mgr.nation = c.coach.nationality; delete c.coach; } // the club's real coach
     appoint(s, mgr, c.id);
     mgr.spells[0].from = s.year - rng.int(0, 4);
@@ -92,7 +92,7 @@ function topUpPool(s: GameState, rng: Rng) {
   let free = Object.values(m.all).filter((x) => !x.clubId).length;
   while (free < want) {
     const like = clubs[rng.int(0, clubs.length - 1)];
-    newManager(rng, m, like.reputation + rng.normal(-4, 8), like.country, rng.int(34, 55));
+    newManager(rng, m, like.reputation + rng.normal(-4, 8), like.country, rng.int(34, 55), !!s.world.women);
     free++;
   }
 }
@@ -139,7 +139,7 @@ export function weeklyAppointments(s: GameState, rng: Rng): Array<{ clubId: stri
   const vacant = Object.keys(s.clubs).filter((id) => !isHuman(s, id) && !m.byClub[id]);
   for (const id of vacant.sort((a, b) => s.clubs[b].reputation - s.clubs[a].reputation)) {
     if (!rng.chance(0.35)) continue;
-    const mgr = favouriteFor(s, id) ?? newManager(rng, m, s.clubs[id].reputation - 6, s.clubs[id].country);
+    const mgr = favouriteFor(s, id) ?? newManager(rng, m, s.clubs[id].reputation - 6, s.clubs[id].country, undefined, !!s.world.women);
     const from = mgr.clubId;
     if (from) { release(s, from, 'moved'); if (s.career && !s.career.vacancies.includes(from)) s.career.vacancies.push(from); }
     appoint(s, mgr, id);

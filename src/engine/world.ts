@@ -58,7 +58,7 @@ export function valueFor(ca: number, pa: number, age: number) {
   return Math.max(25000, Math.round((Math.pow(ca / 100, 4.2) * 5.5e6 * youthBonus) / 50000) * 50000);
 }
 
-export interface MakePlayerOpts { id: string; clubId: string; pos: Position; ca: number; pa: number; age: number; squad: Squad; number: number; year: number; reputation: number; /** World country of the club: most generated players are from there. */ country?: string; /** Fixed nationality (FIFA code). */ nationality?: string }
+export interface MakePlayerOpts { id: string; clubId: string; pos: Position; ca: number; pa: number; age: number; squad: Squad; number: number; year: number; reputation: number; /** World country of the club: most generated players are from there. */ country?: string; /** Fixed nationality (FIFA code). */ nationality?: string; /** The women's world: a woman's name. */ female?: boolean }
 
 export function makePlayer(rng: Rng, o: MakePlayerOpts): Player {
   const attributes = makeAttributes(rng, o.pos, o.ca);
@@ -67,7 +67,7 @@ export function makePlayer(rng: Rng, o: MakePlayerOpts): Player {
   const nationality = o.nationality ?? generatedNationality(rng, o.country);
   return {
     id: o.id, clubId: o.clubId,
-    name: nameFor(rng, nationality),
+    name: nameFor(rng, nationality, o.female),
     nationality,
     pos: o.pos, positions: familiarity(rng, o.pos), age: o.age,
     attributes, ability, potential: Math.max(ability, o.pa),

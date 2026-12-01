@@ -55,6 +55,38 @@ const P: Record<string, Pool> = {
   ka: [['Giorgi', 'Levan', 'Otar', 'Zuriko', 'Saba', 'Luka', 'Anzor', 'Budu'], ['Beridze', 'Kapanadze', 'Gelashvili']],
 };
 
+/** Women's first names, by the same groups (the women's world: worlddef.ts `women`). */
+export const FEMALE_FIRST: Record<string, string[]> = {
+  en: ["Ella", "Grace", "Sophie", "Lucy", "Megan", "Chloe", "Hannah", "Jess", "Amy", "Lauren", "Beth", "Katie", "Emily", "Leah", "Molly", "Freya", "Isla", "Niamh", "Alex", "Georgia"],
+  es: ["Lucía", "Paula", "Laura", "Marta", "Irene", "Andrea", "Claudia", "Alba", "Sara", "Nerea", "Aitana", "Carla", "Ainhoa", "Elena", "Cristina", "Olga", "Leire", "Patri"],
+  la: ["Valentina", "Camila", "Sofía", "Daniela", "Florencia", "Agustina", "Micaela", "Catalina", "Mariana", "Luciana", "Yamila", "Linda", "Ximena", "Paola", "Gabriela", "Karen"],
+  pt: ["Ana", "Beatriz", "Maria", "Júlia", "Larissa", "Mariana", "Letícia", "Gabriela", "Débora", "Kerolin", "Tamires", "Andressa", "Inês", "Carolina", "Dolores", "Jéssica"],
+  it: ["Giulia", "Martina", "Sara", "Chiara", "Valentina", "Alice", "Elisa", "Federica", "Arianna", "Cristiana", "Manuela", "Barbara", "Lisa", "Sofia", "Benedetta"],
+  fr: ["Léa", "Manon", "Camille", "Chloé", "Inès", "Clara", "Lucie", "Marie", "Amandine", "Wendie", "Kadidiatou", "Sakina", "Grace", "Delphine", "Selma", "Ève"],
+  de: ["Lena", "Laura", "Lea", "Anna", "Sara", "Giulia", "Klara", "Alexandra", "Svenja", "Kathrin", "Lina", "Sjoeke", "Merle", "Jule", "Marina", "Nicole"],
+  nl: ["Lieke", "Vivianne", "Jill", "Daniëlle", "Esmee", "Victoria", "Romée", "Damaris", "Jackie", "Lineth", "Kerstin", "Fenna", "Sherida", "Tessa", "Janice"],
+  nordic: ["Ada", "Caroline", "Frida", "Guro", "Hanna", "Ingrid", "Kosovare", "Magdalena", "Nathalie", "Pernille", "Sofie", "Stina", "Fridolina", "Amanda", "Signe"],
+  yu: ["Ana", "Ivana", "Marija", "Jelena", "Tijana", "Milica", "Sara", "Petra", "Nina", "Katarina", "Mateja", "Lana", "Dragana", "Vesna"],
+  pl: ["Ewelina", "Natalia", "Agnieszka", "Paulina", "Weronika", "Anna", "Martyna", "Kinga", "Dominika", "Zofia", "Klaudia", "Julia"],
+  cz: ["Kateřina", "Lucie", "Tereza", "Klára", "Eva", "Petra", "Andrea", "Barbora", "Michaela", "Aneta", "Simona", "Veronika"],
+  ua: ["Daryna", "Olena", "Iryna", "Tetiana", "Yuliia", "Nataliia", "Anastasiia", "Kateryna", "Oksana", "Viktoriia", "Alina"],
+  ro: ["Andreea", "Ioana", "Maria", "Cristina", "Elena", "Alexandra", "Mihaela", "Bianca", "Raluca", "Laura", "Florentina"],
+  hu: ["Anna", "Zsófia", "Réka", "Dóra", "Eszter", "Fanni", "Petra", "Henrietta", "Lilla", "Vivien", "Boglárka"],
+  al: ["Arbërie", "Ardita", "Elsa", "Fjolla", "Mimoza", "Ornela", "Era", "Blerta", "Erjona", "Valbona"],
+  tr: ["Elif", "Zeynep", "Ecem", "Didem", "Ebru", "Gamze", "Melike", "Selin", "Busem", "Arzu", "Fatma", "Sevgi"],
+  ar: ["Fatima", "Aisha", "Maryam", "Nour", "Sara", "Salma", "Yasmine", "Ghizlane", "Ibtissam", "Rania", "Layla", "Huda"],
+  waf: ["Asisat", "Rasheedat", "Chiamaka", "Fatou", "Ama", "Abena", "Ajara", "Gabrielle", "Adama", "Michelle", "Esther", "Halimatu"],
+  jp: ["Saki", "Mana", "Yui", "Hina", "Riko", "Moeka", "Yuka", "Mina", "Aoba", "Hikaru", "Fuka", "Momoko"],
+  kr: ["Ji-so", "Min-ji", "Seo-yeon", "Yu-na", "Ga-eun", "So-hyun", "Hye-ri", "Jung-mi", "Do-yeon", "Ye-eun"],
+  fa: ["Maryam", "Zahra", "Fatemeh", "Narges", "Shirin", "Leila", "Sara", "Parisa", "Kimia", "Nazanin"],
+  eaf: ["Mercy", "Faith", "Grace", "Joy", "Ruth", "Esther", "Purity", "Winnie", "Neema", "Agnes"],
+  sea: ["Siriporn", "Kanya", "Linh", "Putri", "Ayu", "Rina", "Mai", "Thanh", "Dewi", "Pimchanok"],
+  zh: ["Shuang", "Ying", "Rui", "Chengshu", "Jiali", "Wei", "Lina", "Xin", "Mengyu", "Yaqi"],
+  ru: ["Anastasia", "Ekaterina", "Maria", "Daria", "Elena", "Olga", "Natalia", "Anna", "Ksenia", "Polina", "Alina"],
+  gr: ["Maria", "Eleni", "Katerina", "Sofia", "Georgia", "Dimitra", "Anna", "Christina", "Despoina", "Athina"],
+  ka: ["Nino", "Mariam", "Ana", "Tamar", "Salome", "Nana", "Eka", "Keti", "Lika", "Teona"],
+};
+
 const GROUP: Record<string, string> = {
   ENG: 'en', SCO: 'en', WAL: 'en', NIR: 'en', IRL: 'en', USA: 'en', CAN: 'en', AUS: 'en', NZL: 'en', JAM: 'en', RSA: 'en', ZAM: 'en', ZIM: 'en',
   ESP: 'es', ARG: 'la', URU: 'la', COL: 'la', ECU: 'la', PAR: 'la', CHI: 'la', PER: 'la', VEN: 'la', BOL: 'la', MEX: 'la', PAN: 'la', CRC: 'la', HON: 'la', SLV: 'la', EQG: 'la',
@@ -72,12 +104,24 @@ const GROUP: Record<string, string> = {
 const taken = new Set<string>();
 export function reserveNames(names: Iterable<string>) { for (const n of names) taken.add(n); }
 
-/** A made-up name that fits the nationality (a FIFA code), never one of a real player in the world. */
-export function nameFor(rng: Rng, nationality: string) {
-  const [first, last] = P[GROUP[nationality] ?? 'en'];
+/** A woman's surname where the language changes it (Polish -ska, Czech -ová, Russian -ova, Greek -ou…). */
+export function femaleSurname(last: string, group: string): string {
+  if (group === 'pl') return last.replace(/(sk|ck|dzk)i$/, '$1a');
+  if (group === 'cz') return /ý$/.test(last) ? last.replace(/ý$/, 'á') : /(ová|á)$/.test(last) ? last : /[ae]$/.test(last) ? last.replace(/[ae]$/, 'ová') : `${last}ová`;
+  if (group === 'ru' || group === 'ua') return /(sk|ck)(iy|y|yi)$/.test(last) ? last.replace(/(iy|yi|y)$/, 'aya') : /(ov|ev|in|yn)$/.test(last) ? `${last}a` : last;
+  if (group === 'gr') return last.replace(/os$/, 'ou').replace(/is$/, 'i').replace(/as$/, 'a');
+  return last;
+}
+
+/** A made-up name that fits the nationality (a FIFA code), never one of a real player in the world. A woman's for the women's world. */
+export function nameFor(rng: Rng, nationality: string, female = false) {
+  const g = GROUP[nationality] ?? 'en';
+  const [men, last] = P[g];
+  const first = female ? FEMALE_FIRST[g] ?? FEMALE_FIRST.en : men;
+  const fam = (x: string) => (female ? femaleSurname(x, g) : x);
   for (let i = 0; i < 8; i++) {
-    const name = `${rng.pick(first)} ${rng.pick(last)}`;
+    const name = `${rng.pick(first)} ${fam(rng.pick(last))}`;
     if (!taken.has(name)) return name;
   }
-  return `${rng.pick(first)} ${rng.pick(last)}-${rng.pick(last)}`;
+  return `${rng.pick(first)} ${fam(rng.pick(last))}-${fam(rng.pick(last))}`;
 }

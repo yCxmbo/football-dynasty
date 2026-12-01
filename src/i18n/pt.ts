@@ -3345,4 +3345,6 @@ export const pt: Record<string, string> = {
   "{0}: {1}% of the match": "{0}: {1}% da partida",
   "{0}′ {1} ({2}): {3}, {4} m out, {5} xG{6}": "{0}′ {1} ({2}): {3}, a {4} m, {5} xG{6}",
   "{0} and {1}: {2} moves together": "{0} e {1}: {2} jogadas juntos",
+  "Women's game": "Futebol feminino",
+  "The fictional world's clubs as women's sides: invented players, coaches and staff, women's leagues and cups, the Women's Champions League and the Women's World Cup.": "Os clubes do mundo fictício como times femininos: jogadoras, treinadoras e comissão técnica inventadas, ligas e copas femininas, a Champions feminina e a Copa do Mundo feminina.",
 };

@@ -64,7 +64,7 @@ import { isTyping, shortcutAction, SHORTCUT_HELP } from './screens/shortcuts';
 /** Screens that don't depend on having a club, still open while you're out of work. */
 const OPEN_WHEN_OUT = new Set<string>(['career', 'inbox', 'table', 'stats', 'records', 'settings', 'review', 'legacy']);
 import { NAV, type Screen, NAV_LABEL } from './screens/shared';
-import { getLang, LangContext, loadLang, setLang, tr, type Lang, trMsg } from './i18n';
+import { getLang, LangContext, loadLang, setLang, setWomen, tr, type Lang, trMsg } from './i18n';
 
 /** Shown while a screen's code downloads (first visit only; it's cached after). */
 /** If a screen's code can't be fetched (offline before it was cached, or an old copy after an update), offer a reload
@@ -106,6 +106,8 @@ function Game({ lang, first }: { lang: Lang; first?: FirstAction }) {
   const [theme, setTheme] = useTheme();
   const [screen, setScreen] = useState<Screen>('home');
   const [quick, setQuick] = useState(false);
+  // the women's game says she and her (i18n): set before this render's text is built
+  setWomen(!quick && !!g?.world.women);
   const startCareer = ({ clubId, name, currency, world, source, style, scenario }: StartOptions) => { setGame(newGame({ seed: Math.floor(Math.random() * 2 ** 31), userClubId: clubId, managerName: name, currency, world, source, style, scenario })); setScreen('home'); };
   // a first visit's choice, made on the new-game screen before the rest of the game had loaded
   const firstDone = useRef(false);

@@ -63,14 +63,14 @@ function byNation(s: GameState) {
 }
 
 /** Best 26: the world's players of that nationality plus generated depth players where there are too few good ones. */
-function nationalSquad(code: string, pool: Player[], rng: Rng, year: number, pick?: { ids: string[]; formation: Formation }): NationalSquad {
+function nationalSquad(code: string, pool: Player[], rng: Rng, year: number, pick?: { ids: string[]; formation: Formation }, female = false): NationalSquad {
   const n = NATION[code];
   const base = n.ovr * 2 - 10;
   const depth: Player[] = [];
   let k = 0;
   for (const [pos, count] of DEPTH) for (let i = 0; i < count; i++) {
     const ca = Math.round(base - 4 - i * 6 + rng.normal(0, 4));
-    const p = makePlayer(rng, { id: `nt-${code}-${k++}`, clubId: '', pos, ca, pa: ca, age: rng.int(21, 31), squad: 'First team', number: 0, year, reputation: n.ovr, nationality: code });
+    const p = makePlayer(rng, { id: `nt-${code}-${k++}`, clubId: '', pos, ca, pa: ca, age: rng.int(21, 31), squad: 'First team', number: 0, year, reputation: n.ovr, nationality: code, female });
     depth.push(p);
   }
   // squad fillers from the world's start play at their nation's usual level at most
@@ -94,7 +94,7 @@ function nationalSquad(code: string, pool: Player[], rng: Rng, year: number, pic
 /** Strength of every nation now (average ability of its best XI), strongest first. */
 export function nationRanking(s: GameState, rng: Rng) {
   const pools = byNation(s);
-  return NATIONS.map((n) => nationalSquad(n.code, pools.get(n.code) ?? [], rng, s.year)).sort((a, b) => b.strength - a.strength);
+  return NATIONS.map((n) => nationalSquad(n.code, pools.get(n.code) ?? [], rng, s.year, undefined, !!s.world.women)).sort((a, b) => b.strength - a.strength);
 }
 
 /* ---------- tournaments ---------- */
@@ -166,7 +166,7 @@ export function* tournamentSteps(s: GameState, rng: Rng, id: TournamentId, year:
   const squadOf = (code: string) => {
     let q = squads.get(code);
     const mine = jobs.find((x) => x.job.code === code)?.job;
-    if (!q) { q = nationalSquad(code, pools.get(code) ?? [], rng, s.year, mine ? { ids: mine.squad, formation: mine.formation } : undefined); squads.set(code, q); }
+    if (!q) { q = nationalSquad(code, pools.get(code) ?? [], rng, s.year, mine ? { ids: mine.squad, formation: mine.formation } : undefined, !!s.world.women); squads.set(code, q); }
     return q;
   };
 

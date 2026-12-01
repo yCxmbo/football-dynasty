@@ -49,6 +49,42 @@ if (typeof document !== 'undefined') document.documentElement.lang = lang;
 /** German dates end with a full stop ("9. Aug."): don't double it when one ends a sentence. */
 const tidy = (s: string) => (lang === 'de' && s.includes('..') ? s.replace(/(?<!\.)\.\.(?!\.)/g, '.') : s);
 
+/* The women's game (a world with `women` set): players and staff are women, so what's shown says she and her, a
+   daughter rather than a son, and the international tournaments are the women's ones. Applied to every piece of
+   text as it's shown, in each language; nouns and pronouns are changed, not every adjective's ending. */
+let women = false;
+export function setWomen(on: boolean) { if (women !== on) { women = on; for (const k of Object.keys(MSG_CACHE)) delete MSG_CACHE[k as Lang]; } }
+export const isWomen = () => women;
+const TOURNAMENTS: Array<[RegExp, string]> = [
+  [/\bFIFA World Cup\b/g, "FIFA Women's World Cup"], [/\bUEFA Euro\b(?!pa)/g, "UEFA Women's Euro"], [/\bCopa América\b(?! Femenina)/g, 'Copa América Femenina'],
+  [/(?<!Women's )\bAfrica Cup of Nations\b/g, "Women's Africa Cup of Nations"], [/\bAFC Asian Cup\b/g, "AFC Women's Asian Cup"],
+];
+const GENDER: Record<Lang, Array<[RegExp, string]>> = {
+  en: [[/\bhimself\b/g, 'herself'], [/\bHimself\b/g, 'Herself'], [/\bhis\b/g, 'her'], [/\bHis\b/g, 'Her'], [/\bhim\b/g, 'her'], [/\bHim\b/g, 'Her'],
+    [/\bhe\b/g, 'she'], [/\bHe\b/g, 'She'], [/\bsons\b/g, 'daughters'], [/\bson\b/g, 'daughter'], [/\bSon\b/g, 'Daughter'], [/\bbrother\b/g, 'sister'], [/\bBrother\b/g, 'Sister'],
+    [/\blads\b/g, 'girls'], [/\bboys\b/g, 'girls'], [/\bsportsman\b/g, 'sportswoman'], [/\bfather\b/g, 'mother'], [/\bfather's\b/g, "mother's"]],
+  es: [[/\bEl jugador\b/g, 'La jugadora'], [/\bel jugador\b/g, 'la jugadora'], [/\bdel jugador\b/g, 'de la jugadora'], [/\bal jugador\b/g, 'a la jugadora'], [/\bun jugador\b/g, 'una jugadora'],
+    [/\bjugador\b/g, 'jugadora'], [/(?<!\p{L})él(?!\p{L})/gu, 'ella'], [/(?<!\p{L})Él(?!\p{L})/gu, 'Ella'], [/\bhijo\b/g, 'hija'], [/\bHijo\b/g, 'Hija'], [/\bhermano pequeño\b/g, 'hermana pequeña'], [/\bHermano pequeño\b/g, 'Hermana pequeña'], [/\bpadre\b/g, 'madre'],
+    [/\bUn capitán\b/g, 'Una capitana'], [/\bun capitán\b/g, 'una capitana'], [/\bel capitán\b/g, 'la capitana'], [/\bEl capitán\b/g, 'La capitana'], [/\bcapitán\b/g, 'capitana']],
+  pt: [[/\bO jogador\b/g, 'A jogadora'], [/\bo jogador\b/g, 'a jogadora'], [/\bdo jogador\b/g, 'da jogadora'], [/\bao jogador\b/g, 'à jogadora'], [/\bum jogador\b/g, 'uma jogadora'],
+    [/\bjogador\b/g, 'jogadora'], [/\bdele\b/g, 'dela'], [/\bDele\b/g, 'Dela'], [/\bele\b/g, 'ela'], [/\bEle\b/g, 'Ela'], [/\bfilho\b/g, 'filha'], [/\bFilho\b/g, 'Filha'],
+    [/\birmão mais novo\b/g, 'irmã mais nova'], [/\bIrmão mais novo\b/g, 'Irmã mais nova'], [/\bpai\b/g, 'mãe'],
+    [/\bUm capitão\b/g, 'Uma capitã'], [/\bum capitão\b/g, 'uma capitã'], [/\bo capitão\b/g, 'a capitã'], [/\bO capitão\b/g, 'A capitã'], [/\bcapitão\b/g, 'capitã']],
+  fr: [[/\bLe joueur\b/g, 'La joueuse'], [/\ble joueur\b/g, 'la joueuse'], [/\bdu joueur\b/g, 'de la joueuse'], [/\bau joueur\b/g, 'à la joueuse'], [/\bun joueur\b/g, 'une joueuse'],
+    [/\bjoueur\b/g, 'joueuse'], [/\bil\b(?! y a)/g, 'elle'], [/\bIl\b(?! y a)/g, 'Elle'], [/\bfils\b/g, 'fille'], [/\bFils\b/g, 'Fille'], [/\bpetit frère\b/g, 'petite sœur'], [/\bPetit frère\b/g, 'Petite sœur'], [/\bpère\b/g, 'mère'], [/\bUn capitaine\b/g, 'Une capitaine'], [/\bun capitaine\b/g, 'une capitaine'], [/\ble capitaine\b/g, 'la capitaine'], [/\bLe capitaine\b/g, 'La capitaine']],
+  de: [[/\bDer Spieler\b/g, 'Die Spielerin'], [/\bder Spieler\b/g, 'die Spielerin'], [/\bden Spieler\b/g, 'die Spielerin'], [/\bdem Spieler\b/g, 'der Spielerin'], [/\bdes Spielers\b/g, 'der Spielerin'],
+    [/\bein Spieler\b/g, 'eine Spielerin'], [/\ber\b/g, 'sie'], [/\bEr\b/g, 'Sie'], [/\bihn\b/g, 'sie'], [/\bihm\b/g, 'ihr'], [/\bseine\b/g, 'ihre'], [/\bseinen\b/g, 'ihren'], [/\bseinem\b/g, 'ihrem'],
+    [/\bseiner\b/g, 'ihrer'], [/\bseines\b/g, 'ihres'], [/\bsein(?= [A-ZÄÖÜ])/g, 'ihr'], [/\bSein(?= [A-ZÄÖÜ])/g, 'Ihr'], [/\bSohn\b/g, 'Tochter'], [/\bjüngere[rn]? Bruder\b/g, 'jüngere Schwester'], [/\bJüngere[rn]? Bruder\b/g, 'Jüngere Schwester'], [/\bVater\b/g, 'Mutter'],
+    [/\bEin Kapitän\b/g, 'Eine Kapitänin'], [/\bein Kapitän\b/g, 'eine Kapitänin'], [/\b[Dd]er Kapitän\b(?!in)/g, 'die Kapitänin'], [/\bden Kapitän\b(?!in)/g, 'die Kapitänin'], [/\bdem Kapitän\b(?!in)/g, 'der Kapitänin'], [/\bdes Kapitäns\b/g, 'der Kapitänin'], [/\bKapitän\b(?!in)/g, 'Kapitänin']],
+};
+/** Text as shown in the women's game (unchanged otherwise). */
+export function gendered(s: string): string {
+  if (!women || !s) return s;
+  for (const [re, to] of TOURNAMENTS) s = s.replace(re, to);
+  for (const [re, to] of GENDER[lang]) s = s.replace(re, to);
+  return s;
+}
+
 /** Translates a piece of interface text. Spaces around it are kept; {name} placeholders are filled from vars. */
 export function tr(text: string | undefined, vars?: Record<string, string | number | undefined>): string {
   if (!text) return text ?? '';
@@ -56,7 +92,7 @@ export function tr(text: string | undefined, vars?: Record<string, string | numb
   let out = core ? (DICTS[lang]?.[core] ?? core) : text;
   if (core && core !== text) out = text.slice(0, text.indexOf(core)) + out + text.slice(text.indexOf(core) + core.length);
   if (vars) out = out.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k] ?? "") : m));
-  return tidy(out);
+  return gendered(tidy(out));
 }
 
 // trMsg: generated text matched against the dictionary's templates (keys with {0}-style blanks)
@@ -133,7 +169,8 @@ function matchMsg(l: Lang, text: string, depth: number): string | undefined {
 /** Translates generated text (a message line, a press question, a commentary line). Whole matches first, then
     sentence by sentence; anything unknown stays in English. */
 export function trMsg(text: string | undefined): string {
-  if (!text || lang === 'en' || !DICTS[lang]) return text ?? '';
+  if (!text) return text ?? '';
+  if (lang === 'en' || !DICTS[lang]) return gendered(text);
   const cache = (MSG_CACHE[lang] ??= new Map());
   const hit = cache.get(text);
   if (hit !== undefined) return hit;
@@ -145,7 +182,7 @@ export function trMsg(text: string | undefined): string {
     out = parts.length > 1 ? parts.map((p) => matchMsg(lang, p, 0) ?? p).join(' ') : core;
   }
   if (core !== text) out = text.slice(0, text.indexOf(core)) + out + text.slice(text.indexOf(core) + core.length);
-  out = tidy(out!);
+  out = gendered(tidy(out!));
   if (cache.size > 5000) cache.clear();
   cache.set(text, out);
   return out;

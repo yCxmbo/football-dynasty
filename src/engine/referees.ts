@@ -35,7 +35,7 @@ export function refereesOf(s: GameState, country: string): Referee[] {
     else {
       const rng = createRng((hash(`${s.seed}:ref:${country}`)) >>> 0);
       const names = new Set(listed.map((r) => r.name));
-      while (names.size < 12) names.add(nameFor(rng, NAT[country] ?? country.toUpperCase()));
+      while (names.size < 12) names.add(nameFor(rng, NAT[country] ?? country.toUpperCase(), !!s.world.women));
       list = [...names].map((name) => { const def = listed.find((r) => r.name === name); return { name, country, strictness: strictnessFor(def ?? { name, country }) }; });
     }
     m.set(country, list);

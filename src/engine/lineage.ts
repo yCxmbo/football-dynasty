@@ -114,10 +114,10 @@ export function pickKin(s: GameState, rng: Rng, pool: KinPool, nationality: stri
 }
 
 /** Gives a freshly made youngster his family's name and talent. */
-export function applyKin(rng: Rng, p: Player, k: KinPick) {
-  const first = k.family.endsWith('Júnior') ? '' : firstName(nameFor(rng, k.nationality));
+export function applyKin(rng: Rng, p: Player, k: KinPick, female = false) {
+  const first = k.family.endsWith('Júnior') ? '' : firstName(nameFor(rng, k.nationality, female));
   // a son never takes his father's first name (except a Júnior, whose whole name is his father's)
-  p.name = first ? `${first === firstName(k.kin.name) ? firstName(nameFor(rng, k.nationality)) : first} ${k.family}` : k.family;
+  p.name = first ? `${first === firstName(k.kin.name) ? firstName(nameFor(rng, k.nationality, female)) : first} ${k.family}` : k.family;
   p.nationality = k.nationality;
   p.potential = Math.min(195, p.potential + k.paBonus);
   p.kin = k.kin;

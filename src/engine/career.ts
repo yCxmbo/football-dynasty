@@ -242,7 +242,7 @@ function ensureYouth(s: GameState, rng: Rng, clubId: string) {
     const age = squad === 'U21' ? rng.int(18, 20) : rng.int(15, 17);
     const ca = clamp(Math.round(rng.normal(squad === 'U21' ? 50 + c.reputation * 0.5 : 30 + c.reputation * 0.5, 10)), 30, 120);
     const pa = clamp(Math.round(rng.normal(110 + c.reputation * 0.45, 18)), ca + 10, 195);
-    const p = makePlayer(rng, { id: `p${s.nextId++}`, clubId, pos, ca, pa, age, squad, number: 0, year: s.year, reputation: c.reputation, country: c.country });
+    const p = makePlayer(rng, { female: !!s.world.women, id: `p${s.nextId++}`, clubId, pos, ca, pa, age, squad, number: 0, year: s.year, reputation: c.reputation, country: c.country });
     p.number = 40 + rng.int(0, 59);
     s.players[p.id] = p; noteJoined(s, p);
   }

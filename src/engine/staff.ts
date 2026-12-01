@@ -27,7 +27,7 @@ export const maxRatingFor = (reputation: number) => Math.min(20, Math.round(repu
 
 function person(rng: Rng, s: GameState, role: StaffRole, rating: number, country?: string): StaffMember {
   const nationality = generatedNationality(rng, country);
-  return { id: `st${s.nextId++}`, name: nameFor(rng, nationality), nationality, age: rng.int(34, 64), role, rating, wage: staffWage(rating) };
+  return { id: `st${s.nextId++}`, name: nameFor(rng, nationality, !!s.world.women), nationality, age: rng.int(34, 64), role, rating, wage: staffWage(rating) };
 }
 
 /** Staff that come with a club when you take over. */

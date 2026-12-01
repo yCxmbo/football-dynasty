@@ -28,8 +28,8 @@ export function makeCandidates(s: GameState, potentialBonus: number): YouthIntak
     const kin = pickKin(s, rng, pool, nationality);
     const pos = kin?.pos ?? POS[rng.int(0, POS.length - 1)];
     const pa = Math.max(70, Math.min(195, Math.round(rng.normal(115 + c.reputation * 0.35 + potentialBonus + (fromRegion ? 6 : 0), 20))));
-    const p = makePlayer(rng, { id: `y${s.year}-${i}`, clubId: c.id, pos, ca: rng.int(40, 70), pa, age: rng.int(15, 16), squad: 'U18', number: 0, year: s.year, reputation: c.reputation, country: c.country, nationality });
-    if (kin) applyKin(rng, p, kin);
+    const p = makePlayer(rng, { female: !!s.world.women, id: `y${s.year}-${i}`, clubId: c.id, pos, ca: rng.int(40, 70), pa, age: rng.int(15, 16), squad: 'U18', number: 0, year: s.year, reputation: c.reputation, country: c.country, nationality });
+    if (kin) applyKin(rng, p, kin, !!s.world.women);
     candidates.push(p);
   }
   candidates.sort((a, b) => b.potential - a.potential);

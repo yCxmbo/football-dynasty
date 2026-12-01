@@ -121,3 +121,20 @@ export function templateWorld(): WorldDef {
   ];
   return w;
 }
+
+/** The women's game: the fictional world's clubs as women's sides, with women's competitions. Players, staff,
+    coaches and referees are generated as women (namepools.ts), and the interface says she and her (i18n). */
+export function womensWorld(): WorldDef {
+  const w = builtinWorld();
+  const womens = (name: string) => (/\bWomen\b|Women's/.test(name) ? name : `Women's ${name}`);
+  return {
+    ...w,
+    name: 'Football Dynasty: the women\'s game (fictional)',
+    women: true,
+    countries: w.countries.map((c) => (c.superCup === false ? c : { ...c, superCup: womens(c.superCup ?? `${c.name} Super Cup`) })),
+    clubs: w.clubs.map((c) => ({ ...c, name: `${c.name} Women` })),
+    leagues: w.leagues.map((l) => ({ ...l, name: womens(l.name), ...(l.short ? { short: womens(l.short) } : {}) })),
+    cups: w.cups.map((c) => ({ ...c, name: womens(c.name) })),
+    continental: w.continental.map((c) => ({ ...c, name: womens(c.name), ...(c.short ? { short: womens(c.short) } : {}) })),
+  };
+}

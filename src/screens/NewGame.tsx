@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FD } from '../ds';
-import { builtinWorld, templateWorld } from '../engine/builtin';
+import { builtinWorld, templateWorld, womensWorld } from '../engine/builtin';
 import { validateWorld, type ClubDef, type LeagueDef, type Validation, type WorldDef } from '../engine/worlddef';
 import type { Currency } from '../engine/types';
 import { badgeUrl } from './badge';
@@ -11,12 +11,13 @@ import type { Career } from '../store';
 import { LANGS, tr, useLang, type Lang } from '../i18n';
 import { syncSupported } from '../sync';
 
-type Source = 'real' | 'builtin' | 'import';
-export interface StartOpts { clubId: string; name: string; currency: Currency; world: WorldDef; source: Source; style: ManagerStyle; scenario?: ScenarioId }
+type Source = 'real' | 'builtin' | 'women' | 'import';
+export interface StartOpts { clubId: string; name: string; currency: Currency; world: WorldDef; source: Exclude<Source, 'women'>; style: ManagerStyle; scenario?: ScenarioId }
 
 const SOURCES: Array<[Source, string, string]> = [
   ['real', 'Real world', '15 countries with their real leagues and competitions, real players from 2025/26, and club names close to the real ones.'],
   ['builtin', 'Fictional world', 'Invented clubs and players in five countries. Nobody knows who the stars are.'],
+  ['women', 'Women\'s game', 'The fictional world\'s clubs as women\'s sides: invented players, coaches and staff, women\'s leagues and cups, the Women\'s Champions League and the Women\'s World Cup.'],
   ['import', 'Load a world file', 'Play with leagues, clubs and players from a world file you made or downloaded.'],
 ];
 
@@ -60,7 +61,7 @@ export default function NewGame({ onStart, oldSave, careers = [], onLoad, onDele
     import('../data/real').then((m) => { if (live) setReal(m.realWorld()); }).catch(() => { if (live) setRealError(true); });
     return () => { live = false; };
   }, [source, real]);
-  const world = useMemo<WorldDef | null>(() => (source === 'real' ? real : source === 'builtin' ? builtinWorld() : imported?.check.ok ? imported.world : null), [source, imported, real]);
+  const world = useMemo<WorldDef | null>(() => (source === 'real' ? real : source === 'builtin' ? builtinWorld() : source === 'women' ? womensWorld() : imported?.check.ok ? imported.world : null), [source, imported, real]);
   const playable = useMemo(() => (world ? world.countries.filter((k) => world.leagues.some((l) => l.country === k.id)) : []), [world]);
   const [country, setCountry] = useState('eng');
   const [league, setLeague] = useState('eng1');
@@ -191,7 +192,7 @@ export default function NewGame({ onStart, oldSave, careers = [], onLoad, onDele
             </div>
             <div className="pg-row" style={{ justifyContent: 'flex-end' }}>
               {busy && <span className="hm-note" role="status">{tr("Building the world and its squads…")}</span>}
-              <FD.Button icon="play" disabled={!clubId || busy} onClick={() => { if (!clubId) return; setBusy(true); setTimeout(() => onStart({ clubId, name: name.trim() || 'The Boss', currency, world, source, style, ...(scenario ? { scenario } : {}) }), 30); }}>{tr("Start career")}</FD.Button>
+              <FD.Button icon="play" disabled={!clubId || busy} onClick={() => { if (!clubId) return; setBusy(true); setTimeout(() => onStart({ clubId, name: name.trim() || 'The Boss', currency, world, source: source === 'women' ? 'builtin' : source, style, ...(scenario ? { scenario } : {}) }), 30); }}>{tr("Start career")}</FD.Button>
             </div>
           </>
         )}

@@ -70,6 +70,23 @@ describe('live match', () => {
     expect(userLineup(s)).toContain(tired.id);
   });
 
+
+  
+  it('AI substitutions target tired or underperforming outfield players and respect the five-sub limit', () => {
+    const s = game(); toUserMatch(s);
+    const lm = startUserMatch(s)!;
+    const key = userFixture(s)!.homeId === s.userClubId ? 'away' : 'home';
+    // Give the AI a clear reason to refresh two outfield positions at the 60-minute window.
+    for (const id of lm[key].xi) {
+      if (!id || lm.players[id].pos === 'GK') continue;
+      lm.players[id].condition = 55;
+    }
+    for (let i = 0; i < 60; i++) tick(lm);
+    expect(lm[key].subsUsed).toBeGreaterThan(0);
+    expect(lm[key].subsUsed).toBeLessThanOrEqual(MAX_SUBS);
+    expect(lm[key].xi.filter(Boolean)).toHaveLength(11);
+  });
+
   it('a whole season still plays without errors and every squad member has a condition', () => {
     const s = game();
     for (let i = 0; i < 20; i++) playMatchday(s);

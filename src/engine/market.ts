@@ -1,6 +1,7 @@
 /* The transfer market between computer-run clubs: big clubs sign the best players from smaller ones, in the
    summer (at the season's turn) and in January. Rumours build before each window; many come true, and a
    rumour about one of your players brings a bid when the window opens. */
+import { notePermit, permitVerdict } from './workpermit';
 import { isHuman } from './humans';
 import { noteJoined, squadOf } from './index';
 import { recordTransfer } from './records';
@@ -45,6 +46,7 @@ export function findTarget(s: GameState, rng: Rng, buyerId: string, pool: Player
     const seller = s.clubs[p.clubId];
     if (!seller || p.clubId === buyerId || seller.reputation > buyer.reputation - 3) continue;
     if (marketFee(s, p) > budget) continue;
+    if (!permitVerdict(s, p, buyerId).ok) continue; // English clubs: no work permit, no deal
     options.push(p);
     if (options.length >= 6) break;
   }
@@ -60,6 +62,7 @@ function freeNumber(s: GameState, clubId: string) {
 /** Completes a deal between two computer-run clubs. The buyer lets its weakest first-teamer go if the squad is full. */
 export function completeDeal(s: GameState, p: Player, buyerId: string, fee: number, season: string, rumoured = false) {
   const buyer = s.clubs[buyerId], seller = s.clubs[p.clubId];
+  notePermit(s, p, buyerId);
   seller.balance += fee; seller.transferBudget += Math.round(fee * 0.5);
   buyer.balance -= fee; buyer.transferBudget = Math.max(0, buyer.transferBudget - fee);
   recordTransfer(s, p.name, seller.name, buyer.name, fee, season, { playerId: p.id, fromId: seller.id, toId: buyer.id, rumoured });

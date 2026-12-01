@@ -1,4 +1,5 @@
 import { pName } from './namesakes';
+import { notePermit, permitVerdict } from './workpermit';
 import { isHuman } from './humans';
 import { signingBlocked } from './rules';
 import { isParent } from './affiliates';
@@ -94,6 +95,7 @@ export function loanInVerdict(s: GameState, p: Player): { ok: boolean; reason: s
   if (p.loan) return { ok: false, reason: `He is already on loan at ${s.clubs[p.clubId]?.name}.` };
   if (!s.clubs[p.clubId]?.league) return { ok: false, reason: 'Free agents sign contracts, not loans.' };
   if (!windowOpen(s)) return { ok: false, reason: 'Loans can only be agreed while a transfer window is open.' };
+  { const wp = permitVerdict(s, p, s.userClubId); if (!wp.ok) return { ok: false, reason: wp.reason! }; }
   if (isParent(s, p.clubId) && p.age <= 23) return { ok: true, reason: `${s.clubs[p.clubId].name}, your parent club, are happy for their prospect to play with you.` };
   const there = rankAt(s, p, p.clubId), here = rankAt(s, p, s.userClubId);
   if (there <= 11 && !(p.age <= 21 && there > 6)) return { ok: false, reason: `${s.clubs[p.clubId].name} need him in their team.` };
@@ -107,6 +109,7 @@ export function loanIn(s: GameState, playerId: string): string | null {
   if (!p) return 'Player not found.';
   const v = loanInVerdict(s, p);
   if (!v.ok) return v.reason;
+  notePermit(s, p, s.userClubId);
   const from = p.clubId;
   p.loan = { from, until: s.year, squad: p.squad, at: startOf(s, p) };
   p.clubId = s.userClubId; p.squad = 'First team'; p.captain = false; p.morale = 'high';

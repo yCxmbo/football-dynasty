@@ -1,4 +1,5 @@
 import { registrationWarning } from '../engine/registration';
+import { PermitLine } from './Permit';
 import { contestFor } from '../engine/contests';
 import { formatDate } from '../engine/fixtures';
 import { useState } from 'react';
@@ -64,6 +65,7 @@ export default function Offer({ g, id, go, submit }: { g: GameState; id?: string
           </section>
         ) : null}
         {regWarn ? <p className="hm-note pred-down">{trMsg(regWarn)}</p> : null}
+        <PermitLine g={g} p={p} />
         <FD.TransferOffer
           key={p.id + swap}
           player={{ name: p.name, pos: p.pos, age: p.age, club: g.clubs[p.clubId]?.name ?? tr("Free agent"), ability: Math.round((lo + hi) / 2), value: c(p.value), askingPrice: c(Math.max(0, ask - swapWorth)), wage: c(p.wage), wantsWage: c(wageDemand(g, p)) }}

@@ -3268,4 +3268,11 @@ export const fr: Record<string, string> = {
   "He made his name at your rivals: the fans won't like it": "Il s'est fait un nom chez votre rival : les supporters n'aimeront pas",
   "Ex-rival · {0}": "Ancien rival · {0}",
   "Former player · {0}": "Ancien joueur · {0}",
+  "{0} wouldn't get a work permit: {1} points of the {2} needed, and {3} have used all {4} ESC places this season.": "{0} n'obtiendrait pas de permis de travail : {1} points sur les {2} nécessaires, et {3} a utilisé ses {4} places ESC cette saison.",
+  "international {0}, club minutes {1}, league {2}, continental {3}": "sélection {0}, temps de jeu en club {1}, championnat {2}, coupe continentale {3}",
+  "Work permit": "Permis de travail",
+  "passes automatically as a regular international": "accordé d'office en tant qu'international régulier",
+  "{0} of {1} points": "{0} sur {1} points",
+  "needs one of your ESC places ({0} left this season)": "nécessite une de vos places ESC ({0} restantes cette saison)",
+  "no ESC places left this season: he can't be signed": "plus de place ESC cette saison : il ne peut pas être recruté",
 };

@@ -1,4 +1,6 @@
 import { pName } from '../engine/namesakes';
+import { PermitLine } from './Permit';
+import { needsPermit } from '../engine/workpermit';
 import { compareIds, toggleCompare } from './compareStore';
 import { buyBackFor, clauseLines } from '../engine/deals';
 import { PlayerTalk } from './Talks';
@@ -78,6 +80,7 @@ export default function PlayerScreen({ g, id, go, act, update }: { g: GameState;
       ) : null}
       {otherManagersPlayer(g, p.id) ? <ManagerDealCard g={g} p={p} update={update} /> : null}
       <GoalLine g={g} p={p} />
+      {needsPermit(g, p, g.userClubId) ? <div className="pg-card" style={{ padding: '8px 16px' }}><PermitLine g={g} p={p} /></div> : null}
       {g.clubs[p.clubId] || p.clubId === 'free' ? <AgentLine g={g} p={p} /> : null}
       {(p.releaseClause || p.preContract || (mine && wantsOut(g, p))) && (
         <p className="pg-card loan-note">

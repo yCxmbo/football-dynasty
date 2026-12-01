@@ -1,4 +1,5 @@
 import { pName } from './namesakes';
+import { notePermit, permitVerdict } from './workpermit';
 import { maybeContest, raiseInContest } from './contests';
 import { goalWageFactor } from './goals';
 import { isHuman } from './humans';
@@ -133,6 +134,7 @@ export function makeOffer(s: GameState, playerId: string, o: OfferTerms): OfferO
   if (isHuman(s, p.clubId)) return { status: 'rejected', message: 'He plays for the other manager: make your offer to them from his profile.' };
   if (!windowOpen(s)) return { status: 'rejected', message: windowLabel(s) };
   { const b = signingBlocked(s, p.age); if (b) return { status: 'rejected', message: b }; }
+  { const wp = permitVerdict(s, p, s.userClubId); if (!wp.ok) return { status: 'rejected', message: wp.reason! }; }
   if (p.loan) return { status: 'rejected', message: `${pName(p)} is on loan at ${clubName(s, p.clubId)} from ${clubName(s, p.loan.from)}. Try again when he returns.` };
   const neg = (s.negotiations[playerId] ??= { attempts: 0 });
   if (neg.blockedUntilWindow) return { status: 'rejected', message: `${clubName(s, p.clubId)} have ended talks until the next window.` };
@@ -197,6 +199,7 @@ export function completeTransfer(s: GameState, p: Player, o: OfferTerms) {
   }
   const club = s.clubs[s.userClubId];
   const from = p.clubId;
+  notePermit(s, p, s.userClubId);
   const upfront = Math.round((o.fee * o.upfront) / 100);
   afterTransfer(s, o.fee, false);
   fansOnTransfer(s, p, true);

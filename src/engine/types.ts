@@ -270,6 +270,8 @@ export interface GameState {
   simStop?: { reason: string; messageId: string };
   /** Club owners that differ from the ones worked out from the club (ownership.ts): after a takeover or an investor. */
   owners?: Record<string, import('./ownership').Owner>;
+  /** ESC places used for work permits this season, by club (workpermit.ts). */
+  escUsed?: Record<string, { year: number; n: number }>;
   /** Notable players who have retired anywhere since the career began (lineage.ts). */
   formerPros?: import('./lineage').FormerPro[];
   /** Your club's legends: long-serving or decorated players who retired here. */

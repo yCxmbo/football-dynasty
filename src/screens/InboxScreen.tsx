@@ -11,7 +11,7 @@ const CATEGORY: Record<string, [string, string]> = {
 
 /** The inbox. The category filter stays put while you open messages; decisions (bids, questions) sit at the top
     of the open message so you never scroll for them. */
-export default function InboxScreen({ g, selectedId, onOpen, onBid, onAnswer, go }: { g: GameState; selectedId?: string; onOpen: (id: string) => void; onBid: (bidId: string, accept: boolean) => void; onAnswer: (messageId: string, option: number) => void; go: (s: Screen, id?: string) => void }) {
+export default function InboxScreen({ g, selectedId, onOpen, onBid, onAnswer, go, onReadAll }: { g: GameState; selectedId?: string; onOpen: (id: string) => void; onBid: (bidId: string, accept: boolean) => void; onAnswer: (messageId: string, option: number) => void; go: (s: Screen, id?: string) => void; /** Marks every message (in a category, or all) read. */ onReadAll?: (category?: string) => void }) {
   const [filter, setFilter] = useState('all');
   const [pending, setPending] = useState(false);
   const msgs = g.inbox;
@@ -47,6 +47,9 @@ export default function InboxScreen({ g, selectedId, onOpen, onBid, onAnswer, go
     <div>
       <div className="pg-head">
         <div><h1 className="pg-title">{tr("Inbox")}</h1><p className="pg-sub">{tr("{0} unread", { 0: msgs.filter((m) => m.unread).length })}{decisions ? tr(" · {0} waiting for a decision", { 0: decisions }) : ''}</p></div>
+        {onReadAll && msgs.some((m) => m.unread && (filter === 'all' || m.category === filter)) ? (
+          <FD.Button size="sm" variant="secondary" onClick={() => onReadAll(filter === 'all' ? undefined : filter)}>{filter === 'all' ? tr('Mark all as read') : tr('Mark these as read')}</FD.Button>
+        ) : null}
       </div>
       <div className="fd-inbox">
         <div className="fd-inbox__list">

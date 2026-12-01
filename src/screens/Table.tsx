@@ -59,11 +59,12 @@ function Ties({ g, comp, go }: { g: GameState; comp: CompId; go: (s: Screen, id?
   );
 }
 
-export default function Table({ g, go }: { g: GameState; go: (s: Screen, id?: string) => void }) {
+export default function Table({ g, go, id }: { g: GameState; go: (s: Screen, id?: string) => void; /** A competition to open at (from search). */ id?: string }) {
   const userClub = g.clubs[g.userClubId];
   const countries = g.world.countries.filter((c) => leaguesOf(g, c.id).length);
-  const [country, setCountry] = useState(userClub.country);
-  const [tab, setTab] = useState<string>(userClub.league ?? leaguesOf(g, country)[0]?.id ?? '');
+  const opened = id ? g.comps[id] : undefined;
+  const [country, setCountry] = useState(opened?.country && countries.some((c) => c.id === opened.country) ? opened.country : userClub.country);
+  const [tab, setTab] = useState<string>(opened ? opened.id : userClub.league ?? leaguesOf(g, country)[0]?.id ?? '');
   const [zview, setZview] = useState<string>('');
   const comps = Object.values(g.comps);
   const local = comps.filter((c) => c.country === country && c.kind !== 'super').sort((a, b) => ['league', 'title', 'playoff', 'cup'].indexOf(a.kind) - ['league', 'title', 'playoff', 'cup'].indexOf(b.kind) || (a.tier ?? 0) - (b.tier ?? 0));

@@ -4,7 +4,7 @@ import { FD } from './ds';
 import { endTurn, hotSeat, newTurns, stoppedFor } from './engine/humans';
 import { Handover, TurnChip } from './screens/HotSeat';
 import UpdateBanner from './screens/UpdateBanner';
-import { currentDate, markRead, newGame, playMatchday, promote, seasonOver, setAutoRotate, setTactics, startUserMatch, advanceDay, todaysFixture, daysToNextMatch } from './engine/game';
+import { currentDate, markAllRead, markRead, newGame, playMatchday, promote, seasonOver, setAutoRotate, setTactics, startUserMatch, advanceDay, todaysFixture, daysToNextMatch } from './engine/game';
 import type { Formation } from './engine/match';
 import { formatDate } from './engine/fixtures';
 import { seasonLabel, type GameState } from './engine/types';
@@ -43,6 +43,7 @@ import { windowsFor } from './engine/windows';
 const Records = lazy(() => import('./screens/Records'));
 const Legacy = lazy(() => import('./screens/Legacy'));
 const QuickMatch = lazy(() => import('./screens/QuickMatch'));
+const Palette = lazy(() => import('./screens/Palette'));
 import Tip, { TIPS } from './screens/Tip';
 import { simulate } from './sim/client';
 const NationalMatch = lazy(() => import('./screens/NationalMatch'));
@@ -62,6 +63,7 @@ import { noteVisit } from './engine/guide';
 import { deadlinePending } from './engine/deadline';
 import { isTyping, shortcutAction, SHORTCUT_HELP } from './screens/shortcuts';
 /** Screens that don't depend on having a club, still open while you're out of work. */
+const NAV_IDS = new Set<string>(NAV(0).map((n) => n.id));
 const OPEN_WHEN_OUT = new Set<string>(['career', 'inbox', 'table', 'stats', 'records', 'settings', 'review', 'legacy']);
 import { NAV, type Screen, NAV_LABEL } from './screens/shared';
 import { getLang, LangContext, loadLang, setLang, setWomen, tr, type Lang, trMsg } from './i18n';
@@ -106,6 +108,9 @@ function Game({ lang, first }: { lang: Lang; first?: FirstAction }) {
   const [theme, setTheme] = useTheme();
   const [screen, setScreen] = useState<Screen>('home');
   const [quick, setQuick] = useState(false);
+  const [palette, setPalette] = useState(false);
+  /** The screen was opened from the sidebar, tab bar or a G shortcut (no Back link then), not from inside another screen. */
+  const [viaNav, setViaNav] = useState(true);
   // the women's game says she and her (i18n): set before this render's text is built
   setWomen(!quick && !!g?.world.women);
   const startCareer = ({ clubId, name, currency, world, source, style, scenario }: StartOptions) => { setGame(newGame({ seed: Math.floor(Math.random() * 2 ** 31), userClubId: clubId, managerName: name, currency, world, source, style, scenario })); setScreen('home'); };
@@ -130,6 +135,14 @@ function Game({ lang, first }: { lang: Lang; first?: FirstAction }) {
       frame = 0;
       document.querySelectorAll<HTMLElement>('.fd-main table, .fd-main .fd-table').forEach((t) => {
         if (t.scrollWidth > t.clientWidth + 1) { if (t.tabIndex < 0) t.tabIndex = 0; } else if (t.getAttribute('tabindex') === '0' && !t.dataset.keepTab) t.removeAttribute('tabindex');
+      });
+      // a tab row that scrolls sideways (phones): keep the chosen tab in view
+      document.querySelectorAll<HTMLElement>('.fd-main [role=tablist], .fd-main .fd-tabs').forEach((row) => {
+        if (row.scrollWidth <= row.clientWidth + 1) return;
+        const on = row.querySelector<HTMLElement>('[aria-selected=true], .is-on');
+        if (!on || row.dataset.shown === on.textContent) return;
+        row.dataset.shown = on.textContent ?? '';
+        if (on.offsetLeft < row.scrollLeft || on.offsetLeft + on.offsetWidth > row.scrollLeft + row.clientWidth) row.scrollLeft = Math.max(0, on.offsetLeft - row.offsetLeft - 16);
       });
     };
     const schedule = () => { if (!frame) frame = requestAnimationFrame(check); };
@@ -184,7 +197,8 @@ function Game({ lang, first }: { lang: Lang; first?: FirstAction }) {
     return <ChunkBoundary screen="new"><Suspense fallback={<Loading />}><NewGame onQuick={() => setQuick(true)} oldSave={oldSave} careers={careers} onLoad={(id) => { void loadCareer(id); setScreen('home'); }} onDelete={(id) => void deleteCareer(id)} onImport={async (t, keep) => { const e = await importSave(t, keep); if (!e) setScreen('home'); return e; }} onStart={startCareer} /></Suspense></ChunkBoundary>;
   }
 
-  const go = (s: Screen, id?: string) => {
+  const go = (s: Screen, id?: string, fromNav = false) => {
+    setViaNav(fromNav);
     if (s !== screen || id !== param) {
       setHist((h) => [...h.slice(-40), { s: screen, p: param }]);
       try { window.history.pushState({ fd: true }, ''); } catch { /* not available */ }
@@ -199,7 +213,7 @@ function Game({ lang, first }: { lang: Lang; first?: FirstAction }) {
     setHist((h) => {
       if (!h.length) return h;
       const last = h[h.length - 1];
-      setScreen(last.s); setParam(last.p);
+      setScreen(last.s); setParam(last.p); setViaNav(false);
       document.querySelector('.fd-main')?.scrollTo(0, 0);
       return h.slice(0, -1);
     });
@@ -270,6 +284,9 @@ function Game({ lang, first }: { lang: Lang; first?: FirstAction }) {
   const deadline = !hasMatch && deadlinePending(g);
   keysRef.current = (e: KeyboardEvent) => {
     if (help && e.key === 'Escape') { setHelp(false); e.preventDefault(); return; }
+    // Ctrl+K / ⌘K: search from anywhere (even while typing)
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'k') { if (!sim) setPalette((v) => !v); e.preventDefault(); return; }
+    if (palette) return;
     const a = shortcutAction(e.key, { pendingG: Date.now() - pendingG.current < 1500, typing: isTyping(e.target), modifier: e.ctrlKey || e.metaKey || e.altKey });
     pendingG.current = 0;
     if (!a || sim || document.querySelector('.sheet, .sim-overlay, [role=dialog][aria-modal=true]:not(.kb-help)')) return;
@@ -278,12 +295,12 @@ function Game({ lang, first }: { lang: Lang; first?: FirstAction }) {
     if (a.kind === 'help') { setHelp((v) => !v); e.preventDefault(); return; }
     if (playing && a.kind !== 'go') return; // the match screen has its own controls
     e.preventDefault();
-    if (a.kind === 'go') { if (!outOfWork || OPEN_WHEN_OUT.has(a.screen)) go(a.screen); return; }
+    if (a.kind === 'go') { if (!outOfWork || OPEN_WHEN_OUT.has(a.screen)) go(a.screen, undefined, true); return; }
     if (a.kind === 'back') { if (hist.length) window.history.back(); return; }
     if (outOfWork) return;
     if (a.kind === 'continue') { if (live) setScreen('match'); else if (!over) play(); return; }
     if (a.kind === 'sim') { if (!live && !over) void simAhead(hasMatch ? 'through' : 'next'); return; }
-    if (a.kind === 'search') { go('transfers'); setTimeout(() => (document.querySelector('input[aria-label={tr("Player name")}]') as HTMLInputElement | null)?.focus(), 50); }
+    if (a.kind === 'search') { setPalette(true); }
   };
   const toMatch = daysToNextMatch(g);
   /** Full time: store the user's match (with their substitutions) and play the rest of the slot. */
@@ -329,6 +346,12 @@ function Game({ lang, first }: { lang: Lang; first?: FirstAction }) {
   const slotLabel = over ? (g.summer ? tr('Summer · {0}', { 0: summerLabel(g) }) : tr("Season finished")) : shownFx ? (shownFx.comp === 'friendly' ? tr('Pre-season · {0}', { 0: tr(shownFx.round) }) : `${compInfo(g, shownFx.comp).name}, ${trMsg(shownFx.round)}`) : currentSlot(g).week === 0 ? tr('Pre-season') : tr('Week {0}', { 0: currentSlot(g).week });
   const liveFx = liveFx0(g, live);
   const unread = g.inbox.filter((m) => m.unread).length;
+  // counts beside screens that need you: injured first-teamers, bids for your players
+  const badges = {
+    medical: Object.values(g.players).filter((p) => p.clubId === g.userClubId && p.squad === 'First team' && p.injuredFor > 0).length,
+    transfers: g.bids.filter((b) => b.status === 'open' && g.players[b.playerId]?.clubId === g.userClubId).length,
+  };
+  const navItems = outOfWork && !live ? NAV(unread, badges).filter((n) => OPEN_WHEN_OUT.has(n.id as Screen)) : NAV(unread, badges);
   const navActive = screen === 'nationalMatch' ? 'international' : screen === 'player' ? (param && g.players[param]?.clubId !== g.userClubId ? 'transfers' : 'squad') : screen === 'match' ? 'fixtures' : screen === 'offer' || screen === 'deadline' ? 'transfers' : screen === 'club' ? (param === g.userClubId ? 'history' : 'table') : screen === 'contract' ? 'squad' : screen;
 
   let body: JSX.Element;
@@ -347,7 +370,7 @@ function Game({ lang, first }: { lang: Lang; first?: FirstAction }) {
     case 'contract': body = <Contract key={param} g={g} id={param} go={go} update={update} />; break;
     case 'tactics': body = <Tactics g={g} go={go} update={update} liveNote={!!live} onAutoRotate={(on) => update((d) => setAutoRotate(d, on))} onChange={(f: Formation, l: string[]) => update((d) => setTactics(d, f, l))} />; break;
     case 'fixtures': body = <Fixtures g={g} go={go} />; break;
-    case 'table': body = <Table g={g} go={go} />; break;
+    case 'table': body = <Table key={param ?? ''} g={g} go={go} id={param} />; break;
     case 'nationalMatch': body = <NationalMatch key={`${g.summer?.results.length}`} g={g} go={go} update={update} />; break;
     case 'records': body = <Records g={g} go={go} />; break;
     case 'legacy': body = <Legacy g={g} go={go} />; break;
@@ -367,7 +390,7 @@ function Game({ lang, first }: { lang: Lang; first?: FirstAction }) {
     case 'match': body = <Match key={live?.fixtureId ?? param} g={g} id={live?.fixtureId ?? param} live={live} setLive={setLive} go={go} onFinish={finishLive} />; break;
     case 'youth': body = <Youth g={g} go={go} update={update} onPromote={(id) => update((d) => promote(d, id))} />; break;
     case 'history': body = <History g={g} />; break;
-    case 'inbox': body = <InboxScreen g={g} selectedId={param} go={go} onOpen={(id) => { setParam(id); update((d) => markRead(d, id)); }} onBid={(bid, ok) => update((d) => respondToBid(d, bid, ok))} onAnswer={(mid, i) => update((d) => { answer(d, mid, i); })} />; break;
+    case 'inbox': body = <InboxScreen g={g} selectedId={param} go={go} onOpen={(id) => { setParam(id); update((d) => markRead(d, id)); }} onBid={(bid, ok) => update((d) => respondToBid(d, bid, ok))} onAnswer={(mid, i) => update((d) => { answer(d, mid, i); })} onReadAll={(c) => update((d) => markAllRead(d, c))} />; break;
     case 'settings': body = <Settings g={g} theme={theme} setTheme={setTheme} setCurrency={(c) => update((d) => { d.currency = c; })} onNewCareer={() => { leave(); setScreen('home'); }} careers={careers} activeId={activeId} onLoad={(id) => { void loadCareer(id); setScreen('home'); }} onDelete={(id) => void deleteCareer(id)} onImport={async (t, keep) => { const e = await importSave(t, keep); if (!e) go('home'); return e; }} onRestore={(s) => { restore(s); setLive(null); }} update={update} onEditor={() => go('editor')} onQuick={() => setQuick(true)} />; break;
     default: body = <Placeholder id={screen} />;
   }
@@ -382,15 +405,21 @@ function Game({ lang, first }: { lang: Lang; first?: FirstAction }) {
       season={outOfWork && !live ? tr("Unattached manager · {0}", { 0: currentDate(g) }) : tr('Season {0} · {1} · {2}', { 0: g.year - g.manager.since + 1, 1: slotLabel, 2: liveFx ? formatDate(liveFx.date) : currentDate(g) })}
       budget={outOfWork && !live ? undefined : toCur(club.transferBudget, g.currency)} currency={g.currency}
       onCurrencyChange={(c: 'EUR' | 'USD' | 'GBP') => update((d) => { d.currency = c; })}
-      active={outOfWork && !live && !OPEN_WHEN_OUT.has(screen) ? 'career' : navActive} nav={outOfWork && !live ? NAV(unread).filter((n) => OPEN_WHEN_OUT.has(n.id as Screen)) : NAV(unread)} onNavigate={(id) => go(id as Screen)} primaryAction={primary}
+      active={outOfWork && !live && !OPEN_WHEN_OUT.has(screen) ? 'career' : navActive} nav={navItems} onNavigate={(id) => go(id as Screen, undefined, true)} primaryAction={primary} onSearch={() => setPalette(true)}
     >
       <UpdateBanner busy={!!live || !!sim} />
       {stopNote && screen === 'inbox' ? <p className="tr-window" role="status">{stopNote} <button type="button" className="pg-link" onClick={() => { setStopNote(''); go('settings'); }}>{tr("Change what stops a sim")}</button></p> : null}
-      {hist.length && !(outOfWork && !live && !OPEN_WHEN_OUT.has(screen)) ? (
-        <button type="button" className="nav-back" onClick={() => { try { window.history.back(); } catch { back(); } }} aria-label={NAV_LABEL[hist[hist.length - 1].s] ? tr('Back to {screen}', { screen: tr(NAV_LABEL[hist[hist.length - 1].s]) }) : tr('Back to the previous screen')}>
-          <span aria-hidden="true">←</span> {NAV_LABEL[hist[hist.length - 1].s] ? tr('Back to {screen}', { screen: tr(NAV_LABEL[hist[hist.length - 1].s]) }) : tr('Back')}
-        </button>
-      ) : null}
+      {hist.length && !viaNav && !(outOfWork && !live && !OPEN_WHEN_OUT.has(screen)) ? (() => {
+        // only after going into something from a screen (a player, a club, a match…): back to where you were, by name
+        const prev = hist[hist.length - 1];
+        const name = prev.s === 'player' && prev.p ? g.players[prev.p]?.name : prev.s === 'club' && prev.p ? g.clubs[prev.p]?.name : NAV_LABEL[prev.s] ? tr(NAV_LABEL[prev.s]!) : undefined;
+        const label = prev.s === 'match' ? tr('Back to the match') : name ? tr('Back to {screen}', { screen: name }) : tr('Back');
+        return (
+          <button type="button" className="nav-back" onClick={() => { try { window.history.back(); } catch { back(); } }} aria-label={name ? label : tr('Back to the previous screen')}>
+            <span aria-hidden="true">←</span> {label}
+          </button>
+        );
+      })() : null}
       <ChunkBoundary screen={screen}><Suspense fallback={<p className="hm-note" role="status">{tr("Loading…")}</p>}>{body}</Suspense></ChunkBoundary>
       {help ? (
         <div className="kb-help" role="dialog" aria-modal="true" aria-labelledby="kb-h" onClick={() => setHelp(false)}>
@@ -401,6 +430,12 @@ function Game({ lang, first }: { lang: Lang; first?: FirstAction }) {
           </div>
         </div>
       ) : null}
+      {palette ? <Suspense fallback={null}><Palette g={g} nav={navItems} go={(s, id) => go(s, id, NAV_IDS.has(s) && !id)} onClose={() => setPalette(false)} actions={[
+        ...(!outOfWork && !live && !over ? [{ id: 'continue', label: hasMatch && !watched ? tr('Play match') : tr('Continue'), hint: tr('Space'), run: play }, { id: 'sim', label: tr('To my next match'), hint: tr('Sim'), run: () => void simAhead(hasMatch ? 'through' : 'next') }] : []),
+        ...(unread ? [{ id: 'read', label: tr('Mark all as read'), hint: tr('Inbox'), run: () => update((d) => markAllRead(d)) }] : []),
+        { id: 'quick', label: tr('Quick match'), run: () => setQuick(true) },
+        { id: 'keys', label: tr('Keyboard shortcuts'), hint: '?', run: () => setHelp(true) },
+      ]} /></Suspense> : null}
       {handover && hotSeat(g) && !sim ? <Handover g={g} onStart={() => setHandover(false)} /> : null}
       {sim && (
         <div className="sim-overlay" role="status" aria-live="polite">

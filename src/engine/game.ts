@@ -1349,3 +1349,5 @@ export function migrate(state: GameState): GameState {
 }
 
 export function markRead(state: GameState, id: string) { const m = state.inbox.find((x) => x.id === id); if (m) m.unread = false; }
+/** Marks every message read (optionally just one category). */
+export function markAllRead(state: GameState, category?: string) { for (const m of state.inbox) if (!category || m.category === category) m.unread = false; }

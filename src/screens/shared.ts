@@ -9,7 +9,8 @@ import { toCur } from '../store';
 
 export type Screen = 'home' | 'inbox' | 'squad' | 'player' | 'tactics' | 'fixtures' | 'table' | 'match' | 'youth' | 'history' | 'settings' | 'transfers' | 'training' | 'scouting' | 'finances' | 'offer' | 'contract' | 'international' | 'career' | 'staff' | 'facilities' | 'nationalMatch' | 'records' | 'club' | 'stats' | 'calendar' | 'medical' | 'review' | 'press' | 'affiliates' | 'data' | 'editor' | 'deadline' | 'legacy';
 
-export const NAV = (unread: number) => [
+/** The sidebar. `badges`: counts to show beside screens other than the inbox (injuries, bids waiting…). */
+export const NAV = (unread: number, badges: Partial<Record<string, number>> = {}) => withBadges(badges, [
   { id: 'home', label: 'Home', icon: 'home' }, { id: 'inbox', label: 'Inbox', icon: 'inbox', badge: unread || undefined },
   { id: 'squad', label: 'Squad', icon: 'squad', group: 'Team' }, { id: 'tactics', label: 'Tactics', icon: 'tactics', group: 'Team' },
   { id: 'training', label: 'Training', icon: 'training', group: 'Team' }, { id: 'medical', label: 'Medical', icon: 'injury', group: 'Team' }, { id: 'youth', label: 'Academy', icon: 'youth', group: 'Team' }, { id: 'staff', label: 'Staff', icon: 'captain', group: 'Team' },
@@ -19,7 +20,11 @@ export const NAV = (unread: number) => [
   { id: 'finances', label: 'Finances', icon: 'finances', group: 'Club' }, { id: 'facilities', label: 'Facilities', icon: 'stadium', group: 'Club' },
   { id: 'history', label: 'Club history', icon: 'trophy', group: 'Club' }, { id: 'records', label: 'Records', icon: 'star', group: 'Club' },
   { id: 'career', label: 'Career', icon: 'contract', group: 'You' }, { id: 'legacy', label: 'Legacy', icon: 'crown', group: 'You' }, { id: 'settings', label: 'Settings', icon: 'settings', group: 'You' },
-];
+])
+
+function withBadges<T extends { id: string; badge?: number }>(badges: Partial<Record<string, number>>, items: T[]): T[] {
+  return items.map((n) => (badges[n.id] ? { ...n, badge: badges[n.id] } : n));
+}
 
 export function moraleOf(p: Player) { return p.morale; }
 

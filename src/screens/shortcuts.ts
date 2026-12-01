@@ -11,7 +11,7 @@ export const GO_KEYS: Record<string, [Screen, string]> = {
 export const SHORTCUT_HELP: Array<[string, string]> = [
   ['Space', 'Continue (or play the match today)'],
   ['S', 'Sim to your next match'],
-  ['/', 'Search players'],
+  ['Ctrl K or /', 'Search: screens, players, clubs and competitions'],
   ['Esc', 'Back'],
   ...Object.entries(GO_KEYS).map(([k, [, l]]) => [`G then ${k.toUpperCase()}`, `Go to ${l}`] as [string, string]),
   ['?', 'Show this list'],

@@ -2,6 +2,7 @@ import { pName } from '../engine/namesakes';
 import MetricCard from '../components/ui/MetricCard';
 import SectionHeading from '../components/ui/SectionHeading';
 import StatusBadge from '../components/ui/StatusBadge';
+import Panel from '../components/ui/Panel';
 import { RotationCard } from './Rotation';
 import { FD } from '../ds';
 import { formatDate } from '../engine/fixtures';
@@ -152,12 +153,11 @@ export default function Home({ g, go, onPlay, onSimNext, update }: { g: GameStat
               })}
             </div>
           </>}
-          <SectionHeading>{tr("Board")}</SectionHeading>
-          <div className="pg-card hm-board">
+          <Panel title={tr("Board")} className="hm-board">
             <div className="hm-board__row"><span className="pg-h">{tr("Board confidence")}</span><strong className={conf >= 60 ? 'fd-ok' : conf >= 40 ? 'fd-warn' : 'fd-money--neg'}>{confWord}</strong></div>
             <span className="fd-meter fd-meter--wide"><span className={`fd-meter__bar fd-meter__bar--${conf >= 60 ? 'low' : conf >= 40 ? 'medium' : 'high'}`} style={{ width: conf + '%' }} /></span>
             <p className="hm-note">{tr("Target: ")}{trMsg(target.text)}. {played ? tr('Currently {0}.', { 0: ordinal(pos) }) : ''}</p>
-          </div>
+          </Panel>
         </div>
         <div className="hm-col">
           <SectionHeading>{tr("Inbox")}</SectionHeading>
@@ -176,12 +176,11 @@ export default function Home({ g, go, onPlay, onSimNext, update }: { g: GameStat
                 <span className="hm-item__text"><strong>{a.t}</strong><span className="fd-muted">{a.s}</span></span>
               </button></li>)) : <li className="hm-item hm-note">{tr("Everyone is fit and available.")}</li>}
           </ul>
-          <SectionHeading>{tr("Finances")}</SectionHeading>
-          <div className="pg-card hm-fin">
+          <Panel title={tr("Finances")} className="hm-fin">
             <div><span className="pg-h">{tr("Balance")}</span><strong><FD.Money amount={toCur(club.balance, cur)} currency={cur} /></strong></div>
             <div><span className="pg-h">{tr("Transfer budget")}</span><strong><FD.Money amount={toCur(club.transferBudget, cur)} currency={cur} /></strong></div>
             <div><span className="pg-h">{tr("Profit this season")}</span><strong><FD.Money amount={toCur(Object.values(g.ledger.income).reduce((a, b) => a + b, 0) - Object.values(g.ledger.expenses).reduce((a, b) => a + b, 0), cur)} currency={cur} signed /></strong></div>
-            <div><span className="pg-h">{tr("Wage bill")}</span><strong><FD.Money amount={toCur(mine.reduce((s, p) => s + p.wage, 0), cur)} currency={cur} perWeek /></strong></div>
+            <div><span className="pg-h">{tr("Wage bill")}</span><strong><FD.Money amount={toCur(mine.reduce((s, p) => s + p.wage, 0), cur)} currency={cur} perWeek /></strong></Panel>
           </div>
         </div>
       </div>

@@ -78,6 +78,8 @@ export const de: Record<string, string> = {
   "Assistant's notes": "Notizen des Co-Trainers",
   "Assists": "Vorlagen",
   "Ast": "Vorl.",
+  "Action needed": "Handlungsbedarf",
+  "All clear": "Alles in Ordnung",
   "Attack": "Angriff",
   "Attack through": "Angriff über",
   "Attacking": "Offensiv",

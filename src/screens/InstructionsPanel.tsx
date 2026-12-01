@@ -8,7 +8,7 @@ export default function InstructionsPanel({ value, onChange, compact, keys }: { 
   const row = (o: (typeof INSTRUCTION_OPTIONS)[number]) => {
     const cur = o.options.find((x) => x.value === v[o.key]);
     return (
-      <div key={o.key} className="instr__row">
+      <div key={o.key} className={`instr__row instr__row--${o.key}`}>
         <span className="pg-h instr__label">{tr(o.label)}</span>
         <div className="fd-seg" role="radiogroup" aria-label={tr(o.label)}>
           {o.options.map((x) => (

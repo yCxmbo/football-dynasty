@@ -12,7 +12,6 @@ import { familiarity, formationFamiliarity, renameTactic, saveActive, STYLE_PRES
 import { useState } from 'react';
 import { FD } from '../ds';
 import { available, slotsOf, type Formation } from '../engine/match';
-import { describeInstructions, withDefaults } from '../engine/instructions';
 import { bestLineup, recoveryPerDay, squadOf, userLineup } from '../engine/game';
 import { EQUIVALENT } from '../engine/world';
 import type { GameState, Player } from '../engine/types';
@@ -26,6 +25,9 @@ const withEquivalents = (p: Player): Player => {
 };
 const famWord = (f: number) => (f >= 90 ? tr("Fluid") : f >= 70 ? tr("Familiar") : f >= 50 ? tr("Learning") : tr("New to the squad"));
 const cond = (p: Player) => Math.round(p.condition ?? 100);
+type Section = 'lineup' | 'instructions' | 'opponent' | 'setpieces' | 'fitness';
+const SECTION_KEY = 'fd-tactics-section';
+const readSection = (): Section => { try { return (sessionStorage.getItem(SECTION_KEY) as Section) || 'lineup'; } catch { return 'lineup'; } };
 
 function FitnessRow({ g, p, slot, rotated }: { g: GameState; p: Player; slot?: string; rotated?: boolean }) {
   const c = cond(p);
@@ -53,6 +55,18 @@ export default function Tactics({ g, go, update, onChange, onAutoRotate, liveNot
   const ts = tacticsOf(structuredClone({ tactics: g.tactics, formation: g.formation, roles: g.roles, instructions: g.instructions }) as GameState);
   const fam = familiarity({ ...g, tactics: ts } as GameState);
   const [renaming, setRenaming] = useState(false);
+  const hasOpp = !!nextFx && nextFx.comp !== 'friendly';
+  const sections: Array<[Section, string]> = [['lineup', tr("Line-up")], ['instructions', tr("Instructions")], ...(hasOpp ? [['opponent', tr("Next opponent")]] as Array<[Section, string]> : []), ['setpieces', tr("Set pieces")], ['fitness', tr("Fitness")]];
+  const [sec, setSecState] = useState<Section>(readSection);
+  const shown: Section = sections.some(([k]) => k === sec) ? sec : 'lineup';
+  const setSec = (k: Section) => { setSecState(k); try { sessionStorage.setItem(SECTION_KEY, k); } catch { /* private mode */ } };
+  const onTabKey = (e: React.KeyboardEvent) => {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    const i = sections.findIndex(([k]) => k === shown), n = sections.length;
+    const next = sections[(i + (e.key === 'ArrowRight' ? 1 : n - 1)) % n][0];
+    setSec(next);
+    (e.currentTarget.querySelector(`#tac-tab-${next}`) as HTMLElement | null)?.focus();
+  };
   return (
     <div className="pg-stack">
       <div className="pg-head" style={{ marginBottom: 0 }}>
@@ -64,70 +78,88 @@ export default function Tactics({ g, go, update, onChange, onAutoRotate, liveNot
       </div>
       {liveNote && <p className="tr-window" role="status">{tr("A match is in progress. Changes here apply from the next match; make substitutions from the match screen.")}</p>}
       {unavailable.length > 0 && <p className="fd-money--neg" role="alert">{unavailable.map((p) => p.name).join(', ')} {unavailable.length === 1 ? 'is' : 'are'}{tr(" unavailable and will be replaced automatically. Pick a replacement or use Pick best XI.")}</p>}
-      {nextFx && nextFx.comp !== 'friendly' ? <OppReport g={g} f={nextFx} go={go} update={update} /> : null}
-      {nextFx && nextFx.comp !== 'friendly' ? <RotationCard g={g} update={update} always /> : null}
-      <section className="pg-card tac-bar">
-        <div className="fd-seg" role="tablist" aria-label={tr("Saved tactics")}>
-          {ts.slots.map((t, i) => (
-            <button key={i} type="button" role="tab" aria-selected={ts.active === i} className={'fd-seg__opt' + (ts.active === i ? ' is-on' : '')} onClick={() => update((d) => useTactic(d, i))}>{trMsg(t.name)} · {t.formation}{t.defFormation ? `/${t.defFormation}` : ''}</button>
-          ))}
-        </div>
-        {renaming ? (
-          <input className="fd-input tac-name" autoFocus defaultValue={ts.slots[ts.active].name} aria-label={tr("Tactic name")} maxLength={24}
-            onBlur={(e) => { const v = e.target.value; update((d) => renameTactic(d, tacticsOf(d).active, v)); setRenaming(false); }}
-            onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} />
-        ) : <button type="button" className="pg-link" onClick={() => setRenaming(true)}>{tr("Rename")}</button>}
-        <label className="tac-field"><span className="fd-label">{tr("Formation")}</span>
-          <select className="fd-input" value={g.formation} aria-label={tr("Formation")} onChange={(e) => { const f = e.target.value as Formation; onChange(f, bestLineup(g, f)); }}>
-            {FORMATION_LIST.map((f) => <option key={f} value={f}>{f} · {tr(famWord(formationFamiliarity(g, f)))}</option>)}
-          </select>
-        </label>
-        <label className="tac-field"><span className="fd-label">{tr("Without the ball")}</span>
-          <select className="fd-input" value={g.defFormation ?? ''} aria-label={tr("Shape without the ball")} onChange={(e) => { const f = e.target.value as Formation | ''; update((d) => setDefFormation(d, f || null)); }}>
-            <option value="">{tr("Same shape")}</option>
-            {FORMATION_LIST.filter((f) => f !== g.formation).map((f) => <option key={f} value={f}>{f} · {tr(famWord(formationFamiliarity(g, f)))}</option>)}
-          </select>
-        </label>
-        <label className="tac-field"><span className="fd-label">{tr("Start from a style")}</span>
-          <select className="fd-input" value="" aria-label={tr("Load a tactical style")} onChange={(e) => {
-            const p = STYLE_PRESETS.find((x) => x.id === e.target.value);
-            if (p && window.confirm(tr("Replace {0} with the {1} style ({2})? {3}", { 0: ts.slots[ts.active].name, 1: p.name, 2: p.formation, 3: p.desc }))) update((d) => applyPreset(d, p.id));
-          }}>
-            <option value="">{tr("Choose a style…")}</option>
-            {STYLE_PRESETS.map((p) => <option key={p.id} value={p.id}>{tr(p.name)} ({p.formation})</option>)}
-          </select>
-        </label>
-        <div className="tac-fam" title={tr("A new shape or big changes to the instructions cost a little on the pitch until the squad has played them a few times.")}>
-          <span className="fd-label">{tr("Familiarity · ")}{tr(famWord(fam))}</span>
-          <span className="fd-meter fd-meter--wide"><span className={`fd-meter__bar fd-meter__bar--${fam >= 70 ? 'low' : fam >= 50 ? 'medium' : 'high'}`} style={{ width: fam + '%' }} /></span>
-        </div>
-      </section>
-      <TacticsBoard formation={g.formation} defFormation={g.defFormation} roles={g.roles} xi={xi.map(withEquivalents)} bench={bench.map(withEquivalents)}
-        onSwap={(l) => onChange(g.formation, l.slice(0, slots.length))} onRole={(i, r) => update((d) => setRole(d, i, r))} />
-      <TacticOverview g={g} xi={xi} />
-      <section className="pg-card">
-        <h2 className="pg-h">{tr("Team instructions · ")}{ts.slots[ts.active].name}</h2>
-        <p className="hm-note" style={{ marginTop: 0 }}>{tr("How the team plays in each phase. Every choice trades something, and many depend on the opponent: hover an option for what it does. Changing several at once costs familiarity until the squad has played them; you can also change them during a match.")}</p>
-        <InstructionsPanel value={g.instructions} onChange={(c) => update((d) => setInstructions(d, c))} />
-        <p className="hm-note" style={{ marginBottom: 0, fontSize: 12 }}>{describeInstructions(withDefaults(g.instructions))}</p>
-      </section>
-      <SetPieces g={g} update={update} />
-      <section className="pg-card">
-        <div className="pg-row" style={{ justifyContent: 'space-between', marginBottom: 8 }}>
-          <div>
-            <h2 className="pg-h" style={{ margin: 0 }}>{tr("Fitness")}</h2>
-            <p className="hm-note">Players tire during matches and recover a few points a day ({tired.length ? tr("{0} of your starters {1} under 70%", { 0: tired.length, 1: tired.length === 1 ? 'is' : 'are' }) : 'your starters are fit'}). Tired players play worse and get injured more.</p>
+      <section className="pg-card tac-bar" aria-label={tr("Saved tactics")}>
+        <div className="tac-bar__top">
+          <div className="fd-seg" role="tablist" aria-label={tr("Saved tactics")}>
+            {ts.slots.map((t, i) => (
+              <button key={i} type="button" role="tab" aria-selected={ts.active === i} className={'fd-seg__opt' + (ts.active === i ? ' is-on' : '')} onClick={() => update((d) => useTactic(d, i))}>{trMsg(t.name)} · {t.formation}{t.defFormation ? `/${t.defFormation}` : ''}</button>
+            ))}
           </div>
-          <label className="tr-check"><input type="checkbox" checked={rotateOn} onChange={(e) => onAutoRotate(e.target.checked)} />{tr(" Rotate tired players (under 70%) automatically")}</label>
+          {renaming ? (
+            <input className="fd-input tac-name" autoFocus defaultValue={ts.slots[ts.active].name} aria-label={tr("Tactic name")} maxLength={24}
+              onBlur={(e) => { const v = e.target.value; update((d) => renameTactic(d, tacticsOf(d).active, v)); setRenaming(false); }}
+              onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} />
+          ) : <FD.Button size="sm" variant="ghost" onClick={() => setRenaming(true)}>{tr("Rename")}</FD.Button>}
+          <div className="tac-fam" title={tr("A new shape or big changes to the instructions cost a little on the pitch until the squad has played them a few times.")}>
+            <span className="fd-label">{tr("Familiarity · ")}<span className={fam >= 70 ? 'fd-ok' : fam >= 50 ? 'fd-warn' : 'fd-money--neg'}>{tr(famWord(fam))}</span></span>
+            <span className="fd-meter fd-meter--wide"><span className={`fd-meter__bar fd-meter__bar--${fam >= 70 ? 'low' : fam >= 50 ? 'medium' : 'high'}`} style={{ width: fam + '%' }} /></span>
+          </div>
         </div>
-        <table className="fd-mini fit-table">
-          <tbody>
-            {xi.map((p, i) => <FitnessRow key={p.id} g={g} p={p} slot={slots[i]} rotated={rotateOn && !next.has(p.id)} />)}
-            <tr><td colSpan={4} className="pg-h" style={{ paddingTop: 12 }}>{tr("Substitutes")}</td></tr>
-            {bench.map((p) => <FitnessRow key={p.id} g={g} p={p} />)}
-          </tbody>
-        </table>
+        <div className="tac-bar__fields">
+          <label className="tac-field"><span className="fd-label">{tr("Formation")}</span>
+            <select className="fd-input" value={g.formation} aria-label={tr("Formation")} onChange={(e) => { const f = e.target.value as Formation; onChange(f, bestLineup(g, f)); }}>
+              {FORMATION_LIST.map((f) => <option key={f} value={f}>{f} · {tr(famWord(formationFamiliarity(g, f)))}</option>)}
+            </select>
+          </label>
+          <label className="tac-field"><span className="fd-label">{tr("Without the ball")}</span>
+            <select className="fd-input" value={g.defFormation ?? ''} aria-label={tr("Shape without the ball")} onChange={(e) => { const f = e.target.value as Formation | ''; update((d) => setDefFormation(d, f || null)); }}>
+              <option value="">{tr("Same shape")}</option>
+              {FORMATION_LIST.filter((f) => f !== g.formation).map((f) => <option key={f} value={f}>{f} · {tr(famWord(formationFamiliarity(g, f)))}</option>)}
+            </select>
+          </label>
+          <label className="tac-field"><span className="fd-label">{tr("Start from a style")}</span>
+            <select className="fd-input" value="" aria-label={tr("Load a tactical style")} onChange={(e) => {
+              const p = STYLE_PRESETS.find((x) => x.id === e.target.value);
+              if (p && window.confirm(tr("Replace {0} with the {1} style ({2})? {3}", { 0: ts.slots[ts.active].name, 1: p.name, 2: p.formation, 3: p.desc }))) update((d) => applyPreset(d, p.id));
+            }}>
+              <option value="">{tr("Choose a style…")}</option>
+              {STYLE_PRESETS.map((p) => <option key={p.id} value={p.id}>{tr(p.name)} ({p.formation})</option>)}
+            </select>
+          </label>
+        </div>
       </section>
+      <div className="fd-tabs tac-tabs" role="tablist" aria-label={tr("Tactics sections")} onKeyDown={onTabKey}>
+        {sections.map(([k, label]) => (
+          <button key={k} id={`tac-tab-${k}`} type="button" role="tab" aria-selected={shown === k} aria-controls="tac-panel" tabIndex={shown === k ? 0 : -1} className={'fd-tab' + (shown === k ? ' is-on' : '')} onClick={() => setSec(k)}>{label}</button>
+        ))}
+      </div>
+      <div id="tac-panel" role="tabpanel" aria-labelledby={`tac-tab-${shown}`} className="pg-stack">
+        {shown === 'lineup' ? (
+          <>
+            {hasOpp ? <RotationCard g={g} update={update} always /> : null}
+          <TacticsBoard formation={g.formation} defFormation={g.defFormation} roles={g.roles} xi={xi.map(withEquivalents)} bench={bench.map(withEquivalents)}
+            onSwap={(l) => onChange(g.formation, l.slice(0, slots.length))} onRole={(i, r) => update((d) => setRole(d, i, r))} />
+          <TacticOverview g={g} xi={xi} />
+          </>
+        ) : null}
+        {shown === 'instructions' ? (
+          <section className="pg-card">
+            <h2 className="pg-h">{tr("Team instructions · ")}{ts.slots[ts.active].name}</h2>
+            <p className="hm-note" style={{ marginTop: 0 }}>{tr("How the team plays in each phase. Every choice trades something, and many depend on the opponent: hover an option for what it does. Changing several at once costs familiarity until the squad has played them; you can also change them during a match.")}</p>
+            <InstructionsPanel value={g.instructions} onChange={(c) => update((d) => setInstructions(d, c))} />
+          </section>
+        ) : null}
+        {shown === 'opponent' && hasOpp ? <OppReport g={g} f={nextFx!} go={go} update={update} /> : null}
+        {shown === 'setpieces' ? <SetPieces g={g} update={update} /> : null}
+        {shown === 'fitness' ? (
+          <section className="pg-card">
+            <div className="pg-row" style={{ justifyContent: 'space-between', marginBottom: 8 }}>
+              <div>
+                <h2 className="pg-h" style={{ margin: 0 }}>{tr("Fitness")}</h2>
+                <p className="hm-note">Players tire during matches and recover a few points a day ({tired.length ? tr("{0} of your starters {1} under 70%", { 0: tired.length, 1: tired.length === 1 ? 'is' : 'are' }) : 'your starters are fit'}). Tired players play worse and get injured more.</p>
+              </div>
+              <label className="tr-check"><input type="checkbox" checked={rotateOn} onChange={(e) => onAutoRotate(e.target.checked)} />{tr(" Rotate tired players (under 70%) automatically")}</label>
+            </div>
+            <table className="fd-mini fit-table">
+              <tbody>
+                {xi.map((p, i) => <FitnessRow key={p.id} g={g} p={p} slot={slots[i]} rotated={rotateOn && !next.has(p.id)} />)}
+                <tr><td colSpan={4} className="pg-h" style={{ paddingTop: 12 }}>{tr("Substitutes")}</td></tr>
+                {bench.map((p) => <FitnessRow key={p.id} g={g} p={p} />)}
+              </tbody>
+            </table>
+          </section>
+        ) : null}
+      </div>
     </div>
   );
 }

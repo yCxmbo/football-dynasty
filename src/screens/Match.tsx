@@ -142,10 +142,14 @@ export default function Match({ g, id, live, setLive, go, onFinish }: {
           </div>
         ) : null}
         {isLive && lm && side && !lm.done ? (
-          <section className="pg-card instr-bar" aria-label={tr("Instructions during the match")}>
-            <div className="match-tac">
-              <span className="pg-h" style={{ margin: 0 }}>{tr("Tactic")}</span>
-              <div className="fd-seg" role="radiogroup" aria-label={tr("Switch tactic")}>
+          <div className="live-tac">
+            <section className="pg-card instr-bar" aria-label={tr("Instructions during the match")}>
+              <div className="instr-bar__head">
+                <h2 className="pg-h">{tr("Tactics")}</h2>
+                <span className="hm-note">{tr("Now: ")}<strong>{side.formation}</strong>{side.defFormation ? tr(" ({0} without the ball)", { 0: side.defFormation }) : ''}</span>
+                <FD.Button size="sm" variant="ghost" onClick={() => setAllInstr((v) => !v)}>{allInstr ? tr("Fewer instructions") : tr("More instructions")}</FD.Button>
+              </div>
+              <div className="fd-seg match-tac" role="radiogroup" aria-label={tr("Switch tactic")}>
                 {tacticsOf(structuredClone({ tactics: g.tactics, formation: g.formation, roles: g.roles, instructions: g.instructions }) as GameState).slots.map((tc, i) => (
                   <button key={i} type="button" role="radio" aria-checked={side.formation === tc.formation && JSON.stringify(side.roles) === JSON.stringify(tc.roles)} className={'fd-seg__opt' + (side.formation === tc.formation && JSON.stringify(side.roles) === JSON.stringify(tc.roles) ? ' is-on' : '')}
                     title={`${tc.name}: ${tc.formation}`} onClick={() => setLive((prev) => {
@@ -156,20 +160,20 @@ export default function Match({ g, id, live, setLive, go, onFinish }: {
                     })}>{trMsg(tc.name)} · {tc.formation}</button>
                 ))}
               </div>
-              <span className="hm-note" style={{ margin: 0 }}>{tr("Now: ")}{side.formation}{side.defFormation ? tr(" ({0} without the ball)", { 0: side.defFormation }) : ''}</span>
-              <button type="button" className="pg-link" onClick={() => setAllInstr((v) => !v)}>{allInstr ? tr("Fewer instructions") : tr("More instructions")}</button>
+              <InstructionsPanel compact keys={allInstr ? undefined : ['mentality', 'passing', 'tempo', 'press', 'line']} value={side.instr} onChange={(c) => setLive((prev) => {
+                if (!prev) return prev;
+                const next = structuredClone(prev.lm);
+                const s = next[view.key as 'home' | 'away'];
+                s.instr = { ...(s.instr ?? DEFAULT_INSTRUCTIONS), ...c };
+                return { ...prev, lm: next };
+              })} />
+            </section>
+            <div className="live-tac__side">
+              <Touchline lm={lm} sideKey={view.key as 'home' | 'away'} setLive={setLive} />
+              <AssistantCard lm={lm} sideKey={view.key as 'home' | 'away'} quality={staffRating(g, 'assistant')} setLive={setLive} paused={!!(subOpen || talk)} />
             </div>
-            <InstructionsPanel compact keys={allInstr ? undefined : ['mentality', 'passing', 'tempo', 'press', 'line']} value={side.instr} onChange={(c) => setLive((prev) => {
-              if (!prev) return prev;
-              const next = structuredClone(prev.lm);
-              const s = next[view.key as 'home' | 'away'];
-              s.instr = { ...(s.instr ?? DEFAULT_INSTRUCTIONS), ...c };
-              return { ...prev, lm: next };
-            })} />
-          </section>
+          </div>
         ) : null}
-        {isLive && lm && side && !lm.done ? <Touchline lm={lm} sideKey={view.key as 'home' | 'away'} setLive={setLive} /> : null}
-        {isLive && lm && side && !lm.done ? <AssistantCard lm={lm} sideKey={view.key as 'home' | 'away'} quality={staffRating(g, 'assistant')} setLive={setLive} paused={!!(subOpen || talk)} /> : null}
       </FD.MatchDay>
       {(() => {
         const an = isLive && lm ? lm.analysis : f.result?.analysis;

@@ -1,5 +1,9 @@
 /* German (Germany). Keys are the English interface text (see src/i18n/index.ts). */
 export const de: Record<string, string> = {
+  "Line-up": "Aufstellung",
+  "Instructions": "Anweisungen",
+  "Next opponent": "Nächster Gegner",
+  "Tactics sections": "Taktikbereiche",
   "\"{0}\" isn't a readable JSON file.": "„{0}“ ist keine lesbare JSON-Datei.",
   "(a hard bargainer)": "(ein harter Verhandler)",
   "(any club paying it in full can take him)": "(jeder Verein, der sie voll bezahlt, kann ihn holen)",

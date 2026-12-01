@@ -1,5 +1,9 @@
 /* French (France). Keys are the English interface text (see src/i18n/index.ts). */
 export const fr: Record<string, string> = {
+  "Line-up": "Composition",
+  "Instructions": "Consignes",
+  "Next opponent": "Prochain adversaire",
+  "Tactics sections": "Sections de la tactique",
   "\"{0}\" isn't a readable JSON file.": "« {0} » n'est pas un fichier JSON lisible.",
   "(a hard bargainer)": "(un négociateur coriace)",
   "(any club paying it in full can take him)": "(tout club qui la paie en entier peut le recruter)",

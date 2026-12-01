@@ -124,9 +124,12 @@ export default function TacticsBoard({ formation, defFormation, roles, xi, bench
         <div className="fd-bench">
           <h4 className="fd-label">{tr("Substitutes")}</h4>
           {bench.map((p) => (
-            <button key={p.id} type="button" className="fd-bench__row" disabled={sel === null} onClick={() => pickBench(p)}>
+            <button key={p.id} type="button" className="fd-bench__row tb__sub" disabled={sel === null} onClick={() => pickBench(p)} aria-label={`${p.number} ${pName(p)}, ${p.pos}, ${!available(p) ? (p.injuredFor ? tr("Injured") : tr("Suspended")) : cond(p) + '%'}`}>
               <span className="fd-bench__num">{p.number}</span>
-              <span className="fd-bench__name">{pName(p)}{!available(p) ? ` (${p.injuredFor ? 'injured' : 'suspended'})` : ` · ${cond(p)}%`}</span>
+              <span className="fd-bench__name">{pName(p)}</span>
+              {available(p)
+                ? <span className="fd-meter tb__cond" aria-hidden="true"><span className={`fd-meter__bar fd-meter__bar--${cond(p) >= 75 ? 'low' : cond(p) >= 60 ? 'medium' : 'high'}`} style={{ width: cond(p) + '%' }} /></span>
+                : <span className="fd-tag fd-tag--loss" aria-hidden="true">{p.injuredFor ? tr("Injured") : tr("Suspended")}</span>}
               <span className="fd-pos">{p.pos}</span>
             </button>
           ))}

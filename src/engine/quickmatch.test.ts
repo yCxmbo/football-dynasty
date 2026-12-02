@@ -69,6 +69,14 @@ describe('the quick model', () => {
       for (const ratings of [result.ratings.home, result.ratings.away]) {
         const changes = ratings.filter((p) => p.subbedOn !== undefined).length;
         expect(changes).toBeLessThanOrEqual(5);
+        if (!ratings.some((p) => p.injured)) {
+          const minutes = ratings.filter((p) => p.subbedOn !== undefined).map((p) => p.subbedOn);
+          expect(minutes.every((m) => m === 60 || m === 70 || m === 80)).toBe(true);
+          for (const [minute, limit] of [[60, 2], [70, 2], [80, 1]]) {
+            expect(minutes.filter((m) => m === minute).length).toBeLessThanOrEqual(limit);
+          }
+          if (changes === 5) expect([...minutes].sort((a, b) => a! - b!)).toEqual([60, 60, 70, 70, 80]);
+        }
         maximum = Math.max(maximum, changes);
       }
     }

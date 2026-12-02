@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { nextUserFixture, newGame, playMatchday, squadOf, startUserMatch, userFixture, userLineup } from './game';
-import { MAX_SUBS, openPlayConversion, runToEnd, substitute, tick, toResult } from './live';
+import { MAX_SUBS, openPlayConversion, penaltyConversion, setPieceConversion, runToEnd, substitute, tick, toResult } from './live';
 import type { GameState } from './types';
 
 const game = () => newGame({ seed: 77, userClubId: 'ash', managerName: 'Test', currency: 'EUR' });
@@ -169,5 +169,26 @@ describe('open-play shot conversion', () => {
       expect(lm.stats.onTarget[i]).toBeGreaterThanOrEqual(lm.score[i]);
       expect(lm.stats.xg[i]).toBeGreaterThanOrEqual(0);
     }
+  });
+});
+
+describe('set-piece conversion', () => {
+  it('keeps neutral penalty and delivery conversion unchanged', () => {
+    expect(penaltyConversion(0.76, 10, 10)).toBeCloseTo(0.76);
+    expect(setPieceConversion(0.03, 10, 10, 10)).toBeCloseTo(0.03);
+  });
+  it('gives skilled goalkeepers a penalty-saving advantage', () => {
+    expect(penaltyConversion(0.76, 20, 20)).toBeLessThan(penaltyConversion(0.76, 1, 1));
+  });
+  it('rewards execution and composure for set-piece recipients', () => {
+    expect(setPieceConversion(0.03, 20, 10, 10)).toBeGreaterThan(setPieceConversion(0.03, 1, 10, 10));
+    expect(setPieceConversion(0.03, 10, 20, 10)).toBeGreaterThan(setPieceConversion(0.03, 10, 1, 10));
+    expect(setPieceConversion(0.03, 10, 10, 20)).toBeLessThan(setPieceConversion(0.03, 10, 10, 1));
+  });
+  it('bounds conversion probabilities', () => {
+    expect(penaltyConversion(0.1, 20, 20)).toBe(0.5);
+    expect(penaltyConversion(1, 1, 1)).toBe(0.95);
+    expect(setPieceConversion(0, 20, 20, 1)).toBe(0);
+    expect(setPieceConversion(2, 20, 20, 1)).toBe(0.95);
   });
 });

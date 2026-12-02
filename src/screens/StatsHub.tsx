@@ -6,11 +6,12 @@ import { bestRoleOf } from '../engine/roles';
 import { compareIds, onCompareChange, setCompare } from './compareStore';
 import { attrRange, avgRating, leaders, METRICS, value, type Metric } from '../engine/stats';
 import { knowledgeOf } from '../engine/transfers';
-import { ATTRIBUTE_GROUPS } from '../engine/ratings';
+import { ATTRIBUTE_GROUPS, POSITION_WEIGHTS, POS_GROUP } from '../engine/ratings';
 import { nationName } from '../engine/nations';
 import { seasonLabel, type GameState, type Player } from '../engine/types';
 import type { Screen } from './shared';
 import { tr } from '../i18n';
+import { badgeUrl } from './badge';
 
 const fmt = (p: Player, m: Metric) => (m === 'rating' ? avgRating(p).toFixed(2) : String(value(p, m)));
 
@@ -84,7 +85,7 @@ function Compare({ g, link }: { g: GameState; link: (p: Player) => JSX.Element }
   const lead = leaders(g, g.clubs[g.userClubId].league ?? 'all', 'goals', 1)[0];
   const [ids, setIds] = useState<string[]>(() => compareIds().length ? compareIds() : [mine[0]?.id, lead && lead.id !== mine[0]?.id ? lead.id : mine[1]?.id].filter(Boolean) as string[]);
   useEffect(() => onCompareChange(() => setIds(compareIds())), []);
-  const set = (k: number, id: string) => { const n = [...ids]; n[k] = id; setCompare(n.filter(Boolean)); setIds(n.filter(Boolean)); };
+  const set = (k: number, id: string) => { const n = [...ids]; if (n.includes(id) && n[k] !== id) return; n[k] = id; setCompare(n.filter(Boolean)); setIds(n.filter(Boolean)); };
   const ps = ids.map((id) => g.players[id]).filter(Boolean);
   const gk = ps.some((p) => p.pos === 'GK');
   const groups = gk ? (['Goalkeeping', 'Mental', 'Physical'] as const) : (['Technical', 'Mental', 'Physical'] as const);
@@ -117,6 +118,7 @@ function Compare({ g, link }: { g: GameState; link: (p: Player) => JSX.Element }
       <div className="sp-grid" style={{ marginBottom: 12 }}>
         {[0, 1, 2].map((k) => <PlayerPick key={k} g={g} value={ids[k] ?? ''} onPick={(id) => set(k, id)} label={`Player ${'ABC'[k]}`} />)}
       </div>
+      {ps.length ? <ComparisonOverview g={g} players={ps} link={link} /> : null}
       {ps.length ? (
         <div className="mg-scroll">
           <table className="fd-mini st-compare"><thead><tr><th />{ps.map((p) => <th key={p.id}>{link(p)} <button type="button" className="tr-saved__x" aria-label={`Remove ${pName(p)}`} onClick={() => { const n = ids.filter((x) => x !== p.id); setCompare(n); setIds(n); }}>×</button></th>)}</tr></thead><tbody>
@@ -133,5 +135,57 @@ function Compare({ g, link }: { g: GameState; link: (p: Player) => JSX.Element }
       ) : <p className="hm-note">{tr("Pick players above, or use “Compare” on any player's page.")}</p>}
       <p className="hm-note" style={{ marginBottom: 0 }}>{tr("Up to three players. Attributes are exact for your players and fully scouted ones; otherwise your scouts give a range. The best value in a row is marked ▲ when all are known.")}</p>
     </section>
+  );
+}
+
+/** Shared axes, selected from the first player's position. Never plot estimated attributes. */
+function ComparisonOverview({ g, players, link }: { g: GameState; players: Player[]; link: (p: Player) => JSX.Element }) {
+  const axes = POSITION_WEIGHTS[POS_GROUP[players[0].pos] ?? 'CM'].key;
+  const fullyKnown = (p: Player) => p.clubId === g.userClubId || knowledgeOf(g, p) >= 100;
+  const canPlot = (p: Player) => fullyKnown(p) && axes.every((a) => Number.isFinite(p.attributes[a]));
+  const point = (i: number, v: number, label = false) => {
+    const angle = i * Math.PI * 2 / axes.length - Math.PI / 2;
+    const radius = 80 * Math.max(0, Math.min(20, v)) / 20;
+    return [120 + Math.cos(angle) * radius, 100 + Math.sin(angle) * radius].map((n) => n.toFixed(2)).join(',');
+  };
+  const ring = (v: number) => axes.map((_, i) => point(i, v)).join(' ');
+  const colors = ['cmp-series--a', 'cmp-series--b', 'cmp-series--c'];
+  const eligible = players.filter(canPlot);
+  return (
+    <div className="cmp-overview">
+      <div className="cmp-identities">
+        {players.map((p, i) => (
+          <article key={p.id} className={'cmp-identity ' + colors[i]}>
+            <div className="cmp-identity__head">
+              {g.clubs[p.clubId] ? <img src={badgeUrl(g.clubs[p.clubId])} alt="" /> : null}
+              <div>{link(p)}<span>{g.clubs[p.clubId]?.name ?? tr("Free agent")} · {p.pos} · {p.age}</span></div>
+            </div>
+            <dl className="cmp-identity__stats">
+              <div><dt>{tr("Apps")}</dt><dd>{p.current.apps}</dd></div>
+              <div><dt>{tr("Goals")}</dt><dd>{p.current.goals}</dd></div>
+              <div><dt>{tr("Assists")}</dt><dd>{p.current.assists}</dd></div>
+              <div><dt>{tr("Average rating")}</dt><dd>{p.current.apps ? avgRating(p).toFixed(2) : '—'}</dd></div>
+            </dl>
+            <div className="cmp-identity__knowledge"><span>{tr("Known")}</span><strong>{fullyKnown(p) ? 100 : knowledgeOf(g, p)}%</strong></div>
+          </article>
+        ))}
+      </div>
+      <section className="cmp-radar-panel">
+        <h3 className="pg-h">{tr("Attributes")} · {players[0].pos}</h3>
+        {eligible.length ? (
+          <div className="cmp-radar-layout">
+            <svg className="cmp-radar" viewBox="0 0 240 200" aria-hidden="true">
+              {[5, 10, 15, 20].map((v) => <polygon key={v} points={ring(v)} className="cmp-radar__grid" />)}
+              {axes.map((a, i) => <g key={a}><polyline points={`120,100 ${point(i, 20)}`} className="cmp-radar__grid" /><text x={point(i, 24, true).split(',')[0]} y={Number(point(i, 24, true).split(',')[1]) + 4} textAnchor="middle">{i + 1}</text></g>)}
+              {players.map((p, i) => canPlot(p) ? <polygon key={p.id} points={axes.map((a, k) => point(k, p.attributes[a])).join(' ')} className={'cmp-radar__shape ' + colors[i]} /> : null)}
+            </svg>
+            <div className="cmp-radar__key">
+              {players.map((p, i) => <div key={p.id} className={'cmp-radar__person ' + colors[i]}><i aria-hidden="true" /><span>{pName(p)}{!canPlot(p) ? ' · ' + tr("Scout him to know") : ''}</span></div>)}
+              <ol>{axes.map((a) => <li key={a}>{tr(a)}</li>)}</ol>
+            </div>
+          </div>
+        ) : <p className="hm-note">{tr("Scout him to know")}</p>}
+      </section>
+    </div>
   );
 }

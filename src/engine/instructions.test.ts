@@ -36,6 +36,14 @@ describe('instruction effects', () => {
     expect(aiInstructions(30, 0, 1, { block: 'low' }).finalThird).toBe('shoot');
     expect(aiInstructions(30, 0, 1, { press: 'high' }).passing).toBe('direct');
   });
+
+  it('AI adjusts its defensive shape to the opponent attack', () => {
+    expect(aiInstructions(30, 0, 1, { onWin: 'counter' })).toMatchObject({ line: 'deep', block: 'low' });
+    expect(aiInstructions(30, 0, 1, { width: 'wide', approach: 'flanks' })).toMatchObject({ line: 'deep', block: 'low' });
+    expect(aiInstructions(30, 0, 1, { passing: 'short', tempo: 'slow' })).toMatchObject({ press: 'high', block: 'high' });
+    // Chasing a game remains aggressive even when the opponent threatens on the break.
+    expect(aiInstructions(65, -2, 1, { onWin: 'counter' }).mentality).toBe('very attacking');
+  });
 });
 
 describe('in matches', () => {

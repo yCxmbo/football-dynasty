@@ -7,9 +7,13 @@ const game = () => newGame({ seed: 9, userClubId: 'ash', managerName: 'T', curre
 describe('medical centre', () => {
   it('names and logs injuries over a season, and clears healed ones', () => {
     const s = game();
+    // Simulated injuries are random: create one known case to test the medical log deterministically.
+    const injured = squadOf(s, 'ash').find((p) => p.squad === 'First team')!;
+    injured.injuredFor = 4;
+    recordInjury(s, injured, 'match');
     for (let i = 0, n = totalMatchdays(s); i < n; i++) playMatchday(s);
     const log = s.injuryLog ?? [];
-    expect(log.length).toBeGreaterThan(0);
+    expect(log.some((entry) => entry.playerId === injured.id && entry.cause === 'match')).toBe(true);
     for (const l of log) expect(l.type.length).toBeGreaterThan(2);
     for (const p of squadOf(s, 'ash')) if (p.injuredFor <= 0 && p.injury) expect(p.injury.rushed).toBe(true);
   });

@@ -13,19 +13,19 @@ export default function Careers({ careers, activeId, onLoad, onDelete, onImport 
   return (
     <div className="careers">
       {careers.length ? (
-        <table className="fd-mini"><tbody>
+        <ul className="career-cards">
           {careers.map((c) => (
-            <tr key={c.id}>
-              <td><strong>{c.club}</strong><div className="fd-muted" style={{ fontSize: 12 }}>{c.manager} · {c.season} · {c.world}{c.edited ? tr(" · edited") : ''}</div></td>
-              <td className="fd-muted fd-num">{tr("Saved ")}{when(c.updated)}</td>
-              <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+            <li key={c.id} className="career-card">
+              <div className="career-card__identity"><span className="career-card__icon" aria-hidden="true"><FD.Icon name="trophy" size={24} /></span><div><strong>{c.club}</strong><div className="fd-muted" style={{ fontSize: 12 }}>{c.manager} · {c.season} · {c.world}{c.edited ? tr(" · edited") : ''}</div></div></div>
+              <div className="fd-muted career-card__date">{tr("Saved ")}{when(c.updated)}</div>
+              <div className="career-card__actions">
                 {c.id === activeId ? <span className="fd-muted" style={{ marginRight: 12 }}>{tr("Playing now")}</span> : <FD.Button onClick={() => onLoad(c.id)}>{tr("Load")}</FD.Button>}
                 {' '}
                 <FD.Button variant="ghost" onClick={() => { if (window.confirm(tr("Delete the {0} career ({1})? This can't be undone.", { 0: c.club, 1: c.season }))) onDelete(c.id); }}>{tr("Delete")}</FD.Button>
-              </td>
-            </tr>
+              </div>
+            </li>
           ))}
-        </tbody></table>
+        </ul>
       ) : <p className="hm-note">{tr("No saved careers yet.")}</p>}
       <input ref={fileRef} type="file" accept=".fdsave,.json,text/plain" hidden onChange={async (e) => {
         const f = e.target.files?.[0]; e.target.value = '';

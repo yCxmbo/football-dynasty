@@ -145,7 +145,7 @@ function ComparisonOverview({ g, players, link }: { g: GameState; players: Playe
   const canPlot = (p: Player) => fullyKnown(p) && axes.every((a) => Number.isFinite(p.attributes[a]));
   const point = (i: number, v: number, label = false) => {
     const angle = i * Math.PI * 2 / axes.length - Math.PI / 2;
-    const radius = 80 * Math.max(0, Math.min(20, v)) / 20;
+    const radius = 80 * Math.max(0, Math.min(label ? 24 : 20, v)) / 20;
     return [120 + Math.cos(angle) * radius, 100 + Math.sin(angle) * radius].map((n) => n.toFixed(2)).join(',');
   };
   const ring = (v: number) => axes.map((_, i) => point(i, v)).join(' ');

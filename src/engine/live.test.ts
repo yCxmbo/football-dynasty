@@ -96,6 +96,46 @@ describe('live match', () => {
     expect(lm[key].xi.filter(Boolean)).toHaveLength(11);
   });
 
+  it('AI uses its five substitutions across the 60, 70 and 80-minute windows', () => {
+    const s = game(); toUserMatch(s);
+    const lm = startUserMatch(s)!;
+    const key = lm.home.user ? 'away' : 'home';
+    const ai = lm[key];
+    expect(ai.user).toBe(false);
+    expect(ai.bench.length).toBeGreaterThanOrEqual(5);
+
+    const makeNeedForChanges = () => {
+      for (const id of ai.xi) {
+        if (!id || lm.players[id].pos === 'GK') continue;
+        lm.players[id].condition = 20;
+        lm.players[id].ability = 40;
+      }
+      for (const id of ai.bench) {
+        if (lm.perf[id]) continue;
+        lm.players[id].condition = 100;
+        lm.players[id].ability = 99;
+      }
+    };
+
+    makeNeedForChanges();
+    lm.minute = 58;
+    tick(lm);
+    expect(ai.subsUsed).toBe(0); // no early changes before the first window
+
+    tick(lm);
+    expect(ai.subsUsed).toBe(2); // double change at 60'
+
+    makeNeedForChanges();
+    lm.minute = 69;
+    tick(lm);
+    expect(ai.subsUsed).toBe(4); // another double change at 70'
+
+    makeNeedForChanges();
+    lm.minute = 79;
+    tick(lm);
+    expect(ai.subsUsed).toBe(MAX_SUBS); // final change at 80', never exceeding five
+  });
+
   it('a whole season still plays without errors and every squad member has a condition', () => {
     const s = game();
     for (let i = 0; i < 20; i++) playMatchday(s);

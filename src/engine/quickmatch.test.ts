@@ -5,7 +5,7 @@ import { newGame, playMatchday, seasonOver } from './game';
 import { squadOf } from './index';
 import { pickLineup } from './match';
 import { quickFor, setDetail } from './prefs';
-import { defensiveRatingBonus, quickInjuryWeight, quickResult } from './quickmatch';
+import { defensiveRatingBonus, quickInjuryWeight, quickResult, quickRotationEligible } from './quickmatch';
 import { createRng } from './rng';
 import { effectOf } from './weather';
 
@@ -219,5 +219,19 @@ describe('quick-match injury exposure', () => {
     expect(quickInjuryWeight(70, 10)).toBeCloseTo(1);
     expect(quickInjuryWeight(69, 10)).toBeCloseTo(1.8);
     expect(quickInjuryWeight(50, 20)).toBeGreaterThan(quickInjuryWeight(50, 1));
+  });
+});
+
+describe('quick rotation calibration', () => {
+  it('allows a modest quality tradeoff for a fresher player later in the match', () => {
+    expect(quickRotationEligible(60, 80, 100, 85, 95)).toBe(false);
+    expect(quickRotationEligible(70, 80, 100, 85, 95)).toBe(true);
+    expect(quickRotationEligible(80, 78, 100, 80, 95)).toBe(true);
+  });
+  it('rejects unneeded changes, tired replacements and major quality losses', () => {
+    expect(quickRotationEligible(60, 90, 100, 120, 100)).toBe(false);
+    expect(quickRotationEligible(70, 75, 100, 120, 78)).toBe(false);
+    expect(quickRotationEligible(80, 50, 100, 60, 100)).toBe(false);
+    expect(quickRotationEligible(80, 50, 100, 75, 100)).toBe(true);
   });
 });

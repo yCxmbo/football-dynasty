@@ -192,5 +192,50 @@ export function aiInstructions(minute: number, goalDiff: number, strengthRatio: 
   return adapted;
 }
 
+/** Match evidence available to the computer manager at a tactical review. */
+export interface TacticalFeedback {
+  minute: number;
+  goalDiff: number;
+  xgFor: number;
+  xgAgainst: number;
+  shotsFor: number;
+  shotsAgainst: number;
+  condition: number;
+  players: number;
+  opponentPlayers: number;
+}
+
+/** Adjust the game-state plan conservatively, without reacting to a single chance. */
+export function adaptToMatch(plan: Instructions, f: TacticalFeedback): Instructions {
+  const next = { ...plan };
+  const chasing = f.goalDiff < 0 && f.minute >= 60;
+  if (f.players < f.opponentPlayers && !chasing) {
+    next.line = 'deep';
+    next.block = 'low';
+    next.onLoss = 'regroup';
+    next.press = 'medium';
+    next.onWin = 'counter';
+  }
+  if (f.minute >= 45 && f.xgAgainst - f.xgFor >= 0.8 && f.shotsAgainst >= f.shotsFor + 4 && !chasing) {
+    next.line = 'deep';
+    next.onLoss = 'regroup';
+    next.block = 'low';
+  }
+  // A team struggling to create shots can take more initiative, but not while protecting a lead.
+  if (f.minute >= 45 && f.goalDiff <= 0 && f.players >= f.opponentPlayers &&
+      f.shotsFor <= 3 && f.xgFor < 0.4 && !chasing) {
+    next.tempo = 'normal';
+    next.finalThird = 'shoot';
+    if (next.mentality === 'balanced' || next.mentality === 'cautious') next.mentality = 'positive';
+  }
+  // Preserve late comeback urgency, but avoid exhausting a tired side with a double press.
+  if (f.condition < 65) {
+    if (next.press === 'high') next.press = 'medium';
+    if (next.onLoss === 'counterpress') next.onLoss = 'mixed';
+    if (!chasing && next.tempo === 'fast') next.tempo = 'normal';
+  }
+  return next;
+}
+
 export const describeInstructions = (i: Instructions) =>
   INSTRUCTION_OPTIONS.map((o) => `${o.label}: ${o.options.find((x) => x.value === i[o.key])?.label}`).join(' · ');

@@ -126,6 +126,25 @@ export function effectiveFee(o: OfferTerms, value: number) {
 
 export type OfferOutcome = OfferResponse & { done?: boolean };
 
+/** Revalidate financial and player eligibility at submission and delayed settlement.
+ * Do not mutate negotiations or budgets here.
+ */
+export function offerBlocked(s: GameState, p: Player, o: OfferTerms): string | undefined {
+  const amounts = [o.fee, o.appearanceFee, o.goalBonus, o.wage, o.signingBonus, o.releaseClause, o.agentFee];
+  if (amounts.some((v) => !Number.isFinite(v) || v < 0)) return 'Invalid transfer amounts.';
+  if (!Number.isFinite(o.upfront) || o.upfront < 0 || o.upfront > 100 ||
+      !Number.isFinite(o.sellOn) || o.sellOn < 0 || o.sellOn > 100 ||
+      !Number.isInteger(o.years) || o.years < 1 || o.years > 5 ||
+      !Number.isFinite(o.months) || o.months < 0 || (o.fee > 0 && o.upfront < 100 && o.months <= 0)) return 'Invalid transfer terms.';
+  if (p.clubId === s.userClubId || isHuman(s, p.clubId) || p.loan || p.preContract) return 'The player is no longer available for this transfer.';
+  if (o.swapPlayerId && (isFree(p) || swapValue(s, o.swapPlayerId, p.clubId) <= 0)) return 'The proposed swap player is no longer available.';
+  const club = s.clubs[s.userClubId];
+  const dueNow = Math.round(o.fee * o.upfront / 100) + o.signingBonus + o.agentFee;
+  if (dueNow > club.transferBudget) return 'The board refuses: the money due now is more than your transfer budget.';
+  if (o.wage > club.wageBudget - wageBill(s)) return 'The board refuses: this wage would take you over the wage budget.';
+  return undefined;
+}
+
 /** Evaluates and, if both club and player agree, completes the transfer. */
 export function makeOffer(s: GameState, playerId: string, o: OfferTerms): OfferOutcome {
   const p = s.players[playerId];
@@ -136,15 +155,12 @@ export function makeOffer(s: GameState, playerId: string, o: OfferTerms): OfferO
   if (p.loan) return { status: 'rejected', message: `${pName(p)} is on loan at ${clubName(s, p.clubId)} from ${clubName(s, p.loan.from)}. Try again when he returns.` };
   const neg = (s.negotiations[playerId] ??= { attempts: 0 });
   if (neg.blockedUntilWindow) return { status: 'rejected', message: `${clubName(s, p.clubId)} have ended talks until the next window.` };
-  const club = s.clubs[s.userClubId];
-  const dueNow = Math.round((o.fee * o.upfront) / 100) + o.signingBonus + o.agentFee;
-  const wageRoom = club.wageBudget - wageBill(s);
-  if (dueNow > club.transferBudget) return save(neg, { status: 'rejected', message: 'The board refuses: the money due now is more than your transfer budget.' });
-  if (o.wage > wageRoom) return save(neg, { status: 'rejected', message: 'The board refuses: this wage would take you over the wage budget.' });
+  if (p.preContract) return save(neg, { status: 'rejected', message: `${pName(p)} has already agreed to join ${clubName(s, p.preContract)} in the summer.` });
+  const blocked = offerBlocked(s, p, o);
+  if (blocked) return save(neg, { status: 'rejected', message: blocked });
 
   // 1. selling club (a release clause paid in full, up front, can't be refused)
   const clauseMet = !!p.releaseClause && o.fee >= p.releaseClause && o.upfront >= 100;
-  if (p.preContract) return save(neg, { status: 'rejected', message: `${pName(p)} has already agreed to join ${clubName(s, p.preContract)} in the summer.` });
   if (!isFree(p) && !clauseMet) {
     neg.attempts++;
     const ask = askingPrice(s, p);

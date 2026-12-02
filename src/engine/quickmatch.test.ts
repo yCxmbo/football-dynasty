@@ -83,6 +83,40 @@ describe('the quick model', () => {
     expect(maximum).toBe(5);
   });
 
+  it('credits goals only to players on the pitch, including substitutes', () => {
+    const s = game();
+    const clubs = Object.values(s.clubs).filter((c) => c.league && c.country !== s.clubs[s.userClubId].country).slice(0, 2);
+    const side = (id: string) => {
+      const sq = squadOf(s, id);
+      const xi = pickLineup(sq, '4-3-3').map((x) => s.players[x]);
+      const bench = sq.filter((p) => !xi.includes(p) && p.squad === 'First team').slice(0, 9);
+      for (const p of xi) p.condition = 45;
+      for (const p of bench) p.condition = 100;
+      return { id, xi, bench, formation: '4-3-3' as const, boost: 1 };
+    };
+    const home = side(clubs[0].id), away = side(clubs[1].id);
+    let substituteGoals = 0;
+    for (let seed = 1; seed <= 400; seed++) {
+      const { result } = quickResult(createRng(seed), home, away, { weather: effectOf(undefined) });
+      for (const [i, ratings] of [result.ratings.home, result.ratings.away].entries()) {
+        const events = result.events.filter((e) => e.type === 'goal' && e.side === (i === 0 ? 'home' : 'away'));
+        expect(events.length).toBe(result.score[i]);
+        expect(ratings.reduce((n, r) => n + r.goals, 0)).toBe(result.score[i]);
+        expect(ratings.reduce((n, r) => n + r.assists, 0)).toBeLessThanOrEqual(result.score[i]);
+        for (const r of ratings) {
+          const scored = events.filter((e) => e.playerId === r.playerId);
+          expect(scored.length).toBe(r.goals);
+          for (const goal of scored) {
+            expect(goal.minute).toBeGreaterThanOrEqual(r.subbedOn ?? 0);
+            if (r.subbedOff !== undefined) expect(goal.minute).toBeLessThan(r.subbedOff);
+            if (r.subbedOn !== undefined) substituteGoals++;
+          }
+        }
+      }
+    }
+    expect(substituteGoals).toBeGreaterThan(0);
+  });
+
   it('a season with the fast setting plays every fixture, at home and abroad', () => {
     const s = game();
     for (let g = 0; !seasonOver(s) && !s.career?.sacked && g < 500; g++) playMatchday(s);

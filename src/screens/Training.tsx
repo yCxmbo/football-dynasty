@@ -28,7 +28,12 @@ export default function Training({ g, update }: { g: GameState; update: (fn: (d:
   const e = effects(t);
   const risk = injuryRisk(t);
   const mine = squadOf(g, g.userClubId);
-  const developing = mine.filter((p) => p.age <= 24 && p.potential - p.ability >= 5).sort((a, b) => (b.potential - b.ability) - (a.potential - a.ability)).slice(0, 9);
+  const developing = mine.filter((p) => p.age <= 24 && p.potential - p.ability >= 5).sort((a, b) => (b.potential - b.ability) - (a.potential - a.ability));
+  const [devGroup, setDevGroup] = useState<'all' | 'first' | 'youth'>('all');
+  const visibleDeveloping = developing.filter((p) => devGroup === 'all' || (devGroup === 'first' ? p.squad === 'First team' : p.squad !== 'First team')).slice(0, 9);
+  const first = mine.filter((p) => p.squad === 'First team');
+  const available = first.filter((p) => p.injuredFor <= 0 && p.suspendedFor <= 0);
+  const condition = first.length ? Math.round(first.reduce((sum, p) => sum + (p.condition ?? 100), 0) / first.length) : null;
   const presetName = Object.entries(PRESETS).find(([, w]) => JSON.stringify(w) === JSON.stringify(t.week))?.[0];
   const cycle = (day: Day, i: number) => update((d) => {
     const cur = d.training.week[day][i];
@@ -37,7 +42,7 @@ export default function Training({ g, update }: { g: GameState; update: (fn: (d:
     d.training.week[day][i] = next;
   });
   return (
-    <div className="pg-stack">
+    <div className="pg-stack training-page">
       <div className="pg-head" style={{ marginBottom: 0 }}>
         <div><h1 className="pg-title">{tr("Training")}</h1><p className="pg-sub">{tr("Click a session to change it. Harder weeks develop players faster but raise the injury risk; days off keep morale up.")}</p></div>
         <div className="fd-seg" role="radiogroup" aria-label={tr("Training plan")}>
@@ -47,9 +52,18 @@ export default function Training({ g, update }: { g: GameState; update: (fn: (d:
           ))}
         </div>
       </div>
+      <section className="pg-card training-readiness">
+        <h2 className="pg-h">{tr("First team")} · {tr("Fitness")}</h2>
+        <div className="training-readiness__grid">
+          <div><span className="fd-label">{tr("Condition")}</span><strong>{condition === null ? '—' : condition + '%'}</strong><span className="training-readiness__track" aria-hidden="true"><span style={{ width: Math.max(0, Math.min(100, condition ?? 0)) + '%' }} /></span></div>
+          <div><span className="fd-label">{tr("Players")}</span><strong>{available.length}/{first.length}</strong><span className="hm-note">{tr("First team")}</span></div>
+          <div><span className="fd-label">{tr("Injured")}</span><strong>{first.filter((p) => p.injuredFor > 0).length}</strong></div>
+          <div><span className="fd-label">{tr("Suspended")}</span><strong>{first.filter((p) => p.suspendedFor > 0).length}</strong></div>
+        </div>
+      </section>
       <FD.TrainingSchedule week={t.week} intensity={t.intensity} onIntensityChange={(v: Intensity) => update((d) => { d.training.intensity = v; })}
         onEditSession={(day: Day, i: number) => cycle(day, i)} focus={presetName ? `${presetName} plan` : tr("Custom plan")} />
-      <div className="tg-effects">
+      <div className="tg-effects training-effects">
         <div className="pg-card"><span className="pg-h">{tr("Development speed")}</span><strong className={e.development >= 1.05 ? 'fd-ok' : e.development < 0.95 ? 'fd-warn' : ''}>{Math.round(e.development * 100)}%</strong><span className="hm-note">{tr("of normal, from technical, fitness and tactical work")}</span></div>
         <div className="pg-card"><span className="pg-h">{tr("Injury risk")}</span><strong className={risk === 'high' ? 'fd-money--neg' : risk === 'medium' ? 'fd-warn' : 'fd-ok'}>{risk === 'high' ? tr("High") : risk === 'medium' ? tr("Some") : tr("Low")}</strong><span className="hm-note">{tr("in matches and in training")}</span></div>
         <div className="pg-card"><span className="pg-h">{tr("Match sharpness")}</span><strong className={e.matchBoost > 1.005 ? 'fd-ok' : ''}>{e.matchBoost >= 1 ? '+' : ''}{((e.matchBoost - 1) * 100).toFixed(1)}%</strong><span className="hm-note">{tr("from match prep, tactics and set pieces")}</span></div>
@@ -59,13 +73,20 @@ export default function Training({ g, update }: { g: GameState; update: (fn: (d:
       <section>
         <h2 className="pg-h">{tr("Player development · individual focus")}</h2>
         <p className="hm-note" style={{ marginBottom: 12 }}>{tr("Young players grow every few matchdays. An individual focus puts most of that growth into one attribute, or into a role's key attributes.")}</p>
+        <div className="training-development__toolbar">
+          <div className="fd-seg" role="group" aria-label={tr("Squad")}>
+            {([{ id: 'all', label: tr("All") }, { id: 'first', label: tr("First team") }, { id: 'youth', label: tr("Youth") }] as const).map((group) => <button key={group.id} type="button" className={'fd-seg__opt' + (devGroup === group.id ? ' is-on' : '')} aria-pressed={devGroup === group.id} onClick={() => setDevGroup(group.id)}>{group.label}</button>)}
+          </div>
+          <span className="fd-muted">{visibleDeveloping.length} / {developing.filter((p) => devGroup === 'all' || (devGroup === 'first' ? p.squad === 'First team' : p.squad !== 'First team')).length}</span>
+        </div>
         <div className="tg-devs">
-          {developing.map((p) => (
+          {visibleDeveloping.map((p) => (
             <FD.DevelopmentCard key={p.id} player={devCard(g, p)} scale={p.squad === 'First team' ? leagueScale(g) : youthScale()}
               action={<FD.Select value={t.focus[p.id] ?? ''} label={tr("Individual focus for {0}", { 0: p.name })} options={[{ value: '', label: tr("No focus") }, ...rolesForPlayer(p).map((r) => ({ value: `role:${r.id}`, label: `Role: ${r.name}` })), ...focusOptions(p).filter((a, i, arr) => arr.indexOf(a) === i).map((a) => ({ value: a, label: a }))]}
                 onChange={(v: string) => update((d) => { if (v) d.training.focus[p.id] = v; else delete d.training.focus[p.id]; })} />} />
           ))}
         </div>
+        {!visibleDeveloping.length ? <p className="hm-note">—</p> : null}
       </section>
       <LearnPosition g={g} update={update} />
     </div>

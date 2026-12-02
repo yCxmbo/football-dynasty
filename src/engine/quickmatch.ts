@@ -36,7 +36,7 @@ export function defensiveRatingBonus(pos: string, minutes: number, conceded: num
   const weight = group === 'GK' ? 1 : group === 'CB' || group === 'FB' ? 0.8 : group === 'DM' ? 0.4 : 0;
   if (!weight) return 0;
   // Partial clean sheets earn a proportional bonus; conceding repeatedly lowers the rating.
-  return weight * (conceded === 0 ? 0.4 * share : -Math.min(0.6, 0.15 * conceded));
+  return weight * (conceded === 0 ? 0.4 * share : -Math.min(0.3, 0.06 * conceded));
 }
 
 /** Injury hazard per unit of playing time, matching the detailed engine's fatigue response. */
@@ -199,7 +199,7 @@ export function quickResult(rng: Rng, home: QuickSide, away: QuickSide, o: { neu
       if (!p) continue;
       const i = xiAt.get(r.playerId);
       const share = clamp(r.minutes / 90, 0, 1);
-      let v = r.rating + r.goals * 1.1 + r.assists * 0.6 - (r.card === 'yellow' ? 0.2 : r.card === 'red' ? 1.2 : 0) + (gf > ga ? 0.35 : gf < ga ? -0.3 : 0) * share;
+      let v = r.rating + 0.07 + r.goals * 1.1 + r.assists * 0.6 - (r.card === 'yellow' ? 0.2 : r.card === 'red' ? 1.2 : 0) + (gf > ga ? 0.35 : gf < ga ? -0.3 : 0) * share;
       const conceded = goals.filter((g) => g.si !== si && g.minute >= (r.subbedOn ?? 0) && (r.subbedOff === undefined || g.minute < r.subbedOff)).length;
       v += defensiveRatingBonus(i === undefined ? p.pos : slots[i] ?? p.pos, r.minutes, conceded);
       r.rating = Math.round(clamp(v, 4.5, 10) * 10) / 10;

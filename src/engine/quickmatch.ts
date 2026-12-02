@@ -44,6 +44,16 @@ export function quickInjuryWeight(condition: number, proneness: number) {
   return (condition < 70 ? 1.8 : 1) * (0.6 + proneness / 25);
 }
 
+/** Rotation can be worthwhile even if the fresh player is slightly weaker.
+ * The later the window, the smaller the cost of resting an established starter.
+ */
+export function quickRotationEligible(at: number, fitness: number, current: number, fresh: number, freshFitness: number) {
+  const threshold = at <= 60 ? 83 : at <= 70 ? 81 : 79;
+  if (fitness > threshold || freshFitness < fitness + 5) return false;
+  const floor = fitness < 55 ? 0.70 : at <= 60 ? 0.88 : at <= 70 ? 0.83 : 0.78;
+  return fresh >= current * floor;
+}
+
 export function quickResult(rng: Rng, home: QuickSide, away: QuickSide, o: { neutral?: boolean; knockout?: boolean; derby?: boolean; weather: WeatherEffect; /** The referee's strictness (1 = average). */ strict?: number }): { result: MatchResult; conditions: Record<string, number> } {
   const th = strength(home), ta = strength(away), ratio = th / Math.max(1, ta);
   const lam = [(o.neutral ? (QUICK.home + QUICK.away) / 2 : QUICK.home) * Math.pow(ratio, QUICK.power) * o.weather.xg, (o.neutral ? (QUICK.home + QUICK.away) / 2 : QUICK.away) * Math.pow(1 / ratio, QUICK.power) * o.weather.xg].map((x) => clamp(x, 0.15, 5));
@@ -131,7 +141,7 @@ export function quickResult(rng: Rng, home: QuickSide, away: QuickSide, o: { neu
       for (let n = 0; n < limit && subs < 5; n++) {
         // Estimate fitness at the decision minute, not at full time. Quick matches
         // lack chronological performance ratings, so use fitness and slot value.
-        const threshold = at === 60 ? 76 : at === 70 ? 70 : 64;
+        const threshold = at === 60 ? 83 : at === 70 ? 81 : 79;
         const candidates = s.xi.filter((p) => perf[p.id].subbedOff === undefined && occupiedSlots.get(p.id) !== 'GK' && POS_GROUP[p.pos] !== 'GK')
           .map((p) => ({ p, fitness: Math.max(20, (p.condition ?? 100) - drop(p, at)) }))
           .filter(({ fitness }) => fitness <= threshold)
@@ -142,8 +152,7 @@ export function quickResult(rng: Rng, home: QuickSide, away: QuickSide, o: { neu
           const slot = occupiedSlots.get(p.id) ?? p.pos;
           const current = p.ability * fitFor(p, slot) * conditionFactor(fitness);
           const fresh = sub.ability * fitFor(sub, slot) * conditionFactor(sub.condition ?? 100);
-          // A severely fatigued starter can justify a modest loss of immediate quality.
-          return fresh >= current * (fitness < 55 ? 0.94 : 1.015);
+          return quickRotationEligible(at, fitness, current, fresh, sub.condition ?? 100);
         })?.p;
         if (!tired || !bringOn(tired, at)) break;
         subs++;

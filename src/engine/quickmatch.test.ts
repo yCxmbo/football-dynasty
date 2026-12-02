@@ -83,6 +83,33 @@ describe('the quick model', () => {
     expect(maximum).toBe(5);
   });
 
+  it('prefers fresh suitable replacements and avoids clearly weaker tactical changes', () => {
+    const s = game();
+    const clubs = Object.values(s.clubs).filter((c) => c.league).slice(0, 2);
+    const side = (id: string) => {
+      const sq = squadOf(s, id);
+      const xi = pickLineup(sq, '4-3-3').map((x) => ({ ...s.players[x], condition: 40, ability: 100 }));
+      const ids = new Set(xi.map((p) => p.id));
+      const bench = sq.filter((p) => !ids.has(p.id) && p.squad === 'First team').slice(0, 9);
+      return { id, xi, bench, formation: '4-3-3' as const, boost: 1 };
+    };
+    const home = side(clubs[0].id), away = side(clubs[1].id);
+    const strong = { ...home, bench: home.bench.map((p) => ({ ...p, condition: 100, ability: 200 })) };
+    const weak = { ...home, bench: home.bench.map((p) => ({ ...p, condition: 100, ability: 1 })) };
+    let strongChanges = 0;
+    for (let seed = 1; seed <= 60; seed++) {
+      for (const [team, stronger] of [[strong, true], [weak, false]] as const) {
+        const { result } = quickResult(createRng(seed), team, away, { weather: effectOf(undefined) });
+        const ratings = result.ratings.home;
+        if (ratings.some((r) => r.injured)) continue;
+        const changes = ratings.filter((r) => r.subbedOn !== undefined).length;
+        if (stronger) strongChanges += changes;
+        else expect(changes).toBe(0);
+      }
+    }
+    expect(strongChanges).toBeGreaterThan(0);
+  });
+
   it('credits goals only to players on the pitch, including substitutes', () => {
     const s = game();
     const clubs = Object.values(s.clubs).filter((c) => c.league && c.country !== s.clubs[s.userClubId].country).slice(0, 2);

@@ -183,3 +183,34 @@
 .player-overview__track > span { display: block; height: 100%; background: var(--teal); border-radius: inherit; }
 @media (max-width: 1050px) { .player-overview { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 460px) { .player-overview__chart { grid-template-columns: minmax(0, 1fr); } .player-page .fd-profile__head { padding: 16px; } .player-page .fd-profile__actions { margin-left: 0; } }
+
+/* Tactical workspace */
+.tb { grid-template-columns: minmax(0, 540px) minmax(0, 1fr); gap: 18px; }
+.tb__pitchcol { padding: 12px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-raised); box-shadow: var(--fd-elevation); }
+.tb__toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; padding: 3px 4px; }
+.tb__toolbar .pg-h { margin: 0; }
+.tb__toolbar strong { color: var(--teal); font: 700 24px/1 var(--font-display); }
+.tb__toolbar > span { margin-left: auto; color: var(--ink-muted); font-size: 12px; font-weight: 600; }
+.tb__pitch { background-color: #17554e; }
+.tb__pitch .fd-pitch__lines { stroke-opacity: .53; }
+.tb__slot { gap: 1px; }
+.tb__slot .fd-slot__disc { box-shadow: 0 2px 5px rgba(0,0,0,.35); }
+.tb__slot.is-selected { z-index: 4; }
+.tb__slot.is-selected .fd-slot__disc { box-shadow: 0 0 0 3px #112d40, 0 0 0 5px var(--gold); }
+.tb__fitness, .tb__bench-meter { display: block; height: 4px; overflow: hidden; border-radius: 99px; flex: none; }
+.tb__fitness { width: 34px; background: #102638; }
+.tb__bench-meter { width: 44px; background: var(--surface-sunken); border: 1px solid var(--line); }
+.tb__fitness-fill { display: block; height: 100%; border-radius: inherit; background: #5de0cf; }
+.tb__bench-meter .tb__fitness-fill { background: var(--teal); }
+.tb__fitness-fill.is-mid, .tb__bench-meter .tb__fitness-fill.is-mid { background: #f0a54a; }
+.tb__fitness-fill.is-low, .tb__bench-meter .tb__fitness-fill.is-low { background: #f07a6c; }
+.tb__bench { gap: 6px; }
+.tb__bench h4 { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.tb__bench-count { font: 700 18px/1 var(--font-display); color: var(--teal); }
+.tb__bench .fd-bench__row { height: auto; min-height: 46px; padding-block: 6px; }
+.tb__bench .fd-bench__name { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.tb__bench .fd-bench__name small { font-size: 11px; color: var(--ink-muted); font-weight: 500; }
+.tb__bench .fd-bench__row:not(:disabled):hover { border-color: var(--teal); }
+.tb__role { border-color: var(--teal); }
+@media (max-width: 860px) { .tb { grid-template-columns: minmax(0, 1fr); } .tb__pitchcol { width: 100%; max-width: 540px; box-sizing: border-box; margin-inline: auto; } }
+@media (max-width: 460px) { .tb__pitchcol { padding: 6px; } .tb__slot { width: 64px; } .tb__slot .fd-slot__disc { width: 27px; height: 27px; font-size: 13px; } .tb__slot .fd-slot__name { font-size: 10px; line-height: 12px; } .tb__slot .fd-slot__pos { font-size: 9px; line-height: 10px; } .tb__slot .tb__stars { font-size: 9px; line-height: 9px; } .tb__fitness { width: 27px; height: 3px; } }

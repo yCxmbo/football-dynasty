@@ -87,7 +87,7 @@ export default function Training({ g, update }: { g: GameState; update: (fn: (d:
                 onChange={(v: string) => update((d) => { if (v) d.training.focus[p.id] = v; else delete d.training.focus[p.id]; })} />} />
           ))}
         </div>
-        {!visibleDeveloping.length ? <p className="hm-note">—</p> : null}
+        {!visibleDeveloping.length ? <p className="hm-note">{tr("No players match.")}</p> : null}
       </section>
       <LearnPosition g={g} update={update} />
     </div>

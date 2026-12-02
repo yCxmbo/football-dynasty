@@ -14,6 +14,7 @@ import { toCur } from '../store';
 import type { Screen } from './shared';
 import { PlayerRow, PlayerTable, WindowBanner } from './Transfers';
 import { tr } from '../i18n';
+import MetricCard from '../components/ui/MetricCard';
 
 export default function Scouting({ g, go, update }: { g: GameState; go: (s: Screen, id?: string) => void; update: (fn: (d: GameState) => void) => void }) {
   const scouting = g.scouting.map((id) => g.players[id]).filter(Boolean);
@@ -22,17 +23,22 @@ export default function Scouting({ g, go, update }: { g: GameState; go: (s: Scre
   const bids = bidsFor(g);
   return (
     <div className="pg-stack">
-      <div className="pg-head" style={{ marginBottom: 0 }}><div><h1 className="pg-title">{tr("Scouting")}</h1><p className="pg-sub">{tr("Your scouts can follow ")}{MAX_SCOUTING}{tr(" players at a time. Each matchday adds ")}{scoutPerMatchday(g)}% knowledge (your chief scout is rated {g.staff?.scout?.rating ?? 10}/20); at 100% you get a full report.</p></div></div>
+      <div className="pg-head" style={{ marginBottom: 0 }}><div><h1 className="pg-title">{tr("Scouting")}</h1><p className="pg-sub">{tr("Your scouts can follow ")}{MAX_SCOUTING}{tr(" players at a time. Each matchday adds ")}{scoutPerMatchday(g)}% knowledge (your chief scout is rated {g.staff?.scout?.rating ?? 10}/20); at 100% you get a full report.</p></div><FD.Button variant="secondary" icon="transfers" onClick={() => go('transfers')}>{tr("Player search")}</FD.Button></div>
       <WindowBanner g={g} />
+      <div className="recruit-metrics">
+        <MetricCard label={tr("Scouting")} value={`${scouting.length}/${MAX_SCOUTING}`} tone="teal" />
+        <MetricCard label={tr("Shortlist")} value={shortlist.length} />
+        <MetricCard label={tr("Bids for your players")} value={bids.length} tone={bids.length ? "warning" : "default"} />
+        <MetricCard label={tr("Your transfer list")} value={listed.length} />
+      </div>
       <Network g={g} go={go} update={update} />
       <section>
-        <h2 className="pg-h">Scouting now ({scouting.length}/{MAX_SCOUTING})</h2>
+        <h2 className="pg-h">{tr("Scouting")} · {scouting.length}/{MAX_SCOUTING}</h2>
         {scouting.length ? <div className="pg-card sc-list">{scouting.map((p) => (
           <div key={p.id} className="sc-item">
             <button className="pg-link" onClick={() => go('player', p.id)}>{pName(p)}</button>
             <span className="fd-muted">{p.pos} · {p.age} · {clubName(g, p.clubId)}</span>
-            <span className="fd-meter"><span className="fd-meter__bar fd-meter__bar--low" style={{ width: knowledgeOf(g, p) + '%' }} /></span>
-            <span className="fd-muted">{knowledgeOf(g, p)}%</span>
+            <span className="recruit-knowledge"><span className="recruit-knowledge__track" aria-hidden="true"><span style={{ width: `${Math.max(0, Math.min(100, knowledgeOf(g, p)))}%` }} /></span><span>{knowledgeOf(g, p)}%</span></span>
             <FD.Button size="sm" variant="ghost" onClick={() => update((d) => stopScouting(d, p.id))}>{tr("Stop")}</FD.Button>
           </div>))}</div> : <div className="pg-card hm-note">{tr("Nobody is being scouted. Open a player from Transfers and choose “Scout”.")}</div>}
       </section>

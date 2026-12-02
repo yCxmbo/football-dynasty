@@ -70,6 +70,7 @@ export function quickResult(rng: Rng, home: QuickSide, away: QuickSide, o: { neu
     };
     let subs = 0;
     // Schedule a possible injury, then resolve it against the players actually on the pitch.
+    // Dismissals are preassigned, so reserve those players for their existing red-card events.
     const risk = s.xi.reduce((a, p) => a + ((p.condition ?? 100) < 70 ? 1.8 : 1) * (0.6 + (p.hidden.injuryProneness ?? 10) / 25), 0);
     const injuryAt = rng.chance(QUICK.injury / 11 * risk) ? rng.int(10, 85) : undefined;
     const timeline: Array<{ at: number; limit: number; injury: boolean }> = [
@@ -82,7 +83,7 @@ export function quickResult(rng: Rng, home: QuickSide, away: QuickSide, o: { neu
       if (injury) {
         const active = [...s.xi, ...s.bench].filter((p) => {
           const r = perf[p.id];
-          return r && (r.subbedOn ?? 0) <= at && (r.subbedOff === undefined || at < r.subbedOff);
+          return r && r.card !== 'red' && (r.subbedOn ?? 0) <= at && (r.subbedOff === undefined || at < r.subbedOff);
         });
         if (!active.length) continue;
         const p = rng.weighted(active, (x) => 0.6 + (x.hidden.injuryProneness ?? 10) / 25);

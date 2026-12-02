@@ -15,7 +15,7 @@ import { formatDate } from '../engine/fixtures';
 import { dateOf } from '../engine/windows';
 
 const INCOME: Array<[keyof Ledger['income'], string]> = [['gate', 'Gate receipts'], ['tv', 'TV money'], ['sponsorship', 'Sponsorship'], ['merchandise', 'Merchandise'], ['prize', 'Prize money'], ['sales', 'Player sales']];
-const EXPENSES: Array<[keyof Ledger['expenses'], string]> = [['wages', 'Player wages'], ['staff', 'Staff and upkeep'], ['facilities', 'Building work'], ['transfers', 'Transfer fees']];
+const EXPENSES: Array<[keyof Ledger['expenses'], string]> = [['wages', 'Player wages'], ['staff', 'Staff and upkeep'], ['facilities', 'Building work'], ['transfers', 'Transfer fees'], ['fines', 'Fines']];
 
 function Breakdown({ title, rows, cur }: { title: string; rows: Array<[string, number]>; cur: GameState['currency'] }) {
   const total = rows.reduce((a, [, v]) => a + v, 0);
@@ -25,7 +25,7 @@ function Breakdown({ title, rows, cur }: { title: string; rows: Array<[string, n
       {rows.map(([label, v]) => (
         <div key={label} className="fn-row">
           <span>{tr(label)}</span>
-          <span className="fd-meter fn-meter" aria-hidden><span className="fd-meter__bar fd-meter__bar--gold" style={{ width: total ? (v / total) * 100 + '%' : 0 }} /></span>
+          <span className="fd-meter fn-meter" aria-hidden><span className="fd-meter__bar fd-meter__bar--low" style={{ width: total ? (v / total) * 100 + '%' : 0 }} /></span>
           <strong><FD.Money amount={toCur(v, cur)} currency={cur} /></strong>
         </div>
       ))}
@@ -40,20 +40,25 @@ export default function Finances({ g, update }: { g: GameState; update: (fn: (d:
   const L = g.ledger;
   const inc = Object.values(L.income).reduce((a, b) => a + b, 0), exp = Object.values(L.expenses).reduce((a, b) => a + b, 0);
   const bill = wageBillOf(g, g.userClubId);
-  const usage = Math.round((bill / club.wageBudget) * 100);
+  const usage = club.wageBudget > 0 ? Math.round((bill / club.wageBudget) * 100) : null;
   const start = L.balanceHistory[0] ?? club.balance;
   const pos = leagueTable(g).findIndex((r) => r.clubId === g.userClubId) + 1;
   const tv = g.world.leagues.find((l) => l.id === club.league)?.tv ?? 1_000_000;
   const n = g.world.leagues.find((l) => l.id === club.league) ? Object.values(g.clubs).filter((c) => c.league === club.league).length : 20;
   return (
-    <div className="pg-stack">
+    <div className="pg-stack finance-page">
       <div className="pg-head" style={{ marginBottom: 0 }}><div><h1 className="pg-title">{tr("Finances")}</h1><p className="pg-sub">{seasonLabel(g.year)} so far. Each matchday counts a share of the year's wages, staff costs and sponsorship; prize money arrives at season end.</p></div></div>
-      <div className="tg-effects">
+      <div className="tg-effects finance-metrics">
         <div className="pg-card"><span className="pg-h">{tr("Balance")}</span><strong className={club.balance < 0 ? 'fd-money--neg' : ''}><FD.Money amount={toCur(club.balance, cur)} currency={cur} /></strong><span className="hm-note">{tr("Season start ")}<FD.Money amount={toCur(start, cur)} currency={cur} /></span></div>
         <div className="pg-card"><span className="pg-h">{tr("Profit this season")}</span><strong><FD.Money amount={toCur(inc - exp, cur)} currency={cur} signed /></strong><span className="hm-note">{tr("before prize money")}</span></div>
         <div className="pg-card"><span className="pg-h">{tr("Transfer budget")}</span><strong><FD.Money amount={toCur(club.transferBudget, cur)} currency={cur} /></strong><span className="hm-note">{tr("60% of sales are added back")}</span></div>
         <div className="pg-card"><span className="pg-h">{tr("Wage budget")}</span><strong><FD.Money amount={toCur(bill, cur)} currency={cur} perWeek />{tr(" of ")}<FD.Money amount={toCur(club.wageBudget, cur)} currency={cur} perWeek /></strong>
-          <span className="fd-meter fd-meter--wide"><span className={`fd-meter__bar fd-meter__bar--${usage > 100 ? 'high' : usage > 92 ? 'medium' : 'low'}`} style={{ width: Math.min(100, usage) + '%' }} /></span><span className="hm-note">{usage}{tr("% used")}</span></div>
+          <span className="fd-meter fd-meter--wide"><span className={`fd-meter__bar fd-meter__bar--${usage !== null && usage > 100 ? 'high' : usage !== null && usage > 92 ? 'medium' : 'low'}`} style={{ width: Math.max(0, Math.min(100, usage ?? 0)) + '%' }} /></span><span className="hm-note">{usage === null ? "—" : `${usage}${tr("% used")}`}</span></div>
+      </div>
+      <FinanceOverview g={g} income={inc} expenses={exp} />
+      <div className="fn-grid">
+        <Breakdown title={tr("Income")} rows={INCOME.map(([k, l]) => [l, L.income[k]])} cur={cur} />
+        <Breakdown title={tr("Expenses")} rows={EXPENSES.map(([k, l]) => [l, L.expenses[k] ?? 0])} cur={cur} />
       </div>
       <Supporters g={g} update={update} />
       <Sponsors g={g} update={update} />
@@ -61,10 +66,6 @@ export default function Finances({ g, update }: { g: GameState; update: (fn: (d:
       <Attendances g={g} />
       <SpendingCard g={g} />
       <FansAbroad g={g} />
-      <div className="fn-grid">
-        <Breakdown title={tr("Income")} rows={INCOME.map(([k, l]) => [l, L.income[k]])} cur={cur} />
-        <Breakdown title={tr("Expenses")} rows={EXPENSES.map(([k, l]) => [l, L.expenses[k] ?? 0])} cur={cur} />
-      </div>
       <section className="pg-card">
         <h2 className="pg-h">{tr("Prize money")}</h2>
         <p className="hm-note">{tr("League prize money is paid at the end of the season, along with cup prize money for the round you reached. You are ")}{pos}{pos === 1 ? 'st' : pos === 2 ? 'nd' : pos === 3 ? 'rd' : 'th'}{tr(", worth ")}<FD.Money amount={toCur(prizeMoney(pos, n, tv), cur)} currency={cur} />{tr(" if it stays that way. Champions get ")}<FD.Money amount={toCur(prizeMoney(1, n, tv), cur)} currency={cur} />; last place <FD.Money amount={toCur(prizeMoney(n, n, tv), cur)} currency={cur} />.</p>
@@ -80,6 +81,42 @@ export default function Finances({ g, update }: { g: GameState; update: (fn: (d:
 }
 
 /** Money still to pay or come in from transfers, and the clauses running on players. */
+function FinanceOverview({ g, income, expenses }: { g: GameState; income: number; expenses: number }) {
+  const cur = g.currency;
+  const balance = g.clubs[g.userClubId].balance;
+  const history = g.ledger.balanceHistory.filter(Number.isFinite);
+  const values = history.length && history[history.length - 1] === balance ? history : [...history, balance];
+  const lo = Math.min(...values), hi = Math.max(...values);
+  const span = hi - lo || 1;
+  const x = (i: number) => values.length === 1 ? 160 : 12 + i / (values.length - 1) * 296;
+  const y = (v: number) => hi === lo ? 64 : 112 - (v - lo) / span * 96;
+  const points = values.map((v, i) => `${x(i)},${y(v)}`).join(' ');
+  const max = Math.max(1, income, expenses);
+  return (
+    <div className="finance-overview">
+      <section className="pg-card finance-chart">
+        <h2 className="pg-h">{tr("Balance")}</h2>
+        <div className="finance-chart__summary"><strong><FD.Money amount={toCur(balance, cur)} currency={cur} /></strong><span><FD.Money amount={toCur(balance - values[0], cur)} currency={cur} signed /></span></div>
+        <svg viewBox="0 0 320 128" className="finance-chart__svg" aria-hidden="true">
+          {[16, 48, 80, 112].map((v) => <line key={v} x1="12" x2="308" y1={v} y2={v} className="finance-chart__grid" />)}
+          {lo < 0 && hi > 0 ? <line x1="12" x2="308" y1={y(0)} y2={y(0)} className="finance-chart__zero" /> : null}
+          {values.length > 1 ? <><polygon points={`12,112 ${points} 308,112`} className="finance-chart__area" /><polyline points={points} className="finance-chart__line" /></> : null}
+          <circle cx={x(values.length - 1)} cy={y(balance)} r="4" className="finance-chart__dot" />
+        </svg>
+        <div className="finance-chart__axis"><span>{tr("Season start")} · <FD.Money amount={toCur(values[0], cur)} currency={cur} /></span><span>{tr("Now")}</span></div>
+        <details><summary className="fd-label">{tr("As a table")}</summary><table className="fd-mini"><thead><tr><th>#</th><th className="fd-num">{tr("Balance")}</th></tr></thead><tbody>{values.map((v, i) => <tr key={i}><td>{i + 1}</td><td className="fd-num"><FD.Money amount={toCur(v, cur)} currency={cur} /></td></tr>)}</tbody></table></details>
+      </section>
+      <section className="pg-card finance-chart">
+        <h2 className="pg-h">{tr("Profit this season")}</h2>
+        <div className="finance-chart__summary"><strong><FD.Money amount={toCur(income - expenses, cur)} currency={cur} signed /></strong></div>
+        {([{ label: tr("Income"), value: income, kind: 'income' }, { label: tr("Expenses"), value: expenses, kind: 'expenses' }]).map((row) => (
+          <div className="finance-flow" key={row.kind}><div><span>{row.label}</span><strong><FD.Money amount={toCur(row.value, cur)} currency={cur} /></strong></div><span className="finance-flow__track" aria-hidden="true"><span className={'finance-flow__bar--' + row.kind} style={{ width: Math.max(0, row.value / max * 100) + '%' }} /></span></div>
+        ))}
+      </section>
+    </div>
+  );
+}
+
 function Deals({ g }: { g: GameState }) {
   const cur = g.currency, us = g.userClubId;
   const owe = g.installments.filter((i) => i.clubId === us).reduce((a, i) => a + i.remaining, 0);

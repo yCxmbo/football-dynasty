@@ -1,5 +1,5 @@
 import { pName } from '../engine/namesakes';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { FD } from '../ds';
 import { toCur } from '../store';
 import { bestRoleOf } from '../engine/roles';
@@ -61,6 +61,9 @@ export default function StatsHub({ g, go, initialView }: { g: GameState; go: (s:
 
 function PlayerPick({ g, value: id, onPick, label }: { g: GameState; value: string; onPick: (id: string) => void; label: string }) {
   const [q, setQ] = useState('');
+  const input = useRef<HTMLInputElement>(null);
+  const results = useRef<HTMLDivElement>(null);
+  const pick = (id: string) => { onPick(id); setQ(''); input.current?.focus(); };
   const matches = useMemo(() => {
     if (q.trim().length < 2) return [];
     const t = q.trim().toLowerCase();
@@ -70,10 +73,10 @@ function PlayerPick({ g, value: id, onPick, label }: { g: GameState; value: stri
   return (
     <div className="sp-field">
       <span className="fd-label">{tr(label)}</span>
-      <div className="fd-input"><input value={q} onChange={(e) => setQ(e.target.value)} placeholder={p ? p.name : tr("Search a player")} aria-label={tr("{0}: search by name", { 0: label })} /></div>
+      <div className="fd-input"><input ref={input} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "ArrowDown" && matches.length) { e.preventDefault(); results.current?.querySelector("button")?.focus(); } else if (e.key === "Escape" && q) { e.preventDefault(); e.stopPropagation(); setQ(""); } }} placeholder={p ? p.name : tr("Search a player")} aria-label={tr("{0}: search by name", { 0: label })} /></div>
       {matches.length ? (
-        <div className="st-results" role="listbox" aria-label={`${label}: results`}>
-          {matches.map((m) => <button key={m.id} type="button" role="option" aria-selected={m.id === id} className="st-result" onClick={() => { onPick(m.id); setQ(''); }}>{m.name} <span className="fd-muted">· {m.pos} · {g.clubs[m.clubId]?.short ?? tr("Free")}</span></button>)}
+        <div ref={results} className="st-results" role="group" aria-label={tr(label)} onKeyDown={(e) => { const buttons = Array.from(results.current?.querySelectorAll("button") ?? []); const i = buttons.indexOf(document.activeElement as HTMLButtonElement); if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); if (e.key === "ArrowUp" && i === 0) input.current?.focus(); else buttons[Math.max(0, Math.min(buttons.length - 1, i + (e.key === "ArrowDown" ? 1 : -1)))]?.focus(); } else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setQ(""); input.current?.focus(); } }}>
+          {matches.map((m) => <button key={m.id} type="button" aria-pressed={m.id === id} className="st-result" onClick={() => pick(m.id)}>{m.name} <span className="fd-muted">· {m.pos} · {g.clubs[m.clubId]?.short ?? tr("Free")}</span></button>)}
         </div>
       ) : null}
     </div>
@@ -121,13 +124,13 @@ function Compare({ g, link }: { g: GameState; link: (p: Player) => JSX.Element }
       {ps.length ? <ComparisonOverview g={g} players={ps} link={link} /> : null}
       {ps.length ? (
         <div className="mg-scroll">
-          <table className="fd-mini st-compare"><thead><tr><th />{ps.map((p) => <th key={p.id}>{link(p)} <button type="button" className="tr-saved__x" aria-label={`Remove ${pName(p)}`} onClick={() => { const n = ids.filter((x) => x !== p.id); setCompare(n); setIds(n); }}>×</button></th>)}</tr></thead><tbody>
-            {rows.map(([label, f, num, low]) => { const b = num ? best(ps.map(num), low) : -1; return <tr key={label}><td className="fd-muted">{tr(label)}</td>{ps.map((p, k) => cell(f(p), b === k, k))}</tr>; })}
+          <table className="fd-mini st-compare"><caption className="sr-only">{tr("Compare players")}</caption><thead><tr><th scope="col">{tr("Attributes")}</th>{ps.map((p) => <th key={p.id} scope="col">{link(p)} <button type="button" className="tr-saved__x" aria-label={`${tr("Remove")} ${pName(p)}`} onClick={() => { const n = ids.filter((x) => x !== p.id); setCompare(n); setIds(n); }}>×</button></th>)}</tr></thead><tbody>
+            {rows.map(([label, f, num, low]) => { const b = num ? best(ps.map(num), low) : -1; return <tr key={label}><th scope="row" className="fd-muted">{tr(label)}</th>{ps.map((p, k) => cell(f(p), b === k, k))}</tr>; })}
             {groups.map((grp) => [
               <tr key={grp}><td colSpan={ps.length + 1} className="pg-h" style={{ paddingTop: 12 }}>{tr(grp)}</td></tr>,
               ...(ATTRIBUTE_GROUPS[grp] as readonly string[]).map((attr) => {
                 const xs = ps.map((p) => shown(p, attr)), b = best(xs.map((x) => x.v));
-                return <tr key={attr}><td className="fd-muted">{attr}</td>{xs.map((x, k) => cell(x.text, b === k, k))}</tr>;
+                return <tr key={attr}><th scope="row" className="fd-muted">{tr(attr)}</th>{xs.map((x, k) => cell(x.text, b === k, k))}</tr>;
               }),
             ])}
           </tbody></table>
@@ -174,7 +177,7 @@ function ComparisonOverview({ g, players, link }: { g: GameState; players: Playe
         <h3 className="pg-h">{tr("Attributes")} · {players[0].pos}</h3>
         {eligible.length ? (
           <div className="cmp-radar-layout">
-            <svg className="cmp-radar" viewBox="0 0 240 200" aria-hidden="true">
+            <svg className="cmp-radar" viewBox="0 -10 240 220" aria-hidden="true">
               {[5, 10, 15, 20].map((v) => <polygon key={v} points={ring(v)} className="cmp-radar__grid" />)}
               {axes.map((a, i) => <g key={a}><polyline points={`120,100 ${point(i, 20)}`} className="cmp-radar__grid" /><text x={point(i, 24, true).split(',')[0]} y={Number(point(i, 24, true).split(',')[1]) + 4} textAnchor="middle">{i + 1}</text></g>)}
               {players.map((p, i) => canPlot(p) ? <polygon key={p.id} points={axes.map((a, k) => point(k, p.attributes[a])).join(' ')} className={'cmp-radar__shape ' + colors[i]} /> : null)}

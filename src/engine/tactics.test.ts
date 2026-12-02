@@ -150,7 +150,8 @@ describe('shape out of possession', () => {
     const oxi = pickLineup(squadOf(s, opp), '4-3-3').map((id) => s.players[id]);
     const run = (def?: Formation) => {
       let gf = 0, ga = 0;
-      for (let i = 0; i < 150; i++) {
+      // A larger fixed sample reduces sensitivity to changes in the match RNG sequence.
+      for (let i = 0; i < 900; i++) {
         const lm = createLive(500 + i, { xi, bench: [], formation: '3-4-3', name: 'A', user: true, ...(def ? { defFormation: def } : {}) }, { xi: oxi, bench: [], formation: '4-3-3', name: 'B', user: true }, 'Ground');
         runToEnd(lm); gf += lm.score[0]; ga += lm.score[1];
       }
@@ -163,7 +164,7 @@ describe('shape out of possession', () => {
     const m = shapeMap('3-4-3', '5-4-1'), from = slotsOf('3-4-3'), to = slotsOf('5-4-1');
     expect(to[m[from.indexOf('LW')]]).toBe('LM');
     expect(to[m[from.indexOf('LWB')]]).toBe('LWB');
-  });
+  }, 60_000);
   it('is saved with the tactic, costs familiarity at first, and switches mid-match', () => {
     const s = game();
     const before = familiarity(s);

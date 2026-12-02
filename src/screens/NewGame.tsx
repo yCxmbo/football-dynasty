@@ -74,6 +74,7 @@ export default function NewGame({ onStart, oldSave, careers = [], onLoad, onDele
   const lg = leagues.find((l) => l.id === league) ?? leagues[0];
   const clubs: ClubDef[] = world && lg ? world.clubs.filter((c) => c.league === lg.id).sort((a, b) => b.reputation - a.reputation) : [];
   const clubId = clubs.some((c) => c.id === club) ? club : clubs[0]?.id;
+  const selectedClub = clubs.find((c) => c.id === clubId);
 
   const pickCountry = (id: string) => {
     setCountry(id);
@@ -100,17 +101,20 @@ export default function NewGame({ onStart, oldSave, careers = [], onLoad, onDele
 
   return (
     <main className="ng">
-      <img className="ng__crest" src={`${import.meta.env.BASE_URL}crest-512.png`} alt={tr("Football Dynasty")} />
-      {onLoad && onDelete && onImport && (careers.length > 0) && (
+      <header className="ng__hero">
+        <img className="ng__crest" src={`${import.meta.env.BASE_URL}crest-512.png`} alt={tr("Football Dynasty")} />
+        <div className="ng__hero-copy"><p>Football Dynasty</p><h1>{tr("Start your dynasty")}</h1></div>
+        <LangSwitch />
+      </header>
+      {onImport && (careers.length === 0 || (onLoad && onDelete)) && (
         <section className="ng__card pg-card">
-          <h1 className="pg-title">{tr("Continue a career")}</h1>
-          <Careers careers={careers} onLoad={onLoad} onDelete={onDelete} onImport={onImport} />
+          <h2 className="pg-title">{tr("Continue a career")}</h2>
+          <Careers careers={careers} onLoad={onLoad ?? (() => {})} onDelete={onDelete ?? (() => {})} onImport={onImport} />
         </section>
       )}
       <section className="ng__card pg-card">
         <div className="pg-row" style={{ justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: 8 }}>
-          <h1 className="pg-title">{tr("Start your dynasty")}</h1>
-          <LangSwitch />
+          <h2 className="pg-title">{tr("Manager")}</h2>
         </div>
         {oldSave && <p className="fd-warn" role="status">{tr("Your previous save was from an older version and couldn't be loaded. Start a new career below.")}</p>}
         <div className="fd-grid2">
@@ -118,20 +122,20 @@ export default function NewGame({ onStart, oldSave, careers = [], onLoad, onDele
           <FD.Field label={tr("Currency")}><FD.CurrencyToggle value={currency} onChange={setCurrency} /></FD.Field>
         </div>
 
-        <h2 className="pg-h">{tr("Your style")}</h2>
+        <h3 className="pg-h ng__section-heading">{tr("Your style")}</h3>
         <div className="fd-seg" role="radiogroup" aria-label={tr("Coaching style")} style={{ alignSelf: 'flex-start', flexWrap: 'wrap' }}>
           {STYLES.map((st) => <button key={st.id} type="button" role="radio" aria-checked={style === st.id} className={'fd-seg__opt' + (style === st.id ? ' is-on' : '')} onClick={() => setStyleChoice(st.id)}>{tr(st.title)}</button>)}
         </div>
         <p className="hm-note" style={{ marginTop: 0 }}>{STYLES.find((x) => x.id === style)!.text}{tr(" You can change it once a season.")}</p>
 
-        <h2 className="pg-h">{tr("Challenge (optional)")}</h2>
+        <h3 className="pg-h ng__section-heading">{tr("Challenge (optional)")}</h3>
         <div className="fd-seg" role="radiogroup" aria-label={tr("Challenge")} style={{ alignSelf: 'flex-start', flexWrap: 'wrap' }}>
           <button type="button" role="radio" aria-checked={!scenario} className={'fd-seg__opt' + (!scenario ? ' is-on' : '')} onClick={() => setScenario('')}>{tr("None")}</button>
           {SCENARIOS.map((sc) => <button key={sc.id} type="button" role="radio" aria-checked={scenario === sc.id} className={'fd-seg__opt' + (scenario === sc.id ? ' is-on' : '')} onClick={() => setScenario(sc.id)}>{tr(sc.title)}</button>)}
         </div>
         <p className="hm-note" style={{ marginTop: 0 }}>{scenario ? tr("{0} You get a grade from A to E when it is decided.", { 0: SCENARIOS.find((x) => x.id === scenario)!.desc }) : 'A normal career. Or pick a challenge with a goal and a grade.'}</p>
 
-        <h2 className="pg-h">{tr("Choose a world")}</h2>
+        <h3 className="pg-h ng__section-heading">{tr("Choose a world")}</h3>
         <div className="ng__worlds" role="radiogroup" aria-label={tr("World")}>
           {SOURCES.map(([id, label, text]) => (
             <button key={id} type="button" role="radio" aria-checked={source === id} className={'ng__world' + (source === id ? ' is-on' : '')}
@@ -168,7 +172,7 @@ export default function NewGame({ onStart, oldSave, careers = [], onLoad, onDele
 
         {world && countryId && lg && (
           <>
-            <h2 className="pg-h">{tr("Choose your club")}</h2>
+            <h3 className="pg-h ng__section-heading">{tr("Choose your club")}</h3>
             <div className="ng__pick">
               <FD.Field label={tr("Country")}><FD.Select value={countryId} label={tr("Country")} options={playable.map((k) => ({ value: k.id, label: k.name }))} onChange={(v: string) => pickCountry(v)} /></FD.Field>
               {leagues.length > 1 && (
@@ -187,7 +191,8 @@ export default function NewGame({ onStart, oldSave, careers = [], onLoad, onDele
                 </button>
               ))}
             </div>
-            <div className="pg-row" style={{ justifyContent: 'flex-end' }}>
+            <div className="ng__launch">
+              {selectedClub ? <div className="ng__launch-club"><img src={badgeUrl({ id: selectedClub.id, short: selectedClub.short ?? selectedClub.name.slice(0, 3), colours: selectedClub.colours })} alt="" /><div><strong>{selectedClub.name}</strong><span>{lg.name} · {name.trim() || "The Boss"}</span></div></div> : null}
               {busy && <span className="hm-note" role="status">{tr("Building the world and its squads…")}</span>}
               <FD.Button icon="play" disabled={!clubId || busy} onClick={() => { if (!clubId) return; setBusy(true); setTimeout(() => onStart({ clubId, name: name.trim() || 'The Boss', currency, world, source, style, ...(scenario ? { scenario } : {}) }), 30); }}>{tr("Start career")}</FD.Button>
             </div>

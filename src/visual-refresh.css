@@ -261,3 +261,36 @@
   .recruit-filters .tr-checks { grid-column: 1 / -1; }
   .sc-item .recruit-knowledge { margin-left: 0; }
 }
+
+/* Career launcher — shared by first visits and returning managers. */
+.ng { gap: 18px; padding: clamp(16px, 4vw, 48px) 16px; background-size: cover, max(1400px, 100%) auto, auto; }
+.ng__hero { width: min(100%, 1040px); display: flex; flex-wrap: wrap; align-items: center; gap: 16px 28px; padding: clamp(16px, 3vw, 28px); box-sizing: border-box; background: linear-gradient(110deg, rgba(12,21,34,.95), rgba(17,45,64,.84)); border: 1px solid rgba(255,255,255,.18); border-radius: 14px; color: #f0f5fa; box-shadow: 0 12px 36px rgba(0,0,0,.25); }
+.ng__hero .ng__crest { width: clamp(84px, 15vw, 150px); flex: none; }
+.ng__hero-copy { flex: 1; min-width: 0; }
+.ng__hero-copy p { margin: 0 0 5px; color: #d6b25e; text-transform: uppercase; font-size: 12px; font-weight: 700; letter-spacing: .1em; }
+.ng__hero-copy h1 { margin: 0; font: 700 clamp(30px, 5vw, 54px)/1.05 var(--font-display); overflow-wrap: anywhere; text-transform: uppercase; }
+.ng__hero .ng__lang { background: #102638; color: #f0f5fa; border-color: #637b91; }
+.ng__card { max-width: 1040px; box-sizing: border-box; padding: clamp(16px, 3vw, 28px); gap: 18px; }
+.ng__section-heading { margin: 8px 0 0; padding-top: 14px; border-top: 1px solid var(--line); }
+.ng__worlds, .ng__clubs { grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 10px; }
+.ng__world, .ng__club { min-width: 0; position: relative; background: var(--surface-sunken); transition: border-color .15s, background-color .15s; }
+.ng__world:hover, .ng__club:hover { border-color: var(--teal); }
+.ng__world.is-on, .ng__club.is-on { border-color: var(--teal); box-shadow: inset 0 0 0 1px var(--teal); background: color-mix(in srgb, var(--teal) 8%, var(--surface-raised)); }
+.ng__world strong, .ng__club strong { overflow-wrap: anywhere; }
+.ng__club .club-badge { width: 40px; height: 40px; object-fit: contain; }
+.ng__launch { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; justify-content: flex-end; padding: 14px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-sunken); }
+.ng__launch-club { display: flex; align-items: center; gap: 12px; margin-right: auto; min-width: 0; }
+.ng__launch-club img { width: 48px; height: 48px; object-fit: contain; flex: none; }
+.ng__launch-club > div { display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+.ng__launch-club strong { font: 700 21px/1.1 var(--font-display); color: var(--ink); }
+.ng__launch-club span { font-size: 12px; color: var(--ink-muted); }
+.career-cards { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.career-card { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding: 14px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-sunken); }
+.career-card__identity { display: flex; align-items: center; gap: 12px; flex: 1 1 220px; min-width: 0; }
+.career-card__identity > div { min-width: 0; overflow-wrap: anywhere; }
+.career-card__identity strong { font: 700 20px/1.2 var(--font-display); }
+.career-card__icon { display: grid; place-items: center; flex: none; width: 44px; height: 44px; color: var(--gold-ink); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-raised); }
+.career-card__date { font-size: 12px; }
+.career-card__actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 520px) { .ng__hero { gap: 10px; } .ng__hero .ng__lang { margin-left: auto; } .ng__launch > .fd-btn { width: 100%; } .career-card__actions { width: 100%; justify-content: flex-end; } }
+@media (prefers-reduced-motion: reduce) { .ng__world, .ng__club { transition: none; } }

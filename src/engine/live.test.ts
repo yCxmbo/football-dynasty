@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { nextUserFixture, newGame, playMatchday, squadOf, startUserMatch, userFixture, userLineup } from './game';
-import { MAX_SUBS, runToEnd, substitute, tick, toResult } from './live';
+import { MAX_SUBS, openPlayConversion, runToEnd, substitute, tick, toResult } from './live';
 import type { GameState } from './types';
 
 const game = () => newGame({ seed: 77, userClubId: 'ash', managerName: 'Test', currency: 'EUR' });
@@ -141,5 +141,33 @@ describe('live match', () => {
     for (let i = 0; i < 20; i++) playMatchday(s);
     expect(nextUserFixture(s)).toBeTruthy();
     expect(squadOf(s, 'ash').every((p) => (p.condition ?? 100) >= 20)).toBe(true);
+  });
+});
+
+describe('open-play shot conversion', () => {
+  it('preserves baseline conversion for average attributes', () => {
+    expect(openPlayConversion(0.15, 10, 10, 10, 10)).toBeCloseTo(0.15);
+  });
+  it('rewards finishing and composure independently', () => {
+    expect(openPlayConversion(0.15, 20, 10, 10, 10)).toBeGreaterThan(openPlayConversion(0.15, 1, 10, 10, 10));
+    expect(openPlayConversion(0.15, 10, 20, 10, 10)).toBeGreaterThan(openPlayConversion(0.15, 10, 1, 10, 10));
+  });
+  it('rewards goalkeeper reflexes and one-on-one ability', () => {
+    expect(openPlayConversion(0.15, 10, 10, 20, 10)).toBeLessThan(openPlayConversion(0.15, 10, 10, 1, 10));
+    expect(openPlayConversion(0.15, 10, 10, 10, 20)).toBeLessThan(openPlayConversion(0.15, 10, 10, 10, 1));
+  });
+  it('keeps conversion within defined bounds', () => {
+    expect(openPlayConversion(0.001, 1, 1, 20, 20)).toBe(0.025);
+    expect(openPlayConversion(1, 20, 20, 1, 1)).toBe(0.65);
+  });
+  it('keeps shots, shots on target and goals consistent across a complete match', () => {
+    const s = game(); toUserMatch(s);
+    const lm = startUserMatch(s)!;
+    runToEnd(lm);
+    for (const i of [0, 1] as const) {
+      expect(lm.stats.shots[i]).toBeGreaterThanOrEqual(lm.stats.onTarget[i]);
+      expect(lm.stats.onTarget[i]).toBeGreaterThanOrEqual(lm.score[i]);
+      expect(lm.stats.xg[i]).toBeGreaterThanOrEqual(0);
+    }
   });
 });

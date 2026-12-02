@@ -267,6 +267,15 @@ function scorerWeight(s: LiveSide, p: Snap) {
   const oi = s.instrOn?.[p.id];
   return s.marked === p.id || oi === 'tight' ? w * 0.55 : oi === 'close' ? w * 0.75 : oi === 'foot' ? w * 0.88 : w;
 }
+/** Open-play conversion from an average chance, independent of the team chance-creation rate.
+ * Attribute multipliers are deliberately modest because team strength already reflects ability.
+ */
+export function openPlayConversion(base: number, finishing: number, composure: number, reflexes: number, oneOnOnes: number) {
+  const attack = 1 + (finishing - 10) * 0.018 + (composure - 10) * 0.009;
+  const keeper = 1 - (reflexes - 10) * 0.012 - (oneOnOnes - 10) * 0.008;
+  return clamp(base * attack * keeper, 0.025, 0.65);
+}
+
 /** Specials from roles: a sweeper keeper covers a high line, a pressing forward unsettles their midfield,
     a target forward feeds on wide play. */
 export function roleSpecials(s: LiveSide) {
@@ -404,29 +413,34 @@ export function tick(lm: LiveMatch) {
     const ids = onPitch(s);
     if (!ids.length) return;
     const xg = xg90[si] * per * (s.resolve && m >= 75 && lm.score[si] < lm.score[1 - si] ? s.resolve : 1);
-    lm.stats.xg[si] += xg;
     const pl = ids.map((id) => lm.players[id]);
-    // goal
-    if (rng.chance(xg)) {
-      const sc = rng.weighted(pl, (p) => scorerWeight(s, p) * (p.attrs.Finishing / 10));
-      const as = rng.weighted(pl.filter((p) => p !== sc), (p) => ((POS_GROUP[p.pos] === 'GK' ? 0.1 : 1) * p.attrs.Passing) / 10);
-      lm.perf[sc.id].goals++; if (as) lm.perf[as.id].assists++;
-      lm.score[si]++;
-      lm.stats.shots[si]++; lm.stats.onTarget[si]++;
+    // Keep the previous baseline probability of an open-play shot (goal or miss).
+    const shotChance = xg + (1 - xg) * xg90[si] * 6.5 * per;
+    if (rng.chance(shotChance)) {
+      const sc = rng.weighted(pl, (p) => scorerWeight(s, p) + 0.02);
+      const gk = other.xi[0] ? lm.players[other.xi[0]!] : undefined;
+      const base = xg / Math.max(shotChance, 0.000001);
+      const conversion = openPlayConversion(base, sc.attrs.Finishing, sc.attrs.Composure, gk?.attrs.Reflexes ?? 10, gk?.attrs['One on Ones'] ?? 10);
+      // xG is the pre-finishing quality of actual shots, not a per-minute goal forecast.
+      lm.stats.xg[si] += base;
+      lm.stats.shots[si]++;
+      if (rng.chance(conversion)) {
+        const teammates = pl.filter((p) => p !== sc);
+        const as = teammates.length ? rng.weighted(teammates, (p) => ((POS_GROUP[p.pos] === 'GK' ? 0.1 : 1) * p.attrs.Passing) / 10) : undefined;
+        lm.perf[sc.id].goals++; if (as) lm.perf[as.id].assists++;
+        lm.score[si]++; lm.stats.onTarget[si]++;
       const lines = [`${sc.name} finishes clinically${as ? ` after ${surname(as.name)}'s pass` : ''}.`, `${sc.name} curls it into the top corner!${as ? ` ${surname(as.name)} with the assist.` : ''}`,
           `${sc.name} gets on the end of ${as ? surname(as.name) + "'s" : 'a'} cross and heads it in.`, `${sc.name} slots it under the keeper${as ? `; ${surname(as.name)} split the defence` : ''}.`];
       push(lm, { minute: m, type: 'goal', side: key, playerId: sc.id, player: surname(sc.name), score: [...lm.score] as [number, number], text: rng.pick(lines) });
-      noteChance(lm, si as 0 | 1, 'open', true, surname(sc.name));
-    } else if (rng.chance(xg90[si] * 6.5 * per)) {
-      lm.stats.shots[si]++;
-      const shooter = rng.weighted(pl, (p) => scorerWeight(s, p) + 0.2);
-      noteChance(lm, si as 0 | 1, 'open', false, surname(shooter.name));
-      if (rng.chance(0.38)) {
-        lm.stats.onTarget[si]++;
-        const gk = other.xi[0] ? lm.players[other.xi[0]!] : undefined;
-        if (gk) lm.perf[gk.id].saves++;
-        if (gk && rng.chance(0.3)) push(lm, { minute: m, type: 'save', side: key === 'home' ? 'away' : 'home', text: `${gk.name} denies ${surname(shooter.name)} with a fine save.` });
-      } else if (rng.chance(0.18)) push(lm, { minute: m, type: 'chance', side: key, text: rng.pick([`${shooter.name} drags a shot just wide.`, `${shooter.name} heads over from a corner.`, `Chance for ${surname(shooter.name)}, but it's blocked.`]) });
+        noteChance(lm, si as 0 | 1, 'open', true, surname(sc.name));
+      } else {
+        noteChance(lm, si as 0 | 1, 'open', false, surname(sc.name));
+        if (rng.chance(0.38)) {
+          lm.stats.onTarget[si]++;
+          if (gk) lm.perf[gk.id].saves++;
+          if (gk && rng.chance(0.3)) push(lm, { minute: m, type: 'save', side: key === 'home' ? 'away' : 'home', text: `${gk.name} denies ${surname(sc.name)} with a fine save.` });
+        } else if (rng.chance(0.18)) push(lm, { minute: m, type: 'chance', side: key, text: rng.pick([`${sc.name} drags a shot just wide.`, `${sc.name} heads over from a corner.`, `Chance for ${surname(sc.name)}, but it's blocked.`]) });
+      }
     }
     // set pieces: the taker's quality decides how often they go in
     const scoreSetPiece = (sc: Snap, as: Snap | undefined, type: 'goal' | 'penalty', text: string) => {

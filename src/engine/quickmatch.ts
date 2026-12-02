@@ -27,6 +27,18 @@ function strength(s: QuickSide) {
   return (n ? sum / n : 60) * Math.min(1, 0.6 + n * 0.0364) * s.boost;
 }
 
+/** Defensive rating adjustment using only goals conceded during the player's stint.
+ * Quick matches have no individual shot/save events, so do not invent save counts.
+ */
+export function defensiveRatingBonus(pos: string, minutes: number, conceded: number) {
+  const group = POS_GROUP[pos];
+  const share = clamp(minutes / 90, 0, 1);
+  const weight = group === 'GK' ? 1 : group === 'CB' || group === 'FB' ? 0.8 : group === 'DM' ? 0.4 : 0;
+  if (!weight) return 0;
+  // Partial clean sheets earn a proportional bonus; conceding repeatedly lowers the rating.
+  return weight * (conceded === 0 ? 0.4 * share : -Math.min(0.6, 0.15 * conceded));
+}
+
 export function quickResult(rng: Rng, home: QuickSide, away: QuickSide, o: { neutral?: boolean; knockout?: boolean; derby?: boolean; weather: WeatherEffect; /** The referee's strictness (1 = average). */ strict?: number }): { result: MatchResult; conditions: Record<string, number> } {
   const th = strength(home), ta = strength(away), ratio = th / Math.max(1, ta);
   const lam = [(o.neutral ? (QUICK.home + QUICK.away) / 2 : QUICK.home) * Math.pow(ratio, QUICK.power) * o.weather.xg, (o.neutral ? (QUICK.home + QUICK.away) / 2 : QUICK.away) * Math.pow(1 / ratio, QUICK.power) * o.weather.xg].map((x) => clamp(x, 0.15, 5));
@@ -125,15 +137,16 @@ export function quickResult(rng: Rng, home: QuickSide, away: QuickSide, o: { neu
   sides.forEach((s, si) => {
     const gf = score[si], ga = score[1 - si];
     const slots = slotsOf(s.formation);
-    const xiAt = new Map(s.xi.map((p, k) => [p.id, k] as [string, number])), onBench = new Set(s.bench.map((b) => b.id));
+    const participants = new Map([...s.xi, ...s.bench].map((p) => [p.id, p]));
+    const xiAt = new Map(s.xi.map((p, k) => [p.id, k] as [string, number]));
     for (const r of Object.values(perf)) {
-      const i = xiAt.get(r.playerId) ?? -1;
-      const isSide = i >= 0 || onBench.has(r.playerId);
-      if (!isSide) continue;
+      const p = participants.get(r.playerId);
+      if (!p) continue;
+      const i = xiAt.get(r.playerId);
       const share = clamp(r.minutes / 90, 0, 1);
       let v = r.rating + r.goals * 1.1 + r.assists * 0.6 - (r.card === 'yellow' ? 0.2 : r.card === 'red' ? 1.2 : 0) + (gf > ga ? 0.35 : gf < ga ? -0.3 : 0) * share;
-      const g = i >= 0 ? POS_GROUP[s.xi[i].pos] : undefined;
-      if (ga === 0 && share > 0.6 && (g === 'GK' || g === 'CB' || g === 'FB' || (i >= 0 && /^(GK|CB|LB|RB)$/.test(slots[i] ?? '')))) v += 0.4;
+      const conceded = goals.filter((g) => g.si !== si && g.minute >= (r.subbedOn ?? 0) && (r.subbedOff === undefined || g.minute < r.subbedOff)).length;
+      v += defensiveRatingBonus(i === undefined ? p.pos : slots[i] ?? p.pos, r.minutes, conceded);
       r.rating = Math.round(clamp(v, 4.5, 10) * 10) / 10;
     }
   });

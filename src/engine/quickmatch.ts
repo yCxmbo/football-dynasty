@@ -62,21 +62,40 @@ export function quickResult(rng: Rng, home: QuickSide, away: QuickSide, o: { neu
       const sub = bench.find((b) => POS_GROUP[b.pos] === POS_GROUP[off.pos]) ?? bench.find((b) => POS_GROUP[b.pos] !== 'GK');
       if (!sub) return false;
       bench.splice(bench.indexOf(sub), 1);
-      perf[off.id].subbedOff = at; perf[off.id].minutes = at; if (injured) perf[off.id].injured = true;
-      conditions[off.id] = Math.max(20, Math.round((off.condition ?? 100) - drop(off, at)));
+      perf[off.id].subbedOff = at; perf[off.id].minutes = at - (perf[off.id].subbedOn ?? 0); if (injured) perf[off.id].injured = true;
+      conditions[off.id] = Math.max(20, Math.round((off.condition ?? 100) - drop(off, perf[off.id].minutes)));
       perf[sub.id] = { playerId: sub.id, rating: 6.3 + rng.normal(0, 0.3), goals: 0, assists: 0, minutes: 90 - at, subbedOn: at };
       conditions[sub.id] = Math.max(20, Math.round((sub.condition ?? 100) - drop(sub, 90 - at)));
       return true;
     };
     let subs = 0;
-    // an injury now and then, by proneness and tiredness
+    // Schedule a possible injury, then resolve it against the players actually on the pitch.
     const risk = s.xi.reduce((a, p) => a + ((p.condition ?? 100) < 70 ? 1.8 : 1) * (0.6 + (p.hidden.injuryProneness ?? 10) / 25), 0);
-    if (rng.chance(QUICK.injury / 11 * risk)) {
-      const p = rng.weighted(s.xi, (x) => 0.6 + (x.hidden.injuryProneness ?? 10) / 25);
-      if (perf[p.id].card !== 'red') { const at = rng.int(10, 85); if (bringOn(p, at, true)) subs++; else perf[p.id].injured = true; }
-    }
-    // Match the full engine's five-substitute allowance across its three legal windows.
-    for (const [at, limit] of [[60, 2], [70, 2], [80, 1]] as const) {
+    const injuryAt = rng.chance(QUICK.injury / 11 * risk) ? rng.int(10, 85) : undefined;
+    const timeline: Array<{ at: number; limit: number; injury: boolean }> = [
+      { at: 60, limit: 2, injury: false }, { at: 70, limit: 2, injury: false }, { at: 80, limit: 1, injury: false },
+    ];
+    if (injuryAt !== undefined) timeline.push({ at: injuryAt, limit: 1, injury: true });
+    // At the same minute, deal with the injury before making tactical changes.
+    timeline.sort((a, b) => a.at - b.at || Number(b.injury) - Number(a.injury));
+    for (const { at, limit, injury } of timeline) {
+      if (injury) {
+        const active = [...s.xi, ...s.bench].filter((p) => {
+          const r = perf[p.id];
+          return r && (r.subbedOn ?? 0) <= at && (r.subbedOff === undefined || at < r.subbedOff);
+        });
+        if (!active.length) continue;
+        const p = rng.weighted(active, (x) => 0.6 + (x.hidden.injuryProneness ?? 10) / 25);
+        perf[p.id].injured = true;
+        if (subs < 5 && bringOn(p, at, true)) subs++;
+        else {
+          // No replacement remains: the player leaves and the team finishes short-handed.
+          perf[p.id].subbedOff = at;
+          perf[p.id].minutes = at - (perf[p.id].subbedOn ?? 0);
+          conditions[p.id] = Math.max(20, Math.round((p.condition ?? 100) - drop(p, perf[p.id].minutes)));
+        }
+        continue;
+      }
       for (let n = 0; n < limit && subs < 5; n++) {
         const tired = s.xi.filter((p) => !perf[p.id].subbedOff && POS_GROUP[p.pos] !== 'GK' && conditions[p.id] < 66).sort((a, b) => conditions[a.id] - conditions[b.id])[0];
         if (!tired || !bringOn(tired, at)) break;

@@ -81,7 +81,7 @@ export function quickResult(rng: Rng, home: QuickSide, away: QuickSide, o: { neu
       if (perf[p.id].card !== 'red') { const at = rng.int(10, 85); if (bringOn(p, at, true)) subs++; else perf[p.id].injured = true; }
     }
     // Match the full engine's five-substitute allowance across its three legal windows.
-    for (const [at, limit] of [[62, 2], [72, 2], [82, 1]] as const) {
+    for (const [at, limit] of [[60, 2], [70, 2], [80, 1]] as const) {
       for (let n = 0; n < limit && subs < 5; n++) {
         const tired = s.xi.filter((p) => !perf[p.id].subbedOff && POS_GROUP[p.pos] !== 'GK' && conditions[p.id] < 66).sort((a, b) => conditions[a.id] - conditions[b.id])[0];
         if (!tired || !bringOn(tired, at)) break;

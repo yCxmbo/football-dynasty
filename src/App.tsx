@@ -1,3 +1,4 @@
+import LoadingScreen, { LoadingIndicator } from './LoadingScreen';
 import type { StartOpts } from './screens/NewGame';
 import { Component, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { FD } from './ds';
@@ -81,7 +82,7 @@ let warmed = false;
 function warmNewGame() { if (warmed) return; warmed = true; void import('./screens/NewGame').catch(() => undefined); void import('./data/real').catch(() => undefined); }
 // started at once: a new visitor needs both straight away, and a returning one has them precached by the service worker
 if (typeof window !== 'undefined') warmNewGame();
-function Loading() { return <main className="ng ng--loading"><p className="hm-note" role="status">{tr("Loading…")}</p></main>; }
+
 
 function liveFx0(g: NonNullable<ReturnType<typeof useGame>['game']>, live: LiveState | null) {
   return live ? g.fixtures.find((f) => f.id === live.fixtureId) : undefined;
@@ -169,10 +170,10 @@ function Game({ lang, first }: { lang: Lang; first?: FirstAction }) {
   const rolling = useRef(false);
 
   if (loading) {
-    return <main className="ng ng--loading"><img className="ng__crest" src={`${import.meta.env.BASE_URL}crest-512.png`} alt={tr("Football Dynasty")} /><p className="hm-note" role="status">{tr("Loading your career…")}</p></main>;
+    return <LoadingScreen career />;
   }
   if (!g) {
-    return <ChunkBoundary screen="new"><Suspense fallback={<Loading />}><NewGame oldSave={oldSave} careers={careers} onLoad={(id) => { void loadCareer(id); setScreen('home'); }} onDelete={(id) => void deleteCareer(id)} onImport={async (t) => { const e = await importSave(t); if (!e) setScreen('home'); return e; }} onStart={startCareer} /></Suspense></ChunkBoundary>;
+    return <ChunkBoundary screen="new"><Suspense fallback={<LoadingScreen />}><NewGame oldSave={oldSave} careers={careers} onLoad={(id) => { void loadCareer(id); setScreen('home'); }} onDelete={(id) => void deleteCareer(id)} onImport={async (t) => { const e = await importSave(t); if (!e) setScreen('home'); return e; }} onStart={startCareer} /></Suspense></ChunkBoundary>;
   }
 
   const go = (s: Screen, id?: string) => {
@@ -381,7 +382,7 @@ function Game({ lang, first }: { lang: Lang; first?: FirstAction }) {
           <span aria-hidden="true">←</span> {NAV_LABEL[hist[hist.length - 1].s] ? tr('Back to {screen}', { screen: tr(NAV_LABEL[hist[hist.length - 1].s]) }) : tr('Back')}
         </button>
       ) : null}
-      <ChunkBoundary screen={screen}><Suspense fallback={<p className="hm-note" role="status">{tr("Loading…")}</p>}>{body}</Suspense></ChunkBoundary>
+      <ChunkBoundary screen={screen}><Suspense fallback={<LoadingScreen compact />}>{body}</Suspense></ChunkBoundary>
       {help ? (
         <div className="kb-help" role="dialog" aria-modal="true" aria-labelledby="kb-h" onClick={() => setHelp(false)}>
           <div className="kb-help__box pg-card" onClick={(e) => e.stopPropagation()}>
@@ -396,6 +397,7 @@ function Game({ lang, first }: { lang: Lang; first?: FirstAction }) {
         <div className="sim-overlay" role="status" aria-live="polite">
           <div className="sim-overlay__box pg-card">
             <strong>{sim.replace('Simulating…', tr('Simulating…'))}</strong>
+            <LoadingIndicator />
             <span className="hm-note">{tr("Your matches are played with your current tactics. Bids and offers that arrive meanwhile wait in your inbox.")}</span>
             {!rolling.current && <FD.Button variant="secondary" onClick={() => stopSim.current()}>{tr('Stop')}</FD.Button>}
           </div>

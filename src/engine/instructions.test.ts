@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aiInstructions, DEFAULT_INSTRUCTIONS, instructionEffects, type Instructions } from './instructions';
+import { adaptToMatch, aiInstructions, DEFAULT_INSTRUCTIONS, instructionEffects, type Instructions } from './instructions';
 import { newGame, setInstructions, squadOf, startUserMatch } from './game';
 import { createLive, runToEnd } from './live';
 import type { Player } from './types';
@@ -113,5 +113,28 @@ describe('in matches', () => {
     const lm = startUserMatch(s)!;
     const mine = lm.home.user ? lm.home : lm.away;
     expect(mine.instr).toMatchObject({ press: 'high', width: 'wide', mentality: 'balanced' });
+  });
+});
+
+describe('AI match feedback', () => {
+  const feedback = { minute: 45, goalDiff: 0, xgFor: 0.7, xgAgainst: 0.7, shotsFor: 5, shotsAgainst: 5, condition: 80, players: 11, opponentPlayers: 11 };
+  it('leaves balanced evidence and the original plan unchanged', () => {
+    expect(adaptToMatch(DEFAULT_INSTRUCTIONS, feedback)).toEqual(DEFAULT_INSTRUCTIONS);
+    expect(DEFAULT_INSTRUCTIONS.press).toBe('medium');
+  });
+  it('protects a numerically disadvantaged side', () => {
+    expect(adaptToMatch(DEFAULT_INSTRUCTIONS, { ...feedback, players: 10 })).toMatchObject({ line: 'deep', block: 'low', onLoss: 'regroup', onWin: 'counter' });
+  });
+  it('responds to sustained opposition pressure', () => {
+    expect(adaptToMatch(DEFAULT_INSTRUCTIONS, { ...feedback, xgAgainst: 1.8, shotsAgainst: 12 })).toMatchObject({ line: 'deep', block: 'low', onLoss: 'regroup' });
+  });
+  it('takes more initiative when struggling to create chances, but not while leading', () => {
+    const f = { ...feedback, xgFor: 0.2, shotsFor: 2 };
+    expect(adaptToMatch(DEFAULT_INSTRUCTIONS, f)).toMatchObject({ mentality: 'positive', finalThird: 'shoot' });
+    expect(adaptToMatch(DEFAULT_INSTRUCTIONS, { ...f, goalDiff: 1 }).mentality).toBe('balanced');
+  });
+  it('reduces pressing for tired players while preserving late comeback tempo', () => {
+    const plan = aiInstructions(80, -1, 1);
+    expect(adaptToMatch({ ...plan, onLoss: 'counterpress' }, { ...feedback, minute: 80, goalDiff: -1, condition: 60 })).toMatchObject({ mentality: 'very attacking', tempo: 'fast', press: 'medium', onLoss: 'mixed' });
   });
 });

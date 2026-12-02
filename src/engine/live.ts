@@ -2,7 +2,7 @@ import { effectOf, styleFactor, WEATHER_WORD, type Conditions } from './weather'
 import { pName } from './namesakes';
 import { aerial, cornerFactor, counterRisk, freeKickFactor, type Routines } from './routines';
 import { fixRoles, instrEffect, ROLE_BY_ID, roleFactor, roleStars, slotShape, type SlotRole } from './roles';
-import { aiInstructions, instructionEffects, type Instructions } from './instructions';
+import { adaptToMatch, aiInstructions, instructionEffects, type Instructions } from './instructions';
 /* Minute-by-minute match engine. Every match runs through it: the user's match is ticked live
    (so substitutions change the outcome), every other match is ticked straight to full time.
    A LiveMatch is plain data so it can sit in React state and be cloned cheaply. */
@@ -374,13 +374,23 @@ export function tick(lm: LiveMatch) {
   const crossed = (t: number) => m - k < t && m >= t;
   const H = strength(lm, lm.home), A = strength(lm, lm.away);
   // computer-run sides set up at kick-off and react to the score on the hour and at 75
-  if (crossed(1) || crossed(60) || crossed(75) || crossed(80) || crossed(85)) for (const key of ['home', 'away'] as const) {
+  if (crossed(1) || crossed(45) || crossed(60) || crossed(75) || crossed(80) || crossed(85)) for (const key of ['home', 'away'] as const) {
     const s = lm[key];
     if (s.user) continue;
     const mine = key === 'home' ? H : A, theirs = key === 'home' ? A : H;
     const ratio = (mine.attack + mine.mid + mine.defence) / Math.max(1, theirs.attack + theirs.mid + theirs.defence);
     const diff = key === 'home' ? lm.score[0] - lm.score[1] : lm.score[1] - lm.score[0];
-    const next = aiInstructions(m, diff, ratio, lm[key === 'home' ? 'away' : 'home'].instr);
+    const other = lm[key === 'home' ? 'away' : 'home'];
+    const plan = aiInstructions(m, diff, ratio, other.instr);
+    const ids = onPitch(s), opponentIds = onPitch(other);
+    const si = key === 'home' ? 0 : 1;
+    const next = adaptToMatch(plan, {
+      minute: m, goalDiff: diff,
+      xgFor: lm.stats.xg[si], xgAgainst: lm.stats.xg[1 - si],
+      shotsFor: lm.stats.shots[si], shotsAgainst: lm.stats.shots[1 - si],
+      condition: ids.length ? ids.reduce((sum, id) => sum + lm.players[id].condition, 0) / ids.length : 0,
+      players: ids.length, opponentPlayers: opponentIds.length,
+    });
     if (m > k && s.instr && next.mentality !== s.instr.mentality) {
       push(lm, { minute: m, type: 'chance', side: key, text: next.mentality === 'attacking' || next.mentality === 'very attacking' ? `${s.name} throw caution to the wind: more men forward, pressing high.` : next.mentality === 'defensive' || next.mentality === 'very defensive' ? `${s.name} shut up shop, dropping deep to protect the lead.` : `${s.name} settle into a steadier shape.` });
     }

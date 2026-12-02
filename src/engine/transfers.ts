@@ -87,15 +87,30 @@ export function wageDemand(s: GameState, p: Player, renewing = false) {
   return Math.max(Math.round(p.wage * (renewing ? 1.05 * goodwill : 1.15)), Math.round(w / 500) * 500);
 }
 
+/** Selling-club leverage beyond the underlying market value and squad rank.
+ * Age and potential are already reflected in p.value, so keep additional
+ * development premiums small. Form uses a minimum sample of appearances.
+ */
+export function valuationContext(s: GameState, p: Player) {
+  const years = p.contractEnd - s.year;
+  const contract = years <= 0 ? 0.60 : years === 1 ? 0.92 : years >= 3 ? 1.06 : 1;
+  const form = p.current.apps >= 8 ? clamp(1 + (p.current.ratingSum / p.current.apps - 6.5) * 0.06, 0.94, 1.09) : 1;
+  const prospect = p.age <= 21 && p.potential - p.ability >= 25 ? 1.05 : 1;
+  const listed = s.transferListedAI?.includes(p.id) ? 0.80 : 1;
+  const unsettled = wantsOut(s, p) ? 0.95 : 1;
+  const seller = s.clubs[p.clubId];
+  const debt = seller && seller.balance < 0 ? 0.94 : 1;
+  return { contract, form, prospect, listed, unsettled, debt };
+}
+
 /** Fee the selling club asks. 0 for free agents. */
 export function askingPrice(s: GameState, p: Player) {
   if (isFree(p)) return 0;
   const r = rankAt(s, p, p.clubId);
-  let m = r <= 5 ? 1.6 : r <= 11 ? 1.35 : 1.1;
-  if (p.squad !== 'First team') m = 1.2;
-  if (p.contractEnd <= s.year) m *= 0.6; // contract ends this summer
-  if (s.transferListedAI?.includes(p.id)) m *= 0.8;
-  return Math.max(100000, Math.round((p.value * m * priceFactor(s) * feederPrice(s, p) * agentPriceFactor(s, p)) / 100000) * 100000);
+  const importance = p.squad !== 'First team' ? 1.2 : r <= 5 ? 1.6 : r <= 11 ? 1.35 : 1.1;
+  const context = valuationContext(s, p);
+  const leverage = Object.values(context).reduce((a, b) => a * b, 1);
+  return Math.max(100000, Math.round((p.value * importance * leverage * priceFactor(s) * feederPrice(s, p) * agentPriceFactor(s, p)) / 100000) * 100000);
 }
 
 /* ---------- scouting ---------- */

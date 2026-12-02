@@ -82,8 +82,19 @@ export default function Home({ g, go, onPlay, onSimNext, update }: { g: GameStat
 
   return (
     <div>
-      <div className="pg-head"><div><h1 className="pg-title">{greeting}</h1><p className="pg-sub">{lead}</p></div>{over ? <FD.Button icon="trophy" variant="secondary" onClick={() => go('review')}>{tr("Season review")}</FD.Button> : null}</div>
-      {guideVisible(g) ? <Guide g={g} go={go} update={update} /> : null}
+      <div className="hm-hero">
+        <div className="hm-hero__identity">
+          <div className="hm-hero__club"><img src={badgeUrl(club)} alt="" className="hm-hero__crest" /><div><strong>{club.name}</strong><span>{leagueLabel(g, club.league)} · {formatDate(currentDate(g))}</span></div></div>
+          <h1 className="pg-title">{greeting}</h1>
+          <p className="pg-sub">{lead}</p>
+          {over ? <FD.Button icon="trophy" variant="secondary" onClick={() => go('review')}>{tr("Season review")}</FD.Button> : null}
+        </div>
+        <div className="hm-hero__fixture">
+          <SectionHeading>{tr("Next match")}</SectionHeading>
+          {next ? <FD.FixtureCard {...fixtureCardProps(g, next)} action={isNow ? <FD.Button size="sm" icon="play" onClick={onPlay}>{tr("Play match")}</FD.Button> : <FD.Button size="sm" variant="secondary" icon="sim" onClick={onSimNext}>{daysAway ? `In ${daysAway} ${daysAway === 1 ? 'day' : 'days'} · go to it` : tr("Go to it")}</FD.Button>} />
+            : <div className="pg-card hm-note">{over ? tr("No more league matches this season.") : tr("No match this week.")}</div>}
+        </div>
+      </div>
       <div className="hm-strip">
         <MetricCard label={tr("Form")} value={<span className="hm-form">{form.length ? form.map((f, i) => <span key={i} className={`fd-form fd-form--${f}`}>{tr(f)}</span>) : <span className="fd-muted">{tr("No games yet")}</span>}</span>} />
         <MetricCard label={tr("League")} value={played ? ordinal(pos) : '—'} detail={tr('target {0}', { 0: trMsg(target.text) })} onClick={() => go('table')} tone="teal" />
@@ -91,11 +102,9 @@ export default function Home({ g, go, onPlay, onSimNext, update }: { g: GameStat
         <MetricCard label={tr("Supporters")} value={tr(fanWord(g.fans?.mood ?? 60))} detail={g.fans?.notes[0] ?? tr("Ticket prices on Finances")} onClick={() => go('finances')} />
         <MetricCard label={tr("Decisions waiting")} value={decisions} detail={decisions ? <><StatusBadge tone="warning">{tr("Action needed")}</StatusBadge> {tr("Bids and questions in your inbox")}</> : <StatusBadge tone="success">{tr("All clear")}</StatusBadge>} onClick={() => go('inbox')} tone={decisions ? 'warning' : 'default'} />
       </div>
+      {guideVisible(g) ? <Guide g={g} go={go} update={update} /> : null}
       <div className="hm-grid">
         <div className="hm-col">
-          <SectionHeading>{tr("Next match")}</SectionHeading>
-          {next ? <FD.FixtureCard {...fixtureCardProps(g, next)} action={isNow ? <FD.Button size="sm" icon="play" onClick={onPlay}>{tr("Play match")}</FD.Button> : <FD.Button size="sm" variant="secondary" icon="sim" onClick={onSimNext}>{daysAway ? `In ${daysAway} ${daysAway === 1 ? 'day' : 'days'} · go to it` : tr("Go to it")}</FD.Button>} />
-            : <div className="pg-card hm-note">{over ? tr("No more league matches this season.") : tr("No match this week.")}</div>}
           {next && next.comp !== 'friendly' ? <OppReport g={g} f={next} go={go} compact /> : null}
           <StoryCard g={g} go={go} />
           <RotationCard g={g} update={update} />

@@ -62,6 +62,12 @@ test('a live match on a phone: talk, sim to the end, continue', async ({ page },
   await startCareer(page);
   const talk = await toKickOff(page);
   await talk.getByRole('button').first().click();
+  await expect(page.locator('.match-center__score')).toBeVisible();
+  await expect(page.locator('.match-center__crests img')).toHaveCount(2);
+  await expect(page.locator('.match-center__controls')).toBeVisible();
+  await expect(page.locator('.mp__pitch')).toBeVisible();
+  await w.assertClean();
+  await page.screenshot({ path: info.outputPath('live-match.png') });
   await page.getByRole('button', { name: /Sim to (the )?end/i }).first().click();
   await page.locator('.fd-main').getByRole('button', { name: 'Continue', exact: true }).click();
   await expectHome(page);

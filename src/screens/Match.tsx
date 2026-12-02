@@ -2,6 +2,7 @@ import { pName } from '../engine/namesakes';
 import ShootoutPanel from './Shootout';
 import MatchAnalysis from './MatchAnalysis';
 import MatchPitch from './MatchPitch';
+import { badgeUrl } from './badge';
 import InstructionsPanel from './InstructionsPanel';
 import { DEFAULT_INSTRUCTIONS } from '../engine/instructions';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -36,6 +37,7 @@ export default function Match({ g, id, live, setLive, go, onFinish }: {
   const [summary, setSummary] = useState('');
   const focusRef = useRef<HTMLHeadingElement>(null);
   const [allInstr, setAllInstr] = useState(false);
+  const [matchTab, setMatchTab] = useState<'stats' | 'ratings'>('stats');
   const lm = live?.lm;
   const userKey = f && f.homeId === g.userClubId ? 'home' : 'away';
   const talk = isLive && lm ? talkDue(lm, userKey) : null;
@@ -115,8 +117,42 @@ export default function Match({ g, id, live, setLive, go, onFinish }: {
 
   if (!f || !view) return <div className="pg-empty">{tr("No match to show. ")}<button className="pg-link" onClick={() => go('fixtures')}>{tr("Fixtures")}</button></div>;
   const side = isLive && lm ? lm[view.key as 'home' | 'away'] : undefined;
+  const final = view.done;
   return (
-    <>
+    <div className="match-center">
+      <div className="match-center__score">
+        <div className="match-center__crests" aria-hidden="true">
+          <img src={badgeUrl(g.clubs[f.homeId])} alt="" />
+          <img src={badgeUrl(g.clubs[f.awayId])} alt="" />
+        </div>
+        <FD.MatchScoreboard {...view.match} />
+      </div>
+      <div className="pg-card fd-matchday__bar match-center__controls">
+        {!final ? <>
+          <div className="fd-seg" role="radiogroup" aria-label={tr("Match speed")}>
+            {(['pause', '1', '2', '4'] as const).map((s) => <button key={s} type="button" role="radio" aria-checked={speed === s} className={'fd-seg__opt' + (speed === s ? ' is-on' : '')} onClick={() => setSpeed(s)}>{s === 'pause' ? tr("Pause") : s + '×'}</button>)}
+          </div>
+          <FD.Button size="sm" variant="secondary" icon="sim" onClick={() => setLive((prev) => { if (!prev) return prev; const next = structuredClone(prev.lm); while (!next.done) tick(next); return { ...prev, lm: next }; })}>{tr("Sim to end")}</FD.Button>
+          <span className="fd-matchday__spacer" />
+          {side ? <span className="fd-muted fd-matchday__subs">{MAX_SUBS - side.subsUsed} / {MAX_SUBS} · {tr("Substitutes")}</span> : null}
+          <FD.Button size="sm" variant="secondary" icon="tactics" onClick={() => go('tactics')}>{tr("Tactics")}</FD.Button>
+          <FD.Button size="sm" icon="transfers" disabled={!!side && side.subsUsed >= MAX_SUBS} onClick={() => setSubOpen(true)}>{tr("Make substitution")}</FD.Button>
+        </> : <FD.Button size="sm" icon="play" onClick={() => (isLive ? onFinish() : go('fixtures'))}>{tr("Continue")}</FD.Button>}
+      </div>
+      {isLive && lm ? (
+        <div className="mp-wrap">
+          <h2 className="sr-only" tabIndex={-1} ref={focusRef}>{tr('Live match: {0} {1}–{2} {3}, minute {4}', { 0: g.clubs[f.homeId].name, 1: lm.score[0], 2: lm.score[1], 3: g.clubs[f.awayId].name, 4: lm.minute })}</h2>
+          <KeyEventAnnouncer lm={lm} />
+          <div className="pg-row mp-toggles">
+            <button type="button" className="pg-link mp-toggle" aria-pressed={textMode} onClick={() => setTextMode(!textMode)}>{textMode ? tr('Show the full match view') : tr('Text-first view')}</button>
+            {!textMode ? <button type="button" className="pg-link mp-toggle" aria-pressed={pitch} onClick={() => setPitch(!pitch)}>{pitch ? tr("Hide pitch view") : tr("Show pitch view")}</button> : null}
+            <span className="hm-note" style={{ margin: 0 }}>{tr('Keys: P pause, 1 2 4 speed, U substitutions, K summary')}</span>
+          </div>
+          {summary ? <p className="tm__summary pg-card" role="status">{summary}</p> : null}
+          {textMode ? <TextMatch lm={lm} names={[g.clubs[f.homeId].name, g.clubs[f.awayId].name]} onSummary={() => setSummary(matchSummary(lm, [g.clubs[f.homeId].name, g.clubs[f.awayId].name]))} /> : null}
+          {pitch && !textMode ? <MatchPitch lm={lm} userSide={view.key as 'home' | 'away'} speed={subOpen || talk ? 'pause' : speed} names={[g.clubs[f.homeId].short, g.clubs[f.awayId].short]} /> : null}
+        </div>
+      ) : null}
       {isLive && lm && side && !lm.done ? (
         <section className="pg-card instr-bar" aria-label={tr("Instructions during the match")}>
           <div className="match-tac">
@@ -147,29 +183,18 @@ export default function Match({ g, id, live, setLive, go, onFinish }: {
       {isLive && lm && side && !lm.done ? <Touchline lm={lm} sideKey={view.key as 'home' | 'away'} setLive={setLive} /> : null}
       {isLive && lm && side && !lm.done ? <AssistantCard lm={lm} sideKey={view.key as 'home' | 'away'} quality={staffRating(g, 'assistant')} setLive={setLive} paused={!!(subOpen || talk)} /> : null}
       {isLive && lm && lm.done && lm.shootout ? <ShootoutPanel lm={lm} userKey={userKey} setLm={(fn) => setLive((prev) => { if (!prev) return prev; const next = structuredClone(prev.lm); fn(next); return { ...prev, lm: next }; })} /> : null}
-      {isLive && lm ? (
-        <div className="mp-wrap">
-          <h2 className="sr-only" tabIndex={-1} ref={focusRef}>{tr('Live match: {0} {1}–{2} {3}, minute {4}', { 0: g.clubs[f.homeId].name, 1: lm.score[0], 2: lm.score[1], 3: g.clubs[f.awayId].name, 4: lm.minute })}</h2>
-          <KeyEventAnnouncer lm={lm} />
-          <div className="pg-row mp-toggles">
-            <button type="button" className="pg-link mp-toggle" aria-pressed={textMode} onClick={() => setTextMode(!textMode)}>{textMode ? tr('Show the full match view') : tr('Text-first view')}</button>
-            {!textMode ? <button type="button" className="pg-link mp-toggle" aria-pressed={pitch} onClick={() => setPitch(!pitch)}>{pitch ? tr("Hide pitch view") : tr("Show pitch view")}</button> : null}
-            <span className="hm-note" style={{ margin: 0 }}>{tr('Keys: P pause, 1 2 4 speed, U substitutions, K summary')}</span>
+      <div className="fd-matchday__grid match-center__detail">
+        <section className="fd-matchday__feed">
+          <h3 className="fd-panel__title">{tr("Commentary")}</h3>
+          <FD.Commentary events={view.match.events} quiet={textMode} />
+        </section>
+        <section className="fd-matchday__side">
+          <div className="fd-tabs" role="tablist">
+            {(['stats', 'ratings'] as const).map((t) => <button key={t} type="button" role="tab" aria-selected={matchTab === t} className={'fd-tab' + (matchTab === t ? ' is-on' : '')} onClick={() => setMatchTab(t)}>{t === 'stats' ? tr("Stats") : tr("Ratings")}</button>)}
           </div>
-          {summary ? <p className="tm__summary pg-card" role="status">{summary}</p> : null}
-          {textMode ? <TextMatch lm={lm} names={[g.clubs[f.homeId].name, g.clubs[f.awayId].name]} onSummary={() => setSummary(matchSummary(lm, [g.clubs[f.homeId].name, g.clubs[f.awayId].name]))} /> : null}
-          {pitch && !textMode ? <MatchPitch lm={lm} userSide={view.key as 'home' | 'away'} speed={subOpen || talk ? 'pause' : speed} names={[g.clubs[f.homeId].short, g.clubs[f.awayId].short]} /> : null}
-        </div>
-      ) : null}
-      <FD.MatchDay
-        match={view.match} stats={view.stats} ratings={view.ratings}
-        speed={speed} onSpeedChange={setSpeed} quietFeed={textMode}
-        onSimToEnd={() => setLive((prev) => { if (!prev) return prev; const next = structuredClone(prev.lm); while (!next.done) tick(next); return { ...prev, lm: next }; })}
-        onTactics={() => go('tactics')}
-        subsLeft={side ? MAX_SUBS - side.subsUsed : undefined}
-        onSubstitute={() => setSubOpen(true)}
-        onContinue={() => (isLive ? onFinish() : go('fixtures'))}
-      />
+          {matchTab === 'stats' ? <FD.MatchStats stats={view.stats} home={view.match.home.short} away={view.match.away.short} userSide={view.key} /> : <FD.MatchRatings players={view.ratings} final={final} title={(view.match.home.isUser ? view.match.home.name : view.match.away.name) + ' · ' + tr("Ratings")} />}
+        </section>
+      </div>
       {(() => {
         const an = isLive && lm ? lm.analysis : f.result?.analysis;
         if (!an || an.xg.length < 2) return null;
@@ -203,7 +228,7 @@ export default function Match({ g, id, live, setLive, go, onFinish }: {
             return err;
           }} />
       )}
-    </>
+    </div>
   );
 }
 

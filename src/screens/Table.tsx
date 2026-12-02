@@ -52,7 +52,7 @@ function Ties({ g, comp, go }: { g: GameState; comp: CompId; go: (s: Screen, id?
               return (
                 <tr key={f.id} className={mine ? 'fd-gold' : undefined} onClick={res && mine ? () => go('match', f.id) : undefined} style={res && mine ? { cursor: 'pointer' } : undefined}>
                   <td className="cup-home" style={{ fontWeight: win === f.homeId ? 700 : 400 }}><span className="club-cell club-cell--end"><ClubName g={g} id={f.homeId} go={go} /><img className="club-badge" src={badgeUrl(g.clubs[f.homeId])} alt="" /></span></td>
-                  <td className="cup-score">{res ? `${res.score[0]}–${res.score[1]}` : 'v'}{res?.pens ? <span className="fd-muted"> ({res.pens[0]}–{res.pens[1]} p)</span> : null}</td>
+                  <td className="cup-score">{res && mine ? <button type="button" className="pg-link cup-score-link" aria-label={`${g.clubs[f.homeId].name} ${res.score[0]}–${res.score[1]} ${g.clubs[f.awayId].name} · ${tr("Match")}`} onClick={(e) => { e.stopPropagation(); go('match', f.id); }}>{res.score[0]}–{res.score[1]}</button> : res ? `${res.score[0]}–${res.score[1]}` : 'v'}{res?.pens ? <span className="fd-muted"> ({res.pens[0]}–{res.pens[1]} p)</span> : null}</td>
                   <td style={{ fontWeight: win === f.awayId ? 700 : 400 }}><span className="club-cell"><img className="club-badge" src={badgeUrl(g.clubs[f.awayId])} alt="" /><ClubName g={g} id={f.awayId} go={go} /></span></td>
                   <td className="fd-muted fd-num">{f.neutral ? tr("Neutral venue") : ''}</td>
                 </tr>

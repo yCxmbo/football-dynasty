@@ -3,6 +3,7 @@ const UiKit = lazy(() => import('./UiKit'));
 import { createRoot } from 'react-dom/client';
 import './ds';
 import './app.css';
+import './visual-refresh.css';
 import './install';
 import { langReady } from './i18n';
 import { registerWorker } from './update';

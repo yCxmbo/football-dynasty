@@ -3,7 +3,7 @@ import { builtinWorld } from './builtin';
 import { compInfo } from './competitions';
 import { newGame } from './game';
 import { squadOf } from './index';
-import { createLive, runToEnd } from './live';
+import { createLive, foulDiscipline, runToEnd } from './live';
 import { pickLineup } from './match';
 import { refereeFor, refereesOf, strictnessFor } from './referees';
 import { REAL_REFEREES } from '../data/real/referees';
@@ -44,9 +44,29 @@ describe('referees', () => {
     const side = (id: string) => { const sq = squadOf(s, id); const xi = pickLineup(sq, '4-3-3').map((x) => s.players[x]); return { xi, bench: sq.filter((p) => !xi.includes(p)).slice(0, 7), formation: '4-3-3' as const, name: s.clubs[id].name }; };
     const cards = (strictness: number) => {
       let n = 0;
-      for (let i = 0; i < 120; i++) { const lm = createLive(1000 + i, side(clubs[i % 10].id), side(clubs[10 + (i % 8)].id), 'Ground', { referee: { name: 'R', strictness } }); runToEnd(lm); n += lm.events.filter((e) => e.type === 'yellow' || e.type === 'red').length; }
+      for (let i = 0; i < 120; i++) { const lm = createLive(1000 + i, side(clubs[i % 10].id), side(clubs[10 + (i % 8)].id), 'Ground', { referee: { name: 'R', strictness } }); runToEnd(lm); for (const [si, key] of (['home', 'away'] as const).entries()) expect(lm.events.filter((e) => e.side === key && (e.type === 'yellow' || e.type === 'red')).length).toBeLessThanOrEqual(lm.stats.fouls[si]); n += lm.events.filter((e) => e.type === 'yellow' || e.type === 'red').length; }
       return n;
     };
     expect(cards(1.12)).toBeGreaterThan(cards(0.88) * 1.1);
   }, 60_000);
+});
+
+describe('disciplinary outcomes per foul', () => {
+  it('preserves the neutral baseline card probabilities', () => {
+    const d = foulDiscipline(1, 1, false);
+    expect(d.yellow * 11).toBeCloseTo(1.7);
+    expect(d.red * 11).toBeCloseTo(0.025);
+    expect(d.secondYellow).toBeCloseTo(0.3);
+  });
+  it('strict referees increase all disciplinary probabilities', () => {
+    const strict = foulDiscipline(1.12, 1, false), lenient = foulDiscipline(0.88, 1, false);
+    expect(strict.yellow).toBeGreaterThan(lenient.yellow);
+    expect(strict.red).toBeGreaterThan(lenient.red);
+    expect(strict.secondYellow).toBeGreaterThan(lenient.secondYellow);
+  });
+  it('higher foul intensity increases card probabilities', () => {
+    const hard = foulDiscipline(1, 1.5, false), calm = foulDiscipline(1, 0.8, false);
+    expect(hard.yellow).toBeGreaterThan(calm.yellow);
+    expect(hard.red).toBeGreaterThan(calm.red);
+  });
 });

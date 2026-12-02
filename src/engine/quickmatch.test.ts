@@ -51,6 +51,30 @@ describe('the quick model', () => {
     expect(homeW).toBeGreaterThan(awayW * 0.8);
   });
 
+
+  it('uses up to five substitutions across the same 2-2-1 windows as the full match engine', () => {
+    const s = game();
+    const clubs = Object.values(s.clubs).filter((c) => c.league && c.country !== s.clubs[s.userClubId].country).slice(0, 2);
+    const side = (id: string) => {
+      const sq = squadOf(s, id);
+      const xi = pickLineup(sq, '4-3-3').map((x) => s.players[x]);
+      const bench = sq.filter((p) => !xi.includes(p) && p.squad === 'First team').slice(0, 9);
+      for (const p of xi) p.condition = 35;
+      for (const p of bench) p.condition = 100;
+      return { id, xi, bench, formation: '4-3-3' as const, boost: 1 };
+    };
+    let maximum = 0;
+    for (let seed = 1; seed <= 100; seed++) {
+      const { result } = quickResult(createRng(seed), side(clubs[0].id), side(clubs[1].id), { weather: effectOf(undefined) });
+      for (const ratings of [result.ratings.home, result.ratings.away]) {
+        const changes = ratings.filter((p) => p.subbedOn !== undefined).length;
+        expect(changes).toBeLessThanOrEqual(5);
+        maximum = Math.max(maximum, changes);
+      }
+    }
+    expect(maximum).toBe(5);
+  });
+
   it('a season with the fast setting plays every fixture, at home and abroad', () => {
     const s = game();
     for (let g = 0; !seasonOver(s) && !s.career?.sacked && g < 500; g++) playMatchday(s);

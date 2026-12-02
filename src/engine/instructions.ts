@@ -159,6 +159,25 @@ export function aiInstructions(minute: number, goalDiff: number, strengthRatio: 
   // Be patient against a passive press, but use quicker/direct distribution against an aggressive one.
   if (opponent.press === 'high' && plan.mentality !== 'very defensive') adapted.passing = 'direct';
   if (opponent.block === 'low' && plan.mentality !== 'very attacking' && plan.mentality !== 'very defensive') adapted.finalThird = 'shoot';
+
+  // Respect the threat of quick transitions: a high line is an invitation to a direct counter.
+  if ((opponent.onWin === 'counter' || opponent.tempo === 'fast' || opponent.passing === 'direct') &&
+      plan.mentality !== 'very attacking') {
+    adapted.line = 'deep';
+    if (plan.mentality !== 'attacking') adapted.block = 'low';
+  }
+  // Protect the channels against teams committed to width and crossing.
+  if ((opponent.width === 'wide' || opponent.approach === 'flanks') &&
+      plan.mentality !== 'very attacking') {
+    adapted.block = 'low';
+    if (plan.mentality !== 'attacking') adapted.line = 'deep';
+  }
+  // A patient, short-passing opponent can be unsettled by pressure before they get set.
+  if (opponent.passing === 'short' && opponent.tempo === 'slow' &&
+      plan.mentality !== 'very defensive' && plan.mentality !== 'defensive') {
+    adapted.press = 'high';
+    adapted.block = 'high';
+  }
   return adapted;
 }
 

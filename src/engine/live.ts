@@ -337,6 +337,16 @@ export function setPieceTaker(lm: LiveMatch, s: LiveSide, kind: keyof SetPieceTa
 
 /** Chance a set piece is scored, from the taker's attributes. */
 export const penaltyChance = (p: Snap) => clamp(0.52 + p.attrs.Penalties * 0.012 + p.attrs.Composure * 0.006, 0.55, 0.92);
+/** Small goalkeeper adjustment to in-match penalties, preserving neutral conversion. */
+export function penaltyConversion(base: number, reflexes: number, oneOnOnes: number) {
+  return clamp(base - (reflexes - 10) * 0.004 - (oneOnOnes - 10) * 0.006, 0.5, 0.95);
+}
+
+/** Delivery quality is established before the recipient's execution and keeper response. */
+export function setPieceConversion(base: number, execution: number, composure: number, reflexes: number) {
+  return clamp(base * (1 + (execution - 10) * 0.025 + (composure - 10) * 0.008) * (1 - (reflexes - 10) * 0.012), 0, 0.95);
+}
+
 export const freeKickChance = (p: Snap) => clamp(0.02 + p.attrs['Free Kicks'] * 0.0045, 0.02, 0.12);
 export const cornerChance = (p: Snap) => clamp(0.008 + p.attrs.Corners * 0.0011, 0.008, 0.032);
 
@@ -452,7 +462,10 @@ export function tick(lm: LiveMatch) {
         } else if (rng.chance(0.18)) push(lm, { minute: m, type: 'chance', side: key, text: rng.pick([`${sc.name} drags a shot just wide.`, `${sc.name} heads over from a corner.`, `Chance for ${surname(sc.name)}, but it's blocked.`]) });
       }
     }
-    // set pieces: the taker's quality decides how often they go in
+    // Set pieces: delivery quality, recipient execution and the opposing keeper.
+    const keeper = other.xi[0] ? lm.players[other.xi[0]!] : undefined;
+    const reflexes = keeper?.attrs.Reflexes ?? 10;
+    const recipients = pl.filter((x) => POS_GROUP[x.pos] !== 'GK');
     const scoreSetPiece = (sc: Snap, as: Snap | undefined, type: 'goal' | 'penalty', text: string) => {
       lm.perf[sc.id].goals++; if (as) lm.perf[as.id].assists++;
       lm.score[si]++; lm.stats.shots[si]++; lm.stats.onTarget[si]++;
@@ -461,7 +474,7 @@ export function tick(lm: LiveMatch) {
     if (rng.chance(0.15 * press[si] * per * (lm.referee?.strictness ?? 1))) {
       const tk = setPieceTaker(lm, s, 'pen');
       if (tk) {
-        const p = penaltyChance(tk);
+        const p = penaltyConversion(penaltyChance(tk), reflexes, keeper?.attrs['One on Ones'] ?? 10);
         lm.stats.xg[si] += 0.76;
         const scored = rng.chance(p);
         noteChance(lm, si as 0 | 1, 'penalty', scored, surname(tk.name));
@@ -478,17 +491,20 @@ export function tick(lm: LiveMatch) {
       const tk = setPieceTaker(lm, s, 'fk');
       const R = s.routines, ff = R ? freeKickFactor(R, aerialOf(lm, s)) : undefined;
       if (tk && ff && ff.cross) {
-        // crossed in for a header, like a corner
-        const p = cornerChance(tk) * ff.cross;
-        lm.stats.xg[si] += p;
-        if (rng.chance(p)) {
-          const header = rng.weighted(pl.filter((x) => x !== tk && POS_GROUP[x.pos] !== 'GK'), (x) => x.attrs.Heading * (POS_GROUP[x.pos] === 'CB' || POS_GROUP[x.pos] === 'ST' ? 2 : 1));
-          if (header) { noteChance(lm, si as 0 | 1, 'free kick', true, surname(header.name)); scoreSetPiece(header, tk, 'goal', `${tk.name} swings the free kick in and ${header.name} heads home!`); }
-        } else breakAway(lm, rng, key, R!, m);
+        const candidates = recipients.filter((x) => x !== tk);
+        if (candidates.length) {
+          const header = rng.weighted(candidates, (x) => x.attrs.Heading * (POS_GROUP[x.pos] === 'CB' || POS_GROUP[x.pos] === 'ST' ? 2 : 1));
+          const p = cornerChance(tk) * ff.cross;
+          lm.stats.xg[si] += p;
+          if (rng.chance(setPieceConversion(p, header.attrs.Heading, header.attrs.Composure, reflexes))) {
+            noteChance(lm, si as 0 | 1, 'free kick', true, surname(header.name));
+            scoreSetPiece(header, tk, 'goal', `${tk.name} swings the free kick in and ${header.name} heads home!`);
+          } else breakAway(lm, rng, key, R!, m);
+        }
       } else if (tk) {
         const p = freeKickChance(tk) * (ff ? ff.direct : 1);
         lm.stats.xg[si] += p;
-        if (rng.chance(p)) { noteChance(lm, si as 0 | 1, 'free kick', true, surname(tk.name)); scoreSetPiece(tk, undefined, 'goal', `Free kick, 25 yards out... ${tk.name} bends it over the wall and in!`); }
+        if (rng.chance(setPieceConversion(p, 10, tk.attrs.Composure, reflexes))) { noteChance(lm, si as 0 | 1, 'free kick', true, surname(tk.name)); scoreSetPiece(tk, undefined, 'goal', `Free kick, 25 yards out... ${tk.name} bends it over the wall and in!`); }
         else if (rng.chance(0.25)) { noteChance(lm, si as 0 | 1, 'free kick', false, surname(tk.name)); lm.stats.shots[si]++; push(lm, { minute: m, type: 'chance', side: key, text: `${tk.name}'s free kick clips the top of the wall.` }); }
       }
     }
@@ -496,21 +512,17 @@ export function tick(lm: LiveMatch) {
       lm.stats.corners[si]++;
       const tk = setPieceTaker(lm, s, 'corner');
       const R = s.routines;
-      if (tk && R?.corner === 'edge') {
-        // cut back to the edge of the box for a shot
-        const p = cornerChance(tk) * cornerFactor(R, aerialOf(lm, s));
+      const candidates = recipients.filter((x) => x !== tk);
+      if (tk && candidates.length) {
+        const edge = R?.corner === 'edge';
+        const p = cornerChance(tk) * (R ? cornerFactor(R, aerialOf(lm, s)) : 1) * (edge ? 1 : we.setPiece);
+        const shooter = rng.weighted(candidates, (x) => edge ? (x.fa?.['Long Shots'] ?? 10) ** 2 : x.attrs.Heading * (POS_GROUP[x.pos] === 'CB' || POS_GROUP[x.pos] === 'ST' ? 2 : 1) * (roleAt(s, x.id) === 'tf' ? 2 : 1));
+        const execution = edge ? shooter.fa?.['Long Shots'] ?? 10 : shooter.attrs.Heading;
         lm.stats.xg[si] += p;
-        const shooter = rng.weighted(pl.filter((x) => x !== tk && POS_GROUP[x.pos] !== 'GK'), (x) => (x.fa?.['Long Shots'] ?? 10) ** 2);
-        if (shooter && rng.chance(p)) { noteChance(lm, si as 0 | 1, 'corner', true, surname(shooter.name)); scoreSetPiece(shooter, tk, 'goal', `A short corner, cut back to ${shooter.name}, who drills it in from the edge of the box!`); }
-        else breakAway(lm, rng, key, R, m);
-      } else if (tk) {
-        const p = cornerChance(tk) * (R ? cornerFactor(R, aerialOf(lm, s)) : 1) * we.setPiece;
-        lm.stats.xg[si] += p;
-        if (!rng.chance(p)) { if (R) breakAway(lm, rng, key, R, m); }
-        else {
-          const header = rng.weighted(pl.filter((x) => x !== tk && POS_GROUP[x.pos] !== 'GK'), (x) => x.attrs.Heading * (POS_GROUP[x.pos] === 'CB' || POS_GROUP[x.pos] === 'ST' ? 2 : 1) * (roleAt(s, x.id) === 'tf' ? 2 : 1));
-          if (header) { noteChance(lm, si as 0 | 1, 'corner', true, surname(header.name)); scoreSetPiece(header, tk, 'goal', `${tk.name} whips in the corner and ${header.name} heads it home!`); }
-        }
+        if (rng.chance(setPieceConversion(p, execution, shooter.attrs.Composure, reflexes))) {
+          noteChance(lm, si as 0 | 1, 'corner', true, surname(shooter.name));
+          scoreSetPiece(shooter, tk, 'goal', edge ? `A short corner, cut back to ${shooter.name}, who drills it in from the edge of the box!` : `${tk.name} whips in the corner and ${shooter.name} heads it home!`);
+        } else if (R) breakAway(lm, rng, key, R, m);
       }
     }
     // closing a player down means more fouls; a shout can fire players up or calm them

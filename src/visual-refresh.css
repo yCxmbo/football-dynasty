@@ -426,3 +426,10 @@
 .sim-overlay__box { width: min(100%, 420px); max-width: 420px; box-sizing: border-box; gap: 16px; border-top: 3px solid var(--teal); }
 .sim-overlay__box .hm-note { margin: 0; }
 @media (prefers-reduced-motion: reduce) { .fd-loading-track > span { animation: none; transform: translateX(89%); } }
+
+/* Keyboard and comparison accessibility */
+.st-result:focus-visible, .cup-score-link:focus-visible, .st-compare button:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px; }
+.st-result { min-height: 36px; }
+.st-compare tbody th[scope="row"] { text-align: left; font-weight: 400; white-space: normal; background: transparent; }
+.cup-score-link { color: inherit; font: inherit; min-height: 32px; }
+@media (pointer: coarse) { .st-result { min-height: 44px; } .st-compare .tr-saved__x { min-width: 32px; min-height: 32px; } }

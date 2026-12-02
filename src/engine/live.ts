@@ -373,6 +373,17 @@ export function substitute(lm: LiveMatch, key: SideKey, offId: string, onId: str
   return null;
 }
 
+/** Conditional card probabilities for a committed foul, calibrated to the previous baseline rates. */
+export function foulDiscipline(strictness: number, intensity: number, derby: boolean) {
+  const ref = clamp(strictness, 0.7, 1.3);
+  const severity = clamp(intensity, 0.5, 2);
+  return {
+    yellow: clamp((derby ? 2.4 / 15 : 1.7 / 11) * ref * (1 + (severity - 1) * 0.12), 0.04, 0.35),
+    red: clamp(0.025 / (derby ? 15 : 11) * ref * severity, 0, 0.015),
+    secondYellow: clamp(0.3 * ref, 0.15, 0.5),
+  };
+}
+
 /** Simulates one minute. */
 export function tick(lm: LiveMatch) {
   if (lm.done) return;
@@ -529,19 +540,26 @@ export function tick(lm: LiveMatch) {
     const closing = Object.values(other.instrOn ?? {}).filter((x) => x === 'close').length;
     const hard = (1 + 0.06 * ((si === 0 ? H : A).sp.tacklers)) * (s.shout ? s.shout.fouls : 1) * (1 + closing * 0.08) * we.fouls;
     if (s.shout && m >= s.shout.until) { s.boost = Math.round((s.boost / s.shout.factor) * 10000) / 10000; delete s.shout; }
-    if (rng.chance((lm.derby ? 15 : 11) * ef.fouls * hard * per)) lm.stats.fouls[si]++;
-    // cards (derbies are hotter)
-    // a strict referee books more, and punishes hard tackling and pressing a little more again
-    const ref = lm.referee?.strictness ?? 1, refCards = ref * (1 + (hard - 1) * (ref - 1) * 2);
-    if (rng.chance((lm.derby ? 2.4 : 1.7) * ef.fouls * hard * per * refCards)) {
-      const p = rng.weighted(pl, (x) => (x.attrs.Aggression + (POS_GROUP[x.pos] === 'GK' ? -15 : 0)) * (x.hothead ? 1.8 : 1));
+    // Bookings are outcomes of fouls, not independent incidents.
+    if (rng.chance((lm.derby ? 15 : 11) * ef.fouls * hard * per)) {
+      lm.stats.fouls[si]++;
+      const ref = lm.referee?.strictness ?? 1;
+      const chances = foulDiscipline(ref, hard, !!lm.derby);
+      const p = rng.weighted(pl, (x) => Math.max(0.1, x.attrs.Aggression + (POS_GROUP[x.pos] === 'GK' ? -15 : 0)) * (x.hothead ? 1.8 : 1));
       const perf = lm.perf[p.id];
-      const victim = onPitch(other)[0] ? lm.players[rng.pick(onPitch(other))] : undefined;
-      if (perf.card === 'yellow' && rng.chance(0.3)) sendOff(lm, key, p.id, m, `${p.name} is sent off for a second yellow card!`);
-      else if (!perf.card) { perf.card = 'yellow'; push(lm, { minute: m, type: 'yellow', side: key, playerId: p.id, player: surname(p.name), text: `${p.name} is booked for a late challenge${victim ? ` on ${surname(victim.name)}` : ''}.` }); }
-    } else if (rng.chance(0.025 * per * ref)) {
-      const p = rng.pick(pl.filter((x) => POS_GROUP[x.pos] !== 'GK'));
-      if (p && !lm.perf[p.id].card) sendOff(lm, key, p.id, m, `Straight red! ${p.name} is off for a dangerous tackle.`);
+      const roll = rng.next();
+      if (roll < chances.red && POS_GROUP[p.pos] !== 'GK') {
+        sendOff(lm, key, p.id, m, `Straight red! ${p.name} is off for a dangerous tackle.`);
+      } else if (roll < chances.red + chances.yellow) {
+        if (perf.card === 'yellow') {
+          if (rng.chance(chances.secondYellow)) sendOff(lm, key, p.id, m, `${p.name} is sent off for a second yellow card!`);
+        } else if (!perf.card) {
+          const opponents = onPitch(other);
+          const victim = opponents.length ? lm.players[rng.pick(opponents)] : undefined;
+          perf.card = 'yellow';
+          push(lm, { minute: m, type: 'yellow', side: key, playerId: p.id, player: surname(p.name), text: `${p.name} is booked for a late challenge${victim ? ` on ${surname(victim.name)}` : ''}.` });
+        }
+      }
     }
     // injuries (tired players more often): one draw against the side's total risk, then who it was
     let riskSum = 0;

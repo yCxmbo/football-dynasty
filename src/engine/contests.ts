@@ -12,7 +12,7 @@ import { isHuman } from './humans';
 import { squadOf } from './index';
 import { completeDeal } from './market';
 import { createRng } from './rng';
-import { completeTransfer, SQUAD_ROLES, wageDemand, type OfferTerms, type SquadRole } from './transfers';
+import { completeTransfer, offerBlocked, SQUAD_ROLES, wageDemand, type OfferTerms, type SquadRole } from './transfers';
 import { seasonLabel, type GameState, type Player } from './types';
 import { wageFor } from './world';
 
@@ -99,7 +99,9 @@ export function settleContests(s: GameState) {
     const seller = s.clubs[p.clubId];
     const us = s.clubs[s.userClubId];
     // your offer must still be affordable; rivals must still afford theirs
-    const mineOk = c.terms.fee * (c.terms.upfront / 100) <= us.transferBudget;
+    const blocked = offerBlocked(s, p, c.terms);
+    const mineOk = !blocked;
+    if (blocked) inbox(s, `Our offer for ${pName(p)} falls through`, [blocked], p.id);
     const options = [
       ...(mineOk ? [{ clubId: us.id, fee: c.terms.fee, score: offerScore(s, p, us.id, c.terms.wage, c.terms.role), you: true }] : []),
       ...c.rivals.filter((r) => s.clubs[r.clubId].transferBudget >= r.fee).map((r) => ({ clubId: r.clubId, fee: r.fee, score: offerScore(s, p, r.clubId, r.wage, roleAt(rankAt(s, p, r.clubId))), you: false })),

@@ -66,6 +66,15 @@ describe('buying', () => {
     const p = target(s);
     expect(makeOffer(s, p.id, terms(s, p)).message).toMatch(/board refuses/);
   });
+  it('rejects invalid financial terms without moving the player or charging the club', () => {
+    const s = game(), p = target(s);
+    const budget = s.clubs.ash.transferBudget;
+    for (const over of [{ fee: -100 }, { wage: NaN }, { upfront: 120 }, { upfront: 50, months: 0 }, { years: 0 }, { sellOn: 101 }, { swapPlayerId: 'missing' }]) {
+      expect(makeOffer(s, p.id, terms(s, p, over)).status).toBe('rejected');
+      expect(p.clubId).toBe('bla');
+      expect(s.clubs.ash.transferBudget).toBe(budget);
+    }
+  });
   it('installments are paid each matchday', () => {
     const s = game();
     const p = target(s);

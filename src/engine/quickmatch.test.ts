@@ -5,7 +5,7 @@ import { newGame, playMatchday, seasonOver } from './game';
 import { squadOf } from './index';
 import { pickLineup } from './match';
 import { quickFor, setDetail } from './prefs';
-import { defensiveRatingBonus, quickResult } from './quickmatch';
+import { defensiveRatingBonus, quickInjuryWeight, quickResult } from './quickmatch';
 import { createRng } from './rng';
 import { effectOf } from './weather';
 
@@ -210,5 +210,14 @@ describe('position-specific quick-match ratings', () => {
     expect(defensiveRatingBonus('DM', 90, 3)).toBeCloseTo(-0.18);
     expect(defensiveRatingBonus('GK', 90, 10)).toBeCloseTo(-0.6);
     expect(defensiveRatingBonus('AM', 90, 3)).toBe(0);
+  });
+});
+
+describe('quick-match injury exposure', () => {
+  it('matches the detailed engine fatigue and proneness multipliers', () => {
+    expect(quickInjuryWeight(100, 10)).toBeCloseTo(1);
+    expect(quickInjuryWeight(70, 10)).toBeCloseTo(1);
+    expect(quickInjuryWeight(69, 10)).toBeCloseTo(1.8);
+    expect(quickInjuryWeight(50, 20)).toBeGreaterThan(quickInjuryWeight(50, 1));
   });
 });

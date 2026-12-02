@@ -11,7 +11,7 @@ import type { MatchEvent, MatchResult, Player, PlayerRating } from './types';
 import type { WeatherEffect } from './weather';
 
 /** Tuning, fitted to the full engine. */
-export const QUICK = { home: 1.44, away: 1.33, power: 2.3, shared: 0.08, yellow: 1.7, red: 0.065, injury: 0.05, shots: 7 };
+export const QUICK = { home: 1.44, away: 1.33, power: 2.3, shared: 0.08, yellow: 1.7, red: 0.065, injury: 0.08, shots: 7 };
 const SCORER: Record<string, number> = { GK: 0, CB: 0.6, FB: 0.5, DM: 0.6, CM: 1.2, AM: 2.2, W: 2.6, ST: 4.2 };
 
 export interface QuickSide { id: string; xi: Player[]; bench: Player[]; formation: Formation; boost: number }
@@ -37,6 +37,11 @@ export function defensiveRatingBonus(pos: string, minutes: number, conceded: num
   if (!weight) return 0;
   // Partial clean sheets earn a proportional bonus; conceding repeatedly lowers the rating.
   return weight * (conceded === 0 ? 0.4 * share : -Math.min(0.6, 0.15 * conceded));
+}
+
+/** Injury hazard per unit of playing time, matching the detailed engine's fatigue response. */
+export function quickInjuryWeight(condition: number, proneness: number) {
+  return (condition < 70 ? 1.8 : 1) * (0.6 + proneness / 25);
 }
 
 export function quickResult(rng: Rng, home: QuickSide, away: QuickSide, o: { neutral?: boolean; knockout?: boolean; derby?: boolean; weather: WeatherEffect; /** The referee's strictness (1 = average). */ strict?: number }): { result: MatchResult; conditions: Record<string, number> } {
@@ -90,34 +95,39 @@ export function quickResult(rng: Rng, home: QuickSide, away: QuickSide, o: { neu
       return true;
     };
     let subs = 0;
-    // Schedule a possible injury, then resolve it against the players actually on the pitch.
-    // Dismissals are preassigned, so reserve those players for their existing red-card events.
-    const risk = s.xi.reduce((a, p) => a + ((p.condition ?? 100) < 70 ? 1.8 : 1) * (0.6 + (p.hidden.injuryProneness ?? 10) / 25), 0);
-    const injuryAt = rng.chance(QUICK.injury / 11 * risk) ? rng.int(10, 85) : undefined;
-    const timeline: Array<{ at: number; limit: number; injury: boolean }> = [
-      { at: 60, limit: 2, injury: false }, { at: 70, limit: 2, injury: false }, { at: 80, limit: 1, injury: false },
-    ];
-    if (injuryAt !== undefined) timeline.push({ at: injuryAt, limit: 1, injury: true });
-    // At the same minute, deal with the injury before making tactical changes.
-    timeline.sort((a, b) => a.at - b.at || Number(b.injury) - Number(a.injury));
-    for (const { at, limit, injury } of timeline) {
-      if (injury) {
-        const active = [...s.xi, ...s.bench].filter((p) => {
-          const r = perf[p.id];
-          return r && r.card !== 'red' && (r.subbedOn ?? 0) <= at && (r.subbedOff === undefined || at < r.subbedOff);
-        });
-        if (!active.length) continue;
-        const p = rng.weighted(active, (x) => 0.6 + (x.hidden.injuryProneness ?? 10) / 25);
-        perf[p.id].injured = true;
-        if (subs < 5 && bringOn(p, at, true)) subs++;
-        else {
-          // No replacement remains: the player leaves and the team finishes short-handed.
-          perf[p.id].subbedOff = at;
-          perf[p.id].minutes = at - (perf[p.id].subbedOn ?? 0);
-          conditions[p.id] = Math.max(20, Math.round((p.condition ?? 100) - drop(p, perf[p.id].minutes)));
+    // Sample injury hazards in intervals separated by tactical windows. Each
+    // interval uses the players actually present at its midpoint and their
+    // estimated accumulated fatigue. Keep the quick model event-based.
+    const participants = [...s.xi, ...s.bench];
+    const activeAt = (p: Player, at: number) => {
+      const r = perf[p.id];
+      return r && r.card !== 'red' && (r.subbedOn ?? 0) <= at && (r.subbedOff === undefined || at < r.subbedOff);
+    };
+    const injuryWeight = (p: Player, at: number) => quickInjuryWeight(
+      Math.max(20, (p.condition ?? 100) - drop(p, at - (perf[p.id].subbedOn ?? 0))),
+      p.hidden.injuryProneness ?? 10,
+    );
+    let previous = 0;
+    for (const [at, limit] of [[30, 0], [60, 2], [70, 2], [80, 1], [90, 0]] as const) {
+      const midpoint = (previous + at) / 2;
+      const exposed = participants.filter((p) => activeAt(p, midpoint));
+      const risk = exposed.reduce((sum, p) => sum + injuryWeight(p, midpoint), 0);
+      const hazard = QUICK.injury / 11 * risk * (at - previous) / 90;
+      if (exposed.length && rng.chance(1 - Math.exp(-hazard))) {
+        const minute = rng.int(previous + 1, Math.min(at, 89));
+        const active = participants.filter((p) => activeAt(p, minute));
+        if (active.length) {
+          const p = rng.weighted(active, (x) => injuryWeight(x, minute));
+          perf[p.id].injured = true;
+          if (subs < 5 && bringOn(p, minute, true)) subs++;
+          else {
+            perf[p.id].subbedOff = minute;
+            perf[p.id].minutes = minute - (perf[p.id].subbedOn ?? 0);
+            conditions[p.id] = Math.max(20, Math.round((p.condition ?? 100) - drop(p, perf[p.id].minutes)));
+          }
         }
-        continue;
       }
+      previous = at;
       for (let n = 0; n < limit && subs < 5; n++) {
         // Estimate fitness at the decision minute, not at full time. Quick matches
         // lack chronological performance ratings, so use fitness and slot value.
@@ -141,9 +151,9 @@ export function quickResult(rng: Rng, home: QuickSide, away: QuickSide, o: { neu
     }
     // Attribute goals only after the complete playing-time intervals are known.
     // At the minute of a change, the incoming player is eligible, the outgoing one is not.
-    const participants = [...s.xi, ...s.bench].filter((p) => perf[p.id]);
+    const played = participants.filter((p) => perf[p.id]);
     for (const minute of goalMinutes) {
-      const active = participants.filter((p) => {
+      const active = played.filter((p) => {
         const r = perf[p.id];
         return (r.subbedOn ?? 0) <= minute && (r.subbedOff === undefined || minute < r.subbedOff);
       });

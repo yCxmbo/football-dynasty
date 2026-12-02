@@ -66,6 +66,14 @@ export function searchPlayers(g: GameState, f: SearchFilters, limit: number) {
   const priceCap = f.maxPrice >= 1e12 ? Infinity : fromCur(f.maxPrice, g.currency);
   const needle = f.name.trim().toLowerCase();
   return withSquadIndex(g, () => {
+    const prices = f.sort === 'price' && priceCap !== Infinity ? new Map<string, number>() : undefined;
+    const price = (p: Player) => {
+      const cached = prices?.get(p.id);
+      if (cached !== undefined) return cached;
+      const v = askingPrice(g, p);
+      prices?.set(p.id, v);
+      return v;
+    };
     const list = Object.values(g.players).filter((p) => {
       if (p.clubId === g.userClubId || p.squad !== 'First team' || p.id.startsWith('nt-')) return false;
       if (f.pos !== 'All' && p.pos !== f.pos) return false;
@@ -77,13 +85,16 @@ export function searchPlayers(g: GameState, f: SearchFilters, limit: number) {
       if (f.scouted && knowledgeOf(g, p) < 100) return false;
       if (needle && !p.name.toLowerCase().includes(needle)) return false;
       if (f.minStars && knownStars(p) < f.minStars) return false;
-      return askingPrice(g, p) <= priceCap;
+      return priceCap === Infinity || price(p) <= priceCap;
     });
     const key: Record<SearchFilters['sort'], (p: Player) => number | string> = {
-      value: (p) => -p.value, price: (p) => askingPrice(g, p), age: (p) => p.age, stars: (p) => -knownStars(p), contract: (p) => p.contractEnd, name: (p) => p.name,
+      value: (p) => -p.value, price, age: (p) => p.age, stars: (p) => -knownStars(p), contract: (p) => p.contractEnd, name: (p) => p.name,
     };
     const k = key[f.sort];
-    return { total: list.length, rows: list.sort((a, b) => { const x = k(a), y = k(b); return typeof x === 'string' ? x.localeCompare(String(y)) : x - (y as number) || b.value - a.value; }).slice(0, limit) };
+    // Compute expensive sort keys once, not twice per comparison.
+    const ranked = list.map((p) => ({ p, key: k(p) }));
+    ranked.sort((a, b) => typeof a.key === 'string' ? a.key.localeCompare(String(b.key)) : a.key - (b.key as number) || b.p.value - a.p.value);
+    return { total: ranked.length, rows: ranked.slice(0, limit).map(({ p }) => p) };
   });
 }
 
@@ -91,7 +102,8 @@ export default function Transfers({ g, go, update }: { g: GameState; go: (s: Scr
   const [f, setF] = useState<SearchFilters>(() => kept ?? DEFAULTS(toCur(g.clubs[g.userClubId].transferBudget, g.currency)));
   const [limit, setLimit] = useState(40);
   const set = (c: Partial<SearchFilters>) => setF((o) => { const n = { ...o, ...c }; kept = n; setLimit(40); return n; });
-  const results = useMemo(() => searchPlayers(g, f, limit), [g, f, limit]);
+  const ranked = useMemo(() => searchPlayers(g, f, Infinity), [g, f]);
+  const results = useMemo(() => ({ total: ranked.total, rows: ranked.rows.slice(0, limit) }), [ranked, limit]);
   const [saveName, setSaveName] = useState('');
   const leagues = g.world.leagues.slice().sort((a, b) => a.country.localeCompare(b.country) || a.tier - b.tier);
   const nations = useMemo(() => [...new Set(Object.values(g.players).filter((p) => p.squad === 'First team').map((p) => p.nationality))].sort((a, b) => nationName(a).localeCompare(nationName(b))), [g.players]);

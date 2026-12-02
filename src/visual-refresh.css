@@ -158,3 +158,28 @@
   .hm-hero { margin-bottom: 16px; }
   .hm-hero__fixture .fd-fixture__board { gap: 8px; padding-inline: 10px; }
 }
+
+/* Player overview: season output and position-specific attributes. */
+.player-page .fd-profile__actions { flex-wrap: wrap; min-width: 0; max-width: 100%; }
+.player-page .fd-profile__id { min-width: min(220px, 100%); overflow-wrap: anywhere; }
+.player-page .fd-profile__body > * { min-width: 0; }
+.player-overview { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 16px; align-items: start; }
+.player-overview > :only-child { grid-column: 1 / -1; }
+.player-overview__stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(105px, 1fr)); gap: 8px; margin: 12px 0 0; }
+.player-overview__stats > div { padding: 14px 12px; background: var(--surface-sunken); border: 1px solid var(--line); border-radius: var(--radius-md); min-width: 0; }
+.player-overview__stats dt, .player-radar__legend dt { color: var(--ink-muted); font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; }
+.player-overview__stats dd { margin: 6px 0 0; font: 700 32px/1.1 var(--font-display); color: var(--teal); font-variant-numeric: tabular-nums; }
+.player-overview__chart { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 12px; }
+.player-radar { display: block; width: 100%; max-width: 240px; height: auto; margin-inline: auto; }
+.player-radar__grid { fill: none; stroke: var(--line-strong); stroke-width: .8; }
+.player-radar__area { fill: color-mix(in srgb, var(--teal) 24%, transparent); stroke: var(--teal); stroke-width: 2; }
+.player-radar__dot { fill: var(--teal); stroke: var(--surface-raised); stroke-width: 1; }
+.player-radar__legend { margin: 0; display: grid; gap: 6px; }
+.player-radar__legend > div { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding-block: 3px; border-bottom: 1px solid var(--line); }
+.player-radar__legend dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+.player-overview__groups { display: grid; gap: 10px; margin-top: 12px; }
+.player-overview__groups > div > div { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; margin-bottom: 5px; }
+.player-overview__track { display: block; height: 5px; border-radius: 99px; background: var(--surface-sunken); overflow: hidden; }
+.player-overview__track > span { display: block; height: 100%; background: var(--teal); border-radius: inherit; }
+@media (max-width: 1050px) { .player-overview { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 460px) { .player-overview__chart { grid-template-columns: minmax(0, 1fr); } .player-page .fd-profile__head { padding: 16px; } .player-page .fd-profile__actions { margin-left: 0; } }

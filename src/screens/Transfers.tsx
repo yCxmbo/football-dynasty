@@ -66,12 +66,12 @@ export function searchPlayers(g: GameState, f: SearchFilters, limit: number) {
   const priceCap = f.maxPrice >= 1e12 ? Infinity : fromCur(f.maxPrice, g.currency);
   const needle = f.name.trim().toLowerCase();
   return withSquadIndex(g, () => {
-    const prices = new Map<string, number>();
+    const prices = f.sort === 'price' && priceCap !== Infinity ? new Map<string, number>() : undefined;
     const price = (p: Player) => {
-      const cached = prices.get(p.id);
+      const cached = prices?.get(p.id);
       if (cached !== undefined) return cached;
       const v = askingPrice(g, p);
-      prices.set(p.id, v);
+      prices?.set(p.id, v);
       return v;
     };
     const list = Object.values(g.players).filter((p) => {

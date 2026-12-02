@@ -19,7 +19,10 @@ describe("Argentina's Apertura and Clausura, and odd-sized leagues", () => {
     const W = totalMatchdays(s);
     let apertura = false;
     for (let i = 0; i < W; i++) {
+      // This tests competition scheduling, not whether the manager keeps their job.
+      if (s.career) s.career.trust = 100;
       playMatchday(s);
+      expect(s.career?.sacked).not.toBe(true);
       if (!apertura && s.cups['tpa-arg1']) {
         apertura = true;
         // the knockout starts only once the Apertura's 16 rounds are played; 16 clubs, eight from each zone

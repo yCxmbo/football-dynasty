@@ -124,30 +124,42 @@ export function instructionEffects(mine?: Partial<Instructions>, theirs?: Partia
 }
 
 /** How a computer-run side sets up: react to the scoreline, time remaining and relative strength. */
-export function aiInstructions(minute: number, goalDiff: number, strengthRatio: number): Instructions {
+export function aiInstructions(minute: number, goalDiff: number, strengthRatio: number, opponentInstructions?: Partial<Instructions>): Instructions {
   const chase = { ...DEFAULT_INSTRUCTIONS, mentality: 'attacking' as const, press: 'high' as const, tempo: 'fast' as const, width: 'wide' as const, line: 'high' as const, passing: 'direct' as const, block: 'high' as const };
   const allIn = { ...chase, mentality: 'very attacking' as const };
   const protect = { ...DEFAULT_INSTRUCTIONS, mentality: 'defensive' as const, press: 'low' as const, tempo: 'slow' as const, width: 'narrow' as const, line: 'deep' as const, block: 'low' as const, onWin: 'hold' as const };
   const shutUpShop = { ...protect, mentality: 'very defensive' as const };
 
-  // A two-goal deficit calls for an earlier, more aggressive response than a narrow loss.
-  if (minute >= 80 && goalDiff < 0) return allIn;
-  if (minute >= 85 && goalDiff > 0) return shutUpShop;
-  if (minute >= 60 && goalDiff <= -2) return allIn;
-  if (minute >= 60 && goalDiff < 0) return chase;
+  // First choose the game-state plan, then make small matchup-specific adjustments.
+  let plan: Instructions;
+  if (minute >= 80 && goalDiff < 0) plan = allIn;
+  else if (minute >= 85 && goalDiff > 0) plan = shutUpShop;
+  else if (minute >= 60 && goalDiff <= -2) plan = allIn;
+  else if (minute >= 60 && goalDiff < 0) plan = chase;
+  else if (minute >= 70 && goalDiff >= 2) plan = protect;
+  else if (minute >= 75 && goalDiff > 0) plan = protect;
+  else if (minute >= 80 && goalDiff === 0 && strengthRatio > 1.1) plan = { ...DEFAULT_INSTRUCTIONS, mentality: 'positive', press: 'high', tempo: 'fast', onLoss: 'counterpress' };
+  else if (minute >= 80 && goalDiff === 0 && strengthRatio < 0.9) plan = { ...DEFAULT_INSTRUCTIONS, mentality: 'cautious', line: 'deep', block: 'low', onWin: 'counter' };
+  else if (strengthRatio < 0.9) plan = { ...DEFAULT_INSTRUCTIONS, mentality: 'cautious', line: 'deep', block: 'low', onWin: 'counter' };
+  else if (strengthRatio > 1.1) plan = { ...DEFAULT_INSTRUCTIONS, mentality: 'positive', press: 'high', passing: 'short', onLoss: 'counterpress' };
+  else plan = DEFAULT_INSTRUCTIONS;
 
-  // Protect a multi-goal lead earlier; a one-goal lead is protected in the final quarter-hour.
-  if (minute >= 70 && goalDiff >= 2) return protect;
-  if (minute >= 75 && goalDiff > 0) return protect;
-
-  // In a level game late on, stronger teams are encouraged to pursue the win while underdogs
-  // preserve their shape rather than opening themselves up unnecessarily.
-  if (minute >= 80 && goalDiff === 0 && strengthRatio > 1.1) return { ...DEFAULT_INSTRUCTIONS, mentality: 'positive', press: 'high', tempo: 'fast', onLoss: 'counterpress' };
-  if (minute >= 80 && goalDiff === 0 && strengthRatio < 0.9) return { ...DEFAULT_INSTRUCTIONS, mentality: 'cautious', line: 'deep', block: 'low', onWin: 'counter' };
-
-  if (strengthRatio < 0.9) return { ...DEFAULT_INSTRUCTIONS, mentality: 'cautious', line: 'deep', block: 'low', onWin: 'counter' };
-  if (strengthRatio > 1.1) return { ...DEFAULT_INSTRUCTIONS, mentality: 'positive', press: 'high', passing: 'short', onLoss: 'counterpress' };
-  return DEFAULT_INSTRUCTIONS;
+  const opponent = withDefaults(opponentInstructions);
+  const adapted = { ...plan };
+  // Attack the space an opponent leaves: go around a narrow shape and over/through a high line.
+  if (opponent.width === 'narrow' && plan.mentality !== 'very defensive' && plan.mentality !== 'defensive') {
+    adapted.approach = 'flanks';
+    adapted.width = 'wide';
+  }
+  if (opponent.line === 'high') {
+    adapted.passing = 'direct';
+    adapted.onWin = 'counter';
+    if (plan.mentality !== 'very defensive') adapted.tempo = 'fast';
+  }
+  // Be patient against a passive press, but use quicker/direct distribution against an aggressive one.
+  if (opponent.press === 'high' && plan.mentality !== 'very defensive') adapted.passing = 'direct';
+  if (opponent.block === 'low' && plan.mentality !== 'very attacking' && plan.mentality !== 'very defensive') adapted.finalThird = 'shoot';
+  return adapted;
 }
 
 export const describeInstructions = (i: Instructions) =>

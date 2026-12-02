@@ -120,6 +120,15 @@ export function instructionEffects(mine?: Partial<Instructions>, theirs?: Partia
   if (i.press === 'high') { e.oppMid *= 0.96; e.fatigue *= 1.3; e.fouls *= 1.15; } else if (i.press === 'low') { e.oppMid *= 1.02; e.def *= 1.02; e.fatigue *= 0.85; }
   if (i.tackling === 'hard') { e.oppMid *= 0.985; e.fouls *= 1.3; } else if (i.tackling === 'stay') { e.fouls *= 0.8; e.def *= 0.99; }
   if (i.offside === 'on') e.def *= o.passing === 'direct' || o.tempo === 'fast' ? 0.97 : 1.015;
+  // Coordinated team instructions matter more than isolated choices. Keep these
+  // small: the underlying attack/defence ratio is raised to a power in the match engine.
+  if (i.passing === 'short' && i.tempo === 'slow' && o.press === 'high' && o.block === 'high') e.mid *= 0.97;
+  if (i.passing === 'direct' && i.onWin === 'counter' && o.line === 'high') e.atk *= 1.02;
+  if (i.width === 'wide' && i.approach === 'flanks' && o.width === 'narrow') e.atk *= 1.02;
+  if (i.onLoss === 'counterpress' && i.press === 'high' && o.passing === 'short') { e.oppMid *= 0.985; e.fatigue *= 1.035; }
+  // A high engagement line with a deep defence leaves space between the lines.
+  // Patient central build-up can use that space, unlike direct balls over the top.
+  if (o.block === 'high' && o.line === 'deep' && i.approach === 'middle' && i.passing === 'short') e.atk *= 1.025;
   return e;
 }
 

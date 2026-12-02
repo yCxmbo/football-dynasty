@@ -117,6 +117,45 @@ describe('the quick model', () => {
     expect(substituteGoals).toBeGreaterThan(0);
   });
 
+  it('preserves playing intervals and substitution limits when injuries occur', () => {
+    const s = game();
+    const clubs = Object.values(s.clubs).filter((c) => c.league && c.country !== s.clubs[s.userClubId].country).slice(0, 2);
+    const side = (id: string, benchSize: number) => {
+      const sq = squadOf(s, id);
+      const xi = pickLineup(sq, '4-3-3').map((x) => s.players[x]);
+      const bench = sq.filter((p) => !xi.includes(p) && p.squad === 'First team').slice(0, benchSize);
+      for (const p of xi) p.condition = 40;
+      for (const p of bench) p.condition = 100;
+      return { id, xi, bench, formation: '4-3-3' as const, boost: 1 };
+    };
+    const home = side(clubs[0].id, 9), away = side(clubs[1].id, 0);
+    let injuries = 0, unreplaced = 0;
+    for (let seed = 1; seed <= 400; seed++) {
+      const { result } = quickResult(createRng(seed), home, away, { weather: effectOf(undefined) });
+      for (const [i, ratings] of [result.ratings.home, result.ratings.away].entries()) {
+        const incoming = ratings.filter((r) => r.subbedOn !== undefined);
+        expect(incoming.length).toBeLessThanOrEqual(i === 0 ? 5 : 0);
+        expect(new Set(ratings.map((r) => r.playerId)).size).toBe(ratings.length);
+        for (const r of ratings) {
+          expect(r.minutes).toBe((r.subbedOff ?? 90) - (r.subbedOn ?? 0));
+          expect(r.minutes).toBeGreaterThanOrEqual(0);
+          if (r.injured) {
+            injuries++;
+            expect(r.subbedOff).toBeDefined();
+            if (i === 1) unreplaced++;
+          }
+          if (r.card === 'red') expect(result.events.some((e) => e.type === 'red' && e.playerId === r.playerId && e.minute === r.subbedOff)).toBe(true);
+        }
+        for (const minute of [10, 30, 60, 70, 80, 85, 90]) {
+          const active = ratings.filter((r) => (r.subbedOn ?? 0) <= minute && (r.subbedOff === undefined || minute < r.subbedOff));
+          expect(active.length).toBeLessThanOrEqual(11);
+        }
+      }
+    }
+    expect(injuries).toBeGreaterThan(0);
+    expect(unreplaced).toBeGreaterThan(0);
+  });
+
   it('a season with the fast setting plays every fixture, at home and abroad', () => {
     const s = game();
     for (let g = 0; !seasonOver(s) && !s.career?.sacked && g < 500; g++) playMatchday(s);

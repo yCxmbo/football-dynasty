@@ -1,0 +1,114 @@
+/* Football Dynasty — visual refresh
+ * App-owned presentation layer; the vendored design system stays untouched.
+ * Existing semantic colors, component APIs and responsive navigation are preserved.
+ */
+:root, [data-theme="dark"] {
+  --surface: #101c2b;
+  --surface-raised: #18283a;
+  --surface-sunken: #0c1522;
+  --line: #304258;
+  --line-strong: #637b91;
+  --ink: #f0f5fa;
+  --ink-muted: #afc0d1;
+  --teal: #5de0cf;
+  --navy: #112d40;
+  --fd-elevation: 0 3px 12px rgba(0,0,0,.16);
+  --fd-banner: linear-gradient(120deg, #102638, #174654);
+}
+[data-theme="light"] {
+  --surface: #eef3f6;
+  --surface-raised: #ffffff;
+  --surface-sunken: #e5edf2;
+  --line: #ccd9e2;
+  --line-strong: #718595;
+  --ink: #142638;
+  --ink-muted: #496176;
+  --teal: #086c61;
+  --navy: #112d40;
+  --fd-elevation: 0 3px 12px rgba(31,62,82,.07);
+  --fd-banner: linear-gradient(120deg, #102638, #174654);
+}
+:root { --radius-sm: 5px; --radius-md: 10px; }
+
+/* A restrained, high-contrast command center. */
+.fd-app .fd-main {
+  background: radial-gradient(ellipse at top right, color-mix(in srgb, var(--teal) 5%, transparent), transparent 36rem), var(--surface);
+}
+.fd-app .fd-topbar {
+  background: var(--fd-banner);
+  box-shadow: 0 1px 0 rgba(255,255,255,.13);
+  position: relative;
+  z-index: 2;
+}
+.fd-topbar__game { letter-spacing: .055em; }
+.fd-topbar__club { border-left-color: rgba(255,255,255,.2); }
+.fd-app .fd-sidebar { gap: 3px; }
+.fd-app .fd-nav { border-radius: 7px; min-height: 36px; }
+.fd-app .fd-nav:hover { background: color-mix(in srgb, var(--teal) 7%, var(--surface-sunken)); }
+.fd-app .fd-nav.is-on {
+  background: color-mix(in srgb, var(--teal) 10%, var(--surface-raised));
+  box-shadow: inset 3px 0 0 var(--teal);
+}
+.fd-app .fd-nav.is-on .fd-icon { color: var(--teal); }
+.fd-app .pg-head { padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+.fd-app .pg-title { font-size: clamp(28px, 2.5vw, 38px); line-height: 1.12; letter-spacing: .015em; }
+.fd-app .pg-sub { line-height: 1.5; margin-top: 7px; }
+.fd-app .pg-h { letter-spacing: .075em; font-size: 12px; line-height: 16px; }
+
+/* Shared panels and controls — no changes to interaction or table density. */
+.pg-card, .fd-table-wrap, .fd-fixture, .fd-profile, .fd-inbox, .fd-offer,
+.fd-dev, .fd-matchday__feed, .fd-matchday__side {
+  box-shadow: var(--fd-elevation);
+}
+.fd-app .fd-btn { border-radius: 7px; }
+.fd-btn--primary:not(:disabled) { box-shadow: 0 2px 5px rgba(0,0,0,.12); }
+.fd-app .fd-btn--secondary:hover { border-color: var(--teal); }
+.fd-app .fd-input { border-radius: 7px; }
+.fd-app .fd-tab.is-on { color: var(--teal); }
+.fd-app .fd-tabs { gap: clamp(10px, 1.5vw, 22px); }
+.fd-app .fd-table th { background: color-mix(in srgb, var(--surface-raised) 35%, var(--surface-sunken)); }
+.fd-app .fd-table tbody tr:hover {
+  background: color-mix(in srgb, var(--teal) 5%, var(--surface-raised));
+}
+.fd-app .fd-table tbody tr.is-user {
+  background: color-mix(in srgb, var(--teal) 9%, var(--surface-raised));
+}
+.fd-app .fd-table tbody tr.is-selected { background: var(--surface-sunken); }
+.fd-app .fd-league__cap { padding: 12px; }
+
+/* Dashboard priorities: next match, club metrics and actionable alerts. */
+.hm-strip { gap: 12px; }
+.hm-stat { padding: 14px 16px; min-height: 82px; box-sizing: border-box; box-shadow: var(--fd-elevation); }
+.hm-stat strong { font-size: 24px; line-height: 28px; }
+.hm-stat .fd-muted { line-height: 1.35; }
+.hm-col > .fd-section-heading { padding: 3px 0; }
+.hm-col .fd-fixture { max-width: none; box-sizing: border-box; }
+.hm-item button { border-radius: 5px; }
+.hm-item button:hover { color: var(--teal); }
+.hm-item__icon { background: color-mix(in srgb, var(--teal) 8%, var(--surface-sunken)); }
+.hm-item__text { line-height: 1.45; }
+
+/* Broadcast-inspired scoreboards and player/transfer profiles. */
+.fd-fixture__board, .fd-sb, .fd-profile__head, .fd-offer__head {
+  background: var(--fd-banner);
+}
+.fd-fixture__board, .fd-sb__main {
+  background-image: linear-gradient(115deg, rgba(255,255,255,.025) 0%, transparent 40%);
+}
+.fd-fixture__board { background-color: var(--navy); }
+.fd-fixture__score, .fd-sb__score { color: var(--on-navy); }
+.fd-sb__meta { border-bottom: 1px solid rgba(255,255,255,.12); }
+.fd-sb__clock { height: 4px; }
+.fd-pitch { background-image: repeating-linear-gradient(0deg, transparent 0%, transparent 12.5%, rgba(255,255,255,.045) 12.5%, rgba(255,255,255,.045) 25%); }
+.fd-mstat__bar { border-radius: 4px; overflow: hidden; }
+.fd-msg.is-on { box-shadow: inset 3px 0 0 var(--teal); }
+
+/* Mobile retains the existing navigation and safe-area spacing. */
+@media (max-width: 720px) {
+  .fd-app .pg-head { margin-bottom: 16px; padding-bottom: 12px; }
+  .hm-strip { gap: 8px; }
+  .hm-stat { padding: 12px; }
+  .hm-stat strong { font-size: 22px; line-height: 26px; }
+  .tabbar__tab.is-on { color: var(--teal); box-shadow: inset 0 3px 0 var(--teal); }
+  .tabbar__tab.is-on .fd-icon { color: var(--teal); }
+}

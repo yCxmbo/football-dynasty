@@ -123,12 +123,28 @@ export function instructionEffects(mine?: Partial<Instructions>, theirs?: Partia
   return e;
 }
 
-/** How a computer-run side sets up: by the score late on, otherwise by how it compares. */
+/** How a computer-run side sets up: react to the scoreline, time remaining and relative strength. */
 export function aiInstructions(minute: number, goalDiff: number, strengthRatio: number): Instructions {
-  if (minute >= 80 && goalDiff < 0) return { ...DEFAULT_INSTRUCTIONS, mentality: 'very attacking', press: 'high', tempo: 'fast', width: 'wide', line: 'high', passing: 'direct', block: 'high' };
-  if (minute >= 85 && goalDiff > 0) return { ...DEFAULT_INSTRUCTIONS, mentality: 'very defensive', press: 'low', tempo: 'slow', width: 'narrow', line: 'deep', block: 'low', onWin: 'hold' };
-  if (minute >= 60 && goalDiff < 0) return { ...DEFAULT_INSTRUCTIONS, mentality: 'attacking', press: 'high', tempo: 'fast', width: 'wide', line: 'high', passing: 'direct', block: 'high' };
-  if (minute >= 75 && goalDiff > 0) return { ...DEFAULT_INSTRUCTIONS, mentality: 'defensive', press: 'low', tempo: 'slow', width: 'narrow', line: 'deep', block: 'low', onWin: 'hold' };
+  const chase = { ...DEFAULT_INSTRUCTIONS, mentality: 'attacking' as const, press: 'high' as const, tempo: 'fast' as const, width: 'wide' as const, line: 'high' as const, passing: 'direct' as const, block: 'high' as const };
+  const allIn = { ...chase, mentality: 'very attacking' as const };
+  const protect = { ...DEFAULT_INSTRUCTIONS, mentality: 'defensive' as const, press: 'low' as const, tempo: 'slow' as const, width: 'narrow' as const, line: 'deep' as const, block: 'low' as const, onWin: 'hold' as const };
+  const shutUpShop = { ...protect, mentality: 'very defensive' as const };
+
+  // A two-goal deficit calls for an earlier, more aggressive response than a narrow loss.
+  if (minute >= 80 && goalDiff < 0) return allIn;
+  if (minute >= 85 && goalDiff > 0) return shutUpShop;
+  if (minute >= 60 && goalDiff <= -2) return allIn;
+  if (minute >= 60 && goalDiff < 0) return chase;
+
+  // Protect a multi-goal lead earlier; a one-goal lead is protected in the final quarter-hour.
+  if (minute >= 70 && goalDiff >= 2) return protect;
+  if (minute >= 75 && goalDiff > 0) return protect;
+
+  // In a level game late on, stronger teams are encouraged to pursue the win while underdogs
+  // preserve their shape rather than opening themselves up unnecessarily.
+  if (minute >= 80 && goalDiff === 0 && strengthRatio > 1.1) return { ...DEFAULT_INSTRUCTIONS, mentality: 'positive', press: 'high', tempo: 'fast', onLoss: 'counterpress' };
+  if (minute >= 80 && goalDiff === 0 && strengthRatio < 0.9) return { ...DEFAULT_INSTRUCTIONS, mentality: 'cautious', line: 'deep', block: 'low', onWin: 'counter' };
+
   if (strengthRatio < 0.9) return { ...DEFAULT_INSTRUCTIONS, mentality: 'cautious', line: 'deep', block: 'low', onWin: 'counter' };
   if (strengthRatio > 1.1) return { ...DEFAULT_INSTRUCTIONS, mentality: 'positive', press: 'high', passing: 'short', onLoss: 'counterpress' };
   return DEFAULT_INSTRUCTIONS;

@@ -15,10 +15,19 @@ describe('instruction effects', () => {
     const high = (opp: Instructions) => instructionEffects({ ...DEFAULT_INSTRUCTIONS, line: 'high' }, opp).def;
     expect(high({ ...DEFAULT_INSTRUCTIONS, tempo: 'fast' })).toBeLessThan(high(DEFAULT_INSTRUCTIONS));
   });
-  it('computer sides chase the game when behind and protect a late lead', () => {
+  it('computer sides chase deficits and protect leads according to the clock', () => {
     expect(aiInstructions(60, -1, 1).mentality).toBe('attacking');
+    expect(aiInstructions(60, -2, 1).mentality).toBe('very attacking');
+    expect(aiInstructions(70, 2, 1).mentality).toBe('defensive');
     expect(aiInstructions(80, 1, 1).mentality).toBe('defensive');
+    expect(aiInstructions(86, 1, 1).mentality).toBe('very defensive');
     expect(aiInstructions(10, 0, 1)).toEqual(DEFAULT_INSTRUCTIONS);
+  });
+
+  it('late level games reflect relative team strength', () => {
+    expect(aiInstructions(82, 0, 1.2)).toMatchObject({ mentality: 'positive', press: 'high', tempo: 'fast' });
+    expect(aiInstructions(82, 0, 0.8)).toMatchObject({ mentality: 'cautious', line: 'deep', block: 'low' });
+    expect(aiInstructions(82, 0, 1)).toEqual(DEFAULT_INSTRUCTIONS);
   });
 });
 

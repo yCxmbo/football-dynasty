@@ -13,6 +13,25 @@ import type { GameState } from './types';
 
 export interface InHouseGame { date: string; score: [number, number]; impressed: string[]; injured: string[] }
 
+/** Build two distinct, slot-ordered elevens, including eligible reserve and youth players.
+ * pickLineup normally filters to first-team players; use temporary selection copies
+ * rather than changing anyone's actual squad assignment.
+ */
+function inHouseLineups(s: GameState) {
+  const squad = squadOf(s, s.userClubId).filter((p) => available(p) && !p.loan);
+  if (squad.length < 22) return undefined;
+  const eligible = new Set(squad.map((p) => p.id));
+  const selected = userLineup(s);
+  const firstIds = selected.length === 11 && new Set(selected).size === 11 && selected.every((id) => eligible.has(id))
+    ? selected
+    : pickLineup(squad.map((p) => ({ ...p, squad: 'First team' as const })), s.formation);
+  const used = new Set(firstIds);
+  const rest = squad.filter((p) => !used.has(p.id));
+  const reservesIds = pickLineup(rest.map((p) => ({ ...p, squad: 'First team' as const })), '4-3-3');
+  if (firstIds.length !== 11 || reservesIds.length !== 11 || !firstIds.every((id) => eligible.has(id)) || !reservesIds.every((id) => eligible.has(id) && !used.has(id))) return undefined;
+  return { first: firstIds.map((id) => s.players[id]), reserves: reservesIds.map((id) => s.players[id]) };
+}
+
 /** Why an in-house game can't be played today, or undefined. */
 export function cantPlayInHouse(s: GameState): string | undefined {
   if (s.career?.sacked) return 'You have no club.';
@@ -20,8 +39,7 @@ export function cantPlayInHouse(s: GameState): string | undefined {
   if (days !== undefined && days <= 1) return 'Not on a match day or the day before one.';
   const last = s.inHouse?.date;
   if (last && (Date.parse(today(s)) - Date.parse(last)) / 86_400_000 < 7) return 'One a week at most.';
-  const fit = squadOf(s, s.userClubId).filter((p) => available(p) && !p.loan);
-  if (fit.length < 22) return 'Not enough fit players for two sides.';
+  if (!inHouseLineups(s)) return 'Not enough fit players for two sides.';
   return undefined;
 }
 
@@ -29,13 +47,9 @@ export function cantPlayInHouse(s: GameState): string | undefined {
 export function playInHouse(s: GameState): string | null {
   const why = cantPlayInHouse(s);
   if (why) return why;
-  const squad = squadOf(s, s.userClubId).filter((p) => available(p) && !p.loan);
-  const firstIds = new Set(userLineup(s).filter((id) => squad.some((p) => p.id === id)));
-  const first = squad.filter((p) => firstIds.has(p.id));
-  const rest = squad.filter((p) => !firstIds.has(p.id));
-  const reservesIds = pickLineup(rest, '4-3-3');
-  const reserves = reservesIds.map((id) => s.players[id]).filter(Boolean);
-  if (first.length < 11 || reserves.length < 11) return 'Not enough fit players for two sides.';
+  const lineups = inHouseLineups(s);
+  if (!lineups) return 'Not enough fit players for two sides.';
+  const { first, reserves } = lineups;
   const seed = (s.seed ^ Date.parse(today(s)) / 86_400_000) >>> 0;
   const lm = createLive(seed, { xi: first, bench: [], formation: s.formation, name: 'First team' }, { xi: reserves, bench: [], formation: '4-3-3', name: 'Reserves' }, 'Training ground');
   runToEnd(lm);

@@ -172,8 +172,10 @@ export function aiInstructions(minute: number, goalDiff: number, strengthRatio: 
     adapted.block = 'low';
     if (plan.mentality !== 'attacking') adapted.line = 'deep';
   }
-  // A patient, short-passing opponent can be unsettled by pressure before they get set.
+  // Press a patient build-up only when it is safe to step up. Do not abandon a deep,
+  // compact shape against a side that is also threatening counters or stretching the pitch.
   if (opponent.passing === 'short' && opponent.tempo === 'slow' &&
+      opponent.onWin !== 'counter' && opponent.width !== 'wide' && opponent.approach !== 'flanks' &&
       plan.mentality !== 'very defensive' && plan.mentality !== 'defensive') {
     adapted.press = 'high';
     adapted.block = 'high';

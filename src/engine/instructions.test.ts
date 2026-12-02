@@ -15,6 +15,38 @@ describe('instruction effects', () => {
     const high = (opp: Instructions) => instructionEffects({ ...DEFAULT_INSTRUCTIONS, line: 'high' }, opp).def;
     expect(high({ ...DEFAULT_INSTRUCTIONS, tempo: 'fast' })).toBeLessThan(high(DEFAULT_INSTRUCTIONS));
   });
+  it('coordinated high pressing disrupts slow short build-up more than isolated pressing', () => {
+    const build: Partial<Instructions> = { passing: 'short', tempo: 'slow' };
+    const isolated = instructionEffects(build, { press: 'high' });
+    const coordinated = instructionEffects(build, { press: 'high', block: 'high' });
+    expect(coordinated.mid).toBeCloseTo(isolated.mid * 0.97);
+    const short = instructionEffects({ passing: 'short', tempo: 'normal' }, { press: 'high', block: 'high' });
+    expect(short.mid).toBeGreaterThan(coordinated.mid);
+  });
+  it('direct counters exploit a high line more than a normal line', () => {
+    const attack: Partial<Instructions> = { passing: 'direct', onWin: 'counter' };
+    expect(instructionEffects(attack, { line: 'high' }).atk)
+      .toBeCloseTo(instructionEffects(attack, { line: 'normal' }).atk * 1.03 * 1.02);
+  });
+  it('wide flank play exploits narrow opponents without an unconditional bonus', () => {
+    const attack: Partial<Instructions> = { width: 'wide', approach: 'flanks' };
+    expect(instructionEffects(attack, { width: 'narrow' }).atk)
+      .toBeCloseTo(instructionEffects(attack, { width: 'normal' }).atk * 1.025 * 1.02);
+  });
+  it('counterpressing short distribution trades extra disruption for fatigue', () => {
+    const press: Partial<Instructions> = { press: 'high', onLoss: 'counterpress' };
+    const againstShort = instructionEffects(press, { passing: 'short' });
+    const againstMixed = instructionEffects(press, { passing: 'mixed' });
+    expect(againstShort.oppMid).toBeCloseTo(againstMixed.oppMid * 0.985);
+    expect(againstShort.fatigue).toBeCloseTo(againstMixed.fatigue * 1.035);
+  });
+  it('central short passing exploits space between a high block and deep line', () => {
+    const attack: Partial<Instructions> = { approach: 'middle', passing: 'short' };
+    expect(instructionEffects(attack, { block: 'high', line: 'deep' }).atk)
+      .toBeCloseTo(instructionEffects(attack, { block: 'high', line: 'normal' }).atk * 1.025);
+    expect(instructionEffects({ approach: 'middle', passing: 'direct' }, { block: 'high', line: 'deep' }).atk)
+      .toBeCloseTo(instructionEffects({ approach: 'middle', passing: 'direct' }, { block: 'high', line: 'normal' }).atk);
+  });
   it('computer sides chase deficits and protect leads according to the clock', () => {
     expect(aiInstructions(60, -1, 1).mentality).toBe('attacking');
     expect(aiInstructions(60, -2, 1).mentality).toBe('very attacking');

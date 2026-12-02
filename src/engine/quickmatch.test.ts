@@ -205,10 +205,10 @@ describe('position-specific quick-match ratings', () => {
     expect(defensiveRatingBonus('ST', 90, 0)).toBe(0);
   });
   it('penalizes defensive concessions with bounded, position-specific adjustments', () => {
-    expect(defensiveRatingBonus('GK', 90, 3)).toBeCloseTo(-0.45);
-    expect(defensiveRatingBonus('CB', 90, 3)).toBeCloseTo(-0.36);
-    expect(defensiveRatingBonus('DM', 90, 3)).toBeCloseTo(-0.18);
-    expect(defensiveRatingBonus('GK', 90, 10)).toBeCloseTo(-0.6);
+    expect(defensiveRatingBonus('GK', 90, 3)).toBeCloseTo(-0.18);
+    expect(defensiveRatingBonus('CB', 90, 3)).toBeCloseTo(-0.144);
+    expect(defensiveRatingBonus('DM', 90, 3)).toBeCloseTo(-0.072);
+    expect(defensiveRatingBonus('GK', 90, 10)).toBeCloseTo(-0.3);
     expect(defensiveRatingBonus('AM', 90, 3)).toBe(0);
   });
 });

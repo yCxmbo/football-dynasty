@@ -32,11 +32,17 @@ function Ties({ g, comp, go }: { g: GameState; comp: CompId; go: (s: Screen, id?
   const rounds = (c.rounds ?? []).filter((r) => !r.startsWith('Group') && !r.startsWith('League phase'));
   const fx = g.fixtures.filter((f) => f.comp === comp && !f.round.startsWith('Group') && !f.round.startsWith('League phase'));
   const shown = rounds.filter((r) => fx.some((f) => f.round === r)).reverse();
+  const winner = g.cups[comp]?.winner;
+  const champion = winner ? g.clubs[winner] : undefined;
   if (!shown.length) return <div className="pg-card pg-empty">{tr("No knockout ties drawn yet in the ")}{c.name}.</div>;
   return (
-    <div className="pg-stack" style={{ gap: 16 }}>
+    <div className="pg-stack comp-knockout" style={{ gap: 16 }}>
+      {champion ? <div className="comp-champion"><FD.Icon name="trophy" size={28} /><img src={badgeUrl(champion)} alt="" /><div><span>{c.name} · {tr("Winners")}</span><strong><ClubName g={g} id={champion.id} go={go} /></strong></div></div> : null}
+      <div className="comp-rounds" aria-label={tr("Knockout stage")}>
+        {shown.slice().reverse().map((r) => { const ties = fx.filter((f) => f.round === r); return <div className="comp-round" key={r}><strong>{r}</strong><span>{ties.filter((f) => f.result).length}/{ties.length}</span><span className="comp-round__track" aria-hidden="true"><span style={{ width: (ties.filter((f) => f.result).length / ties.length * 100) + "%" }} /></span></div>; })}
+      </div>
       {shown.map((r) => (
-        <section key={r} className="pg-card">
+        <section key={r} className="pg-card comp-ties-panel">
           <h2 className="pg-h">{c.name} · {r}</h2>
           <table className="fd-mini cup-ties"><tbody>
             {fx.filter((f) => f.round === r).map((f) => {
@@ -130,7 +136,7 @@ export default function Table({ g, go }: { g: GameState; go: (s: Screen, id?: st
     ) : <div className="pg-card pg-empty">{tr("The ")}{active.name} isn't being played this season (not enough qualified clubs).</div>;
   } else body = <Ties g={g} comp={active.id} go={go} />;
   return (
-    <div className="pg-stack">
+    <div className="pg-stack competition-page">
       <div className="pg-head" style={{ marginBottom: 0 }}>
         <div><h1 className="pg-title">{tr("Competitions")}</h1><p className="pg-sub">{g.world.name} · {countries.length}{tr(" countries · ")}{g.world.leagues.length} leagues</p></div>
         <FD.Field label={tr("Country")}><FD.Select value={country} label={tr("Country")} options={countries.map((c) => ({ value: c.id, label: c.name }))} onChange={(v: string) => { setCountry(v); setTab(leaguesOf(g, v)[0]?.id ?? ''); }} /></FD.Field>
@@ -140,6 +146,7 @@ export default function Table({ g, go }: { g: GameState; go: (s: Screen, id?: st
         {showYouth ? (['U21', 'U18'] as const).map((l) => <button key={l} type="button" role="tab" aria-selected={youthTab === l} className={'fd-tab' + (youthTab === l ? ' is-on' : '')} onClick={() => setTab(`youth-${l}`)}>{l}{tr(" League")}</button>) : null}
         {movableRegions(g).length ? <button type="button" role="tab" aria-selected={rankings} className={'fd-tab' + (rankings ? ' is-on' : '')} onClick={() => setTab('rankings')}>{tr("Country rankings")}</button> : null}
       </div>
+      {!rankings && !youthTab && active.kind === "league" ? <LeagueOverview g={g} leagueId={active.id} go={go} /> : null}
       {body}
     </div>
   );
@@ -212,5 +219,25 @@ function Rankings({ g }: { g: GameState }) {
       })}
       {g.coefMoves?.length ? <p className="hm-note" style={{ margin: 0 }}>{tr("▲ gained and ▼ lost a place at the last season's turn.")}</p> : null}
     </div>
+  );
+}
+
+/** Annual standings for leagues with split tournaments; never infer a champion from table position. */
+function LeagueOverview({ g, leagueId, go }: { g: GameState; leagueId: string; go: (s: Screen, id?: string) => void }) {
+  const rows = leagueTableOf(g, leagueId);
+  const leader = rows[0];
+  const index = rows.findIndex((r) => r.clubId === g.userClubId);
+  const mine = rows[index];
+  if (!leader || !rows.some((r) => r.p > 0)) return null;
+  const annual = leagueDef(g, leagueId)?.zones;
+  return (
+    <section className="comp-overview" aria-label={annual ? tr("Annual table") : tr("League")}>
+      <article className="pg-card comp-leader">
+        <span className="fd-label">{annual ? tr("Annual table") + " · " : ""}{tr("Leader")}</span>
+        <div className="comp-leader__identity"><img src={badgeUrl(g.clubs[leader.clubId])} alt="" /><div><strong><ClubName g={g} id={leader.clubId} go={go} /></strong><span>{leader.pts} {tr("Points")} · {leader.p} {tr("Played")}</span></div></div>
+      </article>
+      {mine ? <article className="pg-card comp-overview__metric"><span className="fd-label">{tr("Your club")} · {annual ? tr("Annual table") : tr("Position")}</span><strong>#{index + 1}</strong><span>{mine.pts} {tr("Points")}</span></article> : null}
+      {mine ? <article className="pg-card comp-overview__metric"><span className="fd-label">{tr("Leader")} · {tr("Points")}</span><strong>{leader.pts - mine.pts}</strong><span>{g.clubs[leader.clubId].short} − {g.clubs[mine.clubId].short}</span></article> : null}
+    </section>
   );
 }

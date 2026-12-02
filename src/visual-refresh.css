@@ -380,3 +380,34 @@
 .st-compare th { background: var(--surface-sunken); }
 .st-compare .cmp-best { background: color-mix(in srgb, var(--teal) 8%, transparent); }
 @media (max-width: 600px) { .cmp-radar-layout { grid-template-columns: minmax(0, 1fr); } .cmp-radar__key ol { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 18px; } }
+
+/* Competition center */
+.comp-overview { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 12px; }
+.comp-overview > * { min-width: 0; }
+.comp-leader { border-top: 3px solid var(--teal); }
+.comp-leader__identity { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+.comp-leader__identity img { width: 48px; height: 48px; object-fit: contain; flex: none; }
+.comp-leader__identity > div { display: grid; gap: 5px; min-width: 0; overflow-wrap: anywhere; }
+.comp-leader__identity strong { font: 700 23px/1.15 var(--font-display); }
+.comp-leader__identity .pg-link, .comp-champion .pg-link { color: inherit; text-align: left; }
+.comp-leader__identity > div > span, .comp-overview__metric > span:last-child { font-size: 12px; color: var(--ink-muted); }
+.comp-overview__metric { display: flex; flex-direction: column; gap: 8px; }
+.comp-overview__metric strong { font: 700 32px/1.15 var(--font-display); }
+.comp-champion { display: flex; align-items: center; gap: 14px; padding: 18px; border: 1px solid #d6b25e; border-radius: var(--radius-md); background: linear-gradient(110deg, #102638, #174654); color: #f0f5fa; }
+.comp-champion > svg { color: #d6b25e; flex: none; }
+.comp-champion img { width: 54px; height: 54px; object-fit: contain; flex: none; }
+.comp-champion > div { display: grid; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
+.comp-champion > div > span { color: #d6b25e; font-size: 12px; }
+.comp-champion strong { font: 700 27px/1.15 var(--font-display); }
+.comp-rounds { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 8px; }
+.comp-round { padding: 12px; display: grid; gap: 8px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-raised); min-width: 0; }
+.comp-round strong { font-size: 13px; overflow-wrap: anywhere; }
+.comp-round > span:nth-child(2) { font: 700 22px/1 var(--font-display); color: var(--ink-muted); }
+.comp-round__track { display: block; height: 5px; background: var(--surface-sunken); border: 1px solid var(--line); border-radius: 99px; overflow: hidden; }
+.comp-round__track > span { display: block; height: 100%; background: var(--teal); }
+.comp-ties-panel .cup-ties { width: 100%; }
+.comp-ties-panel .cup-ties td { padding-block: 10px; }
+.comp-ties-panel .cup-score { font-variant-numeric: tabular-nums; }
+.comp-ties-panel .club-cell { min-width: 0; }
+.comp-ties-panel .club-name { white-space: normal; overflow-wrap: anywhere; }
+@media (max-width: 520px) { .comp-overview { gap: 8px; } .comp-champion { padding: 12px; gap: 8px; } .comp-champion img { width: 40px; height: 40px; } .comp-rounds { grid-template-columns: repeat(2, minmax(0, 1fr)); } .comp-ties-panel .cup-score { width: auto; } .comp-ties-panel .cup-ties td { padding-inline: 3px; font-size: 12px; } }

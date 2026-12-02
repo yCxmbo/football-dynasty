@@ -29,6 +29,13 @@ describe('instruction effects', () => {
     expect(aiInstructions(82, 0, 0.8)).toMatchObject({ mentality: 'cautious', line: 'deep', block: 'low' });
     expect(aiInstructions(82, 0, 1)).toEqual(DEFAULT_INSTRUCTIONS);
   });
+
+  it('AI changes its attacking approach to exploit the opponent shape', () => {
+    expect(aiInstructions(30, 0, 1, { width: 'narrow' })).toMatchObject({ approach: 'flanks', width: 'wide' });
+    expect(aiInstructions(30, 0, 1, { line: 'high' })).toMatchObject({ passing: 'direct', onWin: 'counter', tempo: 'fast' });
+    expect(aiInstructions(30, 0, 1, { block: 'low' }).finalThird).toBe('shoot');
+    expect(aiInstructions(30, 0, 1, { press: 'high' }).passing).toBe('direct');
+  });
 });
 
 describe('in matches', () => {

@@ -5,7 +5,7 @@ import { newGame, playMatchday, seasonOver } from './game';
 import { squadOf } from './index';
 import { pickLineup } from './match';
 import { quickFor, setDetail } from './prefs';
-import { quickResult } from './quickmatch';
+import { defensiveRatingBonus, quickResult } from './quickmatch';
 import { createRng } from './rng';
 import { effectOf } from './weather';
 
@@ -165,5 +165,23 @@ describe('the quick model', () => {
     expect(abroad.length).toBeGreaterThan(0);
     // players abroad still collect goals and appearances
     expect(Object.values(s.players).some((p) => s.clubs[p.clubId]?.country !== s.clubs[s.userClubId].country && p.current.goals >= 10)).toBe(true);
+  });
+});
+
+describe('position-specific quick-match ratings', () => {
+  it('rewards clean defensive stints proportionally to time played', () => {
+    expect(defensiveRatingBonus('GK', 90, 0)).toBeCloseTo(0.4);
+    expect(defensiveRatingBonus('CB', 45, 0)).toBeCloseTo(0.16);
+    expect(defensiveRatingBonus('RB', 30, 0)).toBeCloseTo(0.4 * 0.8 / 3);
+    expect(defensiveRatingBonus('DM', 90, 0)).toBeCloseTo(0.16);
+    expect(defensiveRatingBonus('CB', 0, 0)).toBe(0);
+    expect(defensiveRatingBonus('ST', 90, 0)).toBe(0);
+  });
+  it('penalizes defensive concessions with bounded, position-specific adjustments', () => {
+    expect(defensiveRatingBonus('GK', 90, 3)).toBeCloseTo(-0.45);
+    expect(defensiveRatingBonus('CB', 90, 3)).toBeCloseTo(-0.36);
+    expect(defensiveRatingBonus('DM', 90, 3)).toBeCloseTo(-0.18);
+    expect(defensiveRatingBonus('GK', 90, 10)).toBeCloseTo(-0.6);
+    expect(defensiveRatingBonus('AM', 90, 3)).toBe(0);
   });
 });

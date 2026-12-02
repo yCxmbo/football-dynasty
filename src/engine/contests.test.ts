@@ -21,12 +21,26 @@ const nextDays = (s: ReturnType<typeof game>, n: number) => { s.today = new Date
 describe('bidding wars', () => {
   it('stars draw rival bids now and then; cheap squad players never do', () => {
     const s = game();
+    // Isolate contest propensity from the changing transfer economy: give
+    // computer clubs enough budget to compete for the selected stars.
+    for (const club of Object.values(s.clubs)) if (club.id !== s.userClubId) club.transferBudget = 500_000_000;
     const stars = others(s).filter((p) => p.value >= 30_000_000).slice(0, 40);
     const cheap = others(s).filter((p) => p.value < 3_000_000).slice(0, 40);
     const n = stars.filter((p) => maybeContest(s, p, terms(s, p, askingPrice(s, p)), askingPrice(s, p))).length;
     expect(n).toBeGreaterThan(4);
     expect(n).toBeLessThan(stars.length);
     expect(cheap.filter((p) => maybeContest(s, p, terms(s, p, askingPrice(s, p)), askingPrice(s, p))).length).toBe(0);
+  });
+
+  it('does not create rival bids when no computer club can afford the asking price', () => {
+    const s = game();
+    for (const club of Object.values(s.clubs)) if (club.id !== s.userClubId) club.transferBudget = 0;
+    const stars = others(s).filter((p) => p.value >= 30_000_000).slice(0, 40);
+    expect(stars.length).toBeGreaterThan(0);
+    for (const p of stars) {
+      const ask = askingPrice(s, p);
+      expect(maybeContest(s, p, terms(s, p, ask), ask)).toBeUndefined();
+    }
   });
 
   it('an offer that would be accepted can start a war; the player then chooses, and the result is explained', () => {

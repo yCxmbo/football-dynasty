@@ -43,12 +43,7 @@ export function quickResult(rng: Rng, home: QuickSide, away: QuickSide, o: { neu
     // goals: who scores and who sets them up
     const n = shared + poisson(rng, Math.max(0.05, lam[si] - QUICK.shared));
     score[si] = n;
-    for (let g = 0; g < n; g++) {
-      const sc = rng.weighted(s.xi, (p) => Math.pow((SCORER[POS_GROUP[p.pos]] ?? 1) * ((p.attributes.Finishing ?? 10) / 10), 1) + 0.02);
-      perf[sc.id].goals++;
-      if (rng.chance(0.65)) { const as = rng.weighted(s.xi.filter((p) => p !== sc), (p) => ((POS_GROUP[p.pos] === 'GK' ? 0.1 : 1) * (p.attributes.Passing ?? 10)) / 10); if (as) perf[as.id].assists++; }
-      goals.push({ minute: rng.int(1, 90), si, id: sc.id, name: surname(sc.name) });
-    }
+    const goalMinutes = Array.from({ length: n }, () => rng.int(1, 90));
     const shots = n + poisson(rng, QUICK.shots * clamp(lam[si] / 1.4, 0.4, 2));
     stats.shots[si] = shots; stats.onTarget[si] = n + Math.round((shots - n) * 0.38); stats.xg[si] = Math.round(lam[si] * 100) / 100;
     stats.corners[si] = poisson(rng, 5 * clamp(lam[si] / 1.3, 0.6, 1.6)); stats.fouls[si] = poisson(rng, (o.derby ? 15 : 11) * o.weather.fouls);
@@ -61,7 +56,7 @@ export function quickResult(rng: Rng, home: QuickSide, away: QuickSide, o: { neu
     }
     // fitness: everyone tires over 90 minutes
     const drop = (p: Player, mins: number) => (0.26 + (20 - (p.attributes.Stamina ?? 10)) * 0.012) * mins * o.weather.fatigue;
-    for (const p of s.xi) conditions[p.id] = Math.max(20, Math.round((p.condition ?? 100) - drop(p, 90)));
+    for (const p of s.xi) conditions[p.id] = Math.max(20, Math.round((p.condition ?? 100) - drop(p, perf[p.id].minutes)));
     const bench = [...s.bench];
     const bringOn = (off: Player, at: number, injured = false) => {
       const sub = bench.find((b) => POS_GROUP[b.pos] === POS_GROUP[off.pos]) ?? bench.find((b) => POS_GROUP[b.pos] !== 'GK');
@@ -87,6 +82,23 @@ export function quickResult(rng: Rng, home: QuickSide, away: QuickSide, o: { neu
         if (!tired || !bringOn(tired, at)) break;
         subs++;
       }
+    }
+    // Attribute goals only after the complete playing-time intervals are known.
+    // At the minute of a change, the incoming player is eligible, the outgoing one is not.
+    const participants = [...s.xi, ...s.bench].filter((p) => perf[p.id]);
+    for (const minute of goalMinutes) {
+      const active = participants.filter((p) => {
+        const r = perf[p.id];
+        return (r.subbedOn ?? 0) <= minute && (r.subbedOff === undefined || minute < r.subbedOff);
+      });
+      const sc = rng.weighted(active, (p) => (SCORER[POS_GROUP[p.pos]] ?? 1) * ((p.attributes.Finishing ?? 10) / 10) + 0.02);
+      perf[sc.id].goals++;
+      const others = active.filter((p) => p.id !== sc.id);
+      if (others.length && rng.chance(0.65)) {
+        const as = rng.weighted(others, (p) => ((POS_GROUP[p.pos] === 'GK' ? 0.1 : 1) * (p.attributes.Passing ?? 10)) / 10);
+        if (as) perf[as.id].assists++;
+      }
+      goals.push({ minute, si, id: sc.id, name: surname(sc.name) });
     }
   });
   // ratings: the engine's ingredients (goals, assists, cards, result, clean sheets)

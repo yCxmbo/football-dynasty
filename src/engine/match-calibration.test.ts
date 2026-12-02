@@ -73,6 +73,9 @@ describe('match engine calibration benchmark', () => {
         expect(p.rating).toBeLessThanOrEqual(10);
       }
     }
+    // Detect both the near-zero rotation and automatic five-change regressions.
+    expect(q.substitutions).toBeGreaterThan(0.5 * d.substitutions);
+    expect(q.substitutions).toBeLessThan(1.5 * d.substitutions);
     for (const m of [q, d]) {
       expect(m.goals).toBeGreaterThan(1);
       expect(m.goals).toBeLessThan(6);

@@ -5,7 +5,7 @@ import { newGame, playMatchday, seasonOver } from './game';
 import { squadOf } from './index';
 import { pickLineup } from './match';
 import { quickFor, setDetail } from './prefs';
-import { defensiveRatingBonus, quickInjuryWeight, quickResult, quickRotationEligible } from './quickmatch';
+import { defensiveRatingBonus, quickInjuryWeight, quickResult, quickRotationEligible, quickRotationPropensity } from './quickmatch';
 import { createRng } from './rng';
 import { effectOf } from './weather';
 
@@ -233,5 +233,14 @@ describe('quick rotation calibration', () => {
     expect(quickRotationEligible(70, 75, 100, 120, 78)).toBe(false);
     expect(quickRotationEligible(80, 50, 100, 60, 100)).toBe(false);
     expect(quickRotationEligible(80, 50, 100, 75, 100)).toBe(true);
+  });
+});
+
+describe('quick rotation discretion', () => {
+  it('prioritizes severely fatigued starters and bounds routine rotation', () => {
+    expect(quickRotationPropensity(54)).toBe(1);
+    expect(quickRotationPropensity(75)).toBeCloseTo(0.2);
+    expect(quickRotationPropensity(60)).toBeGreaterThan(quickRotationPropensity(80));
+    expect(quickRotationPropensity(55)).toBeLessThanOrEqual(0.26);
   });
 });

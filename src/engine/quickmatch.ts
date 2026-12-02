@@ -54,6 +54,14 @@ export function quickRotationEligible(at: number, fitness: number, current: numb
   return fresh >= current * floor;
 }
 
+/** Eligible changes are optional unless the starter is severely fatigued.
+ * Sample each available tactical change independently to model manager discretion.
+ */
+export function quickRotationPropensity(fitness: number) {
+  if (fitness < 55) return 1;
+  return clamp(0.20 + (75 - fitness) * 0.003, 0.15, 0.26);
+}
+
 export function quickResult(rng: Rng, home: QuickSide, away: QuickSide, o: { neutral?: boolean; knockout?: boolean; derby?: boolean; weather: WeatherEffect; /** The referee's strictness (1 = average). */ strict?: number }): { result: MatchResult; conditions: Record<string, number> } {
   const th = strength(home), ta = strength(away), ratio = th / Math.max(1, ta);
   const lam = [(o.neutral ? (QUICK.home + QUICK.away) / 2 : QUICK.home) * Math.pow(ratio, QUICK.power) * o.weather.xg, (o.neutral ? (QUICK.home + QUICK.away) / 2 : QUICK.away) * Math.pow(1 / ratio, QUICK.power) * o.weather.xg].map((x) => clamp(x, 0.15, 5));
@@ -154,7 +162,11 @@ export function quickResult(rng: Rng, home: QuickSide, away: QuickSide, o: { neu
           const fresh = sub.ability * fitFor(sub, slot) * conditionFactor(sub.condition ?? 100);
           return quickRotationEligible(at, fitness, current, fresh, sub.condition ?? 100);
         })?.p;
-        if (!tired || !bringOn(tired, at)) break;
+        if (!tired) break;
+        const fitness = Math.max(20, (tired.condition ?? 100) - drop(tired, at));
+        const propensity = quickRotationPropensity(fitness);
+        if (propensity < 1 && !rng.chance(propensity)) continue;
+        if (!bringOn(tired, at)) break;
         subs++;
       }
     }

@@ -47,6 +47,23 @@ describe('bidding wars', () => {
     expect(p.clubId === s.userClubId || war!.rivals.some((r) => r.clubId === p.clubId)).toBe(true);
   });
 
+  it('does not complete a pending offer if its signing costs or wages become unaffordable', () => {
+    for (const reason of ['cash', 'wages'] as const) {
+      const s = game();
+      const p = others(s).find((x) => x.value >= 20_000_000)!;
+      const o = { ...terms(s, p, askingPrice(s, p)), signingBonus: 1_000_000 };
+      s.contests = { [p.id]: { playerId: p.id, terms: o, rivals: [], started: s.today!, until: s.today! } };
+      if (reason === 'cash') s.clubs[s.userClubId].transferBudget = o.fee;
+      else s.clubs[s.userClubId].wageBudget = 0;
+      const budget = s.clubs[s.userClubId].transferBudget;
+      const original = p.clubId;
+      settleContests(s);
+      expect(p.clubId).toBe(original);
+      expect(s.clubs[s.userClubId].transferBudget).toBe(budget);
+      expect(s.inbox[0].subject).toContain('falls through');
+    }
+  });
+
   it('the player picks the best offer: better wages and a bigger role win him over', () => {
     const s = game();
     const p = others(s).find((x) => x.value >= 20_000_000)!;

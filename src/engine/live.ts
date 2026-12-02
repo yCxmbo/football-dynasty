@@ -371,7 +371,7 @@ export function tick(lm: LiveMatch) {
     const mine = key === 'home' ? H : A, theirs = key === 'home' ? A : H;
     const ratio = (mine.attack + mine.mid + mine.defence) / Math.max(1, theirs.attack + theirs.mid + theirs.defence);
     const diff = key === 'home' ? lm.score[0] - lm.score[1] : lm.score[1] - lm.score[0];
-    const next = aiInstructions(m, diff, ratio);
+    const next = aiInstructions(m, diff, ratio, lm[key === 'home' ? 'away' : 'home'].instr);
     if (m > k && s.instr && next.mentality !== s.instr.mentality) {
       push(lm, { minute: m, type: 'chance', side: key, text: next.mentality === 'attacking' || next.mentality === 'very attacking' ? `${s.name} throw caution to the wind: more men forward, pressing high.` : next.mentality === 'defensive' || next.mentality === 'very defensive' ? `${s.name} shut up shop, dropping deep to protect the lead.` : `${s.name} settle into a steadier shape.` });
     }

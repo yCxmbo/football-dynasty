@@ -325,3 +325,23 @@
 .finance-page .fn-row > span:first-child { overflow-wrap: anywhere; }
 @media (max-width: 900px) { .finance-overview { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 520px) { .finance-metrics { gap: 8px; } .finance-metrics .pg-card { padding: 12px; } .finance-metrics strong { font-size: 20px; } .finance-page .fn-row { grid-template-columns: minmax(0, 1fr) auto; } .finance-page .fn-row .fn-meter, .finance-page .fn-total > span:nth-child(2) { display: none; } }
+
+/* Training and player development */
+.training-readiness__grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.training-readiness__grid > div { display: flex; flex-direction: column; gap: 7px; min-width: 0; padding: 14px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-sunken); }
+.training-readiness__grid strong { font: 700 clamp(24px, 3vw, 34px)/1.15 var(--font-display); font-variant-numeric: tabular-nums; }
+.training-readiness__grid > div:first-child strong { color: var(--teal); }
+.training-readiness__grid .hm-note { margin: 0; }
+.training-readiness__track { height: 6px; display: block; overflow: hidden; border-radius: 99px; border: 1px solid var(--line); background: var(--surface-raised); }
+.training-readiness__track > span { display: block; height: 100%; background: var(--teal); border-radius: inherit; }
+.training-effects { gap: 12px; }
+.training-effects .pg-card { padding: 14px; min-width: 0; overflow-wrap: anywhere; }
+.training-effects .pg-h { font-size: 14px; }
+.training-effects .hm-note { margin: 0; }
+.training-development__toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.training-development__toolbar .fd-seg { flex-wrap: wrap; }
+.training-page .tg-devs { grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 12px; }
+.training-page .fd-dev { min-width: 0; }
+.training-page .fd-dev__name { overflow-wrap: anywhere; }
+@media (max-width: 800px) { .training-readiness__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 520px) { .training-readiness__grid > div, .training-effects .pg-card { padding: 10px; } .training-effects { gap: 8px; } }

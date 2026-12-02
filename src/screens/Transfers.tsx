@@ -1,7 +1,7 @@
 import { pName } from '../engine/namesakes';
 import { ManagerDealsList } from './ManagerDeals';
 import { withSquadIndex } from '../engine/index';
-import { useDeferredValue, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { FD } from '../ds';
 import { leagueScale } from '../engine/game';
 import { askingPrice, clubName, knowledgeOf, seenRange, toggleShortlist, windowLabel, windowOpen } from '../engine/transfers';
@@ -102,8 +102,7 @@ export default function Transfers({ g, go, update }: { g: GameState; go: (s: Scr
   const [f, setF] = useState<SearchFilters>(() => kept ?? DEFAULTS(toCur(g.clubs[g.userClubId].transferBudget, g.currency)));
   const [limit, setLimit] = useState(40);
   const set = (c: Partial<SearchFilters>) => setF((o) => { const n = { ...o, ...c }; kept = n; setLimit(40); return n; });
-  const deferredFilters = useDeferredValue(f);
-  const ranked = useMemo(() => searchPlayers(g, deferredFilters, Infinity), [g, deferredFilters]);
+  const ranked = useMemo(() => searchPlayers(g, f, Infinity), [g, f]);
   const results = useMemo(() => ({ total: ranked.total, rows: ranked.rows.slice(0, limit) }), [ranked, limit]);
   const [saveName, setSaveName] = useState('');
   const leagues = g.world.leagues.slice().sort((a, b) => a.country.localeCompare(b.country) || a.tier - b.tier);
@@ -185,7 +184,7 @@ export default function Transfers({ g, go, update }: { g: GameState; go: (s: Scr
           <FD.Button size="sm" variant="secondary" type="submit" disabled={!saveName.trim()}>{tr("Save search")}</FD.Button>
         </form>
       </section>
-      <p className="recruit-results hm-note" role="status" aria-busy={deferredFilters !== f}><strong>{results.total}</strong> {results.total === 1 ? tr("player matches") : tr("players match")}{results.total > results.rows.length ? `, showing ${results.rows.length}` : ''}.</p>
+      <p className="recruit-results hm-note" role="status"><strong>{results.total}</strong> {results.total === 1 ? tr("player matches") : tr("players match")}{results.total > results.rows.length ? `, showing ${results.rows.length}` : ''}.</p>
       {results.rows.length ? (
         <PlayerTable>
           {results.rows.map((p) => (

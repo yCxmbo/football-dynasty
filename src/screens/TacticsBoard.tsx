@@ -65,7 +65,7 @@ export default function TacticsBoard({ formation, defFormation, roles, xi, bench
           const st = p ? roleStars(p, r.role) : 0;
           return (
             <button key={i} type="button" className={`fd-slot fd-slot--${fit} tb__slot${sel === i ? ' is-selected' : ''}`} style={{ left: pos[i][0] + '%', top: pos[i][1] + '%' }}
-              aria-pressed={sel === i} aria-label={`${s}: ${p ? p.name : 'empty'}, ${ROLE_BY_ID[r.role]?.name} (${DUTY_NAME[r.duty]})`} onClick={() => pickSlot(i)}>
+              aria-pressed={sel === i} aria-label={`${s}: ${p ? p.name : 'empty'}, ${ROLE_BY_ID[r.role]?.name} (${DUTY_NAME[r.duty]})${p ? `, ${tr("Fitness")}: ${cond(p)}%` : ''}`} onClick={() => pickSlot(i)}>
               <span className="fd-slot__disc">{p ? p.number : '+'}</span>
               <span className="fd-slot__name">{p ? surname(p.name) : s}</span>
               <span className="fd-slot__pos">{outView ? shown : `${ROLE_BY_ID[r.role]?.short}-${r.duty}${r.pi && Object.keys(r.pi).length ? ` +${Object.keys(r.pi).length}` : ''}`}{p && !available(p) ? tr(" · out") : ''}</span>

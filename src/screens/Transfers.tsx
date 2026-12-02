@@ -12,6 +12,9 @@ import { nationName } from '../engine/nations';
 import type { SearchFilters } from '../engine/search';
 import { tr } from '../i18n';
 import { AgentsCard } from './Agents';
+import { badgeUrl } from './badge';
+import MetricCard from '../components/ui/MetricCard';
+import { MAX_SCOUTING } from '../engine/transfers';
 
 const POSITIONS = ['All', 'GK', 'CB', 'LB', 'RB', 'DM', 'CM', 'AM', 'LW', 'RW', 'ST'];
 
@@ -27,13 +30,13 @@ export function PlayerRow({ g, p, go, children }: { g: GameState; p: Player; go:
   const star = (r: [number, number]) => [FD.starScore(r[0], scale), FD.starScore(r[1], scale)];
   return (
     <tr className="fx-click" onClick={() => go('player', p.id)}>
-      <td><strong>{pName(p)}</strong>{g.shortlist.includes(p.id) ? <span className="fd-tag fd-tag--gold" style={{ marginLeft: 6 }}>{tr("Shortlist")}</span> : null}</td>
-      <td className="fd-muted">{clubName(g, p.clubId)}</td>
+      <td><button type="button" className="pg-link recruit-player" onClick={(e) => { e.stopPropagation(); go('player', p.id); }}><strong>{pName(p)}</strong></button>{g.shortlist.includes(p.id) ? <span className="fd-tag fd-tag--gold" style={{ marginLeft: 6 }}>{tr("Shortlist")}</span> : null}</td>
+      <td className="fd-muted"><span className="club-cell">{g.clubs[p.clubId] ? <img className="club-badge" src={badgeUrl(g.clubs[p.clubId])} alt="" loading="lazy" /> : null}{clubName(g, p.clubId)}</span></td>
       <td><span className="fd-pos">{p.pos}</span></td>
       <td className="fd-num">{p.age}</td>
       <td><FD.StarRating range={star(ab)} size={14} /></td>
       <td><FD.StarRating range={star(pot)} potential size={14} /></td>
-      <td className="fd-num fd-muted">{k}%</td>
+      <td className="fd-num"><span className="recruit-knowledge"><span className="recruit-knowledge__track" aria-hidden="true"><span style={{ width: `${Math.max(0, Math.min(100, k))}%` }} /></span><span>{k}%</span></span></td>
       <td className="fd-num">{p.clubId === FREE_AGENT ? <span className="fd-ok">{tr("Free")}</span> : <FD.Money amount={toCur(askingPrice(g, p), g.currency)} currency={g.currency} />}</td>
       <td className="fd-num" onClick={(e) => e.stopPropagation()}>{children}</td>
     </tr>
@@ -43,7 +46,7 @@ export function PlayerRow({ g, p, go, children }: { g: GameState; p: Player; go:
 export function PlayerTable({ children }: { children: React.ReactNode }) {
   return (
     <div className="fd-table-wrap">
-      <table className="fd-table">
+      <table className="fd-table recruit-table">
         <thead><tr>{['Player', 'Club', 'Pos', 'Age', 'Ability', 'Potential', 'Known', 'Asking price', ''].map((c, i) => <th key={i} scope="col" className={i === 3 || i >= 6 ? 'fd-num' : undefined}><span className="fd-th">{tr(c)}</span></th>)}</tr></thead>
         <tbody>{children}</tbody>
       </table>
@@ -116,7 +119,13 @@ export default function Transfers({ g, go, update }: { g: GameState; go: (s: Scr
         <span className="pg-row">{seg}<FD.Button variant="secondary" icon="scouting" onClick={() => go('scouting')}>{tr("Shortlist and scouting")}</FD.Button></span>
       </div>
       <WindowBanner g={g} />
-      <section className="tr-filters pg-card" aria-label={tr("Search filters")}>
+      <div className="recruit-metrics">
+        <MetricCard label={tr("Transfer budget")} value={<FD.Money amount={toCur(club.transferBudget, g.currency)} currency={g.currency} />} tone="teal" />
+        <MetricCard label={tr("Shortlist")} value={g.shortlist.filter((id) => g.players[id] && g.players[id].clubId !== g.userClubId).length} onClick={() => go('scouting')} />
+        <MetricCard label={tr("Scouting")} value={`${g.scouting.filter((id) => g.players[id]).length}/${MAX_SCOUTING}`} onClick={() => go('scouting')} />
+      </div>
+      <section className="tr-filters pg-card recruit-filters" aria-label={tr("Search filters")}>
+        <h2 className="pg-h recruit-filters__heading">{tr("Search filters")}</h2>
         <FD.Field label={tr("Position")}><FD.Select value={f.pos} options={POSITIONS} onChange={(v: string) => set({ pos: v })} label={tr("Position")} /></FD.Field>
         <FD.Field label={tr("Age from")}><FD.NumberInput value={f.minAge} min={15} max={40} onChange={(v: number) => set({ minAge: v })} label={tr("Minimum age")} /></FD.Field>
         <FD.Field label={tr("to")}><FD.NumberInput value={f.maxAge} min={15} max={40} onChange={(v: number) => set({ maxAge: v })} label={tr("Maximum age")} /></FD.Field>
@@ -163,7 +172,7 @@ export default function Transfers({ g, go, update }: { g: GameState; go: (s: Scr
           <FD.Button size="sm" variant="secondary" type="submit" disabled={!saveName.trim()}>{tr("Save search")}</FD.Button>
         </form>
       </section>
-      <p className="hm-note" style={{ margin: 0 }}>{results.total} {results.total === 1 ? tr("player matches") : tr("players match")}{results.total > results.rows.length ? `, showing ${results.rows.length}` : ''}.</p>
+      <p className="recruit-results hm-note" role="status"><strong>{results.total}</strong> {results.total === 1 ? tr("player matches") : tr("players match")}{results.total > results.rows.length ? `, showing ${results.rows.length}` : ''}.</p>
       {results.rows.length ? (
         <PlayerTable>
           {results.rows.map((p) => (

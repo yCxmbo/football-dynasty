@@ -70,10 +70,19 @@ export function quickResult(rng: Rng, home: QuickSide, away: QuickSide, o: { neu
     const drop = (p: Player, mins: number) => (0.26 + (20 - (p.attributes.Stamina ?? 10)) * 0.012) * mins * o.weather.fatigue;
     for (const p of s.xi) conditions[p.id] = Math.max(20, Math.round((p.condition ?? 100) - drop(p, perf[p.id].minutes)));
     const bench = [...s.bench];
+    const slots = slotsOf(s.formation);
+    const occupiedSlots = new Map(s.xi.map((p, i) => [p.id, slots[i] ?? p.pos]));
+    const replacementFor = (off: Player) => {
+      const slot = occupiedSlots.get(off.id) ?? off.pos;
+      const candidates = bench.filter((b) => POS_GROUP[b.pos] === 'GK' ? slot === 'GK' : slot !== 'GK');
+      const value = (p: Player) => p.ability * fitFor(p, slot) * conditionFactor(p.condition ?? 100);
+      return candidates.sort((a, b) => value(b) - value(a))[0];
+    };
     const bringOn = (off: Player, at: number, injured = false) => {
-      const sub = bench.find((b) => POS_GROUP[b.pos] === POS_GROUP[off.pos]) ?? bench.find((b) => POS_GROUP[b.pos] !== 'GK');
+      const sub = replacementFor(off);
       if (!sub) return false;
       bench.splice(bench.indexOf(sub), 1);
+      occupiedSlots.set(sub.id, occupiedSlots.get(off.id) ?? off.pos);
       perf[off.id].subbedOff = at; perf[off.id].minutes = at - (perf[off.id].subbedOn ?? 0); if (injured) perf[off.id].injured = true;
       conditions[off.id] = Math.max(20, Math.round((off.condition ?? 100) - drop(off, perf[off.id].minutes)));
       perf[sub.id] = { playerId: sub.id, rating: 6.3 + rng.normal(0, 0.3), goals: 0, assists: 0, minutes: 90 - at, subbedOn: at };
@@ -110,7 +119,22 @@ export function quickResult(rng: Rng, home: QuickSide, away: QuickSide, o: { neu
         continue;
       }
       for (let n = 0; n < limit && subs < 5; n++) {
-        const tired = s.xi.filter((p) => !perf[p.id].subbedOff && POS_GROUP[p.pos] !== 'GK' && conditions[p.id] < 66).sort((a, b) => conditions[a.id] - conditions[b.id])[0];
+        // Estimate fitness at the decision minute, not at full time. Quick matches
+        // lack chronological performance ratings, so use fitness and slot value.
+        const threshold = at === 60 ? 76 : at === 70 ? 70 : 64;
+        const candidates = s.xi.filter((p) => perf[p.id].subbedOff === undefined && occupiedSlots.get(p.id) !== 'GK' && POS_GROUP[p.pos] !== 'GK')
+          .map((p) => ({ p, fitness: Math.max(20, (p.condition ?? 100) - drop(p, at)) }))
+          .filter(({ fitness }) => fitness <= threshold)
+          .sort((a, b) => a.fitness - b.fitness);
+        const tired = candidates.find(({ p, fitness }) => {
+          const sub = replacementFor(p);
+          if (!sub) return false;
+          const slot = occupiedSlots.get(p.id) ?? p.pos;
+          const current = p.ability * fitFor(p, slot) * conditionFactor(fitness);
+          const fresh = sub.ability * fitFor(sub, slot) * conditionFactor(sub.condition ?? 100);
+          // A severely fatigued starter can justify a modest loss of immediate quality.
+          return fresh >= current * (fitness < 55 ? 0.94 : 1.015);
+        })?.p;
         if (!tired || !bringOn(tired, at)) break;
         subs++;
       }

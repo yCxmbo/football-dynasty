@@ -30,7 +30,8 @@ export default function Training({ g, update }: { g: GameState; update: (fn: (d:
   const mine = squadOf(g, g.userClubId);
   const developing = mine.filter((p) => p.age <= 24 && p.potential - p.ability >= 5).sort((a, b) => (b.potential - b.ability) - (a.potential - a.ability));
   const [devGroup, setDevGroup] = useState<'all' | 'first' | 'youth'>('all');
-  const visibleDeveloping = developing.filter((p) => devGroup === 'all' || (devGroup === 'first' ? p.squad === 'First team' : p.squad !== 'First team')).slice(0, 9);
+  const groupDeveloping = developing.filter((p) => devGroup === 'all' || (devGroup === 'first' ? p.squad === 'First team' : p.squad !== 'First team'));
+  const visibleDeveloping = groupDeveloping.slice(0, 9);
   const first = mine.filter((p) => p.squad === 'First team');
   const available = first.filter((p) => p.injuredFor <= 0 && p.suspendedFor <= 0);
   const condition = first.length ? Math.round(first.reduce((sum, p) => sum + (p.condition ?? 100), 0) / first.length) : null;
@@ -77,7 +78,7 @@ export default function Training({ g, update }: { g: GameState; update: (fn: (d:
           <div className="fd-seg" role="group" aria-label={tr("Squad")}>
             {([{ id: 'all', label: tr("All") }, { id: 'first', label: tr("First team") }, { id: 'youth', label: tr("Youth") }] as const).map((group) => <button key={group.id} type="button" className={'fd-seg__opt' + (devGroup === group.id ? ' is-on' : '')} aria-pressed={devGroup === group.id} onClick={() => setDevGroup(group.id)}>{group.label}</button>)}
           </div>
-          <span className="fd-muted">{visibleDeveloping.length} / {developing.filter((p) => devGroup === 'all' || (devGroup === 'first' ? p.squad === 'First team' : p.squad !== 'First team')).length}</span>
+          <span className="fd-muted">{visibleDeveloping.length} / {groupDeveloping.length}</span>
         </div>
         <div className="tg-devs">
           {visibleDeveloping.map((p) => (

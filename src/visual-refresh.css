@@ -92,10 +92,7 @@
 .fd-fixture__board, .fd-sb, .fd-profile__head, .fd-offer__head {
   background: var(--fd-banner);
 }
-.fd-fixture__board, .fd-sb__main {
-  background-image: linear-gradient(115deg, rgba(255,255,255,.025) 0%, transparent 40%);
-}
-.fd-fixture__board { background-color: var(--navy); }
+.fd-fixture__board { background: var(--fd-banner); }
 .fd-fixture__score, .fd-sb__score { color: var(--on-navy); }
 .fd-sb__meta { border-bottom: 1px solid rgba(255,255,255,.12); }
 .fd-sb__clock { height: 4px; }

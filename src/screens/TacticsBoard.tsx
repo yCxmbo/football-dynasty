@@ -48,6 +48,7 @@ export default function TacticsBoard({ formation, defFormation, roles, xi, bench
   return (
     <div className="tb">
       <div className="tb__pitchcol">
+      <div className="tb__toolbar"><h2 className="pg-h">{tr("Formation")}</h2><strong>{outView ? defFormation : formation}</strong><span>{xi.filter(available).length}/{slots.length} · {tr("Players")}</span></div>
       {defFormation && defFormation !== formation ? (
         <div className="fd-seg tb__view" role="tablist" aria-label={tr("Shape shown")}>
           <button type="button" role="tab" aria-selected={!outView} className={'fd-seg__opt' + (!outView ? ' is-on' : '')} onClick={() => setView('in')}>{tr("In possession · ")}{formation}</button>
@@ -68,6 +69,7 @@ export default function TacticsBoard({ formation, defFormation, roles, xi, bench
               <span className="fd-slot__disc">{p ? p.number : '+'}</span>
               <span className="fd-slot__name">{p ? surname(p.name) : s}</span>
               <span className="fd-slot__pos">{outView ? shown : `${ROLE_BY_ID[r.role]?.short}-${r.duty}${r.pi && Object.keys(r.pi).length ? ` +${Object.keys(r.pi).length}` : ''}`}{p && !available(p) ? tr(" · out") : ''}</span>
+              {p ? <span className="tb__fitness" aria-hidden="true"><span className={`tb__fitness-fill${cond(p) < 60 ? " is-low" : cond(p) < 75 ? " is-mid" : ""}`} style={{ width: `${Math.max(0, Math.min(100, cond(p)))}%` }} /></span> : null}
               {p && !outView ? <span className={'tb__stars tb__stars--' + (st >= 3.5 ? 'good' : st >= 2 ? 'ok' : 'poor')} aria-hidden="true">{'★'.repeat(Math.round(st))}</span> : null}
             </button>
           );
@@ -121,12 +123,13 @@ export default function TacticsBoard({ formation, defFormation, roles, xi, bench
             <p className="hm-note" style={{ margin: '6px 0 0' }}>{tr("Pick another slot or a substitute to swap him.")}</p>
           </section>
         ) : <p className="hm-note" style={{ margin: '0 0 8px' }}>{tr("Pick a player on the pitch to set his role and duty, or to swap him.")}</p>}
-        <div className="fd-bench">
-          <h4 className="fd-label">{tr("Substitutes")}</h4>
+        <div className="fd-bench tb__bench pg-card">
+          <h4 className="pg-h">{tr("Substitutes")} <span className="tb__bench-count">{bench.length}</span></h4>
           {bench.map((p) => (
             <button key={p.id} type="button" className="fd-bench__row" disabled={sel === null} onClick={() => pickBench(p)}>
               <span className="fd-bench__num">{p.number}</span>
-              <span className="fd-bench__name">{pName(p)}{!available(p) ? ` (${p.injuredFor ? 'injured' : 'suspended'})` : ` · ${cond(p)}%`}</span>
+              <span className="fd-bench__name">{pName(p)}<small>{!available(p) ? (p.injuredFor ? tr("Injured") : tr("Suspended")) : `${cond(p)}%`}</small></span>
+              <span className="tb__bench-meter" aria-hidden="true"><span className={`tb__fitness-fill${cond(p) < 60 ? " is-low" : cond(p) < 75 ? " is-mid" : ""}`} style={{ width: `${Math.max(0, Math.min(100, cond(p)))}%` }} /></span>
               <span className="fd-pos">{p.pos}</span>
             </button>
           ))}

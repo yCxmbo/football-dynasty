@@ -1,3 +1,4 @@
+import { initializeInheritedDebt, inheritedDebtWeekly } from './inherited-debt';
 import { makeRumours, runMarket, spendable } from './market';
 import { pName, tagNamesakes } from './namesakes';
 import { costRatio, judgeSpending } from './rules';
@@ -96,6 +97,10 @@ export function newGame(opts: NewGameOpts): GameState {
     knowledge: {}, scouting: [], shortlist: [], transferListed: [], bids: [], negotiations: {}, installments: [],
     training: defaultTraining(), ledger: emptyLedger(),
   };
+  initializeInheritedDebt(state);
+  for (const c of Object.values(state.clubs)) if (c.inheritedDebt) {
+    c.transferBudget = Math.max(0, Math.min(c.transferBudget, c.balance - 8 * inheritedDebtWeekly(c)));
+  }
   state.qualified = qualifiers(state, true, def.firstQualified);
   ensureCoefficients(state);
   buildComps(state);

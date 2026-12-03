@@ -27,9 +27,12 @@ export const merchandisePerWeek = (c: Club) => {
   return Math.round(rep * 2000 * (0.65 + 0.35 * demand / 34900));
 };
 export const staffPerWeek = (c: Club) => Math.round(c.reputation * c.reputation * 55);
-/** Provisional operating costs: fixed weekly maintenance per seat and variable event costs. */
-export const stadiumUpkeepPerWeek = (c: Club) => Math.round(Math.max(0, c.capacity) * 0.75);
-export const matchdayOperatingCost = (crowd: number) => Math.round(Math.max(0, crowd) * 4);
+/** Operating cost calibration: fixed weekly maintenance per seat and variable event costs.
+ * The initial three-season benchmark showed excessive cash accumulation; these
+ * provisional rates increase the cost of running grounds without cutting small-club revenue.
+ */
+export const stadiumUpkeepPerWeek = (c: Club) => Math.round(Math.max(0, c.capacity) * 1.25);
+export const matchdayOperatingCost = (crowd: number) => Math.round(Math.max(0, crowd) * 7);
 export const ticketPrice = (c: Club) => Math.round(20 + c.reputation * 0.5);
 
 /** Fill rate from reputation and league position (1 = top). */

@@ -1,0 +1,33 @@
+import type { Club, GameState } from './types';
+import { reportedDebtFor } from '../data/real/debt';
+
+export interface InheritedDebt { opening: number; remaining: number; annualRate: number; annualPrincipal: number }
+// Fixed gameplay conversion, not a live exchange quote. Net debt is a proxy, not gross principal.
+export const GBP_TO_EUR_DEBT = 1.17;
+export function initializeInheritedDebt(s: GameState) {
+  if (s.world.source !== 'real') return;
+  for (const c of Object.values(s.clubs)) {
+    const reports = reportedDebtFor(c.id, s.world.source);
+    if (!reports?.length || c.inheritedDebt) continue;
+    // Madrid's stadium measure is kept separate from net debt; do not add incompatible measures.
+    const report = c.id === 'esp-realmadrid' ? reports[1] : reports[0];
+    if (!report || report.asOf > `${s.year}-08-01`) continue;
+    const opening = Math.round(report.amount * (report.currency === 'GBP' ? GBP_TO_EUR_DEBT : 1));
+    // Provisional long-term refinancing assumption, not actual contract terms.
+    c.inheritedDebt = { opening, remaining: opening, annualRate: 0.04, annualPrincipal: Math.round(opening / 30) };
+  }
+}
+export function inheritedDebtWeekly(c: Club) {
+  const d = c.inheritedDebt;
+  return d ? (Math.min(d.remaining, d.annualPrincipal) + d.remaining * d.annualRate) / 52 : 0;
+}
+export function serviceInheritedDebt(c: Club, weeks: number) {
+  const d = c.inheritedDebt;
+  if (!d || d.remaining <= 0 || weeks <= 0) return 0;
+  const interest = Math.round(d.remaining * d.annualRate * weeks / 52);
+  const principal = Math.min(d.remaining, Math.round(d.annualPrincipal * weeks / 52));
+  d.remaining -= principal;
+  const payment = principal + interest;
+  c.balance -= payment;
+  return payment;
+}

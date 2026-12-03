@@ -1,3 +1,4 @@
+import { inheritedDebtWeekly, serviceInheritedDebt } from './inherited-debt';
 import { tvFee } from './tv';
 /* Club finances: weekly income and costs for every club; budgets and prize money at season end. */
 import { clamp } from './ratings';
@@ -85,10 +86,11 @@ function clubWeek(s: GameState, c: Club, homeIds: Set<string>, positions: Record
     const wages = Math.round(wageBillOf(s, c.id) * w), staff = Math.round((c.id === s.userClubId ? staffPerWeek(c) * 0.5 + staffWageBill(s) : staffPerWeek(c)) * w + upkeepPerWeek(s, c.id) * w);
     const stadium = Math.round(stadiumUpkeepPerWeek(c) * w) + matchdayOperatingCost(paidCrowd);
     c.balance += income.gate + income.tv + income.sponsorship + income.merchandise - wages - staff - stadium;
+    const debtPayment = serviceInheritedDebt(c, w);
     if (c.id === s.userClubId) {
       const L = s.ledger;
       L.income.gate += income.gate; L.income.tv += income.tv; L.income.sponsorship += income.sponsorship; L.income.merchandise += income.merchandise;
-      L.expenses.wages += wages; L.expenses.staff += staff;
+      L.expenses.wages += wages; L.expenses.staff += staff + debtPayment;
       L.expenses.facilities = (L.expenses.facilities ?? 0) + stadium;
       L.balanceHistory.push(c.balance);
     }
@@ -241,13 +243,13 @@ export function seasonFinances(s: GameState, tables: Record<string, TableRow[]>,
       const crowd = attendance(c, budgetPos, budgetClubs);
       const weeklyIncome = (rounds * budgetLeague.tv + (rounds / 2) * crowd * ticketPrice(c)) / 52 + sponsorshipPerWeek(c) + merchandisePerWeek(c);
       const bill = wageBillOf(s, c.id);
-      const affordable = (weeklyIncome - staffPerWeek(c) - upkeepPerWeek(s, c.id) - stadiumUpkeepPerWeek(c) - (rounds / 2) * matchdayOperatingCost(crowd) / 52) * 0.85 + Math.max(0, c.balance) / 520;
+      const affordable = (weeklyIncome - inheritedDebtWeekly(c) - staffPerWeek(c) - upkeepPerWeek(s, c.id) - stadiumUpkeepPerWeek(c) - (rounds / 2) * matchdayOperatingCost(crowd) / 52) * 0.85 + Math.max(0, c.balance) / 520;
       c.wageBudget = Math.round(Math.max(bill * (c.balance > 0 ? 1.02 : 0.95), affordable) / 1000) * 1000;
       const market = budgetLeague.id === l.id ? 1 : divisionBudgetFactor(l.tv * roundsOf(s, leagueId), budgetLeague.tv * rounds);
       const base = c.reputation * c.reputation * 2500 * (c.balance > 0 ? 1 : 0.3) * market;
       const proposed = Math.round(clamp(Math.max(0, c.balance) * 0.35 + base, 250_000, 250_000_000) / 50_000) * 50_000;
       const repayments = isHuman(s, c.id) ? asClub(s, c.id, () => (s.loans ?? []).reduce((sum, loan) => sum + Math.min(loan.left, loan.perWeek * 8), 0)) : 0;
-      const weeklyCosts = bill + staffPerWeek(c) + upkeepPerWeek(s, c.id) + stadiumUpkeepPerWeek(c) + (rounds / 2) * matchdayOperatingCost(crowd) / 52;
+      const weeklyCosts = bill + inheritedDebtWeekly(c) + staffPerWeek(c) + upkeepPerWeek(s, c.id) + stadiumUpkeepPerWeek(c) + (rounds / 2) * matchdayOperatingCost(crowd) / 52;
       c.transferBudget = sustainableTransferBudget(proposed, c.balance, weeklyCosts, repayments);
       if (isHuman(s, c.id)) {
         asClub(s, c.id, () => { s.ledger.income.prize += prize; });

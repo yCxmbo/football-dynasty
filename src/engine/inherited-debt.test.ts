@@ -1,0 +1,33 @@
+import { describe, expect, it } from 'vitest';
+import { newGame } from './game';
+import { realWorld } from '../data/real';
+import { initializeInheritedDebt, inheritedDebtWeekly, serviceInheritedDebt } from './inherited-debt';
+
+describe('inherited club financing', () => {
+  it('starts real-world debt without injecting cash and keeps fictional clubs unchanged', () => {
+    const s = newGame({ seed: 21, userClubId: 'ash', managerName: 'T', currency: 'EUR' });
+    expect(s.clubs.ash.inheritedDebt).toBeUndefined();
+    const real = newGame({ seed: 21, userClubId: 'eng-manutd', managerName: 'T', currency: 'EUR', world: realWorld(), source: 'real' });
+    const c = real.clubs['eng-manutd'];
+    expect(c.inheritedDebt?.remaining).toBe(806_130_000);
+    const before = c.balance;
+    expect(serviceInheritedDebt(c, 1)).toBeGreaterThan(0);
+    expect(c.balance).toBeLessThan(before);
+    const remaining = c.inheritedDebt!.remaining;
+    initializeInheritedDebt(real);
+    expect(c.inheritedDebt!.remaining).toBe(remaining);
+  });
+  it('reduces principal and charges interest, without charging after payoff', () => {
+    const s = newGame({ seed: 21, userClubId: 'ash', managerName: 'T', currency: 'EUR' });
+    const c = s.clubs.ash;
+    c.balance = 1_000_000;
+    c.inheritedDebt = { opening: 520_000, remaining: 520_000, annualRate: 0.04, annualPrincipal: 52_000 };
+    expect(inheritedDebtWeekly(c)).toBe(1400);
+    expect(serviceInheritedDebt(c, 1)).toBe(1400);
+    expect(c.balance).toBe(998600);
+    expect(c.inheritedDebt.remaining).toBe(519000);
+    c.inheritedDebt.remaining = 500;
+    expect(serviceInheritedDebt(c, 1)).toBe(500);
+    expect(serviceInheritedDebt(c, 1)).toBe(0);
+  });
+});

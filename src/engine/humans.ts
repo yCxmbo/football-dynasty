@@ -13,10 +13,10 @@ export const USER_KEYS = [
   'scenario', 'sponsors', 'loans', 'guide', 'prefs', 'simStop', 'legends', 'youth', 'youthRegions', 'routines', 'affiliates', 'network', 'press',
   'course', 'reviews', 'savedSearches', 'managerProfile', 'clauses', 'injuryLog', 'meeting', 'defFormation', 'roles', 'instructions', 'setPieces',
   'achievements', 'summer', 'promises', 'staff', 'staffPool', 'career', 'inbox', 'lineup', 'autoRotate', 'formation', 'manager', 'knowledge',
-  'scouting', 'shortlist', 'transferListed', 'bids', 'negotiations', 'installments', 'training', 'ledger', 'lastLedger', 'lastUserFixtureId', 'inHouse', 'stories', 'playerGoals', 'contests', 'lateShows', 'rotationKeep', 'leaders', 'fansAbroad', 'tourLag',
+  'scouting', 'shortlist', 'transferListed', 'bids', 'negotiations', 'training', 'ledger', 'lastLedger', 'lastUserFixtureId', 'inHouse', 'stories', 'playerGoals', 'contests', 'lateShows', 'rotationKeep', 'leaders', 'fansAbroad', 'tourLag',
 ] as const satisfies ReadonlyArray<keyof GameState>;
 export type UserKey = (typeof USER_KEYS)[number];
-export type ManagerCtx = Partial<Pick<GameState, UserKey>>;
+export type ManagerCtx = Partial<Pick<GameState, UserKey>> & { /** Legacy saves only; migrate into shared world obligations. */ installments?: GameState['installments'] };
 
 /** A human manager: their club and name, and (while it isn't their turn) their own state. */
 export interface Human { clubId: string; managerName: string; ctx?: ManagerCtx }
@@ -42,7 +42,7 @@ function take(s: GameState): ManagerCtx {
 function put(s: GameState, ctx: ManagerCtx) {
   const root = s as unknown as Record<string, unknown>;
   for (const k of USER_KEYS) delete root[k];
-  for (const [k, v] of Object.entries(ctx)) if (v !== undefined) root[k] = v;
+  for (const [k, v] of Object.entries(ctx)) if (v !== undefined && k !== 'installments') root[k] = v;
 }
 
 /** Makes manager i the one the engine sees. */

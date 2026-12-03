@@ -59,3 +59,19 @@ describe('finances', () => {
     expect(Math.abs(before - start)).toBeLessThan(60_000_000);
   });
 });
+
+describe('league merit prize pool', () => {
+  it('allocates a fixed share of annual broadcast income across league positions', () => {
+    for (const [clubs, rounds, tv] of [[12, 22, 1_000_000], [20, 38, 2_000_000], [16, 30, 450_000], [12, 33, 1_000_000]]) {
+      const prizes = Array.from({ length: clubs }, (_, i) => prizeMoney(i + 1, clubs, tv, rounds));
+      expect(Math.abs(prizes.reduce((a, b) => a + b, 0) - clubs * rounds * tv * 0.25)).toBeLessThanOrEqual(clubs / 2);
+      expect(prizes.every((v, i) => v > 0 && (i === 0 || prizes[i - 1] > v))).toBe(true);
+      expect(prizes[0] / prizes[clubs - 1]).toBeLessThan(9);
+    }
+  });
+  it('scales with competition broadcast value and scheduled rounds', () => {
+    expect(prizeMoney(1, 12, 2_000_000, 22)).toBeCloseTo(2 * prizeMoney(1, 12, 1_000_000, 22), -1);
+    expect(prizeMoney(1, 12, 1_000_000, 44)).toBeCloseTo(2 * prizeMoney(1, 12, 1_000_000, 22), -1);
+    expect(prizeMoney(13, 12)).toBe(0);
+  });
+});

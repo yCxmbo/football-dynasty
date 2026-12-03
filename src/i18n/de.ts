@@ -1,5 +1,11 @@
 /* German (Germany). Keys are the English interface text (see src/i18n/index.ts). */
 export const de: Record<string, string> = {
+  "Estimated weekly payment": "Geschätzte wöchentliche Zahlung",
+  "Voluntary principal repayment": "Freiwillige Tilgung",
+  "Confirm inherited debt repayment?": "Tilgung der übernommenen Schulden bestätigen?",
+  "Available cash": "Verfügbare Liquidität",
+  "Inherited debt principal": "Tilgung übernommener Schulden",
+  "Inherited debt interest": "Zinsen auf übernommene Schulden",
   "Real-world reported debt": "Ausgewiesene reale Schulden",
   "Historical disclosures, not simulated loan balances. Figures use the original reporting currency and may exclude other liabilities.": "Historische Finanzangaben, keine simulierten Darlehenssalden. Die Beträge stehen in der ursprünglichen Berichtswährung und können andere Verbindlichkeiten ausschließen.",
   "No verified debt disclosure in the database. This does not mean the club is debt-free.": "Keine verifizierten Schuldenangaben in der Datenbank. Das bedeutet nicht, dass der Verein schuldenfrei ist.",

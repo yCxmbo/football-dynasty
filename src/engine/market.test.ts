@@ -38,6 +38,8 @@ describe('transfer market', () => {
   it('a rumour about one of your players becomes a bid once the window opens', () => {
     const s = real(32);
     const p = squadOf(s, 'eng-everton').filter((x) => x.squad === 'First team').sort((a, b) => b.ability - a.ability)[0];
+    s.clubs['eng-arsenal'].balance = 500_000_000;
+    s.clubs['eng-arsenal'].transferBudget = 250_000_000;
     s.rumours = [{ playerId: p.id, name: p.name, fromId: 'eng-everton', toId: 'eng-arsenal', window: 'Summer', heat: 3 }];
     for (let i = 0; i < 6 && !s.bids.some((b) => b.playerId === p.id); i++) playMatchday(s);
     const bid = s.bids.find((b) => b.playerId === p.id)!;

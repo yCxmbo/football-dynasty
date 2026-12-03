@@ -1,4 +1,5 @@
 import { FD } from '../ds';
+import { reportedDebtFor } from '../data/real/debt';
 import { leagueTable } from '../engine/game';
 import { prizeMoney, wageBillOf } from '../engine/finance';
 import type { GameState, Ledger } from '../engine/types';
@@ -55,6 +56,7 @@ export default function Finances({ g, update }: { g: GameState; update: (fn: (d:
         <div className="pg-card"><span className="pg-h">{tr("Wage budget")}</span><strong><FD.Money amount={toCur(bill, cur)} currency={cur} perWeek />{tr(" of ")}<FD.Money amount={toCur(club.wageBudget, cur)} currency={cur} perWeek /></strong>
           <span className="fd-meter fd-meter--wide"><span className={`fd-meter__bar fd-meter__bar--${usage !== null && usage > 100 ? 'high' : usage !== null && usage > 92 ? 'medium' : 'low'}`} style={{ width: Math.max(0, Math.min(100, usage ?? 0)) + '%' }} /></span><span className="hm-note">{usage === null ? "—" : `${usage}${tr("% used")}`}</span></div>
       </div>
+      {g.world.source === 'real' && <ReportedDebtCard g={g} />}
       <FinanceOverview g={g} income={inc} expenses={exp} />
       <div className="fn-grid">
         <Breakdown title={tr("Income")} rows={INCOME.map(([k, l]) => [l, L.income[k]])} cur={cur} />
@@ -78,6 +80,20 @@ export default function Finances({ g, update }: { g: GameState; update: (fn: (d:
       )}
     </div>
   );
+}
+
+/** Historical financial disclosures, kept distinct from playable loans and cash. */
+function ReportedDebtCard({ g }: { g: GameState }) {
+  const reports = reportedDebtFor(g.userClubId, g.world.source);
+  return <section className="pg-card fn-list">
+    <h2 className="pg-h">{tr("Real-world reported debt")}</h2>
+    <p className="hm-note">{tr("Historical disclosures, not simulated loan balances. Figures use the original reporting currency and may exclude other liabilities.")}</p>
+    {reports?.length ? reports.map((r) => <div key={r.scope} className="fn-row">
+      <span>{r.scope}<br/><small>{r.asOf} · <a href={r.source} target="_blank" rel="noopener noreferrer">Source</a></small></span>
+      <span />
+      <strong>{new Intl.NumberFormat('en', { style: 'currency', currency: r.currency, maximumFractionDigits: 0 }).format(r.amount)}</strong>
+    </div>) : <p className="hm-note">{tr("No verified debt disclosure in the database. This does not mean the club is debt-free.")}</p>}
+  </section>;
 }
 
 /** Money still to pay or come in from transfers, and the clauses running on players. */

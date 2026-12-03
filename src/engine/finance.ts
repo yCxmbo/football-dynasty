@@ -185,6 +185,12 @@ export function relegationParachute(previousAnnualTv: number, nextAnnualTv: numb
   return Math.round(Math.max(0, previousAnnualTv - nextAnnualTv) * 0.25);
 }
 
+/** Moderate the discretionary transfer allowance when the broadcast market changes. */
+export function divisionBudgetFactor(previousAnnualTv: number, nextAnnualTv: number) {
+  if (previousAnnualTv <= 0) return 1;
+  return clamp(Math.sqrt(Math.max(0, nextAnnualTv) / previousAnnualTv), 0.5, 1.5);
+}
+
 /**
  * Season end: league and cup prize money, reputation change, and the board's new budgets.
  * Returns a summary for each manager's club (by club id).
@@ -213,12 +219,18 @@ export function seasonFinances(s: GameState, tables: Record<string, TableRow[]>,
       const expected = byRep.findIndex((x) => x.id === c.id) + 1;
       const repChange = clamp(Math.round((expected - pos) / 3) + (pos === 1 ? 2 : 0), -3, 4);
       c.reputation = clamp(c.reputation + repChange, 15, 95);
-      const rounds = roundsOf(s, c.league!);
-      const weeklyIncome = (rounds * l.tv + (rounds / 2) * attendance(c, pos, n) * ticketPrice(c)) / 52 + sponsorshipPerWeek(c) + merchandisePerWeek(c);
+      // Project recurring income in the destination league, not the completed season.
+      const budgetLeague = (move && leagueDef(s, move.to)) || l;
+      const rounds = roundsOf(s, budgetLeague.id);
+      const budgetClubs = Math.max(1, clubsInLeague(s, budgetLeague.id).length);
+      const budgetPos = budgetLeague.id === l.id ? pos : Math.ceil(budgetClubs / 2);
+      const crowd = attendance(c, budgetPos, budgetClubs);
+      const weeklyIncome = (rounds * budgetLeague.tv + (rounds / 2) * crowd * ticketPrice(c)) / 52 + sponsorshipPerWeek(c) + merchandisePerWeek(c);
       const bill = wageBillOf(s, c.id);
-      const affordable = (weeklyIncome - staffPerWeek(c) - upkeepPerWeek(s, c.id) - stadiumUpkeepPerWeek(c) - (rounds / 2) * matchdayOperatingCost(attendance(c, pos, n)) / 52) * 0.85 + Math.max(0, c.balance) / 520;
+      const affordable = (weeklyIncome - staffPerWeek(c) - upkeepPerWeek(s, c.id) - stadiumUpkeepPerWeek(c) - (rounds / 2) * matchdayOperatingCost(crowd) / 52) * 0.85 + Math.max(0, c.balance) / 520;
       c.wageBudget = Math.round(Math.max(bill * (c.balance > 0 ? 1.02 : 0.95), affordable) / 1000) * 1000;
-      const base = c.reputation * c.reputation * 2500 * (c.balance > 0 ? 1 : 0.3);
+      const market = budgetLeague.id === l.id ? 1 : divisionBudgetFactor(l.tv * roundsOf(s, leagueId), budgetLeague.tv * rounds);
+      const base = c.reputation * c.reputation * 2500 * (c.balance > 0 ? 1 : 0.3) * market;
       c.transferBudget = Math.round(clamp(Math.max(0, c.balance) * 0.35 + base, 250_000, 250_000_000) / 50_000) * 50_000;
       if (isHuman(s, c.id)) {
         asClub(s, c.id, () => { s.ledger.income.prize += prize; });

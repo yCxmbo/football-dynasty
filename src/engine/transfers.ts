@@ -14,7 +14,7 @@ import { addClause, agentDemand, bidTerms, buyBackFor, settleSale } from './deal
 import { recordTransfer } from './records';
 import { honourPreContract, preContracts, triggerClauses, wantsOut } from './contracts';
 /* Transfers, scouting and contracts. Pure functions over GameState (mutating the draft). */
-import { clamp } from './ratings';
+import { clamp, POS_GROUP } from './ratings';
 import { dateOf, nextWindow, openWindow, windowsFor } from './windows';
 import { createRng } from './rng';
 import { FREE_AGENT, type Bid, type GameState, type OfferResponse, type Player } from './types';
@@ -160,6 +160,22 @@ export function offerBlocked(s: GameState, p: Player, o: OfferTerms): string | u
   return undefined;
 }
 
+/** Seller's negotiating stance, separate from its advertised asking price.
+ * Count credible permanent first-team alternatives in the player's position group.
+ * Listed or expiring players are easier to negotiate for; protect thin squads otherwise.
+ */
+export function sellerStrategy(s: GameState, p: Player) {
+  const listed = !!s.transferListedAI?.includes(p.id);
+  const expiring = p.contractEnd <= s.year;
+  const debt = (s.clubs[p.clubId]?.balance ?? 0) < 0;
+  const alternatives = squadOf(s, p.clubId).filter((q) => q.id !== p.id && q.squad === 'First team' &&
+    !q.loan && POS_GROUP[q.pos] === POS_GROUP[p.pos] && q.ability >= p.ability * 0.8).length;
+  if (listed || expiring) return { stance: 'open' as const, acceptance: 0.90, rejection: 0.60, patience: 6, alternatives };
+  if (p.squad === 'First team' && alternatives === 0) return { stance: 'protective' as const, acceptance: 1.08, rejection: 0.78, patience: 3, alternatives };
+  if (debt) return { stance: 'open' as const, acceptance: 0.93, rejection: 0.65, patience: 5, alternatives };
+  return { stance: 'balanced' as const, acceptance: 0.97, rejection: 0.70, patience: 4, alternatives };
+}
+
 /** Evaluates and, if both club and player agree, completes the transfer. */
 export function makeOffer(s: GameState, playerId: string, o: OfferTerms): OfferOutcome {
   const p = s.players[playerId];
@@ -177,14 +193,15 @@ export function makeOffer(s: GameState, playerId: string, o: OfferTerms): OfferO
   // 1. selling club (a release clause paid in full, up front, can't be refused)
   const clauseMet = !!p.releaseClause && o.fee >= p.releaseClause && o.upfront >= 100;
   if (!isFree(p) && !clauseMet) {
-    neg.attempts++;
+    const strategy = sellerStrategy(s, p);
     const ask = askingPrice(s, p);
     const eff = effectiveFee(o, p.value) + swapValue(s, o.swapPlayerId, p.clubId);
-    if (eff < ask * 0.97) {
-      if (neg.attempts >= 4) { neg.blockedUntilWindow = true; return save(neg, { status: 'rejected', message: `${clubName(s, p.clubId)} are tired of the low offers and end talks until the next window.` }); }
-      if (eff < ask * 0.7) return save(neg, { status: 'rejected', message: `${clubName(s, p.clubId)} say the offer is nowhere near their valuation.` });
-      const counter = Math.round(Math.max(o.fee, ask * 1.02) / 100000) * 100000;
-      return save(neg, { status: 'counter', counter, message: o.upfront < 60 ? `${clubName(s, p.clubId)} want more of the fee up front.` : `${clubName(s, p.clubId)} want a higher fee.` });
+    if (eff < ask * strategy.acceptance) {
+      neg.attempts++;
+      if (neg.attempts >= strategy.patience) { neg.blockedUntilWindow = true; return save(neg, { status: 'rejected', message: `${clubName(s, p.clubId)} are tired of the low offers and end talks until the next window.` }); }
+      if (eff < ask * strategy.rejection) return save(neg, { status: 'rejected', message: `${clubName(s, p.clubId)} say the offer is nowhere near their valuation.` });
+      const counter = Math.ceil(Math.max(o.fee, ask * Math.max(strategy.acceptance, strategy.stance === 'open' ? 0.95 : 1.02)) / 100000) * 100000;
+      return save(neg, { status: 'counter', counter, message: strategy.stance === 'protective' ? `${clubName(s, p.clubId)} lack a suitable replacement and demand a premium.` : o.upfront < 60 ? `${clubName(s, p.clubId)} want more of the fee up front.` : `${clubName(s, p.clubId)} want a higher fee.` });
     }
   }
   // 2. the player

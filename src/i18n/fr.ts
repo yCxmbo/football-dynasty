@@ -1,5 +1,11 @@
 /* French (France). Keys are the English interface text (see src/i18n/index.ts). */
 export const fr: Record<string, string> = {
+  "Estimated weekly payment": "Paiement hebdomadaire estimé",
+  "Voluntary principal repayment": "Remboursement volontaire du principal",
+  "Confirm inherited debt repayment?": "Confirmer le remboursement de la dette héritée ?",
+  "Available cash": "Trésorerie disponible",
+  "Inherited debt principal": "Principal de la dette héritée",
+  "Inherited debt interest": "Intérêts de la dette héritée",
   "Real-world reported debt": "Dette réelle déclarée",
   "Historical disclosures, not simulated loan balances. Figures use the original reporting currency and may exclude other liabilities.": "Données financières historiques, et non soldes de prêts simulés. Les montants sont exprimés dans la devise d'origine et peuvent exclure d'autres passifs.",
   "No verified debt disclosure in the database. This does not mean the club is debt-free.": "Aucune donnée de dette vérifiée dans la base de données. Cela ne signifie pas que le club est sans dette.",

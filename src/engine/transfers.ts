@@ -2,7 +2,7 @@ import { pName } from './namesakes';
 import { transferPriority, preferenceWageFactor } from './transfer-preferences';
 import { maybeContest, raiseInContest } from './contests';
 import { goalWageFactor } from './goals';
-import { isHuman } from './humans';
+import { isHuman, otherCtx } from './humans';
 import { noteJoined, squadOf } from './index';
 import { marketFee } from './market';
 import { scoutPerMatchday } from './staff';
@@ -470,8 +470,14 @@ export function payInstallments(s: GameState) {
     const pay = Math.min(i.perMatchday, i.remaining);
     i.remaining -= pay;
     if (s.clubs[i.clubId]) s.clubs[i.clubId].balance -= pay;
-    if (i.clubId === s.userClubId && s.ledger) s.ledger.expenses.transfers += pay;
-    if (i.toClubId && s.clubs[i.toClubId]) { s.clubs[i.toClubId].balance += pay; s.clubs[i.toClubId].transferBudget += Math.round(pay * (i.budgetShare ?? 0.6)); if (i.toClubId === s.userClubId && s.ledger) s.ledger.income.sales += pay; }
+    const payerLedger = i.clubId === s.userClubId ? s.ledger : otherCtx(s, i.clubId)?.ledger;
+    if (payerLedger) payerLedger.expenses.transfers += pay;
+    if (i.toClubId && s.clubs[i.toClubId]) {
+      s.clubs[i.toClubId].balance += pay;
+      s.clubs[i.toClubId].transferBudget += Math.round(pay * (i.budgetShare ?? 0.6));
+      const recipientLedger = i.toClubId === s.userClubId ? s.ledger : otherCtx(s, i.toClubId)?.ledger;
+      if (recipientLedger) recipientLedger.income.sales += pay;
+    }
   }
   s.installments = s.installments.filter((i) => i.remaining > 0);
 }

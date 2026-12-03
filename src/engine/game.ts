@@ -958,7 +958,7 @@ function rollover(state: GameState) {
     afterSeason(state, { promoted: moves[state.userClubId]?.dir === 'promoted', champion: Object.values(champions).includes(state.userClubId) });
   });
   const tables = Object.fromEntries(state.world.leagues.map((l) => [l.id, leagueTableOf(state, l.id)]));
-  const moneyAll = seasonFinances(state, tables);
+  const moneyAll = seasonFinances(state, tables, moves);
   const verdicts = judgeSpending(state); // the spending rules, on this season's books
   { const moves = updateCoefficients(state); forEachHuman(state, () => coefficientNews(state, moves)); } // places for next season follow the country rankings
   const nextQualified = qualifiers(state);

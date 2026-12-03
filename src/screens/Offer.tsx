@@ -3,9 +3,11 @@ import { contestFor } from '../engine/contests';
 import { formatDate } from '../engine/fixtures';
 import { useState } from 'react';
 import { FD } from '../ds';
+import MetricCard from '../components/ui/MetricCard';
+import { transferPriority } from '../engine/transfer-preferences';
 import { agentDemand, greedyAgent } from '../engine/deals';
 import { leagueScale, squadOf } from '../engine/game';
-import { askingPrice, expectedRole, knowledgeOf, seenRange, swapValue, wageBill, wageDemand, windowOpen, type OfferTerms } from '../engine/transfers';
+import { askingPrice, sellerStrategy, expectedRole, knowledgeOf, seenRange, swapValue, wageBill, wageDemand, windowOpen, type OfferTerms } from '../engine/transfers';
 import type { GameState } from '../engine/types';
 import { fromCur, toCur } from '../store';
 import type { Screen } from './shared';
@@ -32,6 +34,11 @@ export default function Offer({ g, id, go, submit }: { g: GameState; id?: string
   const swapWorth = swap ? swapValue(g, swap, p.clubId) : 0;
   const war = contestFor(g, p.id);
   const regWarn = registrationWarning(g, p);
+  const money = (n: number) => FD.formatMoney(c(n), cur);
+  const outstanding = g.installments.filter(i => i.clubId === club.id).reduce((total, i) => total + i.remaining, 0);
+  const receivable = g.installments.filter(i => i.toClubId === club.id).reduce((total, i) => total + i.remaining, 0);
+  const strategy = free ? undefined : sellerStrategy(g, p);
+  const priority = k >= 100 ? transferPriority(g, p) : undefined;
   return (
     <div className="pg-stack">
       <WindowBanner g={g} />
@@ -43,6 +50,25 @@ export default function Offer({ g, id, go, submit }: { g: GameState; id?: string
         </div>
       ) : (
         <>
+        <section className="pg-card offer-workspace" aria-labelledby="offer-overview">
+          <div className="offer-workspace-heading">
+            <div><span className="fd-label">{trMsg('Transfer negotiations')}</span><h2 className="pg-h" id="offer-overview">{p.name}</h2><p className="hm-note">{p.pos} · {p.age} · {g.clubs[p.clubId]?.name ?? tr("Free agent")}</p></div>
+            <span className="offer-status">{neg?.blockedUntilWindow ? trMsg('Talks ended') : war ? trMsg('Bidding war') : neg?.lastResponse?.status === 'counter' ? trMsg('Counteroffer received') : trMsg('Negotiating')}</span>
+          </div>
+          <div className="offer-metrics">
+            <MetricCard label={trMsg('Asking price')} value={money(ask)} tone="teal"/>
+            <MetricCard label={trMsg('Transfer budget')} value={money(club.transferBudget)}/>
+            <MetricCard label={trMsg('Weekly wage room')} value={money(club.wageBudget - wageBill(g))}/>
+            <MetricCard label={trMsg('Outstanding installments')} value={money(outstanding)} tone={outstanding > 0 ? 'warning' : 'default'} detail={trMsg('Already committed')}/>
+            <MetricCard label={trMsg('Future receipts')} value={money(receivable)}/>
+            <MetricCard label={trMsg('Player priority')} value={priority ? trMsg(priority) : trMsg('Full scouting required')} detail={trMsg('Transfer motivation')}/>
+          </div>
+          {strategy && <div className="offer-stance">
+            <div><span className="fd-label">{trMsg('Seller stance')}</span><strong>{trMsg(strategy.stance === 'protective' ? 'Protective' : strategy.stance === 'open' ? 'Open to selling' : 'Balanced')}</strong></div>
+            <div><span className="fd-label">{trMsg('Inadequate offers')}</span><strong>{neg?.attempts ?? 0} / {strategy.patience}</strong></div>
+            <div><span className="fd-label">{trMsg('Negotiation patience')}</span><progress max={strategy.patience} value={Math.max(0, strategy.patience - (neg?.attempts ?? 0))} aria-label={trMsg('Remaining negotiation patience')}/></div>
+          </div>}
+        </section>
         <section className="pg-card deal-extras">
           <div>
             <span className="fd-label">{tr("His agent")}</span>
@@ -61,7 +87,7 @@ export default function Offer({ g, id, go, submit }: { g: GameState; id?: string
         {war ? (
           <section className="pg-card" aria-labelledby="war-h">
             <h2 className="pg-h" id="war-h">{tr('Competing clubs')}</h2>
-            <ul className="st-list">{war.rivals.map((r) => <li key={r.clubId}><strong>{g.clubs[r.clubId]?.name}</strong> <span className="fd-muted">· {tr('about')} {FD.formatMoney(c(r.fee), cur)}{r.raised ? ` · ${tr('raised once')}` : ''}</span></li>)}</ul>
+            <ul className="st-list">{war.rivals.map((r) => <li key={r.clubId}><strong>{g.clubs[r.clubId]?.name}</strong> <span className="fd-muted">· {tr('about')} {FD.formatMoney(c(r.fee), cur)} · {money(r.wage)} / {trMsg('week')}{r.raised ? ` · ${tr('raised once')}` : ''}</span></li>)}</ul>
             <p className="hm-note" style={{ marginBottom: 0 }}>{tr('{0} decides on {1}. Improve your offer before then; he weighs wages, the role he would have, the club and continental football.', { 0: p.name, 1: formatDate(war.until) })}</p>
           </section>
         ) : null}
@@ -70,7 +96,16 @@ export default function Offer({ g, id, go, submit }: { g: GameState; id?: string
           return <section className="pg-card" aria-label={trMsg('Seller counteroffer')}>
             <h2 className="pg-h">{trMsg('Seller counteroffer')}</h2>
             <p className="hm-note">{trMsg(neg.lastResponse.message)}</p>
-            <p>{FD.formatMoney(c(proposal.fee), cur)} · {proposal.upfront}% {trMsg('up front')} · {proposal.months} {trMsg('months')}</p>
+            <div className="offer-metrics offer-counter-metrics">
+              <MetricCard label={trMsg('Guaranteed fee')} value={money(proposal.fee)} tone="teal"/>
+              <MetricCard label={trMsg('Upfront fee')} value={money(Math.round(proposal.fee * proposal.upfront / 100))} detail={`${proposal.upfront}%`}/>
+              <MetricCard label={trMsg('Deferred fee')} value={money(proposal.fee - Math.round(proposal.fee * proposal.upfront / 100))} detail={`${proposal.months} ${trMsg('months')}`}/>
+              <MetricCard label={trMsg('Appearance bonus')} value={money(proposal.appearanceFee)}/>
+              <MetricCard label={trMsg('Goal bonus')} value={money(proposal.goalBonus)}/>
+              <MetricCard label={trMsg('Sell-on clause')} value={`${proposal.sellOn}%`}/>
+            </div>
+            {proposal.swapPlayerId && <p className="hm-note">{trMsg('Player exchange')}: {g.players[proposal.swapPlayerId]?.name ?? trMsg('Unavailable player')}</p>}
+            <p className="hm-note">{trMsg('Personal contract and agent fees are separate. Review the form before submitting.')}</p>
             <FD.Button variant="secondary" onClick={() => {
               // Remount the offer form with the proposed terms; never auto-submit a deal.
               setSwap(proposal.swapPlayerId ?? '');

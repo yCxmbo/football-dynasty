@@ -31,3 +31,15 @@ export function serviceInheritedDebt(c: Club, weeks: number) {
   c.balance -= payment;
   return payment;
 }
+
+/** Voluntary principal-only payment; never borrow or spend unavailable cash. */
+export function repayInheritedDebt(s: GameState, amount: number): boolean {
+  const c = s.clubs[s.userClubId], d = c.inheritedDebt;
+  if (!d || !Number.isFinite(amount) || !Number.isInteger(amount) || amount <= 0 || amount > d.remaining || amount > c.balance) return false;
+  d.remaining -= amount;
+  c.balance -= amount;
+  c.transferBudget = Math.max(0, Math.min(c.transferBudget, c.balance - 8 * inheritedDebtWeekly(c)));
+  s.ledger.expenses.debtPrincipal = (s.ledger.expenses.debtPrincipal ?? 0) + amount;
+  s.ledger.balanceHistory.push(c.balance);
+  return true;
+}

@@ -178,6 +178,13 @@ export function promotionGrant(previousAnnualTv: number, nextAnnualTv: number) {
   return Math.round(Math.max(0, nextAnnualTv - previousAnnualTv) * 0.1);
 }
 
+/** One-off relegation support: 25% of the lost annual broadcast income.
+ * Settled once at season end, without recurring payment obligations.
+ */
+export function relegationParachute(previousAnnualTv: number, nextAnnualTv: number) {
+  return Math.round(Math.max(0, previousAnnualTv - nextAnnualTv) * 0.25);
+}
+
 /**
  * Season end: league and cup prize money, reputation change, and the board's new budgets.
  * Returns a summary for each manager's club (by club id).
@@ -194,9 +201,13 @@ export function seasonFinances(s: GameState, tables: Record<string, TableRow[]>,
       let prize = prizeMoney(pos, n, l.tv, roundsOf(s, leagueId));
       for (const comp of Object.keys(s.cups)) { const r = cupResult(s, comp, c.id); if (r) prize += cupPrize(s, comp, r); }
       const move = moves[c.id];
-      if (move?.dir === 'promoted') {
+      if (move) {
         const destination = leagueDef(s, move.to);
-        if (destination) prize += promotionGrant(l.tv * roundsOf(s, leagueId), destination.tv * roundsOf(s, destination.id));
+        if (destination) {
+          const previousTv = l.tv * roundsOf(s, leagueId);
+          const nextTv = destination.tv * roundsOf(s, destination.id);
+          prize += move.dir === 'promoted' ? promotionGrant(previousTv, nextTv) : relegationParachute(previousTv, nextTv);
+        }
       }
       c.balance += prize;
       const expected = byRep.findIndex((x) => x.id === c.id) + 1;

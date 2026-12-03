@@ -1,5 +1,8 @@
 /* French (France). Keys are the English interface text (see src/i18n/index.ts). */
 export const fr: Record<string, string> = {
+  "Real-world reported debt": "Dette réelle déclarée",
+  "Historical disclosures, not simulated loan balances. Figures use the original reporting currency and may exclude other liabilities.": "Données financières historiques, et non soldes de prêts simulés. Les montants sont exprimés dans la devise d'origine et peuvent exclure d'autres passifs.",
+  "No verified debt disclosure in the database. This does not mean the club is debt-free.": "Aucune donnée de dette vérifiée dans la base de données. Cela ne signifie pas que le club est sans dette.",
   "\"{0}\" isn't a readable JSON file.": "« {0} » n'est pas un fichier JSON lisible.",
   "(a hard bargainer)": "(un négociateur coriace)",
   "(any club paying it in full can take him)": "(tout club qui la paie en entier peut le recruter)",

@@ -13,18 +13,21 @@ export const WEEKS_PER_MATCHDAY = 52 / 22;
 export const TV_PER_MATCHDAY = 1_000_000;
 /** League TV money per matchday by division. */
 export const TV_BY_DIVISION: Record<number, number> = { 1: 1_000_000, 2: 450_000, 3: 220_000 };
-/** Blend existing commercial income with reputation-driven market strength.
- * Anchor both curves at reputation 60 to limit disruption to the economy.
+/** Protect smaller clubs while moderating commercial income for stronger brands.
+ * No reduction at reputation 35 or below; up to 20% at reputation 95.
  * Fan demand, not stadium capacity, drives merchandise sales.
  */
+export function commercialCalibration(reputation: number) {
+  return 1 - 0.2 * clamp((reputation - 35) / 60, 0, 1);
+}
 export const sponsorshipPerWeek = (c: Club) => {
   const rep = clamp(c.reputation, 15, 95);
-  return Math.round(rep * 5000 * (0.5 + 0.5 * rep / 60));
+  return Math.round(rep * 5000 * (0.5 + 0.5 * rep / 60) * commercialCalibration(rep));
 };
 export const merchandisePerWeek = (c: Club) => {
   const rep = clamp(c.reputation, 15, 95);
   const demand = fanBase({ ...c, reputation: rep });
-  return Math.round(rep * 2000 * (0.65 + 0.35 * demand / 34900));
+  return Math.round(rep * 2000 * (0.65 + 0.35 * demand / 34900) * commercialCalibration(rep));
 };
 export const staffPerWeek = (c: Club) => Math.round(c.reputation * c.reputation * 55);
 /** Operating cost calibration: fixed weekly maintenance per seat and variable event costs.

@@ -2,6 +2,7 @@
    yearly fee, a length, and a bonus for meeting the board's league target. Bank loans let you borrow against your
    club's standing, repaid weekly with interest. Computer-run clubs keep the simple sponsorship income. */
 import { createRng } from './rng';
+import { sponsorshipPerWeek } from './finance';
 import type { GameState } from './types';
 
 export type SponsorKind = 'shirt' | 'kit' | 'stadium';
@@ -13,8 +14,8 @@ const SHARE: Record<SponsorKind, number> = { shirt: 0.55, kit: 0.3, stadium: 0.2
 const A = ['North', 'Blue', 'Silver', 'Iron', 'Summit', 'Harbour', 'Crown', 'Falcon', 'Atlas', 'Meridian', 'Vertex', 'Orchard', 'Granite', 'Beacon', 'Swift', 'Lumen'];
 const B = ['wind Air', 'line Bank', 'stone Energy', 'gate Insurance', 'peak Telecom', 'field Motors', 'way Logistics', 'bridge Capital', 'light Foods', 'point Sportswear', 'ridge Homes', 'wave Mobile'];
 
-/** What sponsorship is worth a year to a club like yours (the old flat rate, per week, times 52). */
-const yearly = (s: GameState) => (s.clubs[s.userClubId]?.reputation ?? 50) * 5000 * 52;
+/** New offers use the same commercial market as ordinary sponsorship income. */
+const yearly = (s: GameState) => sponsorshipPerWeek(s.clubs[s.userClubId]) * 52;
 
 export const dealsOf = (s: GameState) => s.sponsors ?? [];
 /** Weekly sponsorship income: your signed deals, plus the standard rate's share for each kind not signed yet

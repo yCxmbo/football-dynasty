@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { currentWeek } from './competitions';
 import { advanceDay, newGame, playMatchday, squadOf, startNewSeason, today, totalMatchdays } from './game';
-import { askingPrice, expectedRole, makeOffer, renewContract, respondToBid, startScouting, toggleTransferList, wageDemand, windowOpen, type OfferTerms } from './transfers';
+import { askingPrice, expectedRole, makeOffer, renewContract, respondToBid, startScouting, toggleTransferList, wageDemand, windowOpen, valuationContext, type OfferTerms } from './transfers';
 import { FREE_AGENT, type GameState, type Player } from './types';
 
 const game = () => newGame({ seed: 21, userClubId: 'ash', managerName: 'Test', currency: 'EUR' });
@@ -128,5 +128,43 @@ describe('contracts', () => {
     const gone = s.players[leaver.id];
     expect(!gone || gone.clubId !== 'ash').toBe(true);
     if (gone) expect([FREE_AGENT, ...Object.keys(s.clubs)]).toContain(gone.clubId);
+  });
+});
+
+describe('dynamic asking-price context', () => {
+  it('prices longer contracts and established good form above expiring contracts and poor form', () => {
+    const s = game(), p = target(s);
+    p.contractEnd = s.year + 4;
+    p.current = { ...p.current, apps: 10, ratingSum: 80 };
+    const strong = askingPrice(s, p);
+    expect(valuationContext(s, p).contract).toBe(1.06);
+    expect(valuationContext(s, p).form).toBeCloseTo(1.09);
+    p.current.ratingSum = 55;
+    expect(valuationContext(s, p).form).toBeCloseTo(0.94);
+    expect(askingPrice(s, p)).toBeLessThan(strong);
+    p.contractEnd = s.year;
+    expect(valuationContext(s, p).contract).toBe(0.6);
+    expect(askingPrice(s, p)).toBeLessThan(strong);
+  });
+  it('does not overreact to a small performance sample and discounts listed or financially pressured sales', () => {
+    const s = game(), p = target(s);
+    p.current = { ...p.current, apps: 2, ratingSum: 20 };
+    expect(valuationContext(s, p).form).toBe(1);
+    const before = askingPrice(s, p);
+    s.transferListedAI = [p.id];
+    s.clubs[p.clubId].balance = -1_000_000;
+    expect(valuationContext(s, p).listed).toBe(0.8);
+    expect(valuationContext(s, p).debt).toBe(0.94);
+    expect(askingPrice(s, p)).toBeLessThan(before);
+  });
+  it('adds a modest prospect premium without altering the underlying player value', () => {
+    const s = game(), p = target(s);
+    const value = p.value;
+    p.age = 20; p.ability = 100; p.potential = 140;
+    expect(valuationContext(s, p).prospect).toBe(1.05);
+    askingPrice(s, p);
+    expect(p.value).toBe(value);
+    p.clubId = FREE_AGENT;
+    expect(askingPrice(s, p)).toBe(0);
   });
 });

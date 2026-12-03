@@ -29,8 +29,8 @@ describe('stadium operating costs', () => {
     const s = newGame({ seed: 21, userClubId: 'ash', managerName: 'T', currency: 'EUR' });
     const c = s.clubs.bla;
     c.capacity = 40000;
-    expect(stadiumUpkeepPerWeek(c)).toBe(30000);
-    expect(matchdayOperatingCost(25000)).toBe(100000);
+    expect(stadiumUpkeepPerWeek(c)).toBe(50000);
+    expect(matchdayOperatingCost(25000)).toBe(175000);
     expect(matchdayOperatingCost(0)).toBe(0);
   });
   it('limits AI cup attendance to fan demand and deducts event expenses', () => {

@@ -1,7 +1,7 @@
 import { pName } from './namesakes';
 import { describe, expect, it } from 'vitest';
 import { builtinWorld } from './builtin';
-import { contestFor, maybeContest, offerScore, settleContests } from './contests';
+import { contestFor, maybeContest, offerScore, settleContests, rivalCanAfford, rivalRecruitmentNeed } from './contests';
 import { newGame } from './game';
 import { askingPrice, expectedRole, makeOffer, wageDemand, type OfferTerms } from './transfers';
 import { FREE_AGENT } from './types';
@@ -23,7 +23,7 @@ describe('bidding wars', () => {
     const s = game();
     // Isolate contest propensity from the changing transfer economy: give
     // computer clubs enough budget to compete for the selected stars.
-    for (const club of Object.values(s.clubs)) if (club.id !== s.userClubId) club.transferBudget = 500_000_000;
+    for (const club of Object.values(s.clubs)) if (club.id !== s.userClubId) { club.transferBudget = 500_000_000; club.wageBudget = 50_000_000; }
     const stars = others(s).filter((p) => p.value >= 30_000_000).slice(0, 40);
     const cheap = others(s).filter((p) => p.value < 3_000_000).slice(0, 40);
     const n = stars.filter((p) => maybeContest(s, p, terms(s, p, askingPrice(s, p)), askingPrice(s, p))).length;
@@ -76,6 +76,35 @@ describe('bidding wars', () => {
       expect(s.clubs[s.userClubId].transferBudget).toBe(budget);
       expect(s.inbox[0].subject).toContain('falls through');
     }
+  });
+
+  it('prioritizes positional shortages and checks rival fee and wage limits', () => {
+    const s = game(), p = others(s)[0];
+    const club = Object.values(s.clubs).find(c => c.league && c.id !== s.userClubId && c.id !== p.clubId)!;
+    const squad = Object.values(s.players).filter(q => q.clubId === club.id && q.squad === 'First team');
+    for (const q of squad) q.ability = 1;
+    expect(rivalRecruitmentNeed(s, p, club.id)).toBe(3);
+    for (const q of squad.slice(0, 2)) { q.pos = p.pos; q.ability = p.ability; }
+    expect(rivalRecruitmentNeed(s, p, club.id)).toBe(1);
+    club.transferBudget = 10_000_000;
+    club.wageBudget = 50_000_000;
+    const r = { clubId: club.id, fee: 9_000_000, wage: p.wage, maxFee: 9_500_000 };
+    expect(rivalCanAfford(s, p, r)).toBe(true);
+    expect(rivalCanAfford(s, p, { ...r, fee: 9_600_000 })).toBe(false);
+    club.wageBudget = 0;
+    expect(rivalCanAfford(s, p, r)).toBe(false);
+  });
+
+  it('honors the rival wage offer if the rival wins', () => {
+    const s = game(), p = others(s)[0];
+    const club = Object.values(s.clubs).find(c => c.league && c.id !== s.userClubId && c.id !== p.clubId)!;
+    club.transferBudget = 100_000_000; club.wageBudget = 50_000_000;
+    const wage = 1_000_000;
+    s.clubs[s.userClubId].wageBudget = 0;
+    s.contests = { [p.id]: { playerId: p.id, terms: terms(s, p, askingPrice(s, p)), rivals: [{ clubId: club.id, fee: 1_000_000, wage }], started: s.today!, until: s.today! } };
+    settleContests(s);
+    expect(p.clubId).toBe(club.id);
+    expect(p.wage).toBe(wage);
   });
 
   it('the player picks the best offer: better wages and a bigger role win him over', () => {

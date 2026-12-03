@@ -1,10 +1,12 @@
+import { useState } from 'react';
+import { inheritedDebtWeekly, repayInheritedDebt } from '../engine/inherited-debt';
 import { FD } from '../ds';
 import { reportedDebtFor } from '../data/real/debt';
 import { leagueTable } from '../engine/game';
 import { prizeMoney, wageBillOf } from '../engine/finance';
 import type { GameState, Ledger } from '../engine/types';
 import { seasonLabel } from '../engine/types';
-import { toCur } from '../store';
+import { fromCur, toCur } from '../store';
 import Supporters from './Supporters';
 import Sponsors from './Sponsors';
 import { clauseLines } from '../engine/deals';
@@ -16,7 +18,7 @@ import { formatDate } from '../engine/fixtures';
 import { dateOf } from '../engine/windows';
 
 const INCOME: Array<[keyof Ledger['income'], string]> = [['gate', 'Gate receipts'], ['tv', 'TV money'], ['sponsorship', 'Sponsorship'], ['merchandise', 'Merchandise'], ['prize', 'Prize money'], ['sales', 'Player sales']];
-const EXPENSES: Array<[keyof Ledger['expenses'], string]> = [['wages', 'Player wages'], ['staff', 'Staff and upkeep'], ['facilities', 'Building work'], ['transfers', 'Transfer fees'], ['fines', 'Fines']];
+const EXPENSES: Array<[keyof Ledger['expenses'], string]> = [['wages', 'Player wages'], ['staff', 'Staff and upkeep'], ['facilities', 'Building work'], ['transfers', 'Transfer fees'], ['fines', 'Fines'], ['debtPrincipal', 'Inherited debt principal'], ['debtInterest', 'Inherited debt interest']];
 
 function Breakdown({ title, rows, cur }: { title: string; rows: Array<[string, number]>; cur: GameState['currency'] }) {
   const total = rows.reduce((a, [, v]) => a + v, 0);
@@ -56,7 +58,7 @@ export default function Finances({ g, update }: { g: GameState; update: (fn: (d:
         <div className="pg-card"><span className="pg-h">{tr("Wage budget")}</span><strong><FD.Money amount={toCur(bill, cur)} currency={cur} perWeek />{tr(" of ")}<FD.Money amount={toCur(club.wageBudget, cur)} currency={cur} perWeek /></strong>
           <span className="fd-meter fd-meter--wide"><span className={`fd-meter__bar fd-meter__bar--${usage !== null && usage > 100 ? 'high' : usage !== null && usage > 92 ? 'medium' : 'low'}`} style={{ width: Math.max(0, Math.min(100, usage ?? 0)) + '%' }} /></span><span className="hm-note">{usage === null ? "—" : `${usage}${tr("% used")}`}</span></div>
       </div>
-      {g.world.source === 'real' && <ReportedDebtCard g={g} />}
+      {g.world.source === 'real' && <ReportedDebtCard g={g} update={update} />}
       <FinanceOverview g={g} income={inc} expenses={exp} />
       <div className="fn-grid">
         <Breakdown title={tr("Income")} rows={INCOME.map(([k, l]) => [l, L.income[k]])} cur={cur} />
@@ -83,13 +85,24 @@ export default function Finances({ g, update }: { g: GameState; update: (fn: (d:
 }
 
 /** Historical financial disclosures, kept distinct from playable loans and cash. */
-function ReportedDebtCard({ g }: { g: GameState }) {
+function ReportedDebtCard({ g, update }: { g: GameState; update: (fn: (d: GameState) => void) => void }) {
   const reports = reportedDebtFor(g.userClubId, g.world.source);
   const debt = g.clubs[g.userClubId].inheritedDebt;
+  const [amount, setAmount] = useState(0);
+  const payment = Math.round(fromCur(amount, g.currency));
+  const max = Math.max(0, Math.min(debt?.remaining ?? 0, g.clubs[g.userClubId].balance));
   return <section className="pg-card fn-list">
     <h2 className="pg-h">{tr("Real-world reported debt")}</h2>
     <p className="hm-note">{tr("Historical disclosures, not simulated loan balances. Figures use the original reporting currency and may exclude other liabilities.")}</p>
     {debt && <div className="fn-row"><span>Simulated inherited debt<br/><small>Estimated 4% annual interest · 30-year principal schedule</small></span><span/><strong><FD.Money amount={toCur(debt.remaining, g.currency)} currency={g.currency}/></strong></div>}
+    {debt && debt.remaining > 0 && <div className="pg-stack">
+      <p className="hm-note">{tr("Estimated weekly payment")}: <FD.Money amount={toCur(inheritedDebtWeekly(g.clubs[g.userClubId]), g.currency)} currency={g.currency}/></p>
+      <FD.Field label={tr("Voluntary principal repayment")}><FD.MoneyInput value={amount} onChange={setAmount} currency={g.currency} label={tr("Voluntary principal repayment")} /></FD.Field>
+      <FD.Button variant="secondary" disabled={!Number.isFinite(payment) || payment <= 0 || payment > max} onClick={() => {
+        if (window.confirm(tr("Confirm inherited debt repayment?"))) { update(d => { repayInheritedDebt(d, payment); }); setAmount(0); }
+      }}>{tr("Repay now")}</FD.Button>
+      <p className="hm-note">{tr("Available cash")}: <FD.Money amount={toCur(max, g.currency)} currency={g.currency}/></p>
+    </div>}
     {reports?.length ? reports.map((r) => <div key={r.scope} className="fn-row">
       <span>{r.scope}<br/><small>{r.asOf} · <a href={r.source} target="_blank" rel="noopener noreferrer">Source</a></small></span>
       <span />

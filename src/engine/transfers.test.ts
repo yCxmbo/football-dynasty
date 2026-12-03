@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { currentWeek } from './competitions';
 import { advanceDay, newGame, playMatchday, squadOf, startNewSeason, today, totalMatchdays } from './game';
-import { askingPrice, expectedRole, makeOffer, renewContract, respondToBid, startScouting, toggleTransferList, wageDemand, windowOpen, valuationContext, type OfferTerms } from './transfers';
+import { askingPrice, expectedRole, makeOffer, renewContract, respondToBid, startScouting, toggleTransferList, wageDemand, windowOpen, valuationContext, sellerStrategy, type OfferTerms } from './transfers';
 import { FREE_AGENT, type GameState, type Player } from './types';
 
 const game = () => newGame({ seed: 21, userClubId: 'ash', managerName: 'Test', currency: 'EUR' });
@@ -166,5 +166,53 @@ describe('dynamic asking-price context', () => {
     expect(p.value).toBe(value);
     p.clubId = FREE_AGENT;
     expect(askingPrice(s, p)).toBe(0);
+  });
+});
+
+describe('selling-club negotiation strategies', () => {
+  it('protects players without credible replacements but makes listed players easier to buy', () => {
+    const s = game(), p = target(s);
+    p.contractEnd = s.year + 3;
+    p.squad = 'First team';
+    p.ability = 200;
+    s.transferListedAI = [];
+    for (const q of squadOf(s, p.clubId)) if (q.id !== p.id) q.ability = 70;
+    const protective = sellerStrategy(s, p);
+    expect(protective.stance).toBe('protective');
+    expect(protective.alternatives).toBe(0);
+    expect(protective.acceptance).toBeGreaterThan(1);
+    s.transferListedAI = [p.id];
+    const open = sellerStrategy(s, p);
+    expect(open.stance).toBe('open');
+    expect(open.acceptance).toBeLessThan(protective.acceptance);
+    expect(open.patience).toBeGreaterThan(protective.patience);
+  });
+
+  it('uses greater patience when the selling club is under financial pressure and has cover', () => {
+    const s = game(), p = target(s);
+    p.contractEnd = s.year + 3;
+    s.transferListedAI = [];
+    const q = squadOf(s, p.clubId).find((q) => q.id !== p.id && q.squad === 'First team')!;
+    q.pos = p.pos; q.ability = p.ability;
+    delete q.loan;
+    s.clubs[p.clubId].balance = 1_000_000;
+    expect(sellerStrategy(s, p).stance).toBe('balanced');
+    s.clubs[p.clubId].balance = -1_000_000;
+    expect(sellerStrategy(s, p).stance).toBe('open');
+    expect(sellerStrategy(s, p).patience).toBe(5);
+  });
+
+  it('does not consume seller patience when only the player rejects the wage', () => {
+    const s = game(), p = target(s);
+    s.transferListedAI = [p.id];
+    p.age = 25;
+    const offer = terms(s, p, { wage: 0 });
+    for (let i = 0; i < 5; i++) {
+      const r = makeOffer(s, p.id, offer);
+      expect(r.status).toBe('rejected');
+      expect(r.message).toMatch(/wants about/);
+    }
+    expect(s.negotiations[p.id].attempts).toBe(0);
+    expect(s.negotiations[p.id].blockedUntilWindow).toBeFalsy();
   });
 });

@@ -14,7 +14,7 @@ import { afterRivalMatch, rivalEdge, rivalsOf } from './rivals';
 import { recordInjury, relapses } from './medical';
 import { payAddOns } from './deals';
 import { applyScenario, scenarioRollover, scenarioSeasonEnd } from './scenarios';
-import { debt, sponsorSeasonEnd, stadiumName } from './sponsors';
+import { totalDebt, sponsorSeasonEnd, stadiumName } from './sponsors';
 import { ensureCoefficients, updateCoefficients } from './coefficients';
 import { finishDeadline } from './deadline';
 import { youthDay, youthNews, youthPlayFactor } from './youthleague';
@@ -804,9 +804,9 @@ function seasonEndMessage(state: GameState) {
   { const sm = scenarioSeasonEnd(state); if (sm) addMessage(state, { category: 'board', from: 'Challenge', ...sm, link: { screen: 'career', label: 'Career' } }); }
   { // sponsors' bonuses and deals ending; heavy debt worries the board
     const lines = sponsorSeasonEnd(state, ok);
-    const owed = debt(state), heavy = owed > (us.reputation ** 2) * 6000;
+    const owed = totalDebt(state), heavy = owed > (us.reputation ** 2) * 6000;
     if (heavy && state.career) state.career.trust = Math.max(0, state.career.trust - 5);
-    if (lines.length || heavy) addMessage(state, { category: 'finance', from: 'Commercial director', subject: 'Sponsors and the bank', body: [...lines, ...(heavy ? [`The board is uneasy about our debt (${Math.round(owed / 1e6)}M owed to the bank).`] : [])], link: { screen: 'finances', label: 'Finances' } });
+    if (lines.length || heavy) addMessage(state, { category: 'finance', from: 'Commercial director', subject: 'Sponsors and the bank', body: [...lines, ...(heavy ? [`The board is uneasy about our debt (${Math.round(owed / 1e6)}M in outstanding financing).`] : [])], link: { screen: 'finances', label: 'Finances' } });
   }
   const l = leagueDef(state, us.league);
   const title = l?.titlePlayoff ? state.cups[`tp-${l.id}`] : undefined;

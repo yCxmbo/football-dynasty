@@ -5,13 +5,14 @@ import { economySnapshot } from './economy-benchmark';
 describe('multi-season economy benchmark', () => {
   it('reports three completed seasons and preserves basic financial invariants', () => {
     const s = newGame({ seed: 21, userClubId: 'ash', managerName: 'T', currency: 'EUR' });
-    // This is a world-economy test, not a manager career test. Disable career dismissal.
-    delete s.career;
+    // Keep career accounting active; only bypass the dismissal stop in this test harness.
     const initialYear = s.year;
     const snapshots = [economySnapshot(s)];
     for (let season = 0; season < 3; season++) {
       let steps = 0;
       while (!seasonOver(s) && steps < 500) {
+        // Rollover and mid-season verdicts can recreate or mark career as sacked.
+        if (s.career?.sacked) s.career.sacked = false;
         const before = s.matchday;
         playMatchday(s); steps++;
         expect(s.matchday, `Simulation stalled in year ${s.year}, matchday ${before}`).toBeGreaterThan(before);

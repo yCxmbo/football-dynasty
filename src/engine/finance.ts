@@ -16,6 +16,9 @@ export const TV_BY_DIVISION: Record<number, number> = { 1: 1_000_000, 2: 450_000
 export const sponsorshipPerWeek = (c: Club) => c.reputation * 5000;
 export const merchandisePerWeek = (c: Club) => c.reputation * 2000;
 export const staffPerWeek = (c: Club) => Math.round(c.reputation * c.reputation * 55);
+/** Provisional operating costs: fixed weekly maintenance per seat and variable event costs. */
+export const stadiumUpkeepPerWeek = (c: Club) => Math.round(Math.max(0, c.capacity) * 0.75);
+export const matchdayOperatingCost = (crowd: number) => Math.round(Math.max(0, crowd) * 4);
 export const ticketPrice = (c: Club) => Math.round(20 + c.reputation * 0.5);
 
 /** Fill rate from reputation and league position (1 = top). */
@@ -53,20 +56,23 @@ function clubWeek(s: GameState, c: Club, homeIds: Set<string>, positions: Record
     const gf = c.id === s.userClubId ? gateFactors(s) : { price: 1, fill: 0 };
     const crowd = derbyHomes.has(c.id) ? Math.min(c.capacity, Math.round(fanBase(c) * 1.25)) : Math.min(c.capacity, Math.round(attendance(c, positions[c.id] ?? n, n) * (1 + gf.fill)));
     const monday = tvGame?.tv?.day === 'Mon' && tvGame.homeId === c.id ? 0.95 : 1;
+    let paidCrowd = homeIds.has(c.id) ? Math.round(crowd * monday) : 0;
     let gate = homeIds.has(c.id) ? Math.round(crowd * monday * ticketPrice(c) * gf.price) : 0;
     const mine = c.id === s.userClubId;
     // your home game: the matchday model (its price, demand and crowd), kept on the fixture
     const fx = mine && homeIds.has(c.id) ? s.fixtures.find((f) => f.matchday === s.matchday && f.homeId === c.id && leagueIds.has(f.comp)) : undefined;
-    if (fx) { const g = expectedGate(s, fx); gate = Math.round(g.income * monday); fx.gate = { crowd: Math.round(g.crowd * monday), capacity: g.capacity, income: gate }; if (s.matchPricing) delete s.matchPricing[fx.id]; }
+    if (fx) { const g = expectedGate(s, fx); gate = Math.round(g.income * monday); paidCrowd = Math.round(g.crowd * monday); fx.gate = { crowd: Math.round(g.crowd * monday), capacity: g.capacity, income: gate }; if (s.matchPricing) delete s.matchPricing[fx.id]; }
     const income = { gate, tv: l.tv + (tvGame ? tvFee(s, tvGame) : 0), sponsorship: Math.round((mine ? sponsorshipWeek(s, sponsorshipPerWeek(c)) : sponsorshipPerWeek(c)) * w), merchandise: Math.round(merchandisePerWeek(c) * w * (mine ? abroadFactor(s) : 1)) };
     if (mine && s.loans?.length) repayLoans(s, w);
     // your own backroom staff are on the books by name; other clubs' staff are a cost by reputation
     const wages = Math.round(wageBillOf(s, c.id) * w), staff = Math.round((c.id === s.userClubId ? staffPerWeek(c) * 0.5 + staffWageBill(s) : staffPerWeek(c)) * w + upkeepPerWeek(s, c.id) * w);
-    c.balance += income.gate + income.tv + income.sponsorship + income.merchandise - wages - staff;
+    const stadium = Math.round(stadiumUpkeepPerWeek(c) * w) + matchdayOperatingCost(paidCrowd);
+    c.balance += income.gate + income.tv + income.sponsorship + income.merchandise - wages - staff - stadium;
     if (c.id === s.userClubId) {
       const L = s.ledger;
       L.income.gate += income.gate; L.income.tv += income.tv; L.income.sponsorship += income.sponsorship; L.income.merchandise += income.merchandise;
       L.expenses.wages += wages; L.expenses.staff += staff;
+      L.expenses.facilities = (L.expenses.facilities ?? 0) + stadium;
       L.balanceHistory.push(c.balance);
     }
   }
@@ -94,9 +100,26 @@ export function cupGate(s: GameState, f: Fixture) {
     // either manager's club (in a head-to-head the other one is swapped in to book it)
     if (isHuman(s, c.id)) asClub(s, c.id, () => { s.ledger.income[kind] += amount; });
   };
-  if (f.neutral) { const half = Math.round((60000 * 45) / 2); book(H, half, 'gate'); book(A, half, 'gate'); }
-  else if (H.id === s.userClubId) { const g = expectedGate(s, f); book(H, g.income, 'gate'); f.gate = { crowd: g.crowd, capacity: g.capacity, income: g.income }; if (s.matchPricing) delete s.matchPricing[f.id]; }
-  else book(H, Math.round(H.capacity * 0.85) * ticketPrice(H), 'gate');
+  const eventCost = (c: Club, crowd: number) => {
+    const cost = matchdayOperatingCost(crowd);
+    c.balance -= cost;
+    if (isHuman(s, c.id)) asClub(s, c.id, () => { s.ledger.expenses.facilities = (s.ledger.expenses.facilities ?? 0) + cost; });
+  };
+  if (f.neutral) {
+    const half = Math.round((60000 * 45) / 2);
+    book(H, half, 'gate'); book(A, half, 'gate');
+    eventCost(H, 30000); eventCost(A, 30000);
+  } else if (isHuman(s, H.id)) {
+    asClub(s, H.id, () => {
+      const g = expectedGate(s, f);
+      book(H, g.income, 'gate'); eventCost(H, g.crowd);
+      f.gate = { crowd: g.crowd, capacity: g.capacity, income: g.income };
+      if (s.matchPricing) delete s.matchPricing[f.id];
+    });
+  } else {
+    const crowd = Math.round(Math.min(H.capacity, fanBase(H)) * 0.85);
+    book(H, crowd * ticketPrice(H), 'gate'); eventCost(H, crowd);
+  }
   if (compInfo(s, f.comp).kind === 'continental') { const tv = 1_000_000 / (compInfo(s, f.comp).rank ?? 1); book(H, tv, 'tv'); book(A, tv, 'tv'); }
 }
 
@@ -122,7 +145,7 @@ export function seasonFinances(s: GameState, tables: Record<string, TableRow[]>)
       const rounds = roundsOf(s, c.league!);
       const weeklyIncome = (rounds * l.tv + (rounds / 2) * attendance(c, pos, n) * ticketPrice(c)) / 52 + sponsorshipPerWeek(c) + merchandisePerWeek(c);
       const bill = wageBillOf(s, c.id);
-      const affordable = (weeklyIncome - staffPerWeek(c) - upkeepPerWeek(s, c.id)) * 0.85 + Math.max(0, c.balance) / 520;
+      const affordable = (weeklyIncome - staffPerWeek(c) - upkeepPerWeek(s, c.id) - stadiumUpkeepPerWeek(c) - (rounds / 2) * matchdayOperatingCost(attendance(c, pos, n)) / 52) * 0.85 + Math.max(0, c.balance) / 520;
       c.wageBudget = Math.round(Math.max(bill * (c.balance > 0 ? 1.02 : 0.95), affordable) / 1000) * 1000;
       const base = c.reputation * c.reputation * 2500 * (c.balance > 0 ? 1 : 0.3);
       c.transferBudget = Math.round(clamp(Math.max(0, c.balance) * 0.35 + base, 250_000, 250_000_000) / 50_000) * 50_000;

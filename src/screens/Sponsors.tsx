@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { FD } from '../ds';
-import { dealsOf, debt, KIND_LABEL, loanLimit, loanRate, loansOf, offers, repayEarly, signDeal, stadiumName, takeLoan } from '../engine/sponsors';
+import { dealsOf, KIND_LABEL, loanLimit, loanRate, loansOf, offers, repayEarly, signDeal, stadiumName, takeLoan, totalDebt } from '../engine/sponsors';
 import type { GameState } from '../engine/types';
 import { fromCur, toCur } from '../store';
 import { tr } from '../i18n';
@@ -45,7 +45,7 @@ export default function Sponsors({ g, update }: { g: GameState; update: (fn: (d:
             <li key={l.id}><span className="sv-list__main"><strong>{m(l.left)}{tr(" still owed")}</strong><span className="fd-muted">borrowed {m(l.amount)} · {m(l.perWeek)}{tr(" a week · until ")}{l.until}/{String((l.until + 1) % 100).padStart(2, '0')}</span></span>
               <FD.Button size="sm" variant="ghost" onClick={() => act((d) => repayEarly(d, l.id))}>{tr("Repay now")}</FD.Button></li>
           ))}</ul> : null}
-          {debt(g) ? <p className="hm-note">{tr("Total debt: ")}<strong>{m(debt(g))}</strong></p> : null}
+          {totalDebt(g) ? <p className="hm-note">{tr("Total debt: ")}<strong>{m(totalDebt(g))}</strong></p> : null}
         </div>
       </div>
       {msg ? <p className="fd-warn" role="status">{msg}</p> : null}

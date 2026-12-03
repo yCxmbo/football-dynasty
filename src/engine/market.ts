@@ -2,7 +2,9 @@
    summer (at the season's turn) and in January. Rumours build before each window; many come true, and a
    rumour about one of your players brings a bid when the window opens. */
 import { isHuman } from './humans';
-import { noteJoined, squadOf } from './index';
+import { noteJoined, squadOf, wageBillOf } from './index';
+import { staffPerWeek, stadiumUpkeepPerWeek } from './finance';
+import { upkeepPerWeek } from './facilities';
 import { recordTransfer } from './records';
 import { settleSale } from './deals';
 import type { Rng } from './rng';
@@ -150,7 +152,7 @@ export function completeDeal(s: GameState, p: Player, buyerId: string, fee: numb
 export const spendable = (s: GameState, clubId: string) => {
   const c = s.clubs[clubId];
   const committed = s.installments.filter(i => i.clubId === clubId).reduce((sum, i) => sum + i.remaining, 0);
-  const reserve = c.reputation * c.reputation * 5000;
+  const reserve = Math.max(c.reputation * c.reputation * 5000, 8 * (wageBillOf(s, clubId) + staffPerWeek(c) + stadiumUpkeepPerWeek(c) + upkeepPerWeek(s, clubId)));
   const cashAllowance = Math.max(0, c.balance - committed - reserve) * 0.5;
   return Math.max(0, Math.min(c.transferBudget, cashAllowance));
 };

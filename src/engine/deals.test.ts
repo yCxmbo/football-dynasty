@@ -45,6 +45,7 @@ describe('transfer deals', () => {
   it('a bid with instalments pays part now and the rest later; a buy-back can be used', () => {
     const s = game();
     const buyer = other(s);
+    buyer.balance = 200_000_000; buyer.transferBudget = 50_000_000;
     const p = squadOf(s, 'ash').find((x) => x.squad === 'First team')!;
     s.bids.push({ id: 'bx', playerId: p.id, fromClubId: buyer.id, fee: 20_000_000, status: 'open', upfront: 60, buyBack: 30_000_000, sellOn: 15 });
     const bal = s.clubs.ash.balance;
@@ -57,6 +58,19 @@ describe('transfer deals', () => {
     s.clubs.ash.transferBudget = 50_000_000;
     expect(activateBuyBack(s, p.id)).toBeNull();
     expect(s.players[p.id].clubId).toBe('ash');
+  });
+  it('withdraws an accepted bid when the AI buyer can no longer afford it', () => {
+    const s = game();
+    const buyer = other(s);
+    const p = squadOf(s, 'ash').find(x => x.squad === 'First team')!;
+    buyer.balance = 0; buyer.transferBudget = 50_000_000;
+    s.bids.push({ id: 'unfunded', playerId: p.id, fromClubId: buyer.id, fee: 20_000_000, status: 'open' });
+    const balance = s.clubs.ash.balance;
+    respondToBid(s, 'unfunded', true);
+    expect(s.bids.find(b => b.id === 'unfunded')?.status).toBe('expired');
+    expect(p.clubId).toBe('ash');
+    expect(s.clubs.ash.balance).toBe(balance);
+    expect(buyer.balance).toBe(0);
   });
   it('bid terms, agents and swaps are sensible', () => {
     const s = game();

@@ -1,4 +1,4 @@
-import { makeRumours, runMarket } from './market';
+import { makeRumours, runMarket, spendable } from './market';
 import { pName, tagNamesakes } from './namesakes';
 import { costRatio, judgeSpending } from './rules';
 import { storyDay } from './stories';
@@ -1174,18 +1174,20 @@ function aiTransfers(state: GameState, rng: ReturnType<typeof createRng>) {
   const abroad = Object.values(state.clubs).filter((c) => c.country !== state.clubs[state.userClubId].country && c.reputation >= 60);
   for (const c of Object.values(state.clubs)) {
     if (isHuman(state, c.id) || !c.league) continue;
-    const reserve = c.reputation * c.reputation * 5000;
     const ft = firstTeam(state, c.id);
     if (c.balance < -8_000_000 && ft.length > 16) {
       const star = ft.slice().sort((a, b) => b.value - a.value)[0];
-      const buyer = rng.pick(abroad);
+      const buyers = abroad.filter(b => b.id !== c.id && !isHuman(state, b.id) && spendable(state, b.id) >= star.value);
+      if (!buyers.length) continue;
+      const buyer = rng.pick(buyers);
+      buyer.balance -= star.value; buyer.transferBudget = Math.max(0, buyer.transferBudget - star.value);
       c.balance += star.value; c.transferBudget += Math.round(star.value * 0.5);
       Object.assign(star, { clubId: buyer.id, number: freeNumber(state, buyer.id), captain: false, joined: state.year });
       noteJoined(state, star);
       recordTransfer(state, star.name, c.name, buyer.name, star.value, seasonLabel(state.year), { playerId: star.id, fromId: c.id, toId: buyer.id, distress: true });
       continue;
     }
-    let spend = (c.balance - reserve) * 0.5;
+    let spend = spendable(state, c.id);
     for (let i = 0; i < 2 && spend > 0; i++) {
       const level = 60 + c.reputation * 1.15;
       const weakest = ft.filter((p) => p.clubId === c.id).sort((a, b) => a.ability - b.ability)[0];
@@ -1193,13 +1195,13 @@ function aiTransfers(state: GameState, rng: ReturnType<typeof createRng>) {
       const age = rng.int(21, 28);
       const ca = clamp(Math.round(level + rng.int(0, 12)), 60, 190);
       const fee = valueFor(ca, ca + 5, age);
-      if (fee > spend) break;
+      if (fee > Math.min(spend, spendable(state, c.id))) break;
       const p = makePlayer(rng, { id: `p${state.nextId++}`, clubId: c.id, pos: weakest.pos, ca, pa: ca + rng.int(0, 8), age, squad: 'First team', number: weakest.number, year: state.year, reputation: c.reputation, country: c.country });
       p.joined = state.year;
       state.players[p.id] = p; noteJoined(state, p);
       Object.assign(weakest, { clubId: FREE_AGENT, captain: false });
       noteJoined(state, weakest);
-      c.balance -= fee; spend -= fee;
+      c.balance -= fee; c.transferBudget = Math.max(0, c.transferBudget - fee); spend -= fee;
     }
   }
 }

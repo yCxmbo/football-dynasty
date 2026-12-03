@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { newGame } from './game';
-import { financeWeek, staffPerWeek, sponsorshipPerWeek, merchandisePerWeek, wageBillOf } from './finance';
-import { upkeepPerWeek } from './facilities';
+import { financeWeek, staffPerWeek, sponsorshipPerWeek, merchandisePerWeek, wageBillOf, stadiumUpkeepPerWeek, matchdayOperatingCost, cupGate, ticketPrice } from './finance';
+import { upkeepPerWeek, fanBase } from './facilities';
 import { leagueDef, roundsOf } from './competitions';
 
 describe('AI operating expenses', () => {
@@ -20,6 +20,27 @@ describe('AI operating expenses', () => {
     const staffAndUpkeep = Math.round((staffPerWeek(c) + upkeep) * weeks);
     financeWeek(s, new Set([league.id]), new Set(), {});
     expect(upkeep).toBeGreaterThan(0);
-    expect(c.balance).toBe(before + income - wages - staffAndUpkeep);
+    expect(c.balance).toBe(before + income - wages - staffAndUpkeep - Math.round(stadiumUpkeepPerWeek(c) * weeks));
+  });
+});
+
+describe('stadium operating costs', () => {
+  it('scales recurring upkeep by capacity and event costs by actual attendance', () => {
+    const s = newGame({ seed: 21, userClubId: 'ash', managerName: 'T', currency: 'EUR' });
+    const c = s.clubs.bla;
+    c.capacity = 40000;
+    expect(stadiumUpkeepPerWeek(c)).toBe(30000);
+    expect(matchdayOperatingCost(25000)).toBe(100000);
+    expect(matchdayOperatingCost(0)).toBe(0);
+  });
+  it('limits AI cup attendance to fan demand and deducts event expenses', () => {
+    const s = newGame({ seed: 21, userClubId: 'ash', managerName: 'T', currency: 'EUR' });
+    const c = s.clubs.bla;
+    c.capacity = 95000; c.reputation = 30;
+    const f = s.fixtures.find(f => f.comp === c.league)!;
+    const crowd = Math.round(Math.min(c.capacity, fanBase(c)) * 0.85);
+    const before = c.balance;
+    cupGate(s, { ...f, homeId: c.id, awayId: 'ash', neutral: false });
+    expect(c.balance - before).toBe(crowd * ticketPrice(c) - matchdayOperatingCost(crowd));
   });
 });

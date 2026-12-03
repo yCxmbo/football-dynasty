@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { currentWeek } from './competitions';
 import { advanceDay, newGame, playMatchday, squadOf, startNewSeason, today, totalMatchdays } from './game';
-import { askingPrice, expectedRole, makeOffer, renewContract, respondToBid, startScouting, toggleTransferList, wageDemand, windowOpen, valuationContext, sellerStrategy, sellerCounteroffer, effectiveFee, type OfferTerms } from './transfers';
+import { askingPrice, expectedRole, makeOffer, payInstallments, renewContract, respondToBid, startScouting, toggleTransferList, wageDemand, windowOpen, valuationContext, sellerStrategy, sellerCounteroffer, effectiveFee, type OfferTerms } from './transfers';
 import { FREE_AGENT, type GameState, type Player } from './types';
 
 const game = () => newGame({ seed: 21, userClubId: 'ash', managerName: 'Test', currency: 'EUR' });
@@ -243,5 +243,33 @@ describe('structured seller counteroffers', () => {
     expect(r.counter).toBe(r.counterTerms?.fee);
     expect(s.negotiations[p.id].lastResponse?.counterTerms).toEqual(r.counterTerms);
     expect(p.clubId).toBe('bla');
+  });
+});
+
+describe('installment cash accounting', () => {
+  it('transfers cash to the seller only when each installment is paid', () => {
+    const s = game(), p = target(s);
+    const buyer = s.clubs.ash, seller = s.clubs[p.clubId];
+    const beforeBuyer = buyer.balance, beforeSeller = seller.balance, beforeBudget = seller.transferBudget;
+    const o = terms(s, p, { fee: Math.round(askingPrice(s, p) * 1.1), upfront: 50, months: 6 });
+    expect(makeOffer(s, p.id, o).status).toBe('accepted');
+    const now = Math.round(o.fee * 0.5);
+    expect(buyer.balance).toBe(beforeBuyer - now);
+    expect(seller.balance).toBe(beforeSeller + now);
+    expect(seller.transferBudget).toBe(beforeBudget + Math.round(now * 0.5));
+    expect(s.installments[0].toClubId).toBe(seller.id);
+    for (let i = 0; i < 30; i++) payInstallments(s);
+    expect(s.installments).toHaveLength(0);
+    expect(buyer.balance).toBe(beforeBuyer - o.fee);
+    expect(seller.balance).toBe(beforeSeller + o.fee);
+    expect(buyer.balance + seller.balance).toBe(beforeBuyer + beforeSeller);
+  });
+  it('does not credit legacy seller payments a second time', () => {
+    const s = game();
+    const before = s.clubs.bla.balance;
+    s.installments.push({ clubId: 'ash', perMatchday: 100, remaining: 100 });
+    payInstallments(s);
+    expect(s.clubs.bla.balance).toBe(before);
+    expect(s.installments).toHaveLength(0);
   });
 });

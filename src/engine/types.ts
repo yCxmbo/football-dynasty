@@ -158,7 +158,7 @@ export interface InboxMessage { id: string; category: 'board' | 'transfers' | 's
 
 /** An AI club's bid for one of the user's players. */
 export interface Bid { id: string; playerId: string; fromClubId: string; fee: number; status: 'open' | 'accepted' | 'rejected' | 'expired'; /** % paid now (the rest over a year). */ upfront?: number; /** % of his next sale, for you. */ sellOn?: number; /** Fee to buy him back within two seasons. */ buyBack?: number }
-export interface Installment { clubId: string; perMatchday: number; remaining: number; /** Who receives it (your club, when a buyer pays you in instalments). */ toClubId?: string }
+export interface Installment { clubId: string; perMatchday: number; remaining: number; /** Recipient; absent on legacy purchases already credited to the seller. */ toClubId?: string; /** Share of received cash added to the seller's transfer budget. */ budgetShare?: number }
 export interface Negotiation { attempts: number; lastResponse?: OfferResponse; blockedUntilWindow?: boolean }
 export interface OfferResponse { status: 'accepted' | 'rejected' | 'counter'; message: string; counter?: number; counterTerms?: Pick<import('./transfers').OfferTerms, 'fee' | 'upfront' | 'months' | 'appearanceFee' | 'goalBonus' | 'sellOn' | 'swapPlayerId'> }
 

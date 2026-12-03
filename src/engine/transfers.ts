@@ -273,8 +273,8 @@ export function completeTransfer(s: GameState, p: Player, o: OfferTerms) {
   club.balance -= upfront + o.signingBonus + o.agentFee;
   if (s.ledger) s.ledger.expenses.transfers += upfront + o.signingBonus + o.agentFee;
   const rest = o.fee - upfront;
-  if (rest > 0) s.installments.push({ clubId: s.userClubId, perMatchday: Math.ceil(rest / Math.max(1, Math.round(o.months * 4.3))), remaining: rest });
-  if (from !== FREE_AGENT && s.clubs[from]) { s.clubs[from].balance += o.fee; s.clubs[from].transferBudget += Math.round(o.fee * 0.5); }
+  if (rest > 0) s.installments.push({ clubId: s.userClubId, perMatchday: Math.ceil(rest / Math.max(1, Math.round(o.months * 4.3))), remaining: rest, ...(from !== FREE_AGENT && s.clubs[from] ? { toClubId: from, budgetShare: 0.5 } : {}) });
+  if (from !== FREE_AGENT && s.clubs[from]) { s.clubs[from].balance += upfront; s.clubs[from].transferBudget += Math.round(upfront * 0.5); }
   if (from !== FREE_AGENT && s.clubs[from]) {
     if (o.sellOn > 0) addClause(s, { kind: 'sellOn', playerId: p.id, holderId: from, pct: o.sellOn });
     if (o.appearanceFee > 0 || o.goalBonus > 0) addClause(s, { kind: 'addOn', playerId: p.id, payerId: s.userClubId, payeeId: from, appFee: o.appearanceFee, goalBonus: o.goalBonus, until: s.year + 3 });
@@ -409,7 +409,7 @@ export function respondToBid(s: GameState, bidId: string, accept: boolean) {
   buyer.transferBudget -= b.fee; buyer.balance -= now;
   club.balance += now; club.transferBudget += Math.round(now * 0.6);
   if (s.ledger) s.ledger.income.sales += now;
-  if (later > 0) s.installments.push({ clubId: buyer.id, toClubId: club.id, perMatchday: Math.ceil(later / 52), remaining: later });
+  if (later > 0) s.installments.push({ clubId: buyer.id, toClubId: club.id, perMatchday: Math.ceil(later / 52), remaining: later, budgetShare: 0.6 });
   if (b.sellOn) addClause(s, { kind: 'sellOn', playerId: p.id, holderId: club.id, pct: b.sellOn });
   if (b.buyBack) addClause(s, { kind: 'buyBack', playerId: p.id, holderId: club.id, fee: b.buyBack, until: s.year + 2 });
   p.clubId = buyer.id; noteJoined(s, p); p.number = freeNumber(s, buyer.id); p.captain = false; p.joined = s.year;
@@ -471,7 +471,7 @@ export function payInstallments(s: GameState) {
     i.remaining -= pay;
     if (s.clubs[i.clubId]) s.clubs[i.clubId].balance -= pay;
     if (i.clubId === s.userClubId && s.ledger) s.ledger.expenses.transfers += pay;
-    if (i.toClubId && s.clubs[i.toClubId]) { s.clubs[i.toClubId].balance += pay; if (i.toClubId === s.userClubId && s.ledger) s.ledger.income.sales += pay; }
+    if (i.toClubId && s.clubs[i.toClubId]) { s.clubs[i.toClubId].balance += pay; s.clubs[i.toClubId].transferBudget += Math.round(pay * (i.budgetShare ?? 0.6)); if (i.toClubId === s.userClubId && s.ledger) s.ledger.income.sales += pay; }
   }
   s.installments = s.installments.filter((i) => i.remaining > 0);
 }

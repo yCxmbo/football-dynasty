@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { newGame } from './game';
 import { realWorld } from '../data/real';
-import { initializeInheritedDebt, inheritedDebtWeekly, serviceInheritedDebt } from './inherited-debt';
+import { initializeInheritedDebt, inheritedDebtWeekly, serviceInheritedDebt, repayInheritedDebt } from './inherited-debt';
 
 describe('inherited club financing', () => {
   it('starts real-world debt without injecting cash and keeps fictional clubs unchanged', () => {
@@ -16,6 +16,20 @@ describe('inherited club financing', () => {
     const remaining = c.inheritedDebt!.remaining;
     initializeInheritedDebt(real);
     expect(c.inheritedDebt!.remaining).toBe(remaining);
+  });
+  it('records voluntary principal repayments and rejects invalid or unfunded payments', () => {
+    const s = newGame({ seed: 21, userClubId: 'ash', managerName: 'T', currency: 'EUR' });
+    const c = s.clubs.ash;
+    c.balance = 100_000; c.transferBudget = 100_000;
+    c.inheritedDebt = { opening: 200_000, remaining: 200_000, annualRate: 0.04, annualPrincipal: 10_000 };
+    for (const amount of [0, -1, NaN, Infinity, 100001, 0.5]) expect(repayInheritedDebt(s, amount)).toBe(false);
+    expect(c.balance).toBe(100_000);
+    expect(repayInheritedDebt(s, 40_000)).toBe(true);
+    expect(c.balance).toBe(60_000);
+    expect(c.inheritedDebt.remaining).toBe(160_000);
+    expect(s.ledger.expenses.debtPrincipal).toBe(40_000);
+    expect(c.transferBudget).toBeLessThanOrEqual(c.balance);
+    expect(s.ledger.balanceHistory.at(-1)).toBe(c.balance);
   });
   it('reduces principal and charges interest, without charging after payoff', () => {
     const s = newGame({ seed: 21, userClubId: 'ash', managerName: 'T', currency: 'EUR' });

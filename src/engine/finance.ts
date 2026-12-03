@@ -61,7 +61,7 @@ function clubWeek(s: GameState, c: Club, homeIds: Set<string>, positions: Record
     const income = { gate, tv: l.tv + (tvGame ? tvFee(s, tvGame) : 0), sponsorship: Math.round((mine ? sponsorshipWeek(s, sponsorshipPerWeek(c)) : sponsorshipPerWeek(c)) * w), merchandise: Math.round(merchandisePerWeek(c) * w * (mine ? abroadFactor(s) : 1)) };
     if (mine && s.loans?.length) repayLoans(s, w);
     // your own backroom staff are on the books by name; other clubs' staff are a cost by reputation
-    const wages = Math.round(wageBillOf(s, c.id) * w), staff = Math.round((c.id === s.userClubId ? staffPerWeek(c) * 0.5 + staffWageBill(s) + upkeepPerWeek(s, c.id) : staffPerWeek(c)) * w);
+    const wages = Math.round(wageBillOf(s, c.id) * w), staff = Math.round((c.id === s.userClubId ? staffPerWeek(c) * 0.5 + staffWageBill(s) : staffPerWeek(c)) * w + upkeepPerWeek(s, c.id) * w);
     c.balance += income.gate + income.tv + income.sponsorship + income.merchandise - wages - staff;
     if (c.id === s.userClubId) {
       const L = s.ledger;
@@ -122,7 +122,7 @@ export function seasonFinances(s: GameState, tables: Record<string, TableRow[]>)
       const rounds = roundsOf(s, c.league!);
       const weeklyIncome = (rounds * l.tv + (rounds / 2) * attendance(c, pos, n) * ticketPrice(c)) / 52 + sponsorshipPerWeek(c) + merchandisePerWeek(c);
       const bill = wageBillOf(s, c.id);
-      const affordable = (weeklyIncome - staffPerWeek(c)) * 0.85 + Math.max(0, c.balance) / 520;
+      const affordable = (weeklyIncome - staffPerWeek(c) - upkeepPerWeek(s, c.id)) * 0.85 + Math.max(0, c.balance) / 520;
       c.wageBudget = Math.round(Math.max(bill * (c.balance > 0 ? 1.02 : 0.95), affordable) / 1000) * 1000;
       const base = c.reputation * c.reputation * 2500 * (c.balance > 0 ? 1 : 0.3);
       c.transferBudget = Math.round(clamp(Math.max(0, c.balance) * 0.35 + base, 250_000, 250_000_000) / 50_000) * 50_000;

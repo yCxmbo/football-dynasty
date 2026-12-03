@@ -123,10 +123,21 @@ export function cupPrize(s: GameState, comp: string, stage: string) {
   return 0;
 }
 
+/** Group/league-phase results earn a modest bonus, separate from end-of-season progression awards.
+ * Knockout results do not earn this bonus, avoiding duplicate progression incentives.
+ */
+export function continentalPerformanceBonus(f: Fixture, rank: number): [number, number] {
+  if (!f.result || !/^(Group matchday|League phase) \d+$/.test(f.round)) return [0, 0];
+  const divisor = Math.max(1, rank);
+  const win = Math.round(500_000 / divisor), draw = Math.round(150_000 / divisor);
+  const [h, a] = f.result.score;
+  return h > a ? [win, 0] : h < a ? [0, win] : [draw, draw];
+}
+
 /** Gate receipts for a cup tie (neutral venues split a 60,000 crowd) and Continental TV money. */
 export function cupGate(s: GameState, f: Fixture) {
   const H = s.clubs[f.homeId], A = s.clubs[f.awayId];
-  const book = (c: Club, amount: number, kind: 'gate' | 'tv') => {
+  const book = (c: Club, amount: number, kind: 'gate' | 'tv' | 'prize') => {
     c.balance += amount;
     // either manager's club (in a head-to-head the other one is swapped in to book it)
     if (isHuman(s, c.id)) asClub(s, c.id, () => { s.ledger.income[kind] += amount; });
@@ -151,7 +162,13 @@ export function cupGate(s: GameState, f: Fixture) {
     const crowd = Math.round(Math.min(H.capacity, fanBase(H)) * 0.85);
     book(H, crowd * ticketPrice(H), 'gate'); eventCost(H, crowd);
   }
-  if (compInfo(s, f.comp).kind === 'continental') { const tv = 1_000_000 / (compInfo(s, f.comp).rank ?? 1); book(H, tv, 'tv'); book(A, tv, 'tv'); }
+  const comp = compInfo(s, f.comp);
+  if (comp.kind === 'continental') {
+    const tv = Math.round(1_000_000 / Math.max(1, comp.rank ?? 1));
+    book(H, tv, 'tv'); book(A, tv, 'tv');
+    const [home, away] = continentalPerformanceBonus(f, comp.rank ?? 1);
+    book(H, home, 'prize'); book(A, away, 'prize');
+  }
 }
 
 /**

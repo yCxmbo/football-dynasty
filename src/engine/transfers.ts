@@ -1,4 +1,5 @@
 import { pName } from './namesakes';
+import { transferPriority, preferenceWageFactor } from './transfer-preferences';
 import { maybeContest, raiseInContest } from './contests';
 import { goalWageFactor } from './goals';
 import { isHuman } from './humans';
@@ -220,7 +221,9 @@ export function makeOffer(s: GameState, playerId: string, o: OfferTerms): OfferO
     }
   }
   // 2. the player
-  const want = wageDemand(s, p);
+  const priority = transferPriority(s, p);
+  const reputationChange = s.clubs[s.userClubId].reputation - (s.clubs[p.clubId]?.reputation ?? s.clubs[s.userClubId].reputation);
+  const want = wageDemand(s, p) * preferenceWageFactor(priority, reputationChange, SQUAD_ROLES.indexOf(o.role) - SQUAD_ROLES.indexOf(expectedRole(s, p)));
   // an agent paid what he asks talks his client into a little less
   const effWage = (o.wage + o.signingBonus / (52 * o.years)) * (o.agentFee >= agentDemand(p, o.fee, s) ? 1.1 : 1);
   const expected = expectedRole(s, p);

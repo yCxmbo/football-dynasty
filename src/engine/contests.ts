@@ -6,6 +6,7 @@
    (a "mover" likes bigger clubs). You're told who won and why. Randomness comes from the seed, the player and the
    date, never the game's own sequence. */
 import { pName } from './namesakes';
+import { transferPriority, preferenceWeights } from './transfer-preferences';
 import { agentOf } from './agents';
 import { formatDate } from './fixtures';
 import { isHuman } from './humans';
@@ -85,7 +86,8 @@ export function offerScore(s: GameState, p: Player, clubId: string, wage: number
   const roleScore = (SQUAD_ROLES.length - SQUAD_ROLES.indexOf(role)) * 4;
   const club = s.clubs[clubId];
   const mover = agentOf(s, p).style === 'mover' ? 1.5 : 1;
-  return wageScore + roleScore + (club?.reputation ?? 50) * 0.5 * mover + (continental(s, clubId) ? 6 : 0);
+  const weights = preferenceWeights(transferPriority(s, p), p.age);
+  return wageScore * weights.wage + roleScore * weights.role + (club?.reputation ?? 50) * 0.5 * mover * weights.prestige + (continental(s, clubId) ? 6 * weights.continental : 0);
 }
 
 /** Each day: contests whose time is up are decided. */

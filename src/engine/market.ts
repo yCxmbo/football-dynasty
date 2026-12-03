@@ -7,7 +7,8 @@ import { recordTransfer } from './records';
 import { settleSale } from './deals';
 import type { Rng } from './rng';
 import { FREE_AGENT, type GameState, type Player } from './types';
-import { wageFor } from './world';
+import { wageFor, SQUAD_TEMPLATE } from './world';
+import { POS_GROUP } from './ratings';
 
 export interface Rumour { playerId: string; name: string; fromId: string; toId: string; window: 'Summer' | 'January'; /** 1 = talk, 3 = close to a deal. */ heat: number }
 
@@ -34,21 +35,68 @@ export function marketPool(s: GameState, includeUser = false) {
     && s.clubs[p.clubId]?.league && (includeUser || !isHuman(s, p.clubId))).sort((a, b) => b.ability - a.ability);
 }
 
-/** A player who would improve the buyer, from a clearly smaller club, at a fee it can pay. */
+/** Target depth follows the same positional groups as the starting squad template. */
+const depthTargets = SQUAD_TEMPLATE.reduce<Record<string, number>>((out, pos) => {
+  const group = POS_GROUP[pos];
+  out[group] = (out[group] ?? 0) + 1;
+  return out;
+}, {});
+
+function recruitmentProfile(s: GameState, clubId: string) {
+  const squad = firstTeam(s, clubId);
+  const groups = new Map<string, Player[]>();
+  for (const p of squad) {
+    const group = POS_GROUP[p.pos];
+    const list = groups.get(group) ?? [];
+    list.push(p);
+    groups.set(group, list);
+  }
+  for (const list of groups.values()) list.sort((a, b) => b.ability - a.ability);
+  return groups;
+}
+
+function targetScore(p: Player, groups: Map<string, Player[]>, avg: number) {
+  const group = POS_GROUP[p.pos];
+  const cover = groups.get(group) ?? [];
+  const desired = depthTargets[group] ?? 2;
+  const shortage = Math.max(0, desired - cover.length);
+  const starter = cover[Math.max(0, Math.ceil(desired / 2) - 1)];
+  const improvement = p.ability - (starter?.ability ?? avg - 12);
+  const succession = p.age <= 23 && cover.some(q => q.age >= 30 && q.ability >= p.ability - 12) ? 5 : 0;
+  const prospect = p.age <= 23 ? Math.min(5, Math.max(0, p.potential - p.ability) / 6) : 0;
+  if (!shortage && improvement < 2 && !succession) return -Infinity;
+  if (p.ability < avg - 15 || (!shortage && p.ability < (starter?.ability ?? avg) - 8)) return -Infinity;
+  return improvement + shortage * 9 + succession + prospect;
+}
+
+/** Select credible improvements in areas of need, rather than the best overall rating. */
 export function findTarget(s: GameState, rng: Rng, buyerId: string, pool: Player[], budget: number) {
   const buyer = s.clubs[buyerId];
   const lv = level(s, buyerId);
-  const options: Player[] = [];
+  const groups = recruitmentProfile(s, buyerId);
+  const options: { p: Player; score: number }[] = [];
   for (const p of pool) {
-    if (p.ability > lv.avg + 25) continue;
-    if (p.ability < lv.bar) break; // pool is sorted: nobody further down improves the side
+    if (p.ability > lv.avg + 25 || p.ability < lv.avg - 15) continue;
     const seller = s.clubs[p.clubId];
-    if (!seller || p.clubId === buyerId || seller.reputation > buyer.reputation - 3) continue;
+    if (!seller || p.clubId === buyerId || seller.reputation > buyer.reputation - 3 || p.loan || p.preContract || p.squad !== 'First team') continue;
     if (marketFee(s, p) > budget) continue;
-    options.push(p);
-    if (options.length >= 6) break;
+    const score = targetScore(p, groups, lv.avg);
+    if (Number.isFinite(score)) options.push({ p, score });
   }
-  return options.length ? options[rng.int(0, options.length - 1)] : undefined;
+  options.sort((a, b) => b.score - a.score);
+  const shortlist = options.slice(0, 6);
+  return shortlist.length ? shortlist[rng.int(0, shortlist.length - 1)].p : undefined;
+}
+
+/** Release surplus depth first, never the only player in a position group. */
+export function surplusPlayer(squad: Player[], incomingId: string) {
+  const counts = new Map<string, number>();
+  for (const p of squad) counts.set(POS_GROUP[p.pos], (counts.get(POS_GROUP[p.pos]) ?? 0) + 1);
+  return squad.filter(p => p.id !== incomingId && !p.loan && (counts.get(POS_GROUP[p.pos]) ?? 0) > 1)
+    .sort((a, b) => {
+      const excess = (p: Player) => (counts.get(POS_GROUP[p.pos]) ?? 0) - (depthTargets[POS_GROUP[p.pos]] ?? 2);
+      return excess(b) - excess(a) || a.ability - b.ability;
+    })[0];
 }
 
 function freeNumber(s: GameState, clubId: string) {
@@ -70,7 +118,7 @@ export function completeDeal(s: GameState, p: Player, buyerId: string, fee: numb
   noteJoined(s, p);
   const ft = firstTeam(s, buyerId);
   if (ft.length > 25) {
-    const out = ft.filter((x) => x.id !== p.id && x.pos === p.pos).sort((a, b) => a.ability - b.ability)[0] ?? ft.filter((x) => x.id !== p.id).sort((a, b) => a.ability - b.ability)[0];
+    const out = surplusPlayer(ft, p.id);
     if (out) { Object.assign(out, { clubId: FREE_AGENT, captain: false }); noteJoined(s, out); }
   }
   s.rumours = (s.rumours ?? []).filter((r) => r.playerId !== p.id);
@@ -100,12 +148,13 @@ export function runMarket(s: GameState, rng: Rng, window: 'Summer' | 'January', 
       // a rumoured target first, if he's still there and affordable
       const r = (s.rumours ?? []).find((x) => x.toId === c.id && x.window === window && s.players[x.playerId]?.clubId === x.fromId && x.fromId !== s.userClubId);
       let p = r && rng.chance(0.45 + r.heat * 0.15) ? s.players[r.playerId] : undefined;
-      if (p && marketFee(s, p) > budget * 1.5) p = undefined;
+      if (p && (isHuman(s, p.clubId) || p.loan || p.preContract || p.squad !== 'First team' || marketFee(s, p) > budget)) p = undefined;
       p ??= rng.chance(light ? 0.5 : 0.7) ? findTarget(s, rng, c.id, pool, budget) : undefined;
       if (!p) break;
       const fee = marketFee(s, p);
       completeDeal(s, p, c.id, fee, season, !!r && r.playerId === p.id);
-      pool.splice(pool.indexOf(p), 1);
+      const at = pool.indexOf(p);
+      if (at >= 0) pool.splice(at, 1);
       done.push(p);
       budget -= fee;
     }

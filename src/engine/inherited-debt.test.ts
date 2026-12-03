@@ -29,7 +29,7 @@ describe('inherited club financing', () => {
     expect(c.inheritedDebt.remaining).toBe(160_000);
     expect(s.ledger.expenses.debtPrincipal).toBe(40_000);
     expect(c.transferBudget).toBeLessThanOrEqual(c.balance);
-    expect(s.ledger.balanceHistory.at(-1)).toBe(c.balance);
+    expect(s.ledger.balanceHistory[s.ledger.balanceHistory.length - 1]).toBe(c.balance);
   });
   it('reduces principal and charges interest, without charging after payoff', () => {
     const s = newGame({ seed: 21, userClubId: 'ash', managerName: 'T', currency: 'EUR' });

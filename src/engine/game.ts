@@ -132,7 +132,7 @@ export function newGame(opts: NewGameOpts): GameState {
 /** Adds a second manager (hot-seat) at another club, starting fresh there: their own inbox, staff, tactics and board. */
 export function addManager(state: GameState, clubId: string, managerName: string, style?: import('./style').ManagerStyle) {
   const fresh: ManagerCtx = { userClubId: clubId, managerName, inbox: [], lineup: pickLineup(squadOf(state, clubId)), formation: '4-3-3', autoRotate: true,
-    manager: { since: state.year, w: 0, d: 0, l: 0, trophies: [] }, knowledge: {}, scouting: [], shortlist: [], transferListed: [], bids: [], negotiations: {}, installments: [],
+    manager: { since: state.year, w: 0, d: 0, l: 0, trophies: [] }, knowledge: {}, scouting: [], shortlist: [], transferListed: [], bids: [], negotiations: {},
     training: defaultTraining(), ledger: emptyLedger() };
   addSecondManager(state, clubId, managerName, fresh);
   userTakesOver(state, '', clubId); // the club's computer manager moves on
@@ -580,9 +580,9 @@ function playSlot(state: GameState, live?: { fixtureId: string; lm: LiveMatch })
   state.rngState = rng.state();
   state.matchday++;
   if (leagueWeek) {
+    payInstallments(state);
     forEachHuman(state, (i) => {
     scoutingTick(state);
-    payInstallments(state);
     aiBids(state, state.rngState ^ (state.matchday * 104729) ^ (i * 0x51ed27));
     { const cc = state.career; if (cc?.contract && !cc.sacked) cc.earnings = (cc.earnings ?? 0) + cc.contract.wage; }
     weeklyFamiliarity(state);
@@ -1309,6 +1309,10 @@ export function migrate(state: GameState): GameState {
   for (const p of Object.values(state.players)) if (p.nationality && p.nationality.length > 3) p.nationality = nationCode(p.nationality) ?? p.nationality;
   state.knowledge ??= {}; state.scouting ??= []; state.shortlist ??= []; state.transferListed ??= [];
   state.bids ??= []; state.negotiations ??= {}; state.installments ??= [];
+  // Older hot-seat saves stored each inactive manager's obligations separately.
+  for (const h of state.hotSeat?.humans ?? []) {
+    if (h.ctx?.installments) { state.installments.push(...h.ctx.installments); delete h.ctx.installments; }
+  }
   state.training ??= defaultTraining(); state.ledger ??= emptyLedger(); state.autoRotate ??= true;
   career(state);
   profileOf(state);

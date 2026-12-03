@@ -85,9 +85,11 @@ export default function Finances({ g, update }: { g: GameState; update: (fn: (d:
 /** Historical financial disclosures, kept distinct from playable loans and cash. */
 function ReportedDebtCard({ g }: { g: GameState }) {
   const reports = reportedDebtFor(g.userClubId, g.world.source);
+  const debt = g.clubs[g.userClubId].inheritedDebt;
   return <section className="pg-card fn-list">
     <h2 className="pg-h">{tr("Real-world reported debt")}</h2>
     <p className="hm-note">{tr("Historical disclosures, not simulated loan balances. Figures use the original reporting currency and may exclude other liabilities.")}</p>
+    {debt && <div className="fn-row"><span>Simulated inherited debt<br/><small>Estimated 4% annual interest · 30-year principal schedule</small></span><span/><strong><FD.Money amount={toCur(debt.remaining, g.currency)} currency={g.currency}/></strong></div>}
     {reports?.length ? reports.map((r) => <div key={r.scope} className="fn-row">
       <span>{r.scope}<br/><small>{r.asOf} · <a href={r.source} target="_blank" rel="noopener noreferrer">Source</a></small></span>
       <span />

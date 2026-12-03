@@ -17,6 +17,15 @@ function atDeadline(seed: number, winter = false): GameState {
   return s;
 }
 
+/** Exercise deadline-day mechanics with funded buyers, independently of season-start finances. */
+function fundBuyers(s: GameState) {
+  for (const c of Object.values(s.clubs)) {
+    if (!c.league || c.id === s.userClubId) continue;
+    c.balance = 500_000_000;
+    c.transferBudget = 200_000_000;
+  }
+}
+
 describe('deadline day', () => {
   it('runs hour by hour from opening to midnight, then sums up the day', () => {
     const s = atDeadline(21);
@@ -43,6 +52,7 @@ describe('deadline day', () => {
     const seeds = [51, 52, 53, 54];
     for (const seed of seeds) {
       const s = atDeadline(seed);
+      fundBuyers(s);
       startDeadline(s); finishDeadline(s);
       home += s.deadline!.ticker.filter((t) => t.kind === 'deal' && !t.abroad).length;
       away += s.deadline!.ticker.filter((t) => t.abroad).length;
@@ -54,6 +64,13 @@ describe('deadline day', () => {
     expect(away).toBeGreaterThan(0);
   });
 
+  it('does not invent deadline deals or late bids when every buyer lacks a transfer budget', () => {
+    const s = atDeadline(51);
+    for (const c of Object.values(s.clubs)) if (c.id !== s.userClubId) c.transferBudget = 0;
+    startDeadline(s); finishDeadline(s);
+    expect(s.deadline!.ticker.filter(t => t.kind === 'deal' || t.kind === 'bid')).toHaveLength(0);
+  });
+
   it('is the same day for the same game: deals, bids and calls are seeded', () => {
     const run = () => { const s = atDeadline(22); startDeadline(s); finishDeadline(s); return s.deadline!.ticker.map((t) => `${t.hour} ${t.text}`); };
     const a = run();
@@ -63,6 +80,7 @@ describe('deadline day', () => {
 
   it('skipping ahead stops when a bid comes in', () => {
     const s = atDeadline(23);
+    fundBuyers(s);
     startDeadline(s);
     for (let guard = 0; guard < 30 && !s.deadline!.done; guard++) {
       const before = s.deadline!.ticker.filter((t) => t.kind === 'bid').length;
@@ -77,6 +95,7 @@ describe('deadline day', () => {
     let s: GameState | undefined, bidId: string | undefined;
     for (const seed of [31, 32, 33, 34, 35, 36]) {
       s = atDeadline(seed);
+      fundBuyers(s);
       startDeadline(s);
       for (let h = OPEN; h < CLOSE && !bidId; h++) { deadlineTick(s); bidId = s.deadline!.ticker.find((t) => t.kind === 'bid')?.bidId; }
       if (bidId) break;

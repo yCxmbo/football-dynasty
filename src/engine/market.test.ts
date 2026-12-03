@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { newGame, playMatchday, squadOf, startNewSeason, totalMatchdays } from './game';
 import { currentWeek } from './competitions';
-import { marketFee } from './market';
+import { findTarget, marketFee, surplusPlayer } from './market';
+import { createRng } from './rng';
+import { POS_GROUP } from './ratings';
 import { realWorld } from '../data/real';
 
 const real = (seed: number) => newGame({ seed, userClubId: 'eng-everton', managerName: 'T', currency: 'EUR', world: realWorld(), source: 'real' });
@@ -50,5 +52,33 @@ describe('transfer market', () => {
     p.contractEnd = s.year + 3;
     p.releaseClause = Math.round(p.value * 0.5);
     expect(marketFee(s, p)).toBe(Math.round(p.releaseClause / 100_000) * 100_000);
+  });
+});
+
+describe('positional AI recruitment', () => {
+  it('considers a defensive upgrade even below the ninth-best overall player', () => {
+    const s = newGame({ seed: 21, userClubId: 'ash', managerName: 'T', currency: 'EUR' });
+    const buyer = s.clubs.ash, seller = s.clubs.bla;
+    buyer.reputation = 90; seller.reputation = 50;
+    const squad = squadOf(s, buyer.id).filter(p => p.squad === 'First team');
+    for (const p of squad) p.ability = POS_GROUP[p.pos] === 'CB' ? 90 : 130;
+    const p = squadOf(s, seller.id).find(p => p.squad === 'First team' && p.pos === 'CB')!;
+    p.ability = 120; p.value = 1_000_000; p.age = 24;
+    delete p.loan; delete p.preContract;
+    expect(findTarget(s, createRng(1), buyer.id, [p], 10_000_000)?.id).toBe(p.id);
+    p.pos = 'ST';
+    expect(findTarget(s, createRng(1), buyer.id, [p], 10_000_000)).toBeUndefined();
+  });
+  it('releases surplus players rather than the sole remaining positional option', () => {
+    const s = newGame({ seed: 22, userClubId: 'ash', managerName: 'T', currency: 'EUR' });
+    const squad = squadOf(s, 'ash').filter(p => p.squad === 'First team');
+    const keeper = squad.find(p => p.pos === 'GK')!;
+    const rest = squad.filter(p => p.pos !== 'GK');
+    keeper.ability = 1;
+    const incoming = rest[0];
+    const out = surplusPlayer([keeper, ...rest], incoming.id);
+    expect(out).toBeDefined();
+    expect(out?.id).not.toBe(keeper.id);
+    expect(out?.id).not.toBe(incoming.id);
   });
 });

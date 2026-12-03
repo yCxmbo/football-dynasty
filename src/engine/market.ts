@@ -44,7 +44,7 @@ const depthTargets = SQUAD_TEMPLATE.reduce<Record<string, number>>((out, pos) =>
   return out;
 }, {});
 
-/** Two players per starting slot, plus one versatile depth option for unused groups.
+/** Two players per starting slot; unused groups have no recruitment target.
  * Keep the generic template for release decisions, so a coaching change does not
  * immediately strip the squad of alternative formations.
  */

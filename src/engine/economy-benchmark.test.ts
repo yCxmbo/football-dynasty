@@ -5,11 +5,17 @@ import { economySnapshot } from './economy-benchmark';
 describe('multi-season economy benchmark', () => {
   it('reports three completed seasons and preserves basic financial invariants', () => {
     const s = newGame({ seed: 21, userClubId: 'ash', managerName: 'T', currency: 'EUR' });
+    // This is a world-economy test, not a manager career test. Disable career dismissal.
+    delete s.career;
     const initialYear = s.year;
     const snapshots = [economySnapshot(s)];
     for (let season = 0; season < 3; season++) {
       let steps = 0;
-      while (!seasonOver(s) && steps < 500) { playMatchday(s); steps++; }
+      while (!seasonOver(s) && steps < 500) {
+        const before = s.matchday;
+        playMatchday(s); steps++;
+        expect(s.matchday, `Simulation stalled in year ${s.year}, matchday ${before}`).toBeGreaterThan(before);
+      }
       expect(seasonOver(s)).toBe(true);
       startNewSeason(s);
       expect(s.year).toBe(initialYear + season + 1);

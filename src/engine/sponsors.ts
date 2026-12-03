@@ -68,12 +68,21 @@ export function sponsorSeasonEnd(s: GameState, targetMet: boolean): string[] {
 /* ---------- bank loans ---------- */
 export const loansOf = (s: GameState) => s.loans ?? [];
 export const debt = (s: GameState) => loansOf(s).reduce((a, l) => a + l.left, 0);
-/** How much the bank will lend: more to bigger clubs, less if you already owe. */
-export const loanLimit = (s: GameState) => Math.max(0, Math.round(((s.clubs[s.userClubId]?.reputation ?? 50) ** 2 * 12_000 - debt(s)) / 1_000_000) * 1_000_000);
+/** Inherited principal and new bank repayment obligations, kept separate in the UI. */
+export const totalDebt = (s: GameState) => debt(s) + (s.clubs[s.userClubId]?.inheritedDebt?.remaining ?? 0);
+/** Reputation-based credit ceiling, less existing debt and any cash overdraft.
+ * Round down so rounding cannot increase available credit beyond the ceiling.
+ */
+export const loanLimit = (s: GameState) => {
+  const c = s.clubs[s.userClubId];
+  const headroom = (c?.reputation ?? 50) ** 2 * 12_000 - totalDebt(s) - Math.max(0, -(c?.balance ?? 0));
+  return Math.max(0, Math.floor(headroom / 1_000_000) * 1_000_000);
+};
 export const loanRate = (s: GameState) => Math.round((0.045 + Math.max(0, 70 - (s.clubs[s.userClubId]?.reputation ?? 50)) * 0.001) * 1000) / 1000;
 
 export function takeLoan(s: GameState, amount: number, seasons: number): string | null {
-  if (amount <= 0) return 'Choose an amount.';
+  if (!Number.isFinite(amount) || amount <= 0) return 'Choose an amount.';
+  if (!Number.isInteger(seasons) || seasons < 1 || seasons > 5) return 'Choose a repayment period of one to five seasons.';
   if (amount > loanLimit(s)) return `The bank will lend up to ${Math.round(loanLimit(s) / 1e6)}M.`;
   const rate = loanRate(s), total = Math.round(amount * (1 + rate * seasons));
   const c = s.clubs[s.userClubId];

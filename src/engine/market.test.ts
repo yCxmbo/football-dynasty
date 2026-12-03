@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { newGame, playMatchday, squadOf, startNewSeason, totalMatchdays } from './game';
 import { currentWeek } from './competitions';
-import { findTarget, marketFee, surplusPlayer } from './market';
+import { findTarget, marketFee, surplusPlayer, tacticalDepthTargets, tacticalRecruitmentBonus } from './market';
 import { createRng } from './rng';
 import { POS_GROUP } from './ratings';
 import { realWorld } from '../data/real';
@@ -80,5 +80,28 @@ describe('positional AI recruitment', () => {
     expect(out).toBeDefined();
     expect(out?.id).not.toBe(keeper.id);
     expect(out?.id).not.toBe(incoming.id);
+  });
+});
+
+describe('formation-aware recruitment', () => {
+  it('allocates 22 depth slots according to the manager formation', () => {
+    const wide = tacticalDepthTargets('4-3-3');
+    const narrow = tacticalDepthTargets('3-5-2');
+    const attacking = tacticalDepthTargets('4-2-3-1');
+    expect(Object.values(wide).reduce((a, b) => a + b, 0)).toBe(22);
+    expect(Object.values(narrow).reduce((a, b) => a + b, 0)).toBe(22);
+    expect(narrow.CB).toBe(6);
+    expect(wide.CB).toBe(4);
+    expect(narrow.ST).toBe(4);
+    expect(wide.W).toBe(4);
+    expect(narrow.W).toBe(0);
+    expect(attacking.DM).toBe(4);
+    expect(attacking.AM).toBe(2);
+  });
+  it('values natural positions in the preferred shape', () => {
+    const s = newGame({ seed: 21, userClubId: 'ash', managerName: 'T', currency: 'EUR' });
+    const p = squadOf(s, 'bla').find(p => p.pos === 'LW')!;
+    expect(tacticalRecruitmentBonus(p, '4-3-3')).toBeGreaterThan(tacticalRecruitmentBonus(p, '3-5-2'));
+    expect(tacticalRecruitmentBonus(p, '4-3-3')).toBeCloseTo(1);
   });
 });

@@ -9,6 +9,8 @@ import type { Rng } from './rng';
 import { FREE_AGENT, type GameState, type Player } from './types';
 import { wageFor, SQUAD_TEMPLATE } from './world';
 import { POS_GROUP } from './ratings';
+import { aiFormation } from './managers';
+import { slotsOf, fitFor, type Formation } from './match';
 
 export interface Rumour { playerId: string; name: string; fromId: string; toId: string; window: 'Summer' | 'January'; /** 1 = talk, 3 = close to a deal. */ heat: number }
 
@@ -42,6 +44,23 @@ const depthTargets = SQUAD_TEMPLATE.reduce<Record<string, number>>((out, pos) =>
   return out;
 }, {});
 
+/** Two players per starting slot; unused groups have no recruitment target.
+ * Keep the generic template for release decisions, so a coaching change does not
+ * immediately strip the squad of alternative formations.
+ */
+export function tacticalDepthTargets(formation: Formation) {
+  const targets: Record<string, number> = Object.fromEntries(Object.keys(depthTargets).map(g => [g, 0]));
+  for (const slot of slotsOf(formation)) targets[POS_GROUP[slot]] += 2;
+  return targets;
+}
+
+export function tacticalRecruitmentBonus(p: Player, formation: Formation) {
+  const slots = slotsOf(formation).filter(slot => POS_GROUP[slot] === POS_GROUP[p.pos]);
+  if (!slots.length) return -5;
+  const fit = Math.max(...slots.map(slot => fitFor(p, slot)));
+  return 5 * (fit - 0.8);
+}
+
 function recruitmentProfile(s: GameState, clubId: string) {
   const squad = firstTeam(s, clubId);
   const groups = new Map<string, Player[]>();
@@ -55,10 +74,11 @@ function recruitmentProfile(s: GameState, clubId: string) {
   return groups;
 }
 
-function targetScore(p: Player, groups: Map<string, Player[]>, avg: number) {
+function targetScore(p: Player, groups: Map<string, Player[]>, avg: number, targets: Record<string, number>, formation?: Formation) {
   const group = POS_GROUP[p.pos];
   const cover = groups.get(group) ?? [];
-  const desired = depthTargets[group] ?? 2;
+  const desired = targets[group] ?? 2;
+  if (desired === 0) return -Infinity;
   const shortage = Math.max(0, desired - cover.length);
   const starter = cover[Math.max(0, Math.ceil(desired / 2) - 1)];
   const improvement = p.ability - (starter?.ability ?? avg - 12);
@@ -66,7 +86,7 @@ function targetScore(p: Player, groups: Map<string, Player[]>, avg: number) {
   const prospect = p.age <= 23 ? Math.min(5, Math.max(0, p.potential - p.ability) / 6) : 0;
   if (!shortage && improvement < 2 && !succession) return -Infinity;
   if (p.ability < avg - 15 || (!shortage && p.ability < (starter?.ability ?? avg) - 8)) return -Infinity;
-  return improvement + shortage * 9 + succession + prospect;
+  return improvement + shortage * 9 + succession + prospect + (formation ? tacticalRecruitmentBonus(p, formation) : 0);
 }
 
 /** Select credible improvements in areas of need, rather than the best overall rating. */
@@ -74,13 +94,15 @@ export function findTarget(s: GameState, rng: Rng, buyerId: string, pool: Player
   const buyer = s.clubs[buyerId];
   const lv = level(s, buyerId);
   const groups = recruitmentProfile(s, buyerId);
+  const formation = isHuman(s, buyerId) ? undefined : aiFormation(s, buyerId);
+  const targets = formation ? tacticalDepthTargets(formation) : depthTargets;
   const options: { p: Player; score: number }[] = [];
   for (const p of pool) {
     if (p.ability > lv.avg + 25 || p.ability < lv.avg - 15) continue;
     const seller = s.clubs[p.clubId];
     if (!seller || p.clubId === buyerId || seller.reputation > buyer.reputation - 3 || p.loan || p.preContract || p.squad !== 'First team') continue;
     if (marketFee(s, p) > budget) continue;
-    const score = targetScore(p, groups, lv.avg);
+    const score = targetScore(p, groups, lv.avg, targets, formation);
     if (Number.isFinite(score)) options.push({ p, score });
   }
   options.sort((a, b) => b.score - a.score);

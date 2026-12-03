@@ -171,11 +171,18 @@ export function cupGate(s: GameState, f: Fixture) {
   }
 }
 
+/** One-off transition grant: 10% of the positive annual broadcast uplift.
+ * It is paid on promotion only, before the board sets budgets.
+ */
+export function promotionGrant(previousAnnualTv: number, nextAnnualTv: number) {
+  return Math.round(Math.max(0, nextAnnualTv - previousAnnualTv) * 0.1);
+}
+
 /**
  * Season end: league and cup prize money, reputation change, and the board's new budgets.
  * Returns a summary for each manager's club (by club id).
  */
-export function seasonFinances(s: GameState, tables: Record<string, TableRow[]>) {
+export function seasonFinances(s: GameState, tables: Record<string, TableRow[]>, moves: Record<string, { to: string; dir: 'promoted' | 'relegated' }> = {}) {
   const summary: Record<string, { prize: number; transferBudget: number; wageBudget: number; reputation: number; repChange: number; balance: number }> = {};
   for (const [leagueId, table] of Object.entries(tables)) {
     const l = leagueDef(s, leagueId)!;
@@ -186,6 +193,11 @@ export function seasonFinances(s: GameState, tables: Record<string, TableRow[]>)
       const pos = i + 1;
       let prize = prizeMoney(pos, n, l.tv, roundsOf(s, leagueId));
       for (const comp of Object.keys(s.cups)) { const r = cupResult(s, comp, c.id); if (r) prize += cupPrize(s, comp, r); }
+      const move = moves[c.id];
+      if (move?.dir === 'promoted') {
+        const destination = leagueDef(s, move.to);
+        if (destination) prize += promotionGrant(l.tv * roundsOf(s, leagueId), destination.tv * roundsOf(s, destination.id));
+      }
       c.balance += prize;
       const expected = byRep.findIndex((x) => x.id === c.id) + 1;
       const repChange = clamp(Math.round((expected - pos) / 3) + (pos === 1 ? 2 : 0), -3, 4);

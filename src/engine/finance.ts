@@ -191,6 +191,14 @@ export function divisionBudgetFactor(previousAnnualTv: number, nextAnnualTv: num
   return clamp(Math.sqrt(Math.max(0, nextAnnualTv) / previousAnnualTv), 0.5, 1.5);
 }
 
+/** Preserve eight weeks of operating costs and scheduled near-term loan repayments.
+ * Never allocate a new discretionary transfer budget against negative cash.
+ */
+export function sustainableTransferBudget(proposed: number, balance: number, weeklyCosts: number, repayments = 0) {
+  const available = Math.max(0, balance - 8 * Math.max(0, weeklyCosts) - Math.max(0, repayments));
+  return Math.floor(Math.max(0, Math.min(proposed, available)) / 50_000) * 50_000;
+}
+
 /**
  * Season end: league and cup prize money, reputation change, and the board's new budgets.
  * Returns a summary for each manager's club (by club id).
@@ -231,7 +239,10 @@ export function seasonFinances(s: GameState, tables: Record<string, TableRow[]>,
       c.wageBudget = Math.round(Math.max(bill * (c.balance > 0 ? 1.02 : 0.95), affordable) / 1000) * 1000;
       const market = budgetLeague.id === l.id ? 1 : divisionBudgetFactor(l.tv * roundsOf(s, leagueId), budgetLeague.tv * rounds);
       const base = c.reputation * c.reputation * 2500 * (c.balance > 0 ? 1 : 0.3) * market;
-      c.transferBudget = Math.round(clamp(Math.max(0, c.balance) * 0.35 + base, 250_000, 250_000_000) / 50_000) * 50_000;
+      const proposed = Math.round(clamp(Math.max(0, c.balance) * 0.35 + base, 250_000, 250_000_000) / 50_000) * 50_000;
+      const repayments = isHuman(s, c.id) ? asClub(s, c.id, () => (s.loans ?? []).reduce((sum, loan) => sum + Math.min(loan.left, loan.perWeek * 8), 0)) : 0;
+      const weeklyCosts = bill + staffPerWeek(c) + upkeepPerWeek(s, c.id) + stadiumUpkeepPerWeek(c) + (rounds / 2) * matchdayOperatingCost(crowd) / 52;
+      c.transferBudget = sustainableTransferBudget(proposed, c.balance, weeklyCosts, repayments);
       if (isHuman(s, c.id)) {
         asClub(s, c.id, () => { s.ledger.income.prize += prize; });
         summary[c.id] = { prize, transferBudget: c.transferBudget, wageBudget: c.wageBudget, reputation: c.reputation, repChange, balance: c.balance };

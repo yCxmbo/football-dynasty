@@ -78,8 +78,19 @@ function clubWeek(s: GameState, c: Club, homeIds: Set<string>, positions: Record
   }
 }
 
-/** League prize money: scaled by the league's TV money; champions get a bonus. */
-export const prizeMoney = (pos: number, clubs: number, tv = 1_200_000) => Math.round((clubs + 1 - pos) * tv * 1.3 + (pos === 1 ? tv * 8 : 0));
+/** Merit pool: 25% of the league's regular broadcast distribution, allocated by rank.
+ * Equal broadcast payments are already booked during the season. The merit pool
+ * scales with scheduled rounds, not quadratically with the number of clubs.
+ * Default rounds correspond to a double round robin for standalone callers.
+ */
+export function prizeMoney(pos: number, clubs: number, tv = 1_200_000, rounds = 2 * (clubs - 1)) {
+  if (clubs < 1 || pos < 1 || pos > clubs) return 0;
+  const pool = Math.max(0, tv * rounds * clubs * 0.25);
+  const weight = clubs + 1 - pos;
+  const totalWeight = clubs * (clubs + 1) / 2;
+  // 20% of the merit pool is shared equally; 80% rewards league position.
+  return Math.round(pool * (0.2 / clubs + 0.8 * weight / totalWeight));
+}
 
 /** Prize money by stage reached, for a main cup; second cups pay half, continental competitions by rank. */
 const STAGE_PRIZE: Record<string, number> = { Winners: 4_000_000, Final: 2_000_000, 'Semi-final': 1_000_000, 'Quarter-final': 500_000, 'Round of 16': 250_000, 'Round of 32': 120_000, 'Round of 64': 60_000, 'First round': 40_000 };
@@ -136,7 +147,7 @@ export function seasonFinances(s: GameState, tables: Record<string, TableRow[]>)
     table.forEach((row, i) => {
       const c = s.clubs[row.clubId];
       const pos = i + 1;
-      let prize = prizeMoney(pos, n, l.tv);
+      let prize = prizeMoney(pos, n, l.tv, roundsOf(s, leagueId));
       for (const comp of Object.keys(s.cups)) { const r = cupResult(s, comp, c.id); if (r) prize += cupPrize(s, comp, r); }
       c.balance += prize;
       const expected = byRep.findIndex((x) => x.id === c.id) + 1;

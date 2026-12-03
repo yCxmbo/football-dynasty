@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { newGame, playMatchday, squadOf, startNewSeason, totalMatchdays } from './game';
 import { currentWeek } from './competitions';
-import { findTarget, marketFee, surplusPlayer, tacticalDepthTargets, tacticalRecruitmentBonus } from './market';
+import { findTarget, marketFee, spendable, surplusPlayer, tacticalDepthTargets, tacticalRecruitmentBonus } from './market';
 import { createRng } from './rng';
 import { POS_GROUP } from './ratings';
 import { realWorld } from '../data/real';
@@ -103,5 +103,26 @@ describe('formation-aware recruitment', () => {
     const p = squadOf(s, 'bla').find(p => p.pos === 'LW')!;
     expect(tacticalRecruitmentBonus(p, '4-3-3')).toBeGreaterThan(tacticalRecruitmentBonus(p, '3-5-2'));
     expect(tacticalRecruitmentBonus(p, '4-3-3')).toBeCloseTo(1);
+  });
+});
+
+describe('AI transfer spending discipline', () => {
+  it('never treats surplus cash as permission to exceed the approved budget', () => {
+    const s = newGame({ seed: 21, userClubId: 'ash', managerName: 'T', currency: 'EUR' });
+    const club = s.clubs.bla;
+    club.reputation = 60; club.balance = 200_000_000; club.transferBudget = 10_000_000;
+    expect(spendable(s, club.id)).toBe(10_000_000);
+    club.transferBudget = 0;
+    expect(spendable(s, club.id)).toBe(0);
+  });
+  it('protects reserves and outstanding installment debt before spending', () => {
+    const s = newGame({ seed: 21, userClubId: 'ash', managerName: 'T', currency: 'EUR' });
+    const club = s.clubs.bla;
+    club.reputation = 60; club.balance = 50_000_000; club.transferBudget = 100_000_000;
+    expect(spendable(s, club.id)).toBe(16_000_000);
+    s.installments.push({ clubId: club.id, toClubId: 'ash', remaining: 20_000_000, perMatchday: 1_000_000 });
+    expect(spendable(s, club.id)).toBe(6_000_000);
+    club.balance = 30_000_000;
+    expect(spendable(s, club.id)).toBe(0);
   });
 });

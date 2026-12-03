@@ -149,7 +149,10 @@ export function completeDeal(s: GameState, p: Player, buyerId: string, fee: numb
 /** How much a computer-run club can spend: half of what it holds above a reserve that grows with its size. */
 export const spendable = (s: GameState, clubId: string) => {
   const c = s.clubs[clubId];
-  return Math.max(0, (c.balance - c.reputation * c.reputation * 5000) * 0.5, Math.min(c.transferBudget, c.balance + c.reputation * 1_000_000));
+  const committed = s.installments.filter(i => i.clubId === clubId).reduce((sum, i) => sum + i.remaining, 0);
+  const reserve = c.reputation * c.reputation * 5000;
+  const cashAllowance = Math.max(0, c.balance - committed - reserve) * 0.5;
+  return Math.max(0, Math.min(c.transferBudget, cashAllowance));
 };
 
 /** Options for running part of a window's business (deadline day runs it an hour at a time). */
@@ -165,8 +168,9 @@ export function runMarket(s: GameState, rng: Rng, window: 'Summer' | 'January', 
   const perClub = light ? 1 : 2;
   for (const c of buyers) {
     if (light && !rng.chance(opts.chance ?? 0.25)) continue;
-    let budget = spendable(s, c.id);
-    for (let i = 0; i < perClub && budget > 0; i++) {
+    for (let i = 0; i < perClub; i++) {
+      const budget = spendable(s, c.id);
+      if (budget <= 0) break;
       // a rumoured target first, if he's still there and affordable
       const r = (s.rumours ?? []).find((x) => x.toId === c.id && x.window === window && s.players[x.playerId]?.clubId === x.fromId && x.fromId !== s.userClubId);
       let p = r && rng.chance(0.45 + r.heat * 0.15) ? s.players[r.playerId] : undefined;
@@ -178,7 +182,6 @@ export function runMarket(s: GameState, rng: Rng, window: 'Summer' | 'January', 
       const at = pool.indexOf(p);
       if (at >= 0) pool.splice(at, 1);
       done.push(p);
-      budget -= fee;
     }
   }
   // rumours about your players stay: they turn into bids once the window is open (see aiBids)

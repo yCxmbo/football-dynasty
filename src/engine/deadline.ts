@@ -101,7 +101,7 @@ function hourEvents(s: GameState) {
     const p = mine.length ? mine[rng.int(0, mine.length - 1)] : undefined;
     if (p) {
       const fee = Math.round((marketFee(s, p) * (1 + rng.next() * 0.35)) / 100_000) * 100_000;
-      const buyers = Object.values(s.clubs).filter((c) => !isHuman(s, c.id) && c.league && c.reputation >= us.reputation - 10 && spendable(s, c.id) >= fee * 0.8);
+      const buyers = Object.values(s.clubs).filter((c) => !isHuman(s, c.id) && c.league && c.reputation >= us.reputation - 10 && spendable(s, c.id) >= fee);
       if (buyers.length) {
         const c = buyers[rng.int(0, buyers.length - 1)];
         const bid = newBid(s, p, c.id, fee);

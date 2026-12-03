@@ -12,12 +12,13 @@ import { formatDate } from './fixtures';
 import { isHuman } from './humans';
 import { squadOf } from './index';
 import { completeDeal } from './market';
+import { POS_GROUP } from './ratings';
 import { createRng } from './rng';
-import { completeTransfer, offerBlocked, SQUAD_ROLES, wageDemand, type OfferTerms, type SquadRole } from './transfers';
+import { completeTransfer, offerBlocked, SQUAD_ROLES, wageBill, wageDemand, type OfferTerms, type SquadRole } from './transfers';
 import { seasonLabel, type GameState, type Player } from './types';
 import { wageFor } from './world';
 
-export interface Rival { clubId: string; fee: number; wage: number; raised?: boolean }
+export interface Rival { clubId: string; fee: number; wage: number; raised?: boolean; maxFee?: number }
 export interface Contest { playerId: string; terms: OfferTerms; rivals: Rival[]; until: string; started: string }
 
 const THRESHOLD = 5_000_000;
@@ -37,6 +38,20 @@ const rankAt = (s: GameState, p: Player, clubId: string) => 1 + squadOf(s, clubI
 const roleAt = (rank: number): SquadRole => (rank <= 3 ? 'Star player' : rank <= 8 ? 'Important player' : rank <= 11 ? 'Regular starter' : rank <= 16 ? 'Squad player' : 'Fringe player');
 const continental = (s: GameState, clubId: string) => Object.values(s.comps).some((c) => c.kind === 'continental' && (s.qualified[c.id] ?? []).includes(clubId));
 
+/** Prefer clubs where the player improves positional depth, without excluding luxury signings. */
+export function rivalRecruitmentNeed(s: GameState, p: Player, clubId: string) {
+  const cover = squadOf(s, clubId).filter(q => q.id !== p.id && q.squad === 'First team' && POS_GROUP[q.pos] === POS_GROUP[p.pos]);
+  const comparable = cover.filter(q => q.ability >= p.ability * 0.9).length;
+  return comparable === 0 ? 3 : comparable === 1 ? 2 : 1;
+}
+
+export function rivalCanAfford(s: GameState, p: Player, r: Rival) {
+  const c = s.clubs[r.clubId];
+  return !!c?.league && c.id !== p.clubId && !isHuman(s, c.id) &&
+    r.fee <= c.transferBudget && r.fee <= (r.maxFee ?? Infinity) &&
+    Math.max(p.wage, r.wage) <= c.wageBudget - wageBill(s, c.id);
+}
+
 /** Called when your offer would be accepted: maybe other clubs join in. Returns the contest started, if any. */
 export function maybeContest(s: GameState, p: Player, o: OfferTerms, ask: number): Contest | undefined {
   if (p.value < THRESHOLD || !s.clubs[p.clubId]?.league) return undefined;
@@ -46,14 +61,17 @@ export function maybeContest(s: GameState, p: Player, o: OfferTerms, ask: number
   if (!rng.chance(chance)) return undefined;
   const us = s.clubs[s.userClubId], seller = s.clubs[p.clubId];
   const fee = Math.max(ask, o.fee);
-  const able = Object.values(s.clubs).filter((c) => c.league && c.id !== p.clubId && !isHuman(s, c.id) && c.transferBudget >= fee && c.reputation >= Math.max(seller.reputation - 10, us.reputation - 15))
-    .sort((a, b) => b.reputation - a.reputation).slice(0, 8);
+  const able = Object.values(s.clubs).filter(c => c.league && c.id !== p.clubId && !isHuman(s, c.id) && c.transferBudget >= fee && c.reputation >= Math.max(seller.reputation - 10, us.reputation - 15))
+    .map(c => ({ clubId: c.id, fee, wage: Math.max(p.wage, Math.round(wageFor(p.ability, c.reputation) * 1.1 / 500) * 500), maxFee: Math.min(c.transferBudget, Math.floor(fee * 1.15 / 100000) * 100000), need: rivalRecruitmentNeed(s, p, c.id) }))
+    .filter(r => rivalCanAfford(s, p, r))
+    .sort((a, b) => b.need - a.need || s.clubs[b.clubId].reputation - s.clubs[a.clubId].reputation).slice(0, 8);
   if (!able.length) return undefined;
   const n = p.value >= 40_000_000 && able.length > 1 && rng.chance(0.4) ? 2 : 1;
   const rivals: Rival[] = [];
   for (let i = 0; i < n; i++) {
-    const c = able.splice(rng.int(0, able.length - 1), 1)[0];
-    rivals.push({ clubId: c.id, fee: Math.round((fee * (1 + rng.next() * 0.06)) / 100000) * 100000, wage: Math.round(wageFor(p.ability, c.reputation) * 1.1 / 500) * 500 });
+    const r = able.splice(rng.int(0, able.length - 1), 1)[0];
+    const bid = Math.min(r.maxFee, Math.max(fee, Math.round(fee * (1 + rng.next() * 0.06) / 100000) * 100000));
+    rivals.push({ clubId: r.clubId, fee: bid, wage: r.wage, maxFee: r.maxFee });
   }
   const contest: Contest = { playerId: p.id, terms: o, rivals, until: addDays(today, 3), started: today };
   (s.contests ??= {})[p.id] = contest;
@@ -71,9 +89,11 @@ export function raiseInContest(s: GameState, c: Contest, o: OfferTerms) {
   const lines: string[] = [];
   for (const r of c.rivals) {
     if (r.raised || o.fee <= r.fee) continue;
-    const top = Math.round((r.fee * 1.15) / 100000) * 100000;
-    if (o.fee > top || s.clubs[r.clubId].transferBudget < Math.min(top, o.fee + 500_000) || !rng.chance(0.6)) continue;
-    r.raised = true; r.fee = Math.min(top, Math.round((o.fee * 1.03) / 100000) * 100000);
+    if (!p) continue;
+    const top = Math.min(r.maxFee ?? Math.floor(r.fee * 1.15 / 100000) * 100000, s.clubs[r.clubId].transferBudget);
+    const next = Math.min(top, Math.round(o.fee * 1.03 / 100000) * 100000);
+    if (next <= o.fee || !rivalCanAfford(s, p, { ...r, fee: next }) || !rng.chance(0.6)) continue;
+    r.raised = true; r.fee = next;
     lines.push(`${s.clubs[r.clubId].name} raise their bid to about ${m1(r.fee)}.`);
   }
   inbox(s, `Your improved offer for ${p?.name}`, lines.length ? lines : ['The other clubs have not responded yet.'], c.playerId);
@@ -97,7 +117,7 @@ export function settleContests(s: GameState) {
     if (today < c.until) continue;
     delete s.contests![c.playerId];
     const p = s.players[c.playerId];
-    if (!p || p.clubId === s.userClubId || p.loan) continue;
+    if (!p || p.clubId === s.userClubId || p.loan || p.preContract || !s.clubs[p.clubId] || isHuman(s, p.clubId)) continue;
     const seller = s.clubs[p.clubId];
     const us = s.clubs[s.userClubId];
     // your offer must still be affordable; rivals must still afford theirs
@@ -106,7 +126,7 @@ export function settleContests(s: GameState) {
     if (blocked) inbox(s, `Our offer for ${pName(p)} falls through`, [blocked], p.id);
     const options = [
       ...(mineOk ? [{ clubId: us.id, fee: c.terms.fee, score: offerScore(s, p, us.id, c.terms.wage, c.terms.role), you: true }] : []),
-      ...c.rivals.filter((r) => s.clubs[r.clubId].transferBudget >= r.fee).map((r) => ({ clubId: r.clubId, fee: r.fee, score: offerScore(s, p, r.clubId, r.wage, roleAt(rankAt(s, p, r.clubId))), you: false })),
+      ...c.rivals.filter((r) => rivalCanAfford(s, p, r)).map((r) => ({ clubId: r.clubId, fee: r.fee, score: offerScore(s, p, r.clubId, r.wage, roleAt(rankAt(s, p, r.clubId))), you: false })),
     ];
     if (!options.length) continue;
     const best = options.sort((a, b) => b.score - a.score)[0];
@@ -118,6 +138,7 @@ export function settleContests(s: GameState) {
       const rival = c.rivals.find((r) => r.clubId === best.clubId)!;
       const why = them.reputation > us.reputation + 5 ? 'a bigger club' : rival.wage > c.terms.wage * 1.05 ? 'better wages' : SQUAD_ROLES.indexOf(roleAt(rankAt(s, p, them.id))) < SQUAD_ROLES.indexOf(c.terms.role) ? 'more football' : continental(s, them.id) && !continental(s, us.id) ? 'continental football' : 'a better overall offer';
       completeDeal(s, p, them.id, best.fee, seasonLabel(s.year));
+      p.wage = Math.max(p.wage, rival.wage);
       inbox(s, `${pName(p)} chooses ${them.name}`, [`${pName(p)} has joined ${them.name} for about ${m1(best.fee)} from ${seller.name}. He chose them for ${why}.`], p.id);
     }
   }

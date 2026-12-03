@@ -86,11 +86,17 @@ function clubWeek(s: GameState, c: Club, homeIds: Set<string>, positions: Record
     const wages = Math.round(wageBillOf(s, c.id) * w), staff = Math.round((c.id === s.userClubId ? staffPerWeek(c) * 0.5 + staffWageBill(s) : staffPerWeek(c)) * w + upkeepPerWeek(s, c.id) * w);
     const stadium = Math.round(stadiumUpkeepPerWeek(c) * w) + matchdayOperatingCost(paidCrowd);
     c.balance += income.gate + income.tv + income.sponsorship + income.merchandise - wages - staff - stadium;
+    const debtBefore = c.inheritedDebt?.remaining ?? 0;
     const debtPayment = serviceInheritedDebt(c, w);
+    const principalPaid = debtBefore - (c.inheritedDebt?.remaining ?? 0);
     if (c.id === s.userClubId) {
       const L = s.ledger;
       L.income.gate += income.gate; L.income.tv += income.tv; L.income.sponsorship += income.sponsorship; L.income.merchandise += income.merchandise;
-      L.expenses.wages += wages; L.expenses.staff += staff + debtPayment;
+      L.expenses.wages += wages; L.expenses.staff += staff;
+      if (debtPayment) {
+        L.expenses.debtPrincipal = (L.expenses.debtPrincipal ?? 0) + principalPaid;
+        L.expenses.debtInterest = (L.expenses.debtInterest ?? 0) + debtPayment - principalPaid;
+      }
       L.expenses.facilities = (L.expenses.facilities ?? 0) + stadium;
       L.balanceHistory.push(c.balance);
     }

@@ -17,6 +17,10 @@ export const REPORTED_DEBT: Readonly<Partial<Record<string, readonly ReportedDeb
     { amount: 1_108_400_000, currency: 'EUR', asOf: '2026-06-30', scope: 'Stadium renovation loan disbursed (separate measure)', source: 'https://www.realmadrid.com/en-US/news/club/latest-news/el-real-madrid-cierra-la-temporada-2025-2026-con-los-mayores-ingresos-y-el-mayor-ebitda-de-su-historia-28-07-2026' },
   ],
   'ita-juventus': [{ amount: 331_140_000, currency: 'EUR', asOf: '2026-06-30', scope: 'Reported net financial debt', source: 'https://www.juventus.com/images/image/private/fl_attachment/dev/v1uzazvfirwdaopg6zvw.pdf#page=178' }],
+  'ger-dortmund': [{ amount: 28489000, currency: 'EUR', asOf: '2026-06-30', scope: 'Outstanding property and equipment loans (financial liabilities; excludes leases and trade payables)', source: 'https://report.bvb.de/annual-report/2025-2026/consolidated-financial-statements/notes-to-the-consolidated-financial-statements/notes-to-the-consolidated-statement-of-financial-position/financial-liabilities.html' }],
+  'ita-inter': [{ amount: 350000000, currency: 'EUR', asOf: '2025-06-26', scope: 'Nominal senior secured notes issued in June 2025; not a current total debt figure', source: 'https://www.inter.it/en/news/official-statement-inter-media-and-communication' }],
+  'por-porto': [{ amount: 248300000, currency: 'EUR', asOf: '2026-06-30', scope: 'Outstanding loans reported by the SAD financial director', source: 'https://www.dn.pt/desporto/fc-porto-com-prejuzo-de-211-milhoes-de-euros-villas-boas-prioriza-sucesso-desportivo-e-garante-recuperao' }],
+  'por-benfica': [{ amount: 184900000, currency: 'EUR', asOf: '2026-06-30', scope: 'Reported SAD net debt', source: 'https://football.newstank.ch/article/view/453107/sl-benfica-214-4m-in-revenue-7-19-1m-net-profit-in-2025-26.html' }],
 };
 export function reportedDebtFor(clubId: string, source: string) {
   return source === 'real' ? REPORTED_DEBT[clubId] : undefined;

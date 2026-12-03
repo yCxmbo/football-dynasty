@@ -11,6 +11,8 @@ export function initializeInheritedDebt(s: GameState) {
     if (!reports?.length || c.inheritedDebt) continue;
     // Madrid's stadium measure is kept separate from net debt; do not add incompatible measures.
     const report = c.id === 'esp-realmadrid' ? reports[1] : reports[0];
+    // An issuance amount is historical context, not an outstanding balance.
+    if (c.id === 'ita-inter') continue;
     if (!report || report.asOf > `${s.year}-08-01`) continue;
     const opening = Math.round(report.amount * (report.currency === 'GBP' ? GBP_TO_EUR_DEBT : 1));
     // Provisional long-term refinancing assumption, not actual contract terms.

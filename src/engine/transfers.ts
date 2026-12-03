@@ -176,6 +176,21 @@ export function sellerStrategy(s: GameState, p: Player) {
   return { stance: 'balanced' as const, acceptance: 0.97, rejection: 0.70, patience: 4, alternatives };
 }
 
+/** A counteroffer keeps existing conditional terms and swap credit, but
+ * proposes cash and payment timing sufficient for the seller's valuation.
+ * This is a proposal, not a guarantee of board or player approval.
+ */
+export function sellerCounteroffer(s: GameState, p: Player, o: OfferTerms, ask = askingPrice(s, p), strategy = sellerStrategy(s, p)) {
+  const cashPriority = (s.clubs[p.clubId]?.balance ?? 0) < 0;
+  const upfront = Math.max(o.upfront, cashPriority ? 80 : strategy.stance === 'protective' ? 70 : 60);
+  const months = upfront === 100 ? 0 : Math.min(o.months > 0 ? o.months : 12, cashPriority ? 6 : 12);
+  const target = ask * Math.max(strategy.acceptance, strategy.stance === 'open' ? 0.95 : 1.02);
+  const conditional = (o.appearanceFee + o.goalBonus) * 0.35 + o.sellOn / 100 * p.value * 0.5;
+  const swap = swapValue(s, o.swapPlayerId, p.clubId);
+  const fee = Math.ceil(Math.max(o.fee, (target - conditional - swap) / (0.85 + 0.15 * upfront / 100), 0) / 100000) * 100000;
+  return { fee, upfront, months, appearanceFee: o.appearanceFee, goalBonus: o.goalBonus, sellOn: o.sellOn, swapPlayerId: o.swapPlayerId };
+}
+
 /** Evaluates and, if both club and player agree, completes the transfer. */
 export function makeOffer(s: GameState, playerId: string, o: OfferTerms): OfferOutcome {
   const p = s.players[playerId];
@@ -200,8 +215,8 @@ export function makeOffer(s: GameState, playerId: string, o: OfferTerms): OfferO
       neg.attempts++;
       if (neg.attempts >= strategy.patience) { neg.blockedUntilWindow = true; return save(neg, { status: 'rejected', message: `${clubName(s, p.clubId)} are tired of the low offers and end talks until the next window.` }); }
       if (eff < ask * strategy.rejection) return save(neg, { status: 'rejected', message: `${clubName(s, p.clubId)} say the offer is nowhere near their valuation.` });
-      const counter = Math.ceil(Math.max(o.fee, ask * Math.max(strategy.acceptance, strategy.stance === 'open' ? 0.95 : 1.02)) / 100000) * 100000;
-      return save(neg, { status: 'counter', counter, message: strategy.stance === 'protective' ? `${clubName(s, p.clubId)} lack a suitable replacement and demand a premium.` : o.upfront < 60 ? `${clubName(s, p.clubId)} want more of the fee up front.` : `${clubName(s, p.clubId)} want a higher fee.` });
+      const counterTerms = sellerCounteroffer(s, p, o, ask, strategy);
+      return save(neg, { status: 'counter', counter: counterTerms.fee, counterTerms, message: strategy.stance === 'protective' ? `${clubName(s, p.clubId)} lack a suitable replacement and demand a premium.` : counterTerms.upfront > o.upfront ? `${clubName(s, p.clubId)} want more of the fee up front.` : `${clubName(s, p.clubId)} want a higher fee.` });
     }
   }
   // 2. the player
@@ -228,7 +243,7 @@ export function makeOffer(s: GameState, playerId: string, o: OfferTerms): OfferO
 }
 
 function save(neg: { lastResponse?: OfferResponse }, r: OfferOutcome): OfferOutcome {
-  neg.lastResponse = { status: r.status, message: r.message, counter: r.counter };
+  neg.lastResponse = { status: r.status, message: r.message, counter: r.counter, counterTerms: r.counterTerms };
   return r;
 }
 

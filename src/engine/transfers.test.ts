@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { currentWeek } from './competitions';
 import { advanceDay, newGame, playMatchday, squadOf, startNewSeason, today, totalMatchdays } from './game';
-import { askingPrice, expectedRole, makeOffer, renewContract, respondToBid, startScouting, toggleTransferList, wageDemand, windowOpen, valuationContext, sellerStrategy, type OfferTerms } from './transfers';
+import { askingPrice, expectedRole, makeOffer, renewContract, respondToBid, startScouting, toggleTransferList, wageDemand, windowOpen, valuationContext, sellerStrategy, sellerCounteroffer, effectiveFee, type OfferTerms } from './transfers';
 import { FREE_AGENT, type GameState, type Player } from './types';
 
 const game = () => newGame({ seed: 21, userClubId: 'ash', managerName: 'Test', currency: 'EUR' });
@@ -214,5 +214,34 @@ describe('selling-club negotiation strategies', () => {
     }
     expect(s.negotiations[p.id].attempts).toBe(0);
     expect(s.negotiations[p.id].blockedUntilWindow).toBeFalsy();
+  });
+});
+
+describe('structured seller counteroffers', () => {
+  it('offers an adequate package with shorter installments for a seller in debt', () => {
+    const s = game(), p = target(s);
+    s.clubs[p.clubId].balance = -1_000_000;
+    s.transferListedAI = [p.id];
+    const ask = askingPrice(s, p);
+    const original = terms(s, p, { fee: Math.round(ask * 0.8), upfront: 40, months: 24, appearanceFee: 100_000, sellOn: 5 });
+    const proposal = sellerCounteroffer(s, p, original);
+    expect(proposal.upfront).toBe(80);
+    expect(proposal.months).toBe(6);
+    expect(proposal.appearanceFee).toBe(original.appearanceFee);
+    expect(proposal.sellOn).toBe(original.sellOn);
+    expect(effectiveFee({ ...original, ...proposal }, p.value)).toBeGreaterThanOrEqual(ask * sellerStrategy(s, p).acceptance);
+  });
+
+  it('persists the proposed payment structure with the negotiation response', () => {
+    const s = game(), p = target(s);
+    s.transferListedAI = [p.id];
+    const ask = askingPrice(s, p);
+    const r = makeOffer(s, p.id, terms(s, p, { fee: Math.round(ask * 0.8), upfront: 50, months: 12 }));
+    expect(r.status).toBe('counter');
+    expect(r.counterTerms).toBeDefined();
+    expect(r.counterTerms?.upfront).toBeGreaterThanOrEqual(60);
+    expect(r.counter).toBe(r.counterTerms?.fee);
+    expect(s.negotiations[p.id].lastResponse?.counterTerms).toEqual(r.counterTerms);
+    expect(p.clubId).toBe('bla');
   });
 });

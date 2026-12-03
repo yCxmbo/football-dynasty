@@ -14,11 +14,13 @@ import { tr, trMsg } from '../i18n';
 
 export default function Offer({ g, id, go, submit }: { g: GameState; id?: string; go: (s: Screen, id?: string) => void; submit: (id: string, o: OfferTerms) => void }) {
   const [swap, setSwap] = useState('');
+  const [useCounter, setUseCounter] = useState(false);
   const p = id ? g.players[id] : undefined;
   if (!p) return <div className="pg-empty">{tr("Player not found. ")}<button className="pg-link" onClick={() => go('transfers')}>{tr("Back to transfers")}</button></div>;
   const cur = g.currency;
   const club = g.clubs[g.userClubId];
   const neg = g.negotiations[p.id];
+  const counter = useCounter && neg?.lastResponse?.counterTerms?.swapPlayerId === (swap || undefined) ? neg?.lastResponse?.counterTerms : undefined;
   const signed = p.clubId === g.userClubId;
   const k = knowledgeOf(g, p);
   const ask = askingPrice(g, p);
@@ -63,20 +65,33 @@ export default function Offer({ g, id, go, submit }: { g: GameState; id?: string
             <p className="hm-note" style={{ marginBottom: 0 }}>{tr('{0} decides on {1}. Improve your offer before then; he weighs wages, the role he would have, the club and continental football.', { 0: p.name, 1: formatDate(war.until) })}</p>
           </section>
         ) : null}
+        {neg?.lastResponse?.counterTerms && (() => {
+          const proposal = neg.lastResponse.counterTerms;
+          return <section className="pg-card" aria-label={trMsg('Seller counteroffer')}>
+            <h2 className="pg-h">{trMsg('Seller counteroffer')}</h2>
+            <p className="hm-note">{trMsg(neg.lastResponse.message)}</p>
+            <p>{FD.formatMoney(c(proposal.fee), cur)} · {proposal.upfront}% {trMsg('up front')} · {proposal.months} {trMsg('months')}</p>
+            <FD.Button variant="secondary" onClick={() => {
+              // Remount the offer form with the proposed terms; never auto-submit a deal.
+              setSwap(proposal.swapPlayerId ?? '');
+              setUseCounter(true);
+            }}>{trMsg('Use counteroffer')}</FD.Button>
+          </section>;
+        })()}
         {regWarn ? <p className="hm-note pred-down">{trMsg(regWarn)}</p> : null}
         <FD.TransferOffer
-          key={p.id + swap}
+          key={p.id + swap + (counter ? JSON.stringify(counter) : '')}
           player={{ name: p.name, pos: p.pos, age: p.age, club: g.clubs[p.clubId]?.name ?? tr("Free agent"), ability: Math.round((lo + hi) / 2), value: c(p.value), askingPrice: c(Math.max(0, ask - swapWorth)), wage: c(p.wage), wantsWage: c(wageDemand(g, p)) }}
           currency={cur} scale={leagueScale(g)}
           transferBudget={c(club.transferBudget)} wageBudget={c(club.wageBudget - wageBill(g))}
-          initial={{ agentFee: c(agent), fee: c(Math.max(0, (neg?.lastResponse?.counter ?? ask) - swapWorth)), upfront: 100, months: 12, wage: c(wageDemand(g, p)), years: p.age >= 32 ? 1 : 3, role: expectedRole(g, p), contractType: p.age <= 19 ? 'youth' : 'full-time' }}
+          initial={{ agentFee: c(agent), fee: c(counter?.fee ?? Math.max(0, (neg?.lastResponse?.counterTerms ? ask : neg?.lastResponse?.counter ?? ask) - swapWorth)), upfront: counter?.upfront ?? 100, months: counter?.months ?? 12, ...(counter ? { appearanceFee: c(counter.appearanceFee), goalBonus: c(counter.goalBonus), sellOn: counter.sellOn } : {}), wage: c(wageDemand(g, p)), years: p.age >= 32 ? 1 : 3, role: expectedRole(g, p), contractType: p.age <= 19 ? 'youth' : 'full-time' }}
           response={neg?.lastResponse}
           onCancel={() => go('player', p.id)}
           onSubmit={(o: OfferTerms) => windowOpen(g) && submit(p.id, { ...o, ...(swap ? { swapPlayerId: swap } : {}), fee: fromCur(o.fee, cur), appearanceFee: fromCur(o.appearanceFee, cur), goalBonus: fromCur(o.goalBonus, cur), wage: fromCur(o.wage, cur), signingBonus: fromCur(o.signingBonus, cur), releaseClause: fromCur(o.releaseClause, cur), agentFee: fromCur(o.agentFee, cur) })}
         />
         </>
       )}
-      {!signed && p.clubId !== 'free' && <p className="hm-note">{tr("The selling club looks at what the fee is worth now: money paid later and add-ons count for less. After four poor offers they stop talking until the next window.")}</p>}
+      {!signed && p.clubId !== 'free' && <p className="hm-note">{trMsg("The selling club looks at what the fee is worth now: money paid later and add-ons count for less. Negotiation patience depends on the seller.")}</p>}
     </div>
   );
 }

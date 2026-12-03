@@ -42,6 +42,16 @@ test('redesigned career, dashboard, player, tactics and recruitment layouts fit 
   await expect(page.locator('.recruit-filters')).toBeVisible();
   await fitsViewport(page, 'transfers');
   await page.screenshot({ path: info.outputPath('transfers.png') });
+  const offer = page.getByRole('button', { name: 'Offer', exact: true }).filter({ visible: true }).first();
+  await expect(offer).toBeEnabled();
+  await offer.click();
+  await expect(page.locator('.offer-workspace')).toBeVisible();
+  await expect(page.locator('.offer-workspace .fd-metric-card')).toHaveCount(6);
+  await expect(page.locator('.offer-workspace')).toContainText('Outstanding installments');
+  await expect(page.locator('.offer-workspace')).toContainText('Full scouting required');
+  await fitsViewport(page, 'negotiation workspace');
+  await page.screenshot({ path: info.outputPath('negotiation-workspace.png') });
+  await goTo(page, 'r');
   await page.getByRole('button', { name: 'Shortlist and scouting' }).click();
   await expect(page.locator('.recruit-metrics .hm-stat')).toHaveCount(4);
   await fitsViewport(page, 'scouting');

@@ -1,8 +1,28 @@
 import { describe, expect, it } from 'vitest';
 import { newGame, firstTeam } from './game';
-import { clubValuation } from './valuation';
+import { clubValuation, recordValuations } from './valuation';
 
 describe('club valuation', () => {
+  it('records immutable opening snapshots once per season, with no historical backfill', () => {
+    const s = newGame({ seed: 21, userClubId: 'ash', managerName: 'T', currency: 'EUR' });
+    const c = s.clubs.ash;
+    const v = clubValuation(s,c.id);
+    expect(c.valuationHistory).toEqual([{year:s.year,enterprise:v.enterprise,equity:v.equity}]);
+    const old = {...c.valuationHistory![0]};
+    c.balance += 10_000_000;
+    recordValuations(s);
+    expect(c.valuationHistory).toEqual([old]);
+    s.year++;
+    recordValuations(s);
+    expect(c.valuationHistory).toHaveLength(2);
+    expect(c.valuationHistory![0]).toEqual(old);
+    expect(c.valuationHistory![1].equity).toBe(clubValuation(s,c.id).equity);
+    delete c.valuationHistory;
+    s.year++;
+    recordValuations(s);
+    expect(c.valuationHistory).toHaveLength(1);
+    expect(c.valuationHistory![0].year).toBe(s.year);
+  });
   it('reconciles enterprise value and equity, without counting owner funding as club cash', () => {
     const s = newGame({ seed: 21, userClubId: 'ash', managerName: 'T', currency: 'EUR' });
     const c = s.clubs.ash;

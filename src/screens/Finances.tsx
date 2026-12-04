@@ -19,7 +19,7 @@ import { abroadFactor, TOURS } from '../engine/friendlies';
 import { formatDate } from '../engine/fixtures';
 import { dateOf } from '../engine/windows';
 
-const INCOME: Array<[keyof Ledger['income'], string]> = [['gate', 'Gate receipts'], ['tv', 'TV money'], ['sponsorship', 'Sponsorship'], ['merchandise', 'Merchandise'], ['prize', 'Prize money'], ['sales', 'Player sales'], ['ownerRescue', 'Emergency owner contribution']];
+const INCOME: Array<[keyof Ledger['income'], string]> = [['gate', 'Gate receipts'], ['tv', 'TV money'], ['sponsorship', 'Sponsorship'], ['merchandise', 'Merchandise'], ['prize', 'Prize money'], ['sales', 'Player sales'], ['ownerRescue', 'Emergency owner contribution'], ['ownerInvestment', 'Owner investment']];
 const EXPENSES: Array<[keyof Ledger['expenses'], string]> = [['wages', 'Player wages'], ['staff', 'Staff and upkeep'], ['facilities', 'Building work'], ['transfers', 'Transfer fees'], ['fines', 'Fines'], ['debtPrincipal', 'Inherited debt principal'], ['debtInterest', 'Inherited debt interest']];
 
 function Breakdown({ title, rows, cur }: { title: string; rows: Array<[string, number]>; cur: GameState['currency'] }) {

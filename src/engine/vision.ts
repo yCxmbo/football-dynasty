@@ -1,3 +1,5 @@
+import { inAdministration } from './distress';
+import { makeOwnership, ownershipOf, contributeOwnerFunds, type OwnershipKind } from './ownership';
 /* The board's club vision: a long-term league objective and two style objectives, judged at the end of each
    season into the board's trust; requests to the board (once a season); and the occasional takeover that
    changes the money and the ambitions. */
@@ -122,22 +124,36 @@ export function askBoard(s: GameState, req: BoardRequest, trust: number): { ok: 
     cost-cutters bring less money and a focus on wages. Returns the news, if any. */
 export function maybeTakeover(s: GameState, rng: Rng, force?: 'ambitious' | 'cost'): string[] | null {
   const c = s.clubs[s.userClubId];
+  // Member-owned clubs are not ordinary acquisition targets.
+  if (ownershipOf(c).kind === 'member' || c.ownership?.takeoverYear === s.year) return null;
   const chance = c.reputation >= 85 ? 0.02 : 0.05;
   if (!force && !rng.chance(chance)) return null;
-  if (force ? force === 'ambitious' : rng.chance(0.6)) {
-    const owners = rng.pick(['an investment group', 'a consortium of local businessmen', 'an overseas billionaire', 'a sports investment fund']);
-    c.balance += Math.round(c.reputation * 600_000);
-    c.transferBudget = Math.round(c.transferBudget * 1.5);
-    c.wageBudget = Math.round(c.wageBudget * 1.15);
-    c.reputation = Math.min(99, c.reputation + 3);
-    s.vision = makeVision(s, c.id, `New owners: ${owners} (ambitious)`, 1, s.year + 1);
-    return [`The club has been taken over by ${owners}. They want success, and fast.`, `Transfer budget up by half, more for wages, and new targets: ${s.vision.goals[0].text.toLowerCase()}.`];
+  const ambitious = force ? force === 'ambitious' : rng.chance(0.6);
+  const options: Array<{ name: string; kind: OwnershipKind }> = ambitious
+    ? [{ name: 'an investment group', kind: 'investment' }, { name: 'a consortium of local businessmen', kind: 'consortium' }, { name: 'an overseas investor', kind: 'private' }]
+    : [{ name: 'a private equity firm', kind: 'investment' }, { name: 'a local consortium', kind: 'consortium' }];
+  const owner = rng.pick(options);
+  c.ownership = { ...makeOwnership(owner.kind, c.reputation), takeoverYear: s.year };
+  const restricted = inAdministration(c);
+  if (ambitious) {
+    const before = c.balance;
+    const amount = contributeOwnerFunds(c, Math.floor(c.ownership.available * 0.6));
+    s.ledger.income.ownerInvestment = (s.ledger.income.ownerInvestment ?? 0) + amount;
+    if (amount) s.ledger.balanceHistory.push(c.balance);
+    // Only fresh cash remaining after the overdraft can increase spending.
+    const fresh = Math.max(0, c.balance) - Math.max(0, before);
+    const extra = Math.min(Math.floor(fresh * 0.4), Math.max(0, c.balance - c.transferBudget));
+    c.transferBudget = restricted || c.balance < 0 ? 0 : c.transferBudget + extra;
+    if (!restricted && c.balance > 0) c.wageBudget += Math.min(Math.round(c.wageBudget * 0.1), Math.floor(fresh * 0.2 / 52));
+    s.vision = makeVision(s, c.id, `New owners: ${owner.name} (ambitious)`, 1, s.year + 1);
+    return [`The club has been taken over by ${owner.name}. They want success, and fast.`,
+      `The new owners contributed ${Math.round(amount / 1e5) / 10}M from their own funding capacity. Existing club debt remains payable.`,
+      restricted ? 'Financial administration restrictions remain in force.' : `New targets: ${s.vision.goals[0].text.toLowerCase()}.`];
   }
-  const owners = rng.pick(['a private equity firm', 'new owners focused on the balance sheet']);
-  c.transferBudget = Math.round(c.transferBudget * 0.7);
+  c.transferBudget = restricted || c.balance < 0 ? 0 : Math.round(c.transferBudget * 0.7);
   c.wageBudget = Math.round(c.wageBudget * 0.95);
-  s.vision = makeVision(s, c.id, `New owners: ${owners} (cost-cutting)`, 0, s.year + 1);
-  return [`The club has been taken over by ${owners}. They want the books balanced.`, 'The transfer budget is cut by almost a third and the wage bill is under scrutiny.'];
+  s.vision = makeVision(s, c.id, `New owners: ${owner.name} (cost-cutting)`, 0, s.year + 1);
+  return [`The club has been taken over by ${owner.name}. They want the books balanced.`, 'The transfer budget is cut by almost a third and the wage bill is under scrutiny.'];
 }
 
 const ord = (n: number) => { const x = ['th', 'st', 'nd', 'rd'], v = n % 100; return n + (x[(v - 20) % 10] || x[v] || x[0]); };

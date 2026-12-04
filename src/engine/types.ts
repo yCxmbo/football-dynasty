@@ -77,7 +77,7 @@ export type Intensity = 'low' | 'normal' | 'high';
 export interface Training { week: Record<Day, SessionType[]>; intensity: Intensity; /** Per player: an attribute, or 'role:<id>' to work on a role's key attributes. */ focus: Record<string, string>; /** Per player: a position he is learning, and his progress towards the next level. */ learn?: Record<string, { pos: string; progress: number }> }
 
 export interface Ledger {
-  income: { gate: number; tv: number; sponsorship: number; merchandise: number; prize: number; sales: number; ownerRescue?: number };
+  income: { gate: number; tv: number; sponsorship: number; merchandise: number; prize: number; sales: number; ownerRescue?: number; ownerInvestment?: number };
   expenses: { wages: number; staff: number; transfers: number; facilities?: number; debtPrincipal?: number; debtInterest?: number; /** Spending-rule fines (rules.ts). */ fines?: number };
   balanceHistory: number[];
 }

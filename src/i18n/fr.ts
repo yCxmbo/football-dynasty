@@ -1,5 +1,9 @@
 /* French (France). Keys are the English interface text (see src/i18n/index.ts). */
 export const fr: Record<string, string> = {
+  "Financial distress": "Difficultés financières",
+  "Financial administration: new signings and bank loans are restricted.": "Administration financière : les recrutements et emprunts bancaires sont restreints.",
+  "Recovery requires eight weeks of nonnegative cash.": "Le rétablissement exige huit semaines de trésorerie non négative.",
+  "Sustained severe overdrafts may trigger financial administration.": "Des découverts importants et prolongés peuvent déclencher une administration financière.",
   "Debt restructuring": "Restructuration de la dette",
   "One-time hardship refinancing adds a fee to debt and extends repayments. No new cash is received.": "Le refinancement exceptionnel ajoute des frais à la dette et prolonge les remboursements. Aucun nouvel encaissement.",
   "Refinancing fee": "Frais de refinancement",

@@ -1,6 +1,7 @@
+import { clubValuation } from './valuation';
 import { isHuman } from './humans';
 import { inAdministration } from './distress';
-import { makeOwnership, ownershipOf, contributeOwnerFunds, protectedOwnership, type OwnershipKind } from './ownership';
+import { acquisitionOffer, ownershipOf, contributeOwnerFunds, protectedOwnership, type OwnershipKind } from './ownership';
 /* The board's club vision: a long-term league objective and two style objectives, judged at the end of each
    season into the board's trust; requests to the board (once a season); and the occasional takeover that
    changes the money and the ambitions. */
@@ -140,8 +141,12 @@ export function takeoverClub(s: GameState, clubId: string, rng: Rng, force?: 'am
   const options: Array<{ name: string; kind: OwnershipKind }> = ambitious
     ? [{ name: 'an investment group', kind: 'investment' }, { name: 'a consortium of local businessmen', kind: 'consortium' }, { name: 'an overseas investor', kind: 'private' }]
     : [{ name: 'a private equity firm', kind: 'investment' }, { name: 'a local consortium', kind: 'consortium' }];
-  const owner = rng.pick(options);
-  c.ownership = { ...makeOwnership(owner.kind, c.reputation), takeoverYear: s.year };
+  const equity = clubValuation(s, c.id).equity;
+  const eligible = options.map(owner => ({ owner, offer: acquisitionOffer(owner.kind, c.reputation, equity, ambitious) })).filter(x => x.offer !== null);
+  if (!eligible.length) return null;
+  const { owner, offer } = rng.pick(eligible);
+  c.ownership = { ...offer!, takeoverYear: s.year };
+  const purchase = `The purchase price was ${Math.round(c.ownership.acquisitionPrice! / 1e5) / 10}M EUR, paid to the previous owners, not into club cash.`;
   const restricted = inAdministration(c);
   if (ambitious) {
     const before = c.balance;
@@ -158,6 +163,7 @@ export function takeoverClub(s: GameState, clubId: string, rng: Rng, force?: 'am
     c.ownership.strategy = 'ambitious';
     if (human) s.vision = makeVision(s, c.id, `New owners: ${owner.name} (ambitious)`, 1, s.year + 1);
     return [`The club has been taken over by ${owner.name}. They want success, and fast.`,
+      purchase,
       `The new owners contributed ${Math.round(amount / 1e5) / 10}M from their own funding capacity. Existing club debt remains payable.`,
       restricted ? 'Financial administration restrictions remain in force.' : human && s.vision ? `New targets: ${s.vision.goals[0].text.toLowerCase()}.` : 'The new owners have increased investment in the club.'];
   }
@@ -165,7 +171,7 @@ export function takeoverClub(s: GameState, clubId: string, rng: Rng, force?: 'am
   c.wageBudget = Math.round(c.wageBudget * 0.95);
   c.ownership.strategy = 'cost';
   if (human) s.vision = makeVision(s, c.id, `New owners: ${owner.name} (cost-cutting)`, 0, s.year + 1);
-  return [`The club has been taken over by ${owner.name}. They want the books balanced.`, 'The transfer budget is cut by almost a third and the wage bill is under scrutiny.'];
+  return [`The club has been taken over by ${owner.name}. They want the books balanced.`, purchase, 'The transfer budget is cut by almost a third and the wage bill is under scrutiny.'];
 }
 
 const ord = (n: number) => { const x = ['th', 'st', 'nd', 'rd'], v = n % 100; return n + (x[(v - 20) % 10] || x[v] || x[0]); };

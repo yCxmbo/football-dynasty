@@ -1,3 +1,4 @@
+import { reportedOwnershipFor } from '../data/real/ownership';
 import { ownershipOf, OWNERSHIP_LABELS } from '../engine/ownership';
 import { ownerRescueOffer, requestOwnerRescue } from '../engine/distress';
 import { useState } from 'react';
@@ -44,6 +45,7 @@ export default function Finances({ g, update }: { g: GameState; update: (fn: (d:
   const club = g.clubs[g.userClubId];
   const rescue = ownerRescueOffer(club);
   const owner = ownershipOf(club);
+  const reportedOwner = reportedOwnershipFor(club.id, g.world.source);
   const L = g.ledger;
   const inc = Object.values(L.income).reduce((a, b) => a + b, 0), exp = Object.values(L.expenses).reduce((a, b) => a + b, 0);
   const bill = wageBillOf(g, g.userClubId);
@@ -65,6 +67,7 @@ export default function Finances({ g, update }: { g: GameState; update: (fn: (d:
       <section className="pg-card fn-list">
         <h2 className="pg-h">{tr("Club ownership")}</h2>
         <p className="hm-note">{tr("Simulated ownership profile, not verified real-world ownership or personal wealth.")}</p>
+        {reportedOwner && <p className="hm-note">{tr("Starting-world ownership")}: {reportedOwner.description} · <a href={reportedOwner.source} target="_blank" rel="noreferrer">{tr("Source")}</a></p>}
         <div className="fn-row"><span>{tr("Ownership model")}</span><span/><strong>{tr(OWNERSHIP_LABELS[owner.kind])}</strong></div>
         <div className="fn-row"><span>{tr("Remaining owner funding capacity")}</span><span/><strong><FD.Money amount={toCur(owner.available,cur)} currency={cur}/></strong></div>
         <div className="fn-row"><span>{tr("Owner contributions")}</span><span/><strong><FD.Money amount={toCur(owner.contributed,cur)} currency={cur}/></strong></div>

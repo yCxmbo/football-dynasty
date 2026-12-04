@@ -38,12 +38,17 @@ export interface ValuationSnapshot {
 /** Once per season, after summer transactions and the new calendar.
  * Batch owned-player values to avoid a full player scan for every club.
  * Do not backfill fictional historical values for older saves. */
-export function recordValuations(s: GameState) {
+function ownedPlayerValues(s: GameState) {
   const owned = new Map<string, number>();
   for (const p of Object.values(s.players)) {
     const id = p.loan?.from ?? p.clubId;
     owned.set(id, (owned.get(id) ?? 0) + Math.max(0,p.value));
   }
+  return owned;
+}
+
+export function recordValuations(s: GameState) {
+  const owned = ownedPlayerValues(s);
   for (const c of Object.values(s.clubs)) {
     if (!c.league || c.reserve || c.valuationHistory?.some(v => v.year === s.year)) continue;
     const v = clubValuation(s,c.id,owned);
@@ -51,4 +56,15 @@ export function recordValuations(s: GameState) {
     (c.valuationHistory ??= []).push({ year:s.year, enterprise:v.enterprise, equity:v.equity });
     c.valuationHistory = c.valuationHistory.slice(-30);
   }
+}
+
+export type ValuationMetric = 'enterprise' | 'equity';
+/** Live rankings within the simulated playable world, not real market rankings. */
+export function valuationRankings(s: GameState, metric: ValuationMetric = 'equity', league?: string) {
+  const owned = ownedPlayerValues(s);
+  return Object.values(s.clubs).filter(c => c.league && !c.reserve && (!league || c.league === league))
+    .map(c => ({clubId:c.id, ...clubValuation(s,c.id,owned)}))
+    .filter(v => Number.isFinite(v.enterprise) && Number.isFinite(v.equity))
+    .sort((a,b) => b[metric]-a[metric] || a.clubId.localeCompare(b.clubId))
+    .map((v,i) => ({...v, rank:i+1}));
 }

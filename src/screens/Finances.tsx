@@ -58,6 +58,12 @@ export default function Finances({ g, update }: { g: GameState; update: (fn: (d:
         <div className="pg-card"><span className="pg-h">{tr("Wage budget")}</span><strong><FD.Money amount={toCur(bill, cur)} currency={cur} perWeek />{tr(" of ")}<FD.Money amount={toCur(club.wageBudget, cur)} currency={cur} perWeek /></strong>
           <span className="fd-meter fd-meter--wide"><span className={`fd-meter__bar fd-meter__bar--${usage !== null && usage > 100 ? 'high' : usage !== null && usage > 92 ? 'medium' : 'low'}`} style={{ width: Math.max(0, Math.min(100, usage ?? 0)) + '%' }} /></span><span className="hm-note">{usage === null ? "—" : `${usage}${tr("% used")}`}</span></div>
       </div>
+      {club.financialDistress && (club.financialDistress.administration || club.financialDistress.deficitWeeks > 0) && <section className="pg-card">
+        <h2 className="pg-h">{tr("Financial distress")}</h2>
+        {club.financialDistress.administration ? <><p className="fd-warn">{tr("Financial administration: new signings and bank loans are restricted.")}</p>
+          <p className="hm-note">{tr("Recovery requires eight weeks of nonnegative cash.")} ({Math.floor(club.financialDistress.recoveryWeeks)}/8)</p></> :
+          <p className="hm-note">{tr("Sustained severe overdrafts may trigger financial administration.")} ({Math.floor(club.financialDistress.deficitWeeks)}/13)</p>}
+      </section>}
       {g.world.source === 'real' && <ReportedDebtCard g={g} update={update} />}
       <FinanceOverview g={g} income={inc} expenses={exp} />
       <div className="fn-grid">

@@ -1,3 +1,4 @@
+import { inAdministration } from './distress';
 /* Your club's commercial deals and borrowing. Sponsors (shirt, kit, stadium naming) offer deals each summer: a
    yearly fee, a length, and a bonus for meeting the board's league target. Bank loans let you borrow against your
    club's standing, repaid weekly with interest. Computer-run clubs keep the simple sponsorship income. */
@@ -75,6 +76,7 @@ export const totalDebt = (s: GameState) => debt(s) + (s.clubs[s.userClubId]?.inh
  */
 export const loanLimit = (s: GameState) => {
   const c = s.clubs[s.userClubId];
+  if (inAdministration(c)) return 0;
   const headroom = (c?.reputation ?? 50) ** 2 * 12_000 - totalDebt(s) - Math.max(0, -(c?.balance ?? 0));
   return Math.max(0, Math.floor(headroom / 1_000_000) * 1_000_000);
 };

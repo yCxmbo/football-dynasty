@@ -1,3 +1,4 @@
+import { reviewFinancialDistress, inAdministration } from './distress';
 import { inheritedDebtWeekly, serviceInheritedDebt, manageAIInheritedDebt } from './inherited-debt';
 import { tvFee } from './tv';
 /* Club finances: weekly income and costs for every club; budgets and prize money at season end. */
@@ -89,6 +90,7 @@ function clubWeek(s: GameState, c: Club, homeIds: Set<string>, positions: Record
     const debtBefore = c.inheritedDebt?.remaining ?? 0;
     const debtPayment = serviceInheritedDebt(c, w);
     const principalPaid = debtBefore - (c.inheritedDebt?.remaining ?? 0);
+    reviewFinancialDistress(c, w, (wages + staff + stadium + debtPayment) / w);
     if (c.id === s.userClubId) {
       const L = s.ledger;
       L.income.gate += income.gate; L.income.tv += income.tv; L.income.sponsorship += income.sponsorship; L.income.merchandise += income.merchandise;
@@ -258,7 +260,7 @@ export function seasonFinances(s: GameState, tables: Record<string, TableRow[]>,
       const proposed = Math.round(clamp(Math.max(0, c.balance) * 0.35 + base, 250_000, 250_000_000) / 50_000) * 50_000;
       const repayments = isHuman(s, c.id) ? asClub(s, c.id, () => (s.loans ?? []).reduce((sum, loan) => sum + Math.min(loan.left, loan.perWeek * 8), 0)) : 0;
       const weeklyCosts = operatingCosts + inheritedDebtWeekly(c);
-      c.transferBudget = sustainableTransferBudget(proposed, c.balance, weeklyCosts, repayments);
+      c.transferBudget = inAdministration(c) ? 0 : sustainableTransferBudget(proposed, c.balance, weeklyCosts, repayments);
       if (isHuman(s, c.id)) {
         asClub(s, c.id, () => { s.ledger.income.prize += prize; });
         summary[c.id] = { prize, transferBudget: c.transferBudget, wageBudget: c.wageBudget, reputation: c.reputation, repChange, balance: c.balance };

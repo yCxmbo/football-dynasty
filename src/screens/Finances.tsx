@@ -1,3 +1,4 @@
+import { ownershipOf, OWNERSHIP_LABELS } from '../engine/ownership';
 import { ownerRescueOffer, requestOwnerRescue } from '../engine/distress';
 import { useState } from 'react';
 import { inheritedDebtWeekly, repayInheritedDebt, restructuringOffer, restructureInheritedDebt } from '../engine/inherited-debt';
@@ -42,6 +43,7 @@ export default function Finances({ g, update }: { g: GameState; update: (fn: (d:
   const cur = g.currency;
   const club = g.clubs[g.userClubId];
   const rescue = ownerRescueOffer(club);
+  const owner = ownershipOf(club);
   const L = g.ledger;
   const inc = Object.values(L.income).reduce((a, b) => a + b, 0), exp = Object.values(L.expenses).reduce((a, b) => a + b, 0);
   const bill = wageBillOf(g, g.userClubId);
@@ -60,6 +62,13 @@ export default function Finances({ g, update }: { g: GameState; update: (fn: (d:
         <div className="pg-card"><span className="pg-h">{tr("Wage budget")}</span><strong><FD.Money amount={toCur(bill, cur)} currency={cur} perWeek />{tr(" of ")}<FD.Money amount={toCur(club.wageBudget, cur)} currency={cur} perWeek /></strong>
           <span className="fd-meter fd-meter--wide"><span className={`fd-meter__bar fd-meter__bar--${usage !== null && usage > 100 ? 'high' : usage !== null && usage > 92 ? 'medium' : 'low'}`} style={{ width: Math.max(0, Math.min(100, usage ?? 0)) + '%' }} /></span><span className="hm-note">{usage === null ? "—" : `${usage}${tr("% used")}`}</span></div>
       </div>
+      <section className="pg-card fn-list">
+        <h2 className="pg-h">{tr("Club ownership")}</h2>
+        <p className="hm-note">{tr("Simulated ownership profile, not verified real-world ownership or personal wealth.")}</p>
+        <div className="fn-row"><span>{tr("Ownership model")}</span><span/><strong>{tr(OWNERSHIP_LABELS[owner.kind])}</strong></div>
+        <div className="fn-row"><span>{tr("Remaining owner funding capacity")}</span><span/><strong><FD.Money amount={toCur(owner.available,cur)} currency={cur}/></strong></div>
+        <div className="fn-row"><span>{tr("Owner contributions")}</span><span/><strong><FD.Money amount={toCur(owner.contributed,cur)} currency={cur}/></strong></div>
+      </section>
       {club.financialDistress && (club.financialDistress.administration || club.financialDistress.deficitWeeks > 0) && <section className="pg-card">
         <h2 className="pg-h">{tr("Financial distress")}</h2>
         {club.financialDistress.administration ? <><p className="fd-warn">{tr("Financial administration: new signings and bank loans are restricted.")}</p>

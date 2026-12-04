@@ -35,14 +35,22 @@ test('two managers: add one, pass the device, and do a deal', async ({ page }, i
   if (isPhone(info)) { await w.assertClean(); return; }
   // Ben notes one of his players; the first manager bids for him
   await goTo(page, 's');
-  const row = await page.locator('.fd-main table tbody tr').nth(4).innerText();
-  const target = (row.match(/[A-ZÀ-Ý][\wÀ-ÿ'’-]+(?: [A-ZÀ-Ý][\wÀ-ÿ'’-]+)+/) ?? [''])[0];
+  const row = page.locator('.fd-main table tbody tr').filter({ hasNot: page.locator('.fd-tag', { hasText: /Loan/ }) }).nth(4);
+  const target = (await row.locator('.sq-name strong').innerText()).trim();
+  expect(target).not.toBe('');
   over = await endTurn(page);
   await over.getByRole('button', { name: 'Start my turn' }).click();
   await goTo(page, 'r');
+  // A named target may exceed the default budget-based asking-price filter.
+  // Search broadly, then negotiate an affordable fee with the other human manager.
+  await page.getByRole('textbox', { name: 'Maximum asking price' }).fill('1000000000');
   await page.getByRole('textbox', { name: 'Player name' }).fill(target.split(' ').slice(-1)[0]);
-  await page.locator('.fd-main').getByText(target, { exact: false }).first().click();
-  await page.locator('.md-deal').getByRole('button', { name: 'Send offer' }).click();
+  const player = page.locator('.recruit-player').filter({ hasText: target }).first();
+  await expect(player).toBeVisible({ timeout: 15000 });
+  await player.click();
+  const deal = page.locator('.md-deal');
+  await deal.locator('input[type="number"]').fill('0.1');
+  await deal.getByRole('button', { name: 'Send offer' }).click();
   await expect(page.locator('.md-deal [role=status]')).toContainText('Offer sent');
   over = await endTurn(page);
   await over.getByRole('button', { name: 'Start my turn' }).click();

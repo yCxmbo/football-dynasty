@@ -54,7 +54,7 @@ import { refereeFor } from './referees';
 import { pickTv, tvFee } from './tv';
 import { compsFor, eligibleBench, eligibleEleven, freezeLists, noteTrainingSeason, rulesFor } from './registration';
 import { moraleBonus, styleTilt, talkMultiplier, youthDevelopmentBoost, youthIntakeBonus } from './style';
-import { recordSeason, recordTransfer } from './records';
+import { recordSeason } from './records';
 import { afterMatch, afterSeason, afterTournament } from './achievements';
 import { facilitiesOf, finishBuilding, trainingFacilityBoost, youthFacilityBonus } from './facilities';
 import { weeklyMood } from './media';

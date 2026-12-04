@@ -46,6 +46,22 @@ describe('club vision', () => {
     expect(c.transferBudget).toBeGreaterThan(before);
     expect(askBoard(s, 'wages', 80).text).toMatch(/already/);
   });
+  it('cost-cutting owners judge financial results without owner financing', () => {
+    const s = newGame({ seed: 195, userClubId: 'ash', managerName: 'T', currency: 'EUR' });
+    const c = s.clubs.ash;
+    c.ownership = { ...makeOwnership('investment',50), strategy: 'cost' };
+    c.balance = 10_000_000;
+    s.ledger.income.gate = 1_000_000;
+    s.ledger.income.ownerInvestment = 10_000_000;
+    s.ledger.expenses.wages = 2_000_000;
+    judgeVision(s);
+    expect(visionOf(s).goals.find(g=>g.kind==='financial')?.status).toBe('behind');
+    s.ledger.income.gate = 3_000_000;
+    judgeVision(s);
+    expect(visionOf(s).goals.find(g=>g.kind==='financial')?.status).toBe('met');
+    expect(askBoard(s,'transfer',90).ok).toBe(false);
+    expect(visionOf(s).goals.filter(g=>g.kind==='financial')).toHaveLength(1);
+  });
   it('takeovers change the money and the vision', () => {
     const s = newGame({ seed: 195, userClubId: 'ash', managerName: 'T', currency: 'EUR' });
     const always = { chance: () => true, pick: <T,>(a: T[]) => a[0], next: () => 0, int: (a: number) => a, normal: () => 0, weighted: <T,>(a: T[]) => a[0], state: () => 0 } as unknown as Rng;

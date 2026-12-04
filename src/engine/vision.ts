@@ -1,7 +1,7 @@
 import { clubValuation } from './valuation';
 import { isHuman } from './humans';
 import { inAdministration } from './distress';
-import { acquisitionOffer, ownershipOf, contributeOwnerFunds, protectedOwnership, type OwnershipKind } from './ownership';
+import { acquisitionOffer, ownershipOf, contributeOwnerFunds, protectedOwnership, incomeExcludingOwnerFunds, type OwnershipKind } from './ownership';
 /* The board's club vision: a long-term league objective and two style objectives, judged at the end of each
    season into the board's trust; requests to the board (once a season); and the occasional takeover that
    changes the money and the ambitions. */
@@ -9,11 +9,18 @@ import { clubsInLeague, leagueDef, leagueTableOf } from './competitions';
 import { facilitiesOf, MAX_LEVEL } from './facilities';
 import { squadOf } from './index';
 import type { Rng } from './rng';
-import type { GameState } from './types';
+import type { Club, GameState } from './types';
 
-export type GoalKind = 'league' | 'attacking' | 'youth' | 'wages';
+export type GoalKind = 'league' | 'attacking' | 'youth' | 'wages' | 'financial';
 export interface VisionGoal { kind: GoalKind; text: string; /** League goal: the position to reach (1 = win it), by the season starting in `by`. */ pos?: number; by?: number; status?: 'met' | 'on track' | 'behind' | 'failed'; last?: string }
 export interface ClubVision { clubId: string; set: number; goals: VisionGoal[]; owners?: string; asked?: number }
+
+/** Financial goals are added only to explicit owner profiles, preserving legacy visions. */
+export function ownerFinancialGoal(c: Club): VisionGoal | undefined {
+  const o = c.ownership;
+  if (!o) return undefined;
+  return { kind: 'financial', text: o.strategy === 'cost' ? 'Maintain nonnegative cash and a nonnegative financial result before owner financing and season-end prizes' : 'Maintain nonnegative cash and avoid financial administration' };
+}
 
 const size = (s: GameState, clubId: string) => { const r = s.clubs[clubId].reputation; return r >= 80 ? 'giant' : r >= 62 ? 'established' : 'small'; };
 
@@ -32,12 +39,15 @@ export function makeVision(s: GameState, clubId: string, owners?: string, ambiti
     : sz === 'established'
       ? [{ kind: 'attacking', text: 'Play attacking football: be among the league\'s top scorers' }, { kind: 'youth', text: 'Give young players a chance: two aged 21 or under with ten games or more' }]
       : [{ kind: 'youth', text: 'Give young players a chance: two aged 21 or under with ten games or more' }, { kind: 'wages', text: 'Keep the wage bill within the budget' }];
-  return { clubId, set: start, goals: [league, ...style], ...(owners ? { owners } : {}) };
+  const financial = ownerFinancialGoal(c);
+  return { clubId, set: start, goals: [league, ...style, ...(financial ? [financial] : [])], ...(owners ? { owners } : {}) };
 }
 
 /** Your club's vision (set the first time it is asked for, and again after a move or a takeover). */
 export function visionOf(s: GameState): ClubVision {
   if (!s.vision || s.vision.clubId !== s.userClubId) s.vision = makeVision(s, s.userClubId);
+  const goal = ownerFinancialGoal(s.clubs[s.userClubId]);
+  if (goal && !s.vision.goals.some(g => g.kind === 'financial')) s.vision.goals.push(goal);
   return s.vision;
 }
 
@@ -67,6 +77,12 @@ export function judgeVision(s: GameState): { trust: number; lines: string[] } {
       const kids = squadOf(s, us.id).filter((p) => p.age <= 21 && p.current.apps >= 10).length;
       g.status = kids >= 2 ? 'met' : 'behind';
       g.last = `${kids} young player${kids === 1 ? '' : 's'} with ten games or more`;
+    } else if (g.kind === 'financial') {
+      const result = incomeExcludingOwnerFunds(s.ledger.income) - Object.values(s.ledger.expenses).reduce((sum, value) => sum + (value ?? 0), 0);
+      const strict = us.ownership?.strategy === 'cost';
+      const met = us.balance >= 0 && !inAdministration(us) && (!strict || result >= 0);
+      g.status = met ? 'met' : 'behind';
+      g.last = `Cash balance ${Math.round(us.balance / 1e5) / 10}M EUR; result before owner financing and season-end prizes ${Math.round(result / 1e5) / 10}M EUR`;
     } else if (g.kind === 'wages') {
       const bill = wageBill(s);
       g.status = bill <= us.wageBudget * 1.02 ? 'met' : 'behind';
@@ -101,6 +117,8 @@ export function askBoard(s: GameState, req: BoardRequest, trust: number): { ok: 
   const c = s.clubs[s.userClubId];
   if (v.asked === s.year) return { ok: false, text: 'You have already been to the board this season.' };
   v.asked = s.year;
+  if (inAdministration(c)) return { ok: false, text: 'Financial administration prevents additional board spending.' };
+  if (c.ownership?.strategy === 'cost' && req !== 'youth') return { ok: false, text: 'The owners are prioritising financial recovery over budget increases.' };
   if (trust < 60) return { ok: false, text: 'The board wants to see results before it gives you more.' };
   if (req === 'transfer') {
     if (c.balance < c.transferBudget * 0.5) return { ok: false, text: 'The board says the club can\'t afford it: the bank balance is too low.' };

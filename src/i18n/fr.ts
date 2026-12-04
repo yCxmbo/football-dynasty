@@ -1,5 +1,6 @@
 /* French (France). Keys are the English interface text (see src/i18n/index.ts). */
 export const fr: Record<string, string> = {
+  "Owner financing": "Financement des propriétaires",
   "Publicly traded company": "Société cotée en bourse",
   "Sovereign investment fund": "Fonds souverain d’investissement",
   "Member-controlled company": "Société contrôlée par ses membres",

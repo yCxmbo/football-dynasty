@@ -1,4 +1,4 @@
-import { makeOwnership, type OwnershipKind } from './ownership';
+import { makeOwnership, validOwnershipKind, type OwnershipKind } from './ownership';
 /* World files: one format for the built-in fictional world and for worlds players import themselves
    (for example real leagues, clubs and players they have the right to use). See WORLD_FILES.md. */
 import { abilityFromAttributes, clamp, type Position } from './ratings';
@@ -146,7 +146,7 @@ export function buildWorld(def: WorldDef, rng: Rng, year: number, userCountry: s
     clubs[c.id] = {
       id: c.id, name: c.name, short: (c.short ?? c.name.replace(/[^A-Za-z]/g, '').slice(0, 3)).toUpperCase(), reputation: c.reputation,
       stadium: c.stadium ?? `${c.name} Stadium`, capacity: c.capacity ?? Math.round(5000 + c.reputation * c.reputation * 8), nickname: c.nickname ?? '', founded: c.founded ?? 1900,
-      ...(c.ownershipKind && ['private','consortium','member','investment'].includes(c.ownershipKind) ? { ownership: makeOwnership(c.ownershipKind, c.reputation) } : {}),
+      ...(validOwnershipKind(c.ownershipKind) ? { ownership: makeOwnership(c.ownershipKind, c.reputation) } : {}),
       balance: c.balance ?? Math.round(c.reputation * c.reputation * 9000 / 1e5) * 1e5,
       transferBudget: Math.round(c.reputation * c.reputation * 6000 / 1e5) * 1e5, wageBudget: 0,
       division: tier, league: c.league, country: c.country, colours: c.colours, ...(c.reserve ? { reserve: true } : {}), ...(c.manager ? { coach: c.manager } : {}),

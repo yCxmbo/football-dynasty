@@ -1,9 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import { newGame } from './game';
-import { makeOwnership, ownershipOf, contributeOwnerFunds } from './ownership';
+import { makeOwnership, ownershipOf, contributeOwnerFunds, protectedOwnership, validOwnershipKind } from './ownership';
 import { reviewFinancialDistress, ownerRescueOffer, requestOwnerRescue } from './distress';
 
 describe('club ownership', () => {
+  it('distinguishes advanced ownership models while retaining funding caps and member control', () => {
+    expect(makeOwnership('public',50).available).toBe(8_750_000);
+    expect(makeOwnership('sovereign',50).available).toBe(20_000_000);
+    expect(makeOwnership('sovereign',95).available).toBe(50_000_000);
+    expect(makeOwnership('memberControlled',50).available).toBe(3_000_000);
+    expect(protectedOwnership('memberControlled')).toBe(true);
+    expect(protectedOwnership('member')).toBe(true);
+    expect(protectedOwnership('public')).toBe(false);
+    expect(validOwnershipKind('sovereign')).toBe(true);
+    expect(validOwnershipKind('toString')).toBe(false);
+    expect(validOwnershipKind(undefined)).toBe(false);
+  });
   it('separates simulated ownership capacity from club cash and caps contributions', () => {
     const s = newGame({ seed: 21, userClubId: 'ash', managerName: 'T', currency: 'EUR' });
     const c = s.clubs.ash;

@@ -1,5 +1,8 @@
 /* Spanish (Spain). Keys are the English interface text (see src/i18n/index.ts). */
 export const es: Record<string, string> = {
+  "Publicly traded company": "Sociedad cotizada en bolsa",
+  "Sovereign investment fund": "Fondo soberano de inversión",
+  "Member-controlled company": "Sociedad controlada por socios",
   "Starting-world ownership": "Propiedad al inicio de la partida",
   "Club ownership": "Propiedad del club",
   "Simulated ownership profile, not verified real-world ownership or personal wealth.": "Perfil de propiedad simulado, no propiedad real verificada ni patrimonio personal.",

@@ -1,5 +1,11 @@
 /* German (Germany). Keys are the English interface text (see src/i18n/index.ts). */
 export const de: Record<string, string> = {
+  "Owner investment return": "Investitionsrendite des Eigentümers",
+  "Unrealized estimate based on recorded acquisition cost and capital contributions; not a cash payout.": "Nicht realisierte Schätzung anhand des erfassten Kaufpreises und der Kapitaleinlagen; keine Auszahlung.",
+  "Acquisition price": "Kaufpreis",
+  "Total owner investment": "Gesamtinvestition des Eigentümers",
+  "Unrealized gain or loss": "Nicht realisierter Gewinn oder Verlust",
+  "Estimated return on investment": "Geschätzte Investitionsrendite",
   "Club valuation rankings": "Rangliste der Vereinsbewertungen",
   "Live estimates for league clubs in your simulated world.": "Aktuelle Schätzungen für Ligavereine deiner simulierten Welt.",
   "Hide valuation rankings": "Bewertungsrangliste ausblenden",

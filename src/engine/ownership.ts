@@ -7,6 +7,9 @@ export interface Ownership {
   available: number;
   contributed: number;
   takeoverYear?: number;
+  /** Purchase consideration paid to former owners, never club revenue. */
+  acquisitionPrice?: number;
+  acquisitionCapital?: number;
   strategy?: 'ambitious' | 'cost';
   lastInvestmentYear?: number;
 }
@@ -55,4 +58,17 @@ export function ownerFinancing(income: Ledger['income']) {
 }
 export function incomeExcludingOwnerFunds(income: Ledger['income']) {
   return Object.entries(income).reduce((sum, [key, value]) => sum + (key === 'ownerRescue' || key === 'ownerInvestment' ? 0 : value ?? 0), 0);
+}
+
+/** Independent simulated bidder capital, not the incumbent owner's funding.
+ * Purchase consideration is paid outside the club; remaining funds alone
+ * can be contributed to club operations. All amounts are euros. */
+export function acquisitionOffer(kind: OwnershipKind, reputation: number, equity: number, ambitious: boolean) {
+  const limits: Record<OwnershipKind, number> = { private: 350_000_000, consortium: 200_000_000, investment: 1_500_000_000, public: 1_000_000_000, sovereign: 2_500_000_000, member: 0, memberControlled: 0 };
+  const capital = Math.round(limits[kind] * Math.max(0,Math.min(100,reputation)) / 100);
+  const price = Math.max(0,Math.round(equity * (ambitious ? 1.1 : 0.9)));
+  if (!Number.isFinite(price) || !Number.isFinite(capital) || !capital || price > capital) return null;
+  const profile = makeOwnership(kind,reputation);
+  profile.available = Math.min(profile.available, capital-price);
+  return { ...profile, acquisitionPrice: price, acquisitionCapital: capital };
 }

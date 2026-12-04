@@ -1,9 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { newGame } from './game';
-import { makeOwnership, ownershipOf, contributeOwnerFunds, protectedOwnership, validOwnershipKind, annualOwnerInvestment, incomeExcludingOwnerFunds, ownerFinancing } from './ownership';
+import { acquisitionOffer, makeOwnership, ownershipOf, contributeOwnerFunds, protectedOwnership, validOwnershipKind, annualOwnerInvestment, incomeExcludingOwnerFunds, ownerFinancing } from './ownership';
 import { reviewFinancialDistress, ownerRescueOffer, requestOwnerRescue } from './distress';
 
 describe('club ownership', () => {
+  it('rejects unaffordable bids and reserves only capital left after buying the club', () => {
+    expect(acquisitionOffer('private',50,200_000_000,true)).toBeNull();
+    expect(acquisitionOffer('member',50,0,false)).toBeNull();
+    const offer = acquisitionOffer('private',50,170_000_000,false)!;
+    expect(offer.acquisitionPrice).toBe(153_000_000);
+    expect(offer.acquisitionCapital).toBe(175_000_000);
+    expect(offer.available).toBe(7_500_000);
+    const tight = acquisitionOffer('private',50,193_000_000,false)!;
+    expect(tight.available).toBe(1_300_000);
+    expect(tight.acquisitionPrice + tight.available).toBe(tight.acquisitionCapital);
+  });
   it('provides finite annual liquidity support without treating capital as revenue', () => {
     const s = newGame({ seed: 21, userClubId: 'ash', managerName: 'T', currency: 'EUR' });
     const c = s.clubs.ash;

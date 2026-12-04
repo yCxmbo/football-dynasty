@@ -1,3 +1,4 @@
+import { applyAIOwnerBudget } from './owner-policy';
 import { annualOwnerInvestment } from './ownership';
 import { reviewFinancialDistress, inAdministration, acceptOwnerRescue, sanctionAdministration } from './distress';
 import { inheritedDebtWeekly, serviceInheritedDebt, manageAIInheritedDebt } from './inherited-debt';
@@ -270,6 +271,10 @@ export function seasonFinances(s: GameState, tables: Record<string, TableRow[]>,
       const repayments = isHuman(s, c.id) ? asClub(s, c.id, () => (s.loans ?? []).reduce((sum, loan) => sum + Math.min(loan.left, loan.perWeek * 8), 0)) : 0;
       const weeklyCosts = operatingCosts + inheritedDebtWeekly(c);
       c.transferBudget = inAdministration(c) ? 0 : sustainableTransferBudget(proposed, c.balance, weeklyCosts, repayments);
+      if (!isHuman(s,c.id)) {
+        const committed = (s.installments ?? []).filter(i=>i.clubId===c.id).reduce((sum,i)=>sum+Math.max(0,i.remaining),0);
+        applyAIOwnerBudget(c, weeklyIncome, Math.max(0,weeklyCosts-bill), weeklyCosts, committed, budgetLeague.costLimit ?? 0.9);
+      }
       if (isHuman(s, c.id)) {
         asClub(s, c.id, () => { s.ledger.income.prize += prize; });
         summary[c.id] = { prize, transferBudget: c.transferBudget, wageBudget: c.wageBudget, reputation: c.reputation, repChange, balance: c.balance };

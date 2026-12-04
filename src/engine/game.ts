@@ -1,4 +1,5 @@
-import { aiCanCommitWage } from './ai-wages';
+import { inAdministration } from './distress';
+import { aiCanCommitWage, constrainedSquad, emergencyCoverageWage, RECOVERY_SQUAD_TEMPLATE } from './ai-wages';
 import { recoverAIClub } from './financial-recovery';
 import { initializeInheritedDebt, inheritedDebtWeekly } from './inherited-debt';
 import { makeRumours, runMarket, spendable } from './market';
@@ -1145,28 +1146,37 @@ export function develop(rng: ReturnType<typeof createRng>, p: Player, apps: numb
   if (p.ability > p.potential) p.potential = p.ability;
 }
 
-function refillSquad(state: GameState, rng: ReturnType<typeof createRng>, c: Club, fas: Map<string, Player[]>) {
+export function refillSquad(state: GameState, rng: ReturnType<typeof createRng>, c: Club, fas: Map<string, Player[]>) {
   const ft = firstTeam(state, c.id);
+  const ai = !isHuman(state, c.id);
+  const constrained = ai && constrainedSquad(state, c.id);
   const need: Record<string, number> = {};
-  for (const pos of SQUAD_TEMPLATE) need[pos] = (need[pos] ?? 0) + 1;
+  for (const pos of constrained ? RECOVERY_SQUAD_TEMPLATE : SQUAD_TEMPLATE) need[pos] = (need[pos] ?? 0) + 1;
   for (const p of ft) if (need[p.pos]) need[p.pos]--;
   for (const [pos, n] of Object.entries(need)) {
     for (let i = 0; i < n; i++) {
       // AI clubs promote their best youth player at that position first, else sign someone
-      const youth = squadOf(state, c.id).filter((p) => p.squad !== 'First team' && p.pos === pos).sort((a, b) => b.ability - a.ability)[0];
-      if (youth && c.id !== state.userClubId && youth.age >= 18) { promote(state, youth.id, false); continue; }
+      const youth = squadOf(state, c.id).filter((p) => p.squad !== 'First team' && p.pos === pos && p.age >= 18 && (!ai || (constrained ? wageFor(p.ability, c.reputation) <= emergencyCoverageWage(c.reputation) : aiCanCommitWage(state,c.id,wageFor(p.ability,c.reputation),p.wage)))).sort((a, b) => b.ability - a.ability)[0];
+      if (youth && ai) { promote(state, youth.id, false); continue; }
       const level = 60 + c.reputation * 1.1;
       const list = fas.get(pos) ?? [];
-      const at = c.id !== state.userClubId ? list.findIndex((p) => p.clubId === FREE_AGENT && p.ability >= level - 25) : -1;
+      const at = ai && !inAdministration(c) ? list.findIndex((p) => p.clubId === FREE_AGENT && (constrained ? wageFor(p.ability,c.reputation) <= emergencyCoverageWage(c.reputation) : p.ability >= level - 25 && aiCanCommitWage(state,c.id,wageFor(p.ability,c.reputation)))) : -1;
       const fa = at >= 0 ? list.splice(at, 1)[0] : undefined;
       if (fa) {
-        Object.assign(fa, { clubId: c.id, number: freeNumber(state, c.id), wage: wageFor(fa.ability, c.reputation), contractEnd: state.year + 2, joined: state.year });
+        Object.assign(fa, { clubId: c.id, number: freeNumber(state, c.id), wage: wageFor(fa.ability, c.reputation), contractEnd: state.year + (constrained ? 1 : 2), joined: state.year });
         noteJoined(state, fa);
         continue;
       }
       const age = rng.int(22, 29);
-      const ca = clamp(Math.round(rng.normal(60 + c.reputation * 1.1, 8)), 60, 185);
+      const ca = constrained ? rng.int(45,65) : clamp(Math.round(rng.normal(60 + c.reputation * 1.1, 8)), 60, 185);
       const p = makePlayer(rng, { id: `p${state.nextId++}`, clubId: c.id, pos: pos as Player['pos'], ca, pa: ca + rng.int(0, 10), age, squad: 'First team', number: freeNumber(state, c.id), year: state.year, reputation: c.reputation, country: c.country });
+      if (ai && (constrained || !aiCanCommitWage(state,c.id,p.wage))) {
+        // Minimum viable squad exception, not a normal market signing.
+        const minimum = RECOVERY_SQUAD_TEMPLATE.filter(x => x === pos).length;
+        if (firstTeam(state,c.id).filter(q => q.pos === pos).length >= minimum) continue;
+        p.wage = Math.min(p.wage, emergencyCoverageWage(c.reputation));
+        p.contractEnd = state.year + 1;
+      }
       state.players[p.id] = p; noteJoined(state, p);
       if (c.id === state.userClubId) addMessage(state, { category: 'transfers', from: 'Director of football', subject: `${pName(p)} (${p.pos}) joins on a free transfer`, body: [`To keep the squad at full strength, we have signed ${pName(p)}, ${p.age}, a ${p.pos}.`] });
     }

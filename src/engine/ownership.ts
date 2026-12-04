@@ -6,6 +6,7 @@ export interface Ownership {
   /** Simulated available funding, not personal net worth or club cash. */
   available: number;
   contributed: number;
+  takeoverYear?: number;
 }
 export const OWNERSHIP_LABELS: Record<OwnershipKind, string> = {
   private: 'Private owner', consortium: 'Ownership consortium', member: 'Member-owned club', investment: 'Investment group',

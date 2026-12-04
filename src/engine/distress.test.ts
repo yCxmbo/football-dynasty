@@ -1,12 +1,38 @@
 import { describe, expect, it } from 'vitest';
 import { newGame } from './game';
-import { reviewFinancialDistress, inAdministration } from './distress';
+import { reviewFinancialDistress, inAdministration, ownerRescueOffer, requestOwnerRescue, acceptOwnerRescue } from './distress';
 import { signingBlocked } from './rules';
 import { loanLimit } from './sponsors';
 import { spendable } from './market';
 
 const game = () => newGame({ seed: 21, userClubId: 'ash', managerName: 'T', currency: 'EUR' });
 describe('financial administration', () => {
+  it('offers a single capped rescue without creating positive cash or lifting restrictions', () => {
+    const s = game(), c = s.clubs.ash;
+    c.reputation = 50; c.balance = -10_000_000;
+    expect(ownerRescueOffer(c)).toBe(0);
+    reviewFinancialDistress(c, 13, 1_000_000);
+    expect(ownerRescueOffer(c)).toBe(7_500_000);
+    expect(requestOwnerRescue(s)).toBe(7_500_000);
+    expect(c.balance).toBe(-2_500_000);
+    expect(c.transferBudget).toBe(0);
+    expect(inAdministration(c)).toBe(true);
+    expect(s.ledger.income.ownerRescue).toBe(7_500_000);
+    expect(requestOwnerRescue(s)).toBe(0);
+    c.balance = 0;
+    reviewFinancialDistress(c, 8, 1_000_000);
+    c.balance = -10_000_000;
+    reviewFinancialDistress(c, 13, 1_000_000);
+    expect(requestOwnerRescue(s)).toBe(0);
+  });
+  it('limits a rescue to the actual overdraft', () => {
+    const s = game(), c = s.clubs.ash;
+    c.reputation = 95; c.balance = -2_000_000;
+    reviewFinancialDistress(c, 13, 100_000);
+    expect(acceptOwnerRescue(c)).toBe(2_000_000);
+    expect(c.balance).toBe(0);
+    expect(inAdministration(c)).toBe(true);
+  });
   it('requires sustained severe overdraft and sustained recovery', () => {
     const s = game(), c = s.clubs.ash;
     c.balance = -2_000_000;

@@ -1,5 +1,8 @@
 /* Portuguese (Brazilian usage). Keys are the English interface text (see src/i18n/index.ts). */
 export const pt: Record<string, string> = {
+  "Emergency owner contribution": "Contribuição de emergência do proprietário",
+  "One-time owner rescue covers overdraft only. Administration restrictions remain.": "O resgate único do proprietário cobre apenas o saldo negativo. As restrições de administração permanecem.",
+  "Accept emergency owner contribution?": "Aceitar a contribuição de emergência do proprietário?",
   "Financial distress": "Dificuldades financeiras",
   "Financial administration: new signings and bank loans are restricted.": "Administração financeira: novas contratações e empréstimos bancários estão restritos.",
   "Recovery requires eight weeks of nonnegative cash.": "A recuperação exige oito semanas com saldo de caixa não negativo.",

@@ -1,5 +1,9 @@
 /* Spanish (Spain). Keys are the English interface text (see src/i18n/index.ts). */
 export const es: Record<string, string> = {
+  "Valuation history": "Historial de valoración",
+  "Season-opening estimates; historical values are not reconstructed for older saves.": "Estimaciones al inicio de la temporada; no se reconstruyen valores históricos de partidas antiguas.",
+  "Dashed line": "Línea discontinua",
+  "Solid line": "Línea continua",
   "Revenue-based franchise value": "Valor de franquicia según ingresos",
   "Adjusted squad asset value": "Valor ajustado de la plantilla",
   "Estimated infrastructure value": "Valor estimado de infraestructura",

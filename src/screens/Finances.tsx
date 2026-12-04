@@ -75,6 +75,7 @@ export default function Finances({ g, update }: { g: GameState; update: (fn: (d:
         <div className="fn-row"><span>{tr("Owner contributions")}</span><span/><strong><FD.Money amount={toCur(owner.contributed,cur)} currency={cur}/></strong></div>
       </section>
       <ValuationCard g={g} />
+      <ValuationHistory g={g} />
       {club.financialDistress && (club.financialDistress.administration || club.financialDistress.deficitWeeks > 0) && <section className="pg-card">
         <h2 className="pg-h">{tr("Financial distress")}</h2>
         {club.financialDistress.administration ? <><p className="fd-warn">{tr("Financial administration: new signings and bank loans are restricted.")}</p>
@@ -276,5 +277,27 @@ function ValuationCard({ g }: { g: GameState }) {
     {rows.map(([label, amount]) => <div className="fn-row" key={label}><span>{label}</span><span/><strong><FD.Money amount={toCur(amount,cur)} currency={cur}/></strong></div>)}
     <div className="fn-row fn-total"><span>{tr("Estimated equity value")}</span><span/><strong><FD.Money amount={toCur(v.equity,cur)} currency={cur}/></strong></div>
     {v.netAssets < 0 && <p className="hm-note">{tr("Estimated net asset shortfall")}: <FD.Money amount={toCur(-v.netAssets,cur)} currency={cur}/></p>}
+  </section>;
+}
+
+function ValuationHistory({ g }: { g: GameState }) {
+  const history = g.clubs[g.userClubId].valuationHistory ?? [];
+  if (!history.length) return null;
+  const cur = g.currency;
+  const max = Math.max(1,...history.map(v=>Math.max(v.enterprise,v.equity)));
+  const x = (i:number) => history.length === 1 ? 160 : 12 + i / (history.length-1)*296;
+  const y = (v:number) => 112 - v/max*96;
+  const points = (key:'enterprise'|'equity') => history.map((v,i)=>`${x(i)},${y(v[key])}`).join(' ');
+  return <section className="pg-card finance-chart">
+    <h2 className="pg-h">{tr("Valuation history")}</h2>
+    <p className="hm-note">{tr("Season-opening estimates; historical values are not reconstructed for older saves.")}</p>
+    {history.length > 1 && <svg viewBox="0 0 320 128" className="finance-chart__svg" aria-hidden="true">
+      {[16,48,80,112].map(v=><line key={v} x1="12" x2="308" y1={v} y2={v} className="finance-chart__grid"/>)}
+      <polyline points={points('enterprise')} className="finance-chart__line" style={{strokeDasharray:'5 4'}}/>
+      <polyline points={points('equity')} className="finance-chart__line"/>
+    </svg>}
+    <p className="hm-note">{tr("Estimated enterprise value")} — {tr("Dashed line")} · {tr("Estimated equity value")} — {tr("Solid line")}</p>
+    <table className="fd-mini"><thead><tr><th>{tr("Season")}</th><th className="fd-num">{tr("Estimated enterprise value")}</th><th className="fd-num">{tr("Estimated equity value")}</th></tr></thead>
+      <tbody>{history.slice().reverse().map(v=><tr key={v.year}><td>{seasonLabel(v.year)}</td><td className="fd-num"><FD.Money amount={toCur(v.enterprise,cur)} currency={cur}/></td><td className="fd-num"><FD.Money amount={toCur(v.equity,cur)} currency={cur}/></td></tr>)}</tbody></table>
   </section>;
 }

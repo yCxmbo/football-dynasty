@@ -1,5 +1,9 @@
 /* Portuguese (Brazilian usage). Keys are the English interface text (see src/i18n/index.ts). */
 export const pt: Record<string, string> = {
+  "Valuation history": "Histórico de avaliações",
+  "Season-opening estimates; historical values are not reconstructed for older saves.": "Estimativas no início da temporada; valores históricos de jogos antigos não são reconstruídos.",
+  "Dashed line": "Linha tracejada",
+  "Solid line": "Linha contínua",
   "Revenue-based franchise value": "Valor da franquia com base na receita",
   "Adjusted squad asset value": "Valor ajustado do elenco",
   "Estimated infrastructure value": "Valor estimado da infraestrutura",

@@ -1,3 +1,4 @@
+import { ownerRescueOffer, requestOwnerRescue } from '../engine/distress';
 import { useState } from 'react';
 import { inheritedDebtWeekly, repayInheritedDebt, restructuringOffer, restructureInheritedDebt } from '../engine/inherited-debt';
 import { FD } from '../ds';
@@ -17,7 +18,7 @@ import { abroadFactor, TOURS } from '../engine/friendlies';
 import { formatDate } from '../engine/fixtures';
 import { dateOf } from '../engine/windows';
 
-const INCOME: Array<[keyof Ledger['income'], string]> = [['gate', 'Gate receipts'], ['tv', 'TV money'], ['sponsorship', 'Sponsorship'], ['merchandise', 'Merchandise'], ['prize', 'Prize money'], ['sales', 'Player sales']];
+const INCOME: Array<[keyof Ledger['income'], string]> = [['gate', 'Gate receipts'], ['tv', 'TV money'], ['sponsorship', 'Sponsorship'], ['merchandise', 'Merchandise'], ['prize', 'Prize money'], ['sales', 'Player sales'], ['ownerRescue', 'Emergency owner contribution']];
 const EXPENSES: Array<[keyof Ledger['expenses'], string]> = [['wages', 'Player wages'], ['staff', 'Staff and upkeep'], ['facilities', 'Building work'], ['transfers', 'Transfer fees'], ['fines', 'Fines'], ['debtPrincipal', 'Inherited debt principal'], ['debtInterest', 'Inherited debt interest']];
 
 function Breakdown({ title, rows, cur }: { title: string; rows: Array<[string, number]>; cur: GameState['currency'] }) {
@@ -40,6 +41,7 @@ function Breakdown({ title, rows, cur }: { title: string; rows: Array<[string, n
 export default function Finances({ g, update }: { g: GameState; update: (fn: (d: GameState) => void) => void }) {
   const cur = g.currency;
   const club = g.clubs[g.userClubId];
+  const rescue = ownerRescueOffer(club);
   const L = g.ledger;
   const inc = Object.values(L.income).reduce((a, b) => a + b, 0), exp = Object.values(L.expenses).reduce((a, b) => a + b, 0);
   const bill = wageBillOf(g, g.userClubId);
@@ -61,13 +63,14 @@ export default function Finances({ g, update }: { g: GameState; update: (fn: (d:
       {club.financialDistress && (club.financialDistress.administration || club.financialDistress.deficitWeeks > 0) && <section className="pg-card">
         <h2 className="pg-h">{tr("Financial distress")}</h2>
         {club.financialDistress.administration ? <><p className="fd-warn">{tr("Financial administration: new signings and bank loans are restricted.")}</p>
-          <p className="hm-note">{tr("Recovery requires eight weeks of nonnegative cash.")} ({Math.floor(club.financialDistress.recoveryWeeks)}/8)</p></> :
+          <p className="hm-note">{tr("Recovery requires eight weeks of nonnegative cash.")} ({Math.floor(club.financialDistress.recoveryWeeks)}/8)</p>
+          {rescue > 0 && <div className="pg-stack"><p className="hm-note">{tr("One-time owner rescue covers overdraft only. Administration restrictions remain.")} <FD.Money amount={toCur(rescue, cur)} currency={cur}/></p><FD.Button variant="secondary" onClick={() => { if (window.confirm(tr("Accept emergency owner contribution?"))) update(d => { requestOwnerRescue(d); }); }}>{tr("Emergency owner contribution")}</FD.Button></div>}</> :
           <p className="hm-note">{tr("Sustained severe overdrafts may trigger financial administration.")} ({Math.floor(club.financialDistress.deficitWeeks)}/13)</p>}
       </section>}
       {g.world.source === 'real' && <ReportedDebtCard g={g} update={update} />}
       <FinanceOverview g={g} income={inc} expenses={exp} />
       <div className="fn-grid">
-        <Breakdown title={tr("Income")} rows={INCOME.map(([k, l]) => [l, L.income[k]])} cur={cur} />
+        <Breakdown title={tr("Income")} rows={INCOME.map(([k, l]) => [l, L.income[k] ?? 0])} cur={cur} />
         <Breakdown title={tr("Expenses")} rows={EXPENSES.map(([k, l]) => [l, L.expenses[k] ?? 0])} cur={cur} />
       </div>
       <Supporters g={g} update={update} />

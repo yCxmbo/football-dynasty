@@ -1,3 +1,4 @@
+import { ADMINISTRATION_POINTS } from './distress';
 /* Competitions, driven entirely by the world definition: leagues of any size with promotion and
    relegation, domestic cups (byes for any number of entrants), play-offs, super cups and continental
    competitions with group stages. The season calendar is built from all of them. */
@@ -283,7 +284,8 @@ const tables = new WeakMap<Fixture[], Map<string, { stamp: string; rows: TableRo
 export function tableOf(s: GameState, comp: CompId, ids: string[], group?: number): TableRow[] {
   let played = 0;
   for (const f of fixturesOf(s, comp)) if (f.result) played++;
-  const stamp = `${played}|${ids.length}|${ids[0] ?? ''}|${s.userClubId}|${s.deductions ? JSON.stringify(s.deductions) : ''}`;
+  const adminStamp = ids.filter(id => s.clubs[id]?.financialDistress?.sanctionedYear === s.year).join(',');
+  const stamp = `${s.year}|${adminStamp}|${played}|${ids.length}|${ids[0] ?? ''}|${s.userClubId}|${s.deductions ? JSON.stringify(s.deductions) : ''}`;
   let m = tables.get(s.fixtures);
   if (!m) { m = new Map(); tables.set(s.fixtures, m); }
   const key = `${comp}|${group ?? ''}`;
@@ -306,6 +308,7 @@ function computeTable(s: GameState, comp: CompId, ids: string[], group?: number)
     else if (h < a) { A.w++; H.l++; A.pts += 3; A.form.push('W'); H.form.push('L'); }
     else { H.d++; A.d++; H.pts++; A.pts++; H.form.push('D'); A.form.push('D'); }
   }
+  if (group === undefined && s.world.leagues.some(l => l.id === comp)) for (const id of ids) if (rows[id] && s.clubs[id]?.financialDistress?.sanctionedYear === s.year) rows[id].pts -= ADMINISTRATION_POINTS;
   // points deductions (a scenario's), in league tables only
   if (s.deductions && group === undefined) for (const [id, n] of Object.entries(s.deductions)) if (rows[id] && s.world.leagues.some((l) => l.id === comp)) rows[id].pts -= n;
   return Object.values(rows).map((r) => ({ ...r, form: r.form.slice(-5) }))

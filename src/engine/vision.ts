@@ -1,3 +1,4 @@
+import { isHuman } from './humans';
 import { inAdministration } from './distress';
 import { makeOwnership, ownershipOf, contributeOwnerFunds, type OwnershipKind } from './ownership';
 /* The board's club vision: a long-term league objective and two style objectives, judged at the end of each
@@ -123,7 +124,14 @@ export function askBoard(s: GameState, req: BoardRequest, trust: number): { ok: 
 /** At the end of a season, now and then: new owners. Ambitious ones bring money and higher targets;
     cost-cutters bring less money and a focus on wages. Returns the news, if any. */
 export function maybeTakeover(s: GameState, rng: Rng, force?: 'ambitious' | 'cost'): string[] | null {
-  const c = s.clubs[s.userClubId];
+  return takeoverClub(s, s.userClubId, rng, force);
+}
+
+/** Shared acquisition rules; only a human club may update its own board context. */
+export function takeoverClub(s: GameState, clubId: string, rng: Rng, force?: 'ambitious' | 'cost'): string[] | null {
+  const c = s.clubs[clubId];
+  if (!c?.league || (isHuman(s, clubId) && clubId !== s.userClubId)) return null;
+  const human = clubId === s.userClubId;
   // Member-owned clubs are not ordinary acquisition targets.
   if (ownershipOf(c).kind === 'member' || c.ownership?.takeoverYear === s.year) return null;
   const chance = c.reputation >= 85 ? 0.02 : 0.05;
@@ -138,21 +146,25 @@ export function maybeTakeover(s: GameState, rng: Rng, force?: 'ambitious' | 'cos
   if (ambitious) {
     const before = c.balance;
     const amount = contributeOwnerFunds(c, Math.floor(c.ownership.available * 0.6));
-    s.ledger.income.ownerInvestment = (s.ledger.income.ownerInvestment ?? 0) + amount;
-    if (amount) s.ledger.balanceHistory.push(c.balance);
+    if (human) {
+      s.ledger.income.ownerInvestment = (s.ledger.income.ownerInvestment ?? 0) + amount;
+      if (amount) s.ledger.balanceHistory.push(c.balance);
+    }
     // Only fresh cash remaining after the overdraft can increase spending.
     const fresh = Math.max(0, c.balance) - Math.max(0, before);
     const extra = Math.min(Math.floor(fresh * 0.4), Math.max(0, c.balance - c.transferBudget));
     c.transferBudget = restricted || c.balance < 0 ? 0 : c.transferBudget + extra;
     if (!restricted && c.balance > 0) c.wageBudget += Math.min(Math.round(c.wageBudget * 0.1), Math.floor(fresh * 0.2 / 52));
-    s.vision = makeVision(s, c.id, `New owners: ${owner.name} (ambitious)`, 1, s.year + 1);
+    c.ownership.strategy = 'ambitious';
+    if (human) s.vision = makeVision(s, c.id, `New owners: ${owner.name} (ambitious)`, 1, s.year + 1);
     return [`The club has been taken over by ${owner.name}. They want success, and fast.`,
       `The new owners contributed ${Math.round(amount / 1e5) / 10}M from their own funding capacity. Existing club debt remains payable.`,
-      restricted ? 'Financial administration restrictions remain in force.' : `New targets: ${s.vision.goals[0].text.toLowerCase()}.`];
+      restricted ? 'Financial administration restrictions remain in force.' : human && s.vision ? `New targets: ${s.vision.goals[0].text.toLowerCase()}.` : 'The new owners have increased investment in the club.'];
   }
   c.transferBudget = restricted || c.balance < 0 ? 0 : Math.round(c.transferBudget * 0.7);
   c.wageBudget = Math.round(c.wageBudget * 0.95);
-  s.vision = makeVision(s, c.id, `New owners: ${owner.name} (cost-cutting)`, 0, s.year + 1);
+  c.ownership.strategy = 'cost';
+  if (human) s.vision = makeVision(s, c.id, `New owners: ${owner.name} (cost-cutting)`, 0, s.year + 1);
   return [`The club has been taken over by ${owner.name}. They want the books balanced.`, 'The transfer budget is cut by almost a third and the wage bill is under scrutiny.'];
 }
 

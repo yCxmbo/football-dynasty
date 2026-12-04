@@ -1,5 +1,8 @@
 /* French (France). Keys are the English interface text (see src/i18n/index.ts). */
 export const fr: Record<string, string> = {
+  "Emergency owner contribution": "Apport d'urgence du propriétaire",
+  "One-time owner rescue covers overdraft only. Administration restrictions remain.": "Le soutien exceptionnel du propriétaire couvre uniquement le découvert. Les restrictions administratives restent en vigueur.",
+  "Accept emergency owner contribution?": "Accepter l'apport d'urgence du propriétaire ?",
   "Financial distress": "Difficultés financières",
   "Financial administration: new signings and bank loans are restricted.": "Administration financière : les recrutements et emprunts bancaires sont restreints.",
   "Recovery requires eight weeks of nonnegative cash.": "Le rétablissement exige huit semaines de trésorerie non négative.",

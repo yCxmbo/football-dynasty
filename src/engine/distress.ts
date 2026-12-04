@@ -63,6 +63,5 @@ export function sanctionAdministration(s: GameState, c: Club, wasInAdministratio
   const d = c.financialDistress;
   if (wasInAdministration || !d?.administration || !c.league || d.sanctionedYear === s.year) return false;
   d.sanctionedYear = s.year;
-  (s.deductions ??= {})[c.id] = (s.deductions[c.id] ?? 0) + ADMINISTRATION_POINTS;
   return true;
 }

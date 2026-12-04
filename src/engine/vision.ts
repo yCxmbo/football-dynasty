@@ -1,6 +1,6 @@
 import { isHuman } from './humans';
 import { inAdministration } from './distress';
-import { makeOwnership, ownershipOf, contributeOwnerFunds, type OwnershipKind } from './ownership';
+import { makeOwnership, ownershipOf, contributeOwnerFunds, protectedOwnership, type OwnershipKind } from './ownership';
 /* The board's club vision: a long-term league objective and two style objectives, judged at the end of each
    season into the board's trust; requests to the board (once a season); and the occasional takeover that
    changes the money and the ambitions. */
@@ -133,7 +133,7 @@ export function takeoverClub(s: GameState, clubId: string, rng: Rng, force?: 'am
   if (!c?.league || (isHuman(s, clubId) && clubId !== s.userClubId)) return null;
   const human = clubId === s.userClubId;
   // Member-owned clubs are not ordinary acquisition targets.
-  if (ownershipOf(c).kind === 'member' || c.ownership?.takeoverYear === s.year) return null;
+  if (protectedOwnership(ownershipOf(c).kind) || c.ownership?.takeoverYear === s.year) return null;
   const chance = c.reputation >= 85 ? 0.02 : 0.05;
   if (!force && !rng.chance(chance)) return null;
   const ambitious = force ? force === 'ambitious' : rng.chance(0.6);

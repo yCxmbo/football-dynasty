@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { newGame } from './game';
+import { newGame, addManager } from './game';
 import { realWorld } from '../data/real';
-import { initializeInheritedDebt, inheritedDebtWeekly, serviceInheritedDebt, repayInheritedDebt, restructuringOffer, restructureInheritedDebt } from './inherited-debt';
+import { initializeInheritedDebt, inheritedDebtWeekly, serviceInheritedDebt, repayInheritedDebt, restructuringOffer, restructureInheritedDebt, manageAIInheritedDebt } from './inherited-debt';
 
 describe('inherited club financing', () => {
   it('starts real-world debt without injecting cash and keeps fictional clubs unchanged', () => {
@@ -52,6 +52,36 @@ describe('inherited club financing', () => {
     expect(inheritedDebtWeekly(c)).toBeCloseTo(offer.weekly);
     expect(restructuringOffer(c)).toBeUndefined();
     expect(restructureInheritedDebt(s)).toBe(false);
+  });
+  it('AI pays down principal only from surplus while retaining operating reserves', () => {
+    const s = newGame({ seed: 21, userClubId: 'ash', managerName: 'T', currency: 'EUR' });
+    const c = Object.values(s.clubs).find(x => x.id !== s.userClubId && !!x.league)!;
+    c.reputation = 50;
+    c.inheritedDebt = { opening: 100_000_000, remaining: 100_000_000, annualRate: 0.04, annualPrincipal: 3_000_000 };
+    c.balance = 20_000_000;
+    expect(manageAIInheritedDebt(s, c, 1_000_000).repaid).toBe(0);
+    c.balance = 100_000_000;
+    const result = manageAIInheritedDebt(s, c, 1_000_000);
+    expect(result.repaid).toBe(10_000_000);
+    expect(c.balance).toBe(90_000_000);
+    expect(c.inheritedDebt.remaining).toBe(90_000_000);
+    c.balance = -1_000_000;
+    expect(manageAIInheritedDebt(s, c, 1_000_000).restructured).toBe(true);
+    expect(c.balance).toBe(-1_000_000);
+    expect(manageAIInheritedDebt(s, c, 1_000_000).restructured).toBe(false);
+  });
+  it('never makes discretionary debt decisions for either human manager', () => {
+    const s = newGame({ seed: 21, userClubId: 'ash', managerName: 'T', currency: 'EUR' });
+    const other = Object.values(s.clubs).find(x => x.id !== s.userClubId && !!x.league)!;
+    addManager(s, other.id, 'Ben');
+    for (const c of [s.clubs.ash, other]) {
+      c.inheritedDebt = { opening: 100_000_000, remaining: 100_000_000, annualRate: 0.04, annualPrincipal: 3_000_000 };
+      c.balance = -1_000_000;
+      expect(manageAIInheritedDebt(s, c, 1_000_000)).toEqual({ restructured: false, repaid: 0 });
+      c.balance = 100_000_000;
+      expect(manageAIInheritedDebt(s, c, 1_000_000).repaid).toBe(0);
+      expect(c.inheritedDebt.remaining).toBe(100_000_000);
+    }
   });
   it('reduces principal and charges interest, without charging after payoff', () => {
     const s = newGame({ seed: 21, userClubId: 'ash', managerName: 'T', currency: 'EUR' });

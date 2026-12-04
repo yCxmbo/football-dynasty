@@ -1,5 +1,14 @@
 /* Spanish (Spain). Keys are the English interface text (see src/i18n/index.ts). */
 export const es: Record<string, string> = {
+  "Club ownership": "Propiedad del club",
+  "Simulated ownership profile, not verified real-world ownership or personal wealth.": "Perfil de propiedad simulado, no propiedad real verificada ni patrimonio personal.",
+  "Ownership model": "Modelo de propiedad",
+  "Remaining owner funding capacity": "Capacidad de financiación restante del propietario",
+  "Owner contributions": "Aportaciones del propietario",
+  "Private owner": "Propietario privado",
+  "Ownership consortium": "Consorcio de propietarios",
+  "Member-owned club": "Club de socios",
+  "Investment group": "Grupo inversor",
   "Emergency owner contribution": "Aportación de emergencia del propietario",
   "One-time owner rescue covers overdraft only. Administration restrictions remain.": "El rescate único del propietario solo cubre el descubierto. Las restricciones de administración siguen vigentes.",
   "Accept emergency owner contribution?": "¿Aceptar la aportación de emergencia del propietario?",

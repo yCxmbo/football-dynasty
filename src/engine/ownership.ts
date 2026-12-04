@@ -72,3 +72,14 @@ export function acquisitionOffer(kind: OwnershipKind, reputation: number, equity
   profile.available = Math.min(profile.available, capital-price);
   return { ...profile, acquisitionPrice: price, acquisitionCapital: capital };
 }
+
+/** Estimated unrealized return for the current simulated owner only.
+ * Unknown historic acquisition costs are not treated as zero.
+ * Zero-cost acquisitions have no percentage return until capital is invested.
+ */
+export function ownerInvestmentReturn(owner: Ownership | undefined, equity: number) {
+  if (!owner || owner.acquisitionPrice === undefined || !Number.isFinite(owner.acquisitionPrice) || owner.acquisitionPrice < 0 || !Number.isFinite(owner.contributed) || owner.contributed < 0 || !Number.isFinite(equity) || equity < 0) return null;
+  const invested = owner.acquisitionPrice + owner.contributed;
+  const gain = equity - invested;
+  return { purchasePrice: owner.acquisitionPrice, contributions: owner.contributed, invested, equity, gain, roi: invested > 0 ? gain / invested : null };
+}

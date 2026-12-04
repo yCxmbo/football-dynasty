@@ -1,8 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import { newGame, firstTeam } from './game';
-import { clubValuation, recordValuations } from './valuation';
+import { clubValuation, recordValuations, valuationRankings } from './valuation';
 
 describe('club valuation', () => {
+  it('ranks eligible clubs by live valuations and filters by league', () => {
+    const s = newGame({ seed: 21, userClubId: 'ash', managerName: 'T', currency: 'EUR' });
+    const all = valuationRankings(s);
+    expect(all.length).toBe(Object.values(s.clubs).filter(c=>c.league&&!c.reserve).length);
+    expect(all.every((r,i)=>r.rank===i+1 && (i===0 || all[i-1].equity>=r.equity))).toBe(true);
+    const league = s.clubs.ash.league!;
+    const local = valuationRankings(s,'enterprise',league);
+    expect(local.every((r,i)=>s.clubs[r.clubId].league===league && r.rank===i+1 && (i===0 || local[i-1].enterprise>=r.enterprise))).toBe(true);
+    const before = all.find(r=>r.clubId==='ash')!;
+    s.clubs.ash.balance += 10_000_000_000;
+    const after = valuationRankings(s)[0];
+    expect(after.clubId).toBe('ash');
+    expect(after.equity).toBe(before.netAssets + 10_000_000_000);
+    expect(after.enterprise).toBe(before.enterprise);
+  });
   it('records immutable opening snapshots once per season, with no historical backfill', () => {
     const s = newGame({ seed: 21, userClubId: 'ash', managerName: 'T', currency: 'EUR' });
     const c = s.clubs.ash;

@@ -1,3 +1,4 @@
+import { clubValuation } from '../engine/valuation';
 import { reportedOwnershipFor } from '../data/real/ownership';
 import { ownershipOf, OWNERSHIP_LABELS, incomeExcludingOwnerFunds, ownerFinancing } from '../engine/ownership';
 import { ownerRescueOffer, requestOwnerRescue } from '../engine/distress';
@@ -73,6 +74,7 @@ export default function Finances({ g, update }: { g: GameState; update: (fn: (d:
         <div className="fn-row"><span>{tr("Remaining owner funding capacity")}</span><span/><strong><FD.Money amount={toCur(owner.available,cur)} currency={cur}/></strong></div>
         <div className="fn-row"><span>{tr("Owner contributions")}</span><span/><strong><FD.Money amount={toCur(owner.contributed,cur)} currency={cur}/></strong></div>
       </section>
+      <ValuationCard g={g} />
       {club.financialDistress && (club.financialDistress.administration || club.financialDistress.deficitWeeks > 0) && <section className="pg-card">
         <h2 className="pg-h">{tr("Financial distress")}</h2>
         {club.financialDistress.administration ? <><p className="fd-warn">{tr("Financial administration: new signings and bank loans are restricted.")}</p>
@@ -252,4 +254,27 @@ function FansAbroad({ g }: { g: GameState }) {
       </dl>
     </section>
   );
+}
+
+/** Estimated valuation, not available cash or an acquisition offer. */
+function ValuationCard({ g }: { g: GameState }) {
+  const v = clubValuation(g, g.userClubId);
+  const cur = g.currency;
+  const rows: Array<[string, number]> = [
+    [tr("Revenue-based franchise value"), v.franchise],
+    [tr("Adjusted squad asset value"), Math.round(v.squadValue * 0.5)],
+    [tr("Estimated infrastructure value"), v.infrastructure],
+    [tr("Estimated enterprise value"), v.enterprise],
+    [tr("Balance"), v.cash],
+    [tr("Transfer receivables"), v.receivables],
+    [tr("Outstanding financing"), -v.debt],
+    [tr("Other financial commitments"), -v.payables],
+  ];
+  return <section className="pg-card fn-list">
+    <h2 className="pg-h">{tr("Club valuation")}</h2>
+    <p className="hm-note">{tr("Simulated estimate, not a sale price or available cash.")}</p>
+    {rows.map(([label, amount]) => <div className="fn-row" key={label}><span>{label}</span><span/><strong><FD.Money amount={toCur(amount,cur)} currency={cur}/></strong></div>)}
+    <div className="fn-row fn-total"><span>{tr("Estimated equity value")}</span><span/><strong><FD.Money amount={toCur(v.equity,cur)} currency={cur}/></strong></div>
+    {v.netAssets < 0 && <p className="hm-note">{tr("Estimated net asset shortfall")}: <FD.Money amount={toCur(-v.netAssets,cur)} currency={cur}/></p>}
+  </section>;
 }

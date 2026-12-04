@@ -72,3 +72,15 @@ export function acquisitionOffer(kind: OwnershipKind, reputation: number, equity
   profile.available = Math.min(profile.available, capital-price);
   return { ...profile, acquisitionPrice: price, acquisitionCapital: capital };
 }
+
+/** Unrealized return on a recorded acquisition. No invented purchase basis for
+ * original owners or legacy takeovers. Uncommitted capital is not invested. */
+export function ownerInvestmentReturn(owner: Ownership | undefined, equity: number) {
+  if (!owner || owner.acquisitionPrice === undefined || !Number.isFinite(owner.acquisitionPrice) || owner.acquisitionPrice < 0 || !Number.isFinite(owner.contributed) || owner.contributed < 0 || !Number.isFinite(equity) || equity < 0) return null;
+  const purchasePrice = owner.acquisitionPrice;
+  const contributions = owner.contributed;
+  const invested = purchasePrice + contributions;
+  if (!Number.isFinite(invested)) return null;
+  const gain = equity - invested;
+  return { purchasePrice, contributions, invested, equity, gain, roi: invested > 0 ? gain / invested : null };
+}

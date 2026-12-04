@@ -1,3 +1,4 @@
+import { inAdministration } from './distress';
 import { pName } from './namesakes';
 import { transferPriority, preferenceWageFactor } from './transfer-preferences';
 import { maybeContest, raiseInContest } from './contests';
@@ -146,6 +147,8 @@ export type OfferOutcome = OfferResponse & { done?: boolean };
  * Do not mutate negotiations or budgets here.
  */
 export function offerBlocked(s: GameState, p: Player, o: OfferTerms): string | undefined {
+  const restriction = signingBlocked(s, p.age);
+  if (restriction) return restriction;
   const amounts = [o.fee, o.appearanceFee, o.goalBonus, o.wage, o.signingBonus, o.releaseClause, o.agentFee];
   if (amounts.some((v) => !Number.isFinite(v) || v < 0)) return 'Invalid transfer amounts.';
   if (!Number.isFinite(o.upfront) || o.upfront < 0 || o.upfront > 100 ||
@@ -387,6 +390,7 @@ export function activateBuyBack(s: GameState, playerId: string): string | null {
   const c = buyBackFor(s, playerId);
   const p = s.players[playerId];
   if (!c || !p) return 'There is no buy-back clause you can use for him.';
+  { const b = signingBlocked(s, p.age); if (b) return b; }
   if (!windowOpen(s)) return windowLabel(s);
   const club = s.clubs[s.userClubId];
   if (c.fee > club.transferBudget) return 'The buy-back fee is more than your transfer budget.';
@@ -400,7 +404,7 @@ export function respondToBid(s: GameState, bidId: string, accept: boolean) {
   const p = s.players[b.playerId];
   if (!accept || !p || p.clubId !== s.userClubId) { b.status = 'rejected'; return; }
   const buyer = s.clubs[b.fromClubId], club = s.clubs[s.userClubId];
-  if (!buyer || (!isHuman(s, buyer.id) && b.fee > spendable(s, buyer.id))) {
+  if (!buyer || inAdministration(buyer) || (!isHuman(s, buyer.id) && b.fee > spendable(s, buyer.id))) {
     b.status = 'expired';
     inbox(s, { category: 'transfers', from: 'Director of football', subject: 'Transfer offer withdrawn', body: ['The buying club can no longer afford the agreed fee.'] });
     return;

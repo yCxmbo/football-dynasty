@@ -1,3 +1,4 @@
+import { aiCanCommitWage } from './ai-wages';
 import { recoverAIClub } from './financial-recovery';
 import { initializeInheritedDebt, inheritedDebtWeekly } from './inherited-debt';
 import { makeRumours, runMarket, spendable } from './market';
@@ -1189,8 +1190,9 @@ function aiTransfers(state: GameState, rng: ReturnType<typeof createRng>) {
       const age = rng.int(21, 28);
       const ca = clamp(Math.round(level + rng.int(0, 12)), 60, 190);
       const fee = valueFor(ca, ca + 5, age);
-      if (fee > Math.min(spend, spendable(state, c.id))) break;
+      if (fee > Math.min(spend, spendable(state, c.id)) || !aiCanCommitWage(state, c.id, wageFor(ca, c.reputation), weakest.wage)) break;
       const p = makePlayer(rng, { id: `p${state.nextId++}`, clubId: c.id, pos: weakest.pos, ca, pa: ca + rng.int(0, 8), age, squad: 'First team', number: weakest.number, year: state.year, reputation: c.reputation, country: c.country });
+      if (!aiCanCommitWage(state, c.id, p.wage, weakest.wage)) break;
       p.joined = state.year;
       state.players[p.id] = p; noteJoined(state, p);
       Object.assign(weakest, { clubId: FREE_AGENT, captain: false });

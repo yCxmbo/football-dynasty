@@ -1,3 +1,5 @@
+import { aiCanCommitWage } from './ai-wages';
+import { wageFor } from './world';
 import { inAdministration } from './distress';
 import { isHuman } from './humans';
 import { squadOf } from './index';
@@ -30,10 +32,10 @@ export function recoverAIClub(s: GameState, clubId: string): boolean {
     const buyers = Object.values(s.clubs).filter(b => b.id !== clubId && b.league && !isHuman(s,b.id) && !inAdministration(b))
       .map(b => ({ club: b, budget: spendable(s,b.id) })).filter(b => b.budget > 0)
       .sort((a,b) => b.budget - a.budget || a.club.id.localeCompare(b.club.id));
-    const p = candidates.find(p => buyers.some(b => b.budget >= Math.max(1, Math.round(p.value * 0.85))));
+    const p = candidates.find(p => buyers.some(b => b.budget >= Math.max(1, Math.round(p.value * 0.85)) && aiCanCommitWage(s,b.club.id,Math.max(p.wage,wageFor(p.ability,b.club.reputation)))));
     if (!p) break;
     const fee = Math.max(1, Math.round(p.value * 0.85));
-    const buyer = buyers.find(b => b.budget >= fee)!;
+    const buyer = buyers.find(b => b.budget >= fee && aiCanCommitWage(s,b.club.id,Math.max(p.wage,wageFor(p.ability,b.club.reputation))))!;
     completeDeal(s,p,buyer.club.id,fee,seasonLabel(s.year),false,true);
     c.transferBudget = 0;
   }

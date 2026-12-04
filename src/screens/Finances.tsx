@@ -1,4 +1,4 @@
-import { clubValuation } from '../engine/valuation';
+import { clubValuation, valuationRankings, type ValuationMetric } from '../engine/valuation';
 import { reportedOwnershipFor } from '../data/real/ownership';
 import { ownershipOf, OWNERSHIP_LABELS, incomeExcludingOwnerFunds, ownerFinancing } from '../engine/ownership';
 import { ownerRescueOffer, requestOwnerRescue } from '../engine/distress';
@@ -76,6 +76,7 @@ export default function Finances({ g, update }: { g: GameState; update: (fn: (d:
       </section>
       <ValuationCard g={g} />
       <ValuationHistory g={g} />
+      <ValuationRankings g={g} />
       {club.financialDistress && (club.financialDistress.administration || club.financialDistress.deficitWeeks > 0) && <section className="pg-card">
         <h2 className="pg-h">{tr("Financial distress")}</h2>
         {club.financialDistress.administration ? <><p className="fd-warn">{tr("Financial administration: new signings and bank loans are restricted.")}</p>
@@ -299,5 +300,28 @@ function ValuationHistory({ g }: { g: GameState }) {
     <p className="hm-note">{tr("Estimated enterprise value")} — {tr("Dashed line")} · {tr("Estimated equity value")} — {tr("Solid line")}</p>
     <table className="fd-mini"><thead><tr><th>{tr("Season")}</th><th className="fd-num">{tr("Estimated enterprise value")}</th><th className="fd-num">{tr("Estimated equity value")}</th></tr></thead>
       <tbody>{history.slice().reverse().map(v=><tr key={v.year}><td>{seasonLabel(v.year)}</td><td className="fd-num"><FD.Money amount={toCur(v.enterprise,cur)} currency={cur}/></td><td className="fd-num"><FD.Money amount={toCur(v.equity,cur)} currency={cur}/></td></tr>)}</tbody></table>
+  </section>;
+}
+
+function ValuationRankings({ g }: { g: GameState }) {
+  const [metric,setMetric] = useState<ValuationMetric>('equity');
+  const [league,setLeague] = useState('');
+  const [expanded,setExpanded] = useState(false);
+  const cur = g.currency;
+  // Keep the full world calculation opt-in on the already extensive finance page.
+  const rows = expanded ? valuationRankings(g,metric,league || undefined) : [];
+  const own = rows.find(r=>r.clubId===g.userClubId);
+  const shown = rows.slice(0,20);
+  if (own && own.rank>20) shown.push(own);
+  return <section className="pg-card fn-list">
+    <h2 className="pg-h">{tr("Club valuation rankings")}</h2>
+    <p className="hm-note">{tr("Live estimates for league clubs in your simulated world.")}</p>
+    <FD.Button variant="secondary" onClick={()=>setExpanded(v=>!v)}>{expanded ? tr("Hide valuation rankings") : tr("Show valuation rankings")}</FD.Button>
+    {expanded && <>
+      <div className="fn-row"><label htmlFor="valuation-metric">{tr("Rank by valuation")}</label><span/><select id="valuation-metric" value={metric} onChange={e=>setMetric(e.target.value==='enterprise'?'enterprise':'equity')}><option value="equity">{tr("Estimated equity value")}</option><option value="enterprise">{tr("Estimated enterprise value")}</option></select></div>
+      <div className="fn-row"><label htmlFor="valuation-league">{tr("League")}</label><span/><select id="valuation-league" value={league} onChange={e=>setLeague(e.target.value)}><option value="">{tr("All leagues")}</option>{g.world.leagues.map(l=><option value={l.id} key={l.id}>{l.name}</option>)}</select></div>
+      {own && <p className="hm-note">{tr("Your club")}: #{own.rank} / {rows.length}</p>}
+      <table className="fd-mini"><thead><tr><th>#</th><th>{tr("Club")}</th><th className="fd-num">{metric==='equity'?tr("Estimated equity value"):tr("Estimated enterprise value")}</th></tr></thead><tbody>{shown.map(r=><tr key={r.clubId}><td>{r.rank}</td><td>{r.clubId===g.userClubId?<strong>{g.clubs[r.clubId].name}</strong>:g.clubs[r.clubId].name}</td><td className="fd-num"><FD.Money amount={toCur(r[metric],cur)} currency={cur}/></td></tr>)}</tbody></table>
+    </>}
   </section>;
 }

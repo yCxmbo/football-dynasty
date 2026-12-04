@@ -1,12 +1,41 @@
 import { describe, expect, it } from 'vitest';
 import { newGame } from './game';
-import { reviewFinancialDistress, inAdministration, ownerRescueOffer, requestOwnerRescue, acceptOwnerRescue } from './distress';
+import { reviewFinancialDistress, inAdministration, ownerRescueOffer, requestOwnerRescue, acceptOwnerRescue, sanctionAdministration, ADMINISTRATION_POINTS } from './distress';
 import { signingBlocked } from './rules';
 import { loanLimit } from './sponsors';
 import { spendable } from './market';
+import { leagueTableOf } from './competitions';
+import { rivalCanAfford } from './contests';
 
 const game = () => newGame({ seed: 21, userClubId: 'ash', managerName: 'T', currency: 'EUR' });
 describe('financial administration', () => {
+  it('deducts six league points once per season, even after recovery', () => {
+    const s = game(), c = s.clubs.ash;
+    const pts = () => leagueTableOf(s, c.league!).find(r => r.clubId === c.id)!.pts;
+    const initial = pts();
+    c.balance = -10_000_000;
+    reviewFinancialDistress(c, 13, 1_000_000);
+    expect(sanctionAdministration(s, c, false)).toBe(true);
+    expect(pts()).toBe(initial - ADMINISTRATION_POINTS);
+    expect(sanctionAdministration(s, c, true)).toBe(false);
+    c.balance = 0;
+    reviewFinancialDistress(c, 8, 1_000_000);
+    expect(pts()).toBe(initial - ADMINISTRATION_POINTS);
+    c.balance = -10_000_000;
+    reviewFinancialDistress(c, 13, 1_000_000);
+    expect(sanctionAdministration(s, c, false)).toBe(false);
+    s.year++;
+    expect(pts()).toBe(initial);
+  });
+  it('excludes embargoed AI clubs from bidding contests even with money available', () => {
+    const s = game();
+    const c = Object.values(s.clubs).find(x => x.id !== s.userClubId && !!x.league)!;
+    const p = Object.values(s.players).find(x => x.clubId === s.userClubId)!;
+    c.balance = -10_000_000;
+    reviewFinancialDistress(c, 13, 1_000_000);
+    c.balance = 100_000_000; c.transferBudget = 100_000_000; c.wageBudget = 100_000_000;
+    expect(rivalCanAfford(s, p, { clubId: c.id, fee: 1, wage: 1 })).toBe(false);
+  });
   it('offers a single capped rescue without creating positive cash or lifting restrictions', () => {
     const s = game(), c = s.clubs.ash;
     c.reputation = 50; c.balance = -10_000_000;

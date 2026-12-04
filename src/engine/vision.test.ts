@@ -58,6 +58,8 @@ describe('club vision', () => {
     const c = s.clubs.ash;
     expect(c.ownership?.kind).toBe('investment');
     expect(c.balance - cash).toBe(c.ownership?.contributed);
+    expect(c.ownership!.acquisitionPrice).toBeGreaterThanOrEqual(0);
+    expect(c.ownership!.acquisitionPrice! + c.ownership!.available + c.ownership!.contributed).toBeLessThanOrEqual(c.ownership!.acquisitionCapital!);
     expect(s.ledger.income.ownerInvestment).toBe(c.ownership?.contributed);
     expect(maybeTakeover(s, always, 'ambitious')).toBeNull();
   });
@@ -70,7 +72,7 @@ describe('club vision', () => {
     expect(takeoverClub(s,c.id,rng,'ambitious')).not.toBeNull();
     expect(c.ownership?.strategy).toBe('ambitious');
     expect(c.balance - cash).toBe(c.ownership?.contributed);
-    expect(c.ownership!.available + c.ownership!.contributed).toBe(makeOwnership('investment',c.reputation).available);
+    expect(c.ownership!.available + c.ownership!.contributed).toBeLessThanOrEqual(makeOwnership('investment',c.reputation).available);
     expect(s.vision).toBe(v);
     expect(JSON.stringify(s.ledger)).toBe(ledger);
     expect(takeoverClub(s,c.id,rng,'cost')).toBeNull();

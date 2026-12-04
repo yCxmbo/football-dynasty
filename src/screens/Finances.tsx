@@ -91,6 +91,7 @@ export default function Finances({ g, update }: { g: GameState; update: (fn: (d:
         <Breakdown title={tr("Expenses")} rows={EXPENSES.map(([k, l]) => [l, L.expenses[k] ?? 0])} cur={cur} />
       </div>
       {ownerFinancing(L.income) > 0 && <Breakdown title={tr("Owner financing")} rows={FINANCING.map(([k,l]) => [l,L.income[k] ?? 0])} cur={cur} />}
+      {(L.ownerDividends ?? 0) > 0 && <Breakdown title={tr("Owner distributions")} rows={[["Dividends paid",L.ownerDividends ?? 0]]} cur={cur} />}
       <Supporters g={g} update={update} />
       <Sponsors g={g} update={update} />
       <Deals g={g} />
@@ -104,6 +105,7 @@ export default function Finances({ g, update }: { g: GameState; update: (fn: (d:
       {g.lastLedger && (
         <section className="pg-card">
           <h2 className="pg-h">{tr("Last season")}</h2>
+          {(g.lastLedger.ownerDividends ?? 0) > 0 && <p className="hm-note">{tr("Dividends paid")}: <FD.Money amount={toCur(g.lastLedger.ownerDividends ?? 0,cur)} currency={cur}/></p>}
           {ownerFinancing(g.lastLedger.income) > 0 && <p className="hm-note">{tr("Owner financing")}: <FD.Money amount={toCur(ownerFinancing(g.lastLedger.income),cur)} currency={cur}/></p>}
           <p className="hm-note">{tr("Income ")}<FD.Money amount={toCur(incomeExcludingOwnerFunds(g.lastLedger.income), cur)} currency={cur} />{tr(" · expenses ")}<FD.Money amount={toCur(Object.values(g.lastLedger.expenses).reduce((a, b) => a + b, 0), cur)} currency={cur} />{tr(" · result ")}<FD.Money amount={toCur(incomeExcludingOwnerFunds(g.lastLedger.income) - Object.values(g.lastLedger.expenses).reduce((a, b) => a + b, 0), cur)} currency={cur} signed /></p>
         </section>
@@ -281,8 +283,8 @@ function ValuationCard({ g }: { g: GameState }) {
     {v.netAssets < 0 && <p className="hm-note">{tr("Estimated net asset shortfall")}: <FD.Money amount={toCur(-v.netAssets,cur)} currency={cur}/></p>}
     {investment && <>
       <h3 className="pg-h">{tr("Owner investment return")}</h3>
-      <p className="hm-note">{tr("Unrealized estimate based on recorded acquisition cost and capital contributions; not a cash payout.")}</p>
-      {([[tr("Acquisition price"),investment.purchasePrice],[tr("Owner contributions"),investment.contributions],[tr("Total owner investment"),investment.invested],[tr("Unrealized gain or loss"),investment.gain]] as Array<[string,number]>).map(([label,amount])=><div className="fn-row" key={label}><span>{label}</span><span/><strong><FD.Money amount={toCur(amount,cur)} currency={cur}/></strong></div>)}
+      <p className="hm-note">{tr("Estimated total return includes dividends and unrealized equity gains.")}</p>
+      {([[tr("Acquisition price"),investment.purchasePrice],[tr("Owner contributions"),investment.contributions],[tr("Total owner investment"),investment.invested],[tr("Unrealized gain or loss"),investment.gain],[tr("Dividends received"),investment.dividends],[tr("Total investment gain or loss"),investment.totalGain]] as Array<[string,number]>).map(([label,amount])=><div className="fn-row" key={label}><span>{label}</span><span/><strong><FD.Money amount={toCur(amount,cur)} currency={cur}/></strong></div>)}
       <div className="fn-row fn-total"><span>{tr("Estimated return on investment")}</span><span/><strong>{investment.roi===null?'—':(investment.roi*100).toFixed(1)+'%'}</strong></div>
     </>}
   </section>;

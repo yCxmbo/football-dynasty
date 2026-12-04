@@ -1,4 +1,4 @@
-import { reviewFinancialDistress, inAdministration, acceptOwnerRescue } from './distress';
+import { reviewFinancialDistress, inAdministration, acceptOwnerRescue, sanctionAdministration } from './distress';
 import { inheritedDebtWeekly, serviceInheritedDebt, manageAIInheritedDebt } from './inherited-debt';
 import { tvFee } from './tv';
 /* Club finances: weekly income and costs for every club; budgets and prize money at season end. */
@@ -90,7 +90,9 @@ function clubWeek(s: GameState, c: Club, homeIds: Set<string>, positions: Record
     const debtBefore = c.inheritedDebt?.remaining ?? 0;
     const debtPayment = serviceInheritedDebt(c, w);
     const principalPaid = debtBefore - (c.inheritedDebt?.remaining ?? 0);
+    const wasInAdministration = inAdministration(c);
     reviewFinancialDistress(c, w, (wages + staff + stadium + debtPayment) / w);
+    sanctionAdministration(s, c, wasInAdministration);
     if (!isHuman(s, c.id)) acceptOwnerRescue(c);
     if (c.id === s.userClubId) {
       const L = s.ledger;

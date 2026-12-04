@@ -67,7 +67,7 @@ export default function Finances({ g, update }: { g: GameState; update: (fn: (d:
       <section className="pg-card fn-list">
         <h2 className="pg-h">{tr("Club ownership")}</h2>
         <p className="hm-note">{tr("Simulated ownership profile, not verified real-world ownership or personal wealth.")}</p>
-        {reportedOwner && <p className="hm-note">{tr("Starting-world ownership")}: {reportedOwner.description} · <a href={reportedOwner.source} target="_blank" rel="noreferrer">{tr("Source")}</a></p>}
+        {reportedOwner && <p className="hm-note">{tr("Starting-world ownership")}: {reportedOwner.description} · <a href={reportedOwner.source} target="_blank" rel="noopener noreferrer" style={{ color: "inherit", textDecoration: "underline" }}>{tr("Source")}</a></p>}
         <div className="fn-row"><span>{tr("Ownership model")}</span><span/><strong>{tr(OWNERSHIP_LABELS[owner.kind])}</strong></div>
         <div className="fn-row"><span>{tr("Remaining owner funding capacity")}</span><span/><strong><FD.Money amount={toCur(owner.available,cur)} currency={cur}/></strong></div>
         <div className="fn-row"><span>{tr("Owner contributions")}</span><span/><strong><FD.Money amount={toCur(owner.contributed,cur)} currency={cur}/></strong></div>
@@ -133,7 +133,7 @@ function ReportedDebtCard({ g, update }: { g: GameState; update: (fn: (d: GameSt
       <FD.Button variant="secondary" onClick={() => { if (window.confirm(tr("Confirm debt restructuring?"))) update(d => { restructureInheritedDebt(d); }); }}>{tr("Debt restructuring")}</FD.Button>
     </div>}
     {reports?.length ? reports.map((r) => <div key={r.scope} className="fn-row">
-      <span>{r.scope}<br/><small>{r.asOf} · <a href={r.source} target="_blank" rel="noopener noreferrer">Source</a></small></span>
+      <span>{r.scope}<br/><small>{r.asOf} · <a href={r.source} target="_blank" rel="noopener noreferrer" style={{ color: "inherit", textDecoration: "underline" }}>Source</a></small></span>
       <span />
       <strong>{new Intl.NumberFormat('en', { style: 'currency', currency: r.currency, maximumFractionDigits: 0 }).format(r.amount)}</strong>
     </div>) : <p className="hm-note">{tr("No verified debt disclosure in the database. This does not mean the club is debt-free.")}</p>}

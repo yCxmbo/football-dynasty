@@ -1,3 +1,4 @@
+import { aiCanCommitWage } from './ai-wages';
 import { inAdministration } from './distress';
 import { inheritedDebtWeekly } from './inherited-debt';
 /* The transfer market between computer-run clubs: big clubs sign the best players from smaller ones, in the
@@ -183,6 +184,7 @@ export function runMarket(s: GameState, rng: Rng, window: 'Summer' | 'January', 
       p ??= rng.chance(light ? 0.5 : 0.7) ? findTarget(s, rng, c.id, pool, budget) : undefined;
       if (!p) break;
       const fee = marketFee(s, p);
+      if (!aiCanCommitWage(s, c.id, Math.max(p.wage, wageFor(p.ability, c.reputation)))) break;
       completeDeal(s, p, c.id, fee, season, !!r && r.playerId === p.id);
       const at = pool.indexOf(p);
       if (at >= 0) pool.splice(at, 1);

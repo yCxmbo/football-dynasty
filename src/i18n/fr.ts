@@ -1,5 +1,10 @@
 /* French (France). Keys are the English interface text (see src/i18n/index.ts). */
 export const fr: Record<string, string> = {
+  "Club valuation rankings": "Classement des valorisations des clubs",
+  "Live estimates for league clubs in your simulated world.": "Estimations actuelles des clubs de championnat de votre monde simulé.",
+  "Hide valuation rankings": "Masquer le classement des valorisations",
+  "Show valuation rankings": "Afficher le classement des valorisations",
+  "Rank by valuation": "Classer par valorisation",
   "Valuation history": "Historique des valorisations",
   "Season-opening estimates; historical values are not reconstructed for older saves.": "Estimations de début de saison ; les valeurs historiques des anciennes sauvegardes ne sont pas reconstituées.",
   "Dashed line": "Ligne en pointillés",

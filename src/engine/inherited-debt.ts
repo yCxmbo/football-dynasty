@@ -1,3 +1,4 @@
+import { isHuman } from './humans';
 import type { Club, GameState } from './types';
 import { reportedDebtFor } from '../data/real/debt';
 
@@ -63,10 +64,34 @@ export function restructuringOffer(c: Club) {
   return { fee, remaining, annualRate, annualPrincipal, years, weekly };
 }
 export function restructureInheritedDebt(s: GameState): boolean {
-  const c = s.clubs[s.userClubId], offer = restructuringOffer(c);
+  return restructureClubDebt(s.clubs[s.userClubId]);
+}
+function restructureClubDebt(c: Club): boolean {
+  const offer = restructuringOffer(c);
   if (!offer || !c.inheritedDebt) return false;
   Object.assign(c.inheritedDebt, { remaining: offer.remaining, annualRate: offer.annualRate, annualPrincipal: offer.annualPrincipal, restructured: true });
   // Refinancing is not new cash and cannot replenish the transfer budget.
   c.transferBudget = Math.max(0, Math.min(c.transferBudget, c.balance - 8 * inheritedDebtWeekly(c)));
   return true;
+}
+
+/** Annual AI decision after prize income, before budgets are set. Retain a full
+ * 26 weeks of operating costs and servicing, plus outstanding transfer
+ * obligations and a reputation-based liquidity floor. Spend only 25% of
+ * surplus, capped at 10% of outstanding principal per season.
+ */
+export function manageAIInheritedDebt(s: GameState, c: Club, weeklyOperatingCosts: number): { restructured: boolean; repaid: number } {
+  const none = { restructured: false, repaid: 0 };
+  if (isHuman(s, c.id) || !c.inheritedDebt || c.inheritedDebt.remaining <= 0 || !Number.isFinite(weeklyOperatingCosts) || weeklyOperatingCosts < 0) return none;
+  if (c.balance < 0) return { restructured: restructureClubDebt(c), repaid: 0 };
+  const committed = (s.installments ?? []).filter(i => i.clubId === c.id).reduce((sum, i) => sum + Math.max(0, i.remaining), 0);
+  const reserve = Math.max(c.reputation ** 2 * 5000, 26 * (weeklyOperatingCosts + inheritedDebtWeekly(c))) + committed;
+  const surplus = Math.max(0, c.balance - reserve);
+  const d = c.inheritedDebt;
+  const repaid = Math.floor(Math.min(surplus * 0.25, d.remaining * 0.1));
+  if (repaid <= 0) return none;
+  d.remaining -= repaid;
+  c.balance -= repaid;
+  c.transferBudget = Math.max(0, Math.min(c.transferBudget, c.balance - reserve));
+  return { restructured: false, repaid };
 }

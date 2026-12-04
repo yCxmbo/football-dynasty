@@ -1,6 +1,6 @@
 import { clubValuation, valuationRankings, type ValuationMetric } from '../engine/valuation';
 import { reportedOwnershipFor } from '../data/real/ownership';
-import { ownershipOf, OWNERSHIP_LABELS, incomeExcludingOwnerFunds, ownerFinancing } from '../engine/ownership';
+import { ownershipOf, OWNERSHIP_LABELS, incomeExcludingOwnerFunds, ownerFinancing, ownerInvestmentReturn } from '../engine/ownership';
 import { ownerRescueOffer, requestOwnerRescue } from '../engine/distress';
 import { useState } from 'react';
 import { inheritedDebtWeekly, repayInheritedDebt, restructuringOffer, restructureInheritedDebt } from '../engine/inherited-debt';
@@ -261,6 +261,7 @@ function FansAbroad({ g }: { g: GameState }) {
 /** Estimated valuation, not available cash or an acquisition offer. */
 function ValuationCard({ g }: { g: GameState }) {
   const v = clubValuation(g, g.userClubId);
+  const investment = ownerInvestmentReturn(g.clubs[g.userClubId].ownership,v.equity);
   const cur = g.currency;
   const rows: Array<[string, number]> = [
     [tr("Revenue-based franchise value"), v.franchise],
@@ -277,6 +278,12 @@ function ValuationCard({ g }: { g: GameState }) {
     <p className="hm-note">{tr("Simulated estimate, not a sale price or available cash.")}</p>
     {rows.map(([label, amount]) => <div className="fn-row" key={label}><span>{label}</span><span/><strong><FD.Money amount={toCur(amount,cur)} currency={cur}/></strong></div>)}
     <div className="fn-row fn-total"><span>{tr("Estimated equity value")}</span><span/><strong><FD.Money amount={toCur(v.equity,cur)} currency={cur}/></strong></div>
+    {investment && <>
+      <h3 className="pg-h">{tr("Estimated owner investment return")}</h3>
+      <p className="hm-note">{tr("Unrealized estimate for the current owner, not club profit or cash.")}</p>
+      {([[tr("Acquisition price"),investment.purchasePrice],[tr("Owner contributions"),investment.contributions],[tr("Total invested capital"),investment.invested],[tr("Estimated investment gain or loss"),investment.gain]] as Array<[string,number]>).map(([label,amount])=><div className="fn-row" key={label}><span>{label}</span><span/><strong><FD.Money amount={toCur(amount,cur)} currency={cur}/></strong></div>)}
+      <div className="fn-row fn-total"><span>{tr("Estimated return on investment")}</span><span/><strong>{investment.roi===null ? "—" : (investment.roi*100).toFixed(1)+"%"}</strong></div>
+    </>}
     {v.netAssets < 0 && <p className="hm-note">{tr("Estimated net asset shortfall")}: <FD.Money amount={toCur(-v.netAssets,cur)} currency={cur}/></p>}
   </section>;
 }

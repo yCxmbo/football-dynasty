@@ -1,3 +1,4 @@
+import { aiOwnerPolicy } from './owner-policy';
 import { aiCanCommitWage } from './ai-wages';
 import { inAdministration } from './distress';
 import { inheritedDebtWeekly } from './inherited-debt';
@@ -135,7 +136,7 @@ function freeNumber(s: GameState, clubId: string) {
 /** Completes a deal between two computer-run clubs. The buyer lets its weakest first-teamer go if the squad is full. */
 export function completeDeal(s: GameState, p: Player, buyerId: string, fee: number, season: string, rumoured = false, distress = false) {
   const buyer = s.clubs[buyerId], seller = s.clubs[p.clubId];
-  seller.balance += fee; seller.transferBudget = inAdministration(seller) || distress ? 0 : seller.transferBudget + Math.round(fee * 0.5);
+  seller.balance += fee; seller.transferBudget = inAdministration(seller) || distress ? 0 : seller.transferBudget + Math.round(fee * aiOwnerPolicy(seller).saleReinvestment);
   buyer.balance -= fee; buyer.transferBudget = Math.max(0, buyer.transferBudget - fee);
   recordTransfer(s, p.name, seller.name, buyer.name, fee, season, { playerId: p.id, fromId: seller.id, toId: buyer.id, rumoured, distress });
   settleSale(s, p.id, seller.id, fee);
@@ -156,8 +157,9 @@ export const spendable = (s: GameState, clubId: string) => {
   const c = s.clubs[clubId];
   if (inAdministration(c)) return 0;
   const committed = s.installments.filter(i => i.clubId === clubId).reduce((sum, i) => sum + i.remaining, 0);
-  const reserve = Math.max(c.reputation * c.reputation * 5000, 8 * (inheritedDebtWeekly(c) + wageBillOf(s, clubId) + staffPerWeek(c) + stadiumUpkeepPerWeek(c) + upkeepPerWeek(s, clubId)));
-  const cashAllowance = Math.max(0, c.balance - committed - reserve) * 0.5;
+  const policy = aiOwnerPolicy(c);
+  const reserve = Math.max(c.reputation * c.reputation * 5000, policy.reserveWeeks * (inheritedDebtWeekly(c) + wageBillOf(s, clubId) + staffPerWeek(c) + stadiumUpkeepPerWeek(c) + upkeepPerWeek(s, clubId)));
+  const cashAllowance = Math.max(0, c.balance - committed - reserve) * policy.spendingShare;
   return Math.max(0, Math.min(c.transferBudget, cashAllowance));
 };
 

@@ -1,5 +1,6 @@
 /* Portuguese (Brazilian usage). Keys are the English interface text (see src/i18n/index.ts). */
 export const pt: Record<string, string> = {
+  "Starting-world ownership": "Propriedade no início da partida",
   "Club ownership": "Propriedade do clube",
   "Simulated ownership profile, not verified real-world ownership or personal wealth.": "Perfil de propriedade simulado, não propriedade real verificada nem patrimônio pessoal.",
   "Ownership model": "Modelo de propriedade",

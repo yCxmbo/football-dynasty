@@ -1,5 +1,9 @@
 /* French (France). Keys are the English interface text (see src/i18n/index.ts). */
 export const fr: Record<string, string> = {
+  "Debt restructuring": "Restructuration de la dette",
+  "One-time hardship refinancing adds a fee to debt and extends repayments. No new cash is received.": "Le refinancement exceptionnel ajoute des frais à la dette et prolonge les remboursements. Aucun nouvel encaissement.",
+  "Refinancing fee": "Frais de refinancement",
+  "Confirm debt restructuring?": "Confirmer la restructuration de la dette ?",
   "Estimated weekly payment": "Paiement hebdomadaire estimé",
   "Voluntary principal repayment": "Remboursement volontaire du principal",
   "Confirm inherited debt repayment?": "Confirmer le remboursement de la dette héritée ?",

@@ -205,6 +205,7 @@ export function answerOption(s: GameState, playerId: string, buy: boolean): stri
   const p = s.players[playerId];
   if (!opt || !p) return 'The option has lapsed.';
   if (!buy) return `${pName(p)} stays at ${s.clubs[p.clubId]?.name ?? 'his club'}.`;
+  { const b = signingBlocked(s, p.age); if (b) return b; }
   if (p.clubId !== opt.fromId) return `${pName(p)} has moved on, so the option has lapsed.`;
   const club = s.clubs[s.userClubId];
   if (club.balance < opt.fee) return `We can't afford the ${Math.round(opt.fee / 1e5) / 10}M fee, so the option has lapsed.`;

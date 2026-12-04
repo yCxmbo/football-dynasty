@@ -1,3 +1,4 @@
+import { inAdministration } from './distress';
 /* Spending rules. Each league caps a club's squad cost against its income: players' wages for a year, plus a third
    of the season's net transfer spend (spread over a typical contract), divided by a year's expected income (TV,
    gate, sponsorship, merchandise). The limit is 90% unless a league sets its own (`costLimit` in the world file);
@@ -78,4 +79,5 @@ export function judgeSpending(s: GameState): Verdict[] {
 
 /** Why you may not sign or borrow a player of this age now (a scenario's rule, or a transfer ban), or null. */
 export const signingBlocked = (s: GameState, age: number) => blockedSigning(s, age)
+  ?? (inAdministration(s.clubs[s.userClubId]) ? 'Transfer ban: the club is in financial administration.' : null)
   ?? (transferBanned(s, s.userClubId, dateOf(s)) ? 'Transfer ban: the club broke the spending rules and may not sign or borrow players this window.' : null);

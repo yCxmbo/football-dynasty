@@ -1,3 +1,4 @@
+import { inAdministration } from './distress';
 import { inheritedDebtWeekly } from './inherited-debt';
 /* The transfer market between computer-run clubs: big clubs sign the best players from smaller ones, in the
    summer (at the season's turn) and in January. Rumours build before each window; many come true, and a
@@ -152,6 +153,7 @@ export function completeDeal(s: GameState, p: Player, buyerId: string, fee: numb
 /** How much a computer-run club can spend: half of what it holds above a reserve that grows with its size. */
 export const spendable = (s: GameState, clubId: string) => {
   const c = s.clubs[clubId];
+  if (inAdministration(c)) return 0;
   const committed = s.installments.filter(i => i.clubId === clubId).reduce((sum, i) => sum + i.remaining, 0);
   const reserve = Math.max(c.reputation * c.reputation * 5000, 8 * (inheritedDebtWeekly(c) + wageBillOf(s, clubId) + staffPerWeek(c) + stadiumUpkeepPerWeek(c) + upkeepPerWeek(s, clubId)));
   const cashAllowance = Math.max(0, c.balance - committed - reserve) * 0.5;

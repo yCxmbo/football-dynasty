@@ -1,9 +1,31 @@
 import { describe, expect, it } from 'vitest';
 import { newGame } from './game';
-import { acquisitionOffer, makeOwnership, ownershipOf, contributeOwnerFunds, protectedOwnership, validOwnershipKind, annualOwnerInvestment, incomeExcludingOwnerFunds, ownerFinancing, ownerInvestmentReturn } from './ownership';
+import { acquisitionOffer, makeOwnership, ownershipOf, contributeOwnerFunds, protectedOwnership, validOwnershipKind, annualOwnerInvestment, incomeExcludingOwnerFunds, ownerFinancing, ownerInvestmentReturn, annualOwnerDividend } from './ownership';
 import { reviewFinancialDistress, ownerRescueOffer, requestOwnerRescue } from './distress';
 
 describe('club ownership', () => {
+  it('pays only affordable dividends and includes them in total investor returns', () => {
+    const s = newGame({ seed: 21, userClubId: 'ash', managerName: 'T', currency: 'EUR' });
+    const c = s.clubs.ash;
+    c.ownership = { ...makeOwnership('investment',50), acquisitionPrice:100_000_000, strategy:'cost' };
+    c.balance = 100_000_000;
+    c.transferBudget = 100_000_000;
+    const available = c.ownership.available;
+    expect(annualOwnerDividend(c,s.year,2_000_000,1_000_000,10_000_000,0)).toBe(5_000_000);
+    expect(c.balance).toBe(95_000_000);
+    expect(c.transferBudget).toBe(59_000_000);
+    expect(c.ownership.available).toBe(available);
+    expect(c.ownership.dividends).toBe(5_000_000);
+    expect(ownerInvestmentReturn(c.ownership,95_000_000)?.roi).toBe(0);
+    expect(annualOwnerDividend(c,s.year,2_000_000,1_000_000,10_000_000,0)).toBe(0);
+    expect(annualOwnerDividend(c,s.year+1,2_000_000,1_000_000,10_000_000,1)).toBe(0);
+    expect(annualOwnerDividend(c,s.year+1,1_000_000,1_000_000,0,0)).toBe(0);
+    expect(annualOwnerDividend(c,s.year+1,2_000_000,1_000_000,100_000_000,0)).toBe(0);
+    c.ownership.lastInvestmentYear = s.year+1;
+    expect(annualOwnerDividend(c,s.year+1,2_000_000,1_000_000,0,0)).toBe(0);
+    c.ownership.kind = 'memberControlled';
+    expect(annualOwnerDividend(c,s.year+2,2_000_000,1_000_000,0,0)).toBe(0);
+  });
   it('calculates unrealized acquisition returns without counting uncommitted funds', () => {
     const owner = { ...makeOwnership('investment',50), acquisitionPrice:100_000_000, contributed:10_000_000 };
     const r = ownerInvestmentReturn(owner,132_000_000)!;

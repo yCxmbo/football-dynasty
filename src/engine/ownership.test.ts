@@ -1,9 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import { newGame } from './game';
-import { acquisitionOffer, makeOwnership, ownershipOf, contributeOwnerFunds, protectedOwnership, validOwnershipKind, annualOwnerInvestment, incomeExcludingOwnerFunds, ownerFinancing } from './ownership';
+import { acquisitionOffer, makeOwnership, ownershipOf, contributeOwnerFunds, protectedOwnership, validOwnershipKind, annualOwnerInvestment, incomeExcludingOwnerFunds, ownerFinancing, ownerInvestmentReturn } from './ownership';
 import { reviewFinancialDistress, ownerRescueOffer, requestOwnerRescue } from './distress';
 
 describe('club ownership', () => {
+  it('calculates unrealized acquisition returns without counting uncommitted funds', () => {
+    const owner = { ...makeOwnership('investment',50), acquisitionPrice:100_000_000, contributed:10_000_000 };
+    const r = ownerInvestmentReturn(owner,132_000_000)!;
+    expect(r.invested).toBe(110_000_000);
+    expect(r.gain).toBe(22_000_000);
+    expect(r.roi).toBeCloseTo(0.2);
+    expect(ownerInvestmentReturn(owner,0)?.roi).toBe(-1);
+    expect(ownerInvestmentReturn({...owner,available:0},132_000_000)).toEqual(r);
+    expect(ownerInvestmentReturn(makeOwnership('private',50),100_000_000)).toBeNull();
+    expect(ownerInvestmentReturn({...owner,acquisitionPrice:0,contributed:0},10_000_000)?.roi).toBeNull();
+    expect(ownerInvestmentReturn(owner,NaN)).toBeNull();
+  });
   it('rejects unaffordable bids and reserves only capital left after buying the club', () => {
     expect(acquisitionOffer('private',50,200_000_000,true)).toBeNull();
     expect(acquisitionOffer('member',50,0,false)).toBeNull();

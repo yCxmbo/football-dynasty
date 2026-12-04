@@ -1,3 +1,4 @@
+import { REPORTED_OWNERSHIP } from './ownership';
 /* The built-in real-world database: 15 countries' leagues (England with three divisions, twelve more with two), their cups,
    continental competitions, and notable players as of the start of 2025/26, moved on to 2026/27 by season2026.ts. Ratings are estimates. */
 import { WORLD_FORMAT, WORLD_VERSION, type ClubDef, type PlayerDef, type WorldDef } from '../../engine/worlddef';
@@ -104,6 +105,7 @@ export function realWorld(): WorldDef {
   const fill: Record<string, string[]> = {};
   for (const f of FILLERS) fill[f.id] = [...f.clubs].sort((a, b) => b.rep - a.rep).map((rc) => addClub(f.id, rc));
   applySeason2026(clubs, players, seen);
+  for (const c of clubs) { const report = REPORTED_OWNERSHIP[c.id]; if (report) c.ownershipKind = report.kind; }
   const leagues = REAL_COUNTRIES.flatMap((k) => k.leagues.map(({ clubs: _c, ...l0 }) => { const l = { ...l0, ...LEAGUE_CHANGES[l0.id] }; return { ...l, country: k.id, playoff: l.playoff ?? null }; }));
   // the real entrants come first among the fillers too (clubs from countries without their own leagues here)
   const realFirst = (comp: string, list: string[]) => [...(QUALIFIED[comp] ?? []).filter((id) => list.includes(id)), ...list.filter((id) => !(QUALIFIED[comp] ?? []).includes(id))];

@@ -1,5 +1,16 @@
 /* Portuguese (Brazilian usage). Keys are the English interface text (see src/i18n/index.ts). */
 export const pt: Record<string, string> = {
+  "Revenue-based franchise value": "Valor da franquia com base na receita",
+  "Adjusted squad asset value": "Valor ajustado do elenco",
+  "Estimated infrastructure value": "Valor estimado da infraestrutura",
+  "Estimated enterprise value": "Valor empresarial estimado",
+  "Transfer receivables": "Valores a receber por transferências",
+  "Outstanding financing": "Financiamento em aberto",
+  "Other financial commitments": "Outros compromissos financeiros",
+  "Club valuation": "Avaliação do clube",
+  "Simulated estimate, not a sale price or available cash.": "Estimativa simulada, não preço de venda nem caixa disponível.",
+  "Estimated equity value": "Valor patrimonial estimado",
+  "Estimated net asset shortfall": "Déficit patrimonial estimado",
   "Owner financing": "Financiamento dos proprietários",
   "Publicly traded company": "Empresa de capital aberto",
   "Sovereign investment fund": "Fundo soberano de investimento",

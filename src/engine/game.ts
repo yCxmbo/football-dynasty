@@ -1,3 +1,4 @@
+import { recordValuations } from './valuation';
 import { inAdministration } from './distress';
 import { aiCanCommitWage, constrainedSquad, emergencyCoverageWage, RECOVERY_SQUAD_TEMPLATE } from './ai-wages';
 import { recoverAIClub } from './financial-recovery';
@@ -134,6 +135,7 @@ export function newGame(opts: NewGameOpts): GameState {
     ...cont.map((c) => `We are in ${withThe(c.name)} this season.`),
   ] });
   tagNamesakes(state);
+  recordValuations(state);
   return state;
 }
 
@@ -863,6 +865,7 @@ export function startNewSeason(state: GameState) {
   if (state.windowLog) for (const k of Object.keys(state.windowLog)) if (!k.startsWith(`${state.year}:`)) delete state.windowLog[k];
   if (state.tvRounds) for (const k of Object.keys(state.tvRounds)) if (!k.startsWith(`${state.year}:`)) delete state.tvRounds[k];
   tagNamesakes(state); // new youngsters may share a name with someone
+  recordValuations(state);
 }
 
 function rollover(state: GameState) {

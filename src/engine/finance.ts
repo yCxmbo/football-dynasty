@@ -1,3 +1,4 @@
+import { annualOwnerInvestment } from './ownership';
 import { reviewFinancialDistress, inAdministration, acceptOwnerRescue, sanctionAdministration } from './distress';
 import { inheritedDebtWeekly, serviceInheritedDebt, manageAIInheritedDebt } from './inherited-debt';
 import { tvFee } from './tv';
@@ -255,6 +256,11 @@ export function seasonFinances(s: GameState, tables: Record<string, TableRow[]>,
       const weeklyIncome = (rounds * budgetLeague.tv + (rounds / 2) * crowd * ticketPrice(c)) / 52 + sponsorshipPerWeek(c) + merchandisePerWeek(c);
       const bill = wageBillOf(s, c.id);
       const operatingCosts = bill + staffPerWeek(c) + upkeepPerWeek(s, c.id) + stadiumUpkeepPerWeek(c) + (rounds / 2) * matchdayOperatingCost(crowd) / 52;
+      const investment = annualOwnerInvestment(c, s.year, operatingCosts + inheritedDebtWeekly(c));
+      if (investment && isHuman(s,c.id)) asClub(s,c.id, () => {
+        s.ledger.income.ownerInvestment = (s.ledger.income.ownerInvestment ?? 0) + investment;
+        s.ledger.balanceHistory.push(c.balance);
+      });
       manageAIInheritedDebt(s, c, operatingCosts);
       const affordable = (weeklyIncome - inheritedDebtWeekly(c) - staffPerWeek(c) - upkeepPerWeek(s, c.id) - stadiumUpkeepPerWeek(c) - (rounds / 2) * matchdayOperatingCost(crowd) / 52) * 0.85 + Math.max(0, c.balance) / 520;
       c.wageBudget = Math.round(Math.max(bill * (c.balance > 0 ? 1.02 : 0.95), affordable) / 1000) * 1000;

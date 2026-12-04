@@ -1,4 +1,4 @@
-import type { Club } from './types';
+import type { Club, Ledger } from './types';
 
 export type OwnershipKind = 'private' | 'consortium' | 'member' | 'investment' | 'public' | 'sovereign' | 'memberControlled';
 export interface Ownership {
@@ -8,6 +8,7 @@ export interface Ownership {
   contributed: number;
   takeoverYear?: number;
   strategy?: 'ambitious' | 'cost';
+  lastInvestmentYear?: number;
 }
 export const OWNERSHIP_LABELS: Record<OwnershipKind, string> = {
   private: 'Private owner', consortium: 'Ownership consortium', member: 'Member-owned club', investment: 'Investment group', public: 'Publicly traded company', sovereign: 'Sovereign investment fund', memberControlled: 'Member-controlled company',
@@ -33,4 +34,25 @@ export function contributeOwnerFunds(c: Club, requested: number): number {
   o.contributed += amount;
   c.balance += amount;
   return amount;
+}
+
+/** Annual support for established ownership profiles only. Preserve most of remaining capital and fund liquidity rather than transfer allowances.
+ * No automatic replenishment of the owner's funds. */
+export function annualOwnerInvestment(c: Club, year: number, weeklyCosts: number): number {
+  const o = c.ownership;
+  if (!o || c.reserve || !c.league || o.strategy === 'cost' || o.takeoverYear === year || o.lastInvestmentYear === year || c.financialDistress?.administration || !Number.isFinite(weeklyCosts) || weeklyCosts <= 0) return 0;
+  const rate = o.strategy === 'ambitious' ? 0.20 : o.kind === 'sovereign' || o.kind === 'investment' ? 0.15 : protectedOwnership(o.kind) ? 0.05 : 0.10;
+  const gap = Math.max(0, weeklyCosts * 8 - c.balance);
+  const amount = contributeOwnerFunds(c, Math.floor(Math.min(gap, o.available * rate, 10_000_000)));
+  if (amount) o.lastInvestmentYear = year;
+  return amount;
+}
+
+/** Keep financing inflows separate from the game's trading result.
+ * Legacy ledger keys are retained for save compatibility. */
+export function ownerFinancing(income: Ledger['income']) {
+  return (income.ownerRescue ?? 0) + (income.ownerInvestment ?? 0);
+}
+export function incomeExcludingOwnerFunds(income: Ledger['income']) {
+  return Object.entries(income).reduce((sum, [key, value]) => sum + (key === 'ownerRescue' || key === 'ownerInvestment' ? 0 : value ?? 0), 0);
 }

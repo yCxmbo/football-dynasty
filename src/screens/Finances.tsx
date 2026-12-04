@@ -1,5 +1,5 @@
 import { reportedOwnershipFor } from '../data/real/ownership';
-import { ownershipOf, OWNERSHIP_LABELS } from '../engine/ownership';
+import { ownershipOf, OWNERSHIP_LABELS, incomeExcludingOwnerFunds, ownerFinancing } from '../engine/ownership';
 import { ownerRescueOffer, requestOwnerRescue } from '../engine/distress';
 import { useState } from 'react';
 import { inheritedDebtWeekly, repayInheritedDebt, restructuringOffer, restructureInheritedDebt } from '../engine/inherited-debt';
@@ -20,7 +20,8 @@ import { abroadFactor, TOURS } from '../engine/friendlies';
 import { formatDate } from '../engine/fixtures';
 import { dateOf } from '../engine/windows';
 
-const INCOME: Array<[keyof Ledger['income'], string]> = [['gate', 'Gate receipts'], ['tv', 'TV money'], ['sponsorship', 'Sponsorship'], ['merchandise', 'Merchandise'], ['prize', 'Prize money'], ['sales', 'Player sales'], ['ownerRescue', 'Emergency owner contribution'], ['ownerInvestment', 'Owner investment']];
+const INCOME: Array<[keyof Ledger['income'], string]> = [['gate', 'Gate receipts'], ['tv', 'TV money'], ['sponsorship', 'Sponsorship'], ['merchandise', 'Merchandise'], ['prize', 'Prize money'], ['sales', 'Player sales']];
+const FINANCING: Array<[keyof Ledger['income'], string]> = [['ownerRescue', 'Emergency owner contribution'], ['ownerInvestment', 'Owner investment']];
 const EXPENSES: Array<[keyof Ledger['expenses'], string]> = [['wages', 'Player wages'], ['staff', 'Staff and upkeep'], ['facilities', 'Building work'], ['transfers', 'Transfer fees'], ['fines', 'Fines'], ['debtPrincipal', 'Inherited debt principal'], ['debtInterest', 'Inherited debt interest']];
 
 function Breakdown({ title, rows, cur }: { title: string; rows: Array<[string, number]>; cur: GameState['currency'] }) {
@@ -47,7 +48,7 @@ export default function Finances({ g, update }: { g: GameState; update: (fn: (d:
   const owner = ownershipOf(club);
   const reportedOwner = reportedOwnershipFor(club.id, g.world.source);
   const L = g.ledger;
-  const inc = Object.values(L.income).reduce((a, b) => a + b, 0), exp = Object.values(L.expenses).reduce((a, b) => a + b, 0);
+  const inc = incomeExcludingOwnerFunds(L.income), exp = Object.values(L.expenses).reduce((a, b) => a + b, 0);
   const bill = wageBillOf(g, g.userClubId);
   const usage = club.wageBudget > 0 ? Math.round((bill / club.wageBudget) * 100) : null;
   const start = L.balanceHistory[0] ?? club.balance;
@@ -85,6 +86,7 @@ export default function Finances({ g, update }: { g: GameState; update: (fn: (d:
         <Breakdown title={tr("Income")} rows={INCOME.map(([k, l]) => [l, L.income[k] ?? 0])} cur={cur} />
         <Breakdown title={tr("Expenses")} rows={EXPENSES.map(([k, l]) => [l, L.expenses[k] ?? 0])} cur={cur} />
       </div>
+      {ownerFinancing(L.income) > 0 && <Breakdown title={tr("Owner financing")} rows={FINANCING.map(([k,l]) => [l,L.income[k] ?? 0])} cur={cur} />}
       <Supporters g={g} update={update} />
       <Sponsors g={g} update={update} />
       <Deals g={g} />
@@ -98,7 +100,8 @@ export default function Finances({ g, update }: { g: GameState; update: (fn: (d:
       {g.lastLedger && (
         <section className="pg-card">
           <h2 className="pg-h">{tr("Last season")}</h2>
-          <p className="hm-note">{tr("Income ")}<FD.Money amount={toCur(Object.values(g.lastLedger.income).reduce((a, b) => a + b, 0), cur)} currency={cur} />{tr(" · expenses ")}<FD.Money amount={toCur(Object.values(g.lastLedger.expenses).reduce((a, b) => a + b, 0), cur)} currency={cur} />{tr(" · result ")}<FD.Money amount={toCur(Object.values(g.lastLedger.income).reduce((a, b) => a + b, 0) - Object.values(g.lastLedger.expenses).reduce((a, b) => a + b, 0), cur)} currency={cur} signed /></p>
+          {ownerFinancing(g.lastLedger.income) > 0 && <p className="hm-note">{tr("Owner financing")}: <FD.Money amount={toCur(ownerFinancing(g.lastLedger.income),cur)} currency={cur}/></p>}
+          <p className="hm-note">{tr("Income ")}<FD.Money amount={toCur(incomeExcludingOwnerFunds(g.lastLedger.income), cur)} currency={cur} />{tr(" · expenses ")}<FD.Money amount={toCur(Object.values(g.lastLedger.expenses).reduce((a, b) => a + b, 0), cur)} currency={cur} />{tr(" · result ")}<FD.Money amount={toCur(incomeExcludingOwnerFunds(g.lastLedger.income) - Object.values(g.lastLedger.expenses).reduce((a, b) => a + b, 0), cur)} currency={cur} signed /></p>
         </section>
       )}
     </div>

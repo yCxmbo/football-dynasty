@@ -1,3 +1,4 @@
+import { inAdministration } from './distress';
 import { pName } from './namesakes';
 import { isHuman } from './humans';
 import { signingBlocked } from './rules';
@@ -41,10 +42,10 @@ function message(s: GameState, m: Pick<InboxMessage, 'subject' | 'body'> & { pla
 export function loanDestinations(s: GameState, p: Player) {
   const home = s.clubs[s.userClubId];
   // your feeder clubs always take him, to develop
-  const feeders = (s.affiliates ?? []).filter((a) => a.kind === 'feeder' && s.clubs[a.clubId]).map((a) => ({ clubId: a.clubId, role: 'Development loan (feeder club)', country: s.clubs[a.clubId].country }));
+  const feeders = (s.affiliates ?? []).filter((a) => a.kind === 'feeder' && s.clubs[a.clubId] && !inAdministration(s.clubs[a.clubId])).map((a) => ({ clubId: a.clubId, role: 'Development loan (feeder club)', country: s.clubs[a.clubId].country }));
   const tierOf = (id: string) => leagueDef(s, s.clubs[id].league)?.tier ?? 9;
   const others = Object.values(s.clubs)
-    .filter((c) => c.league && c.id !== home.id && c.reputation <= home.reputation)
+    .filter((c) => c.league && !inAdministration(c) && c.id !== home.id && c.reputation <= home.reputation)
     .map((c) => ({ clubId: c.id, ...roleRank(s, p, c.id), tier: tierOf(c.id), rep: c.reputation }))
     // only clubs where he'd start in his position, the strongest first
     .filter((o) => o.rank <= o.starters)
@@ -155,7 +156,7 @@ export function wantsOption(s: GameState, p: Player, fee: number) {
   const r = seasonOnLoan(s, p), club = s.clubs[p.clubId];
   const played = r.share >= 0.45 && (r.rating ?? 6.5) >= 6.6;
   const fair = fee <= p.value * 1.35;
-  return played && fair && p.age <= 31 && club.balance >= fee * 0.4;
+  return !inAdministration(club) && played && fair && p.age <= 31 && club.balance >= fee * 0.4;
 }
 
 /** Season end: loans run out and players go back to their clubs, unless an obligation (met) or a taken option keeps them. */
@@ -204,6 +205,7 @@ export function answerOption(s: GameState, playerId: string, buy: boolean): stri
   const p = s.players[playerId];
   if (!opt || !p) return 'The option has lapsed.';
   if (!buy) return `${pName(p)} stays at ${s.clubs[p.clubId]?.name ?? 'his club'}.`;
+  { const b = signingBlocked(s, p.age); if (b) return b; }
   if (p.clubId !== opt.fromId) return `${pName(p)} has moved on, so the option has lapsed.`;
   const club = s.clubs[s.userClubId];
   if (club.balance < opt.fee) return `We can't afford the ${Math.round(opt.fee / 1e5) / 10}M fee, so the option has lapsed.`;

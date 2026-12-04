@@ -84,7 +84,7 @@ function complete(s: GameState, o: ManagerOffer): string {
   const p = s.players[o.playerId];
   const fail = (why: string) => { o.status = 'failed'; o.note = why; post(s, o.buyerId, { subject: `The deal for ${p?.name ?? 'the player'} falls through`, body: [why] }); post(s, o.sellerId, { subject: `The deal for ${p?.name ?? 'the player'} falls through`, body: [why] }); return why; };
   if (!p || p.clubId !== o.sellerId || p.loan) return fail('He is no longer available.');
-  const ok = asClub(s, o.buyerId, () => (!windowOpen(s) ? 'The buyer’s transfer window has closed.' : o.fee > s.clubs[o.buyerId].transferBudget ? 'The buyer can no longer afford it.' : null));
+  const ok = asClub(s, o.buyerId, () => (signingBlocked(s, p.age) ?? (!windowOpen(s) ? 'The buyer’s transfer window has closed.' : o.fee > s.clubs[o.buyerId].transferBudget ? 'The buyer can no longer afford it.' : null)));
   if (ok) return fail(ok);
   o.status = 'accepted';
   const seller = s.clubs[o.sellerId], buyer = s.clubs[o.buyerId];

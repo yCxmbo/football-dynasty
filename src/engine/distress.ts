@@ -6,11 +6,13 @@ export interface FinancialDistress {
   administration: boolean;
   /** Lifetime rescue contribution; prevents repeated bailouts after recovery. */
   ownerRescue?: number;
+  /** Season of the last sporting sanction; never stack on repeated ticks. */
+  sanctionedYear?: number;
 }
 
 /** Gameplay-only administration: severe overdraft for 13 equivalent weeks,
  * lifted after eight equivalent weeks with nonnegative cash.
- * No legal insolvency finding, points penalty or debt cancellation.
+ * No legal insolvency finding or debt cancellation.
  */
 export function reviewFinancialDistress(c: Club, weeks: number, weeklyCosts: number) {
   if (!Number.isFinite(weeks) || weeks <= 0 || !Number.isFinite(weeklyCosts) || weeklyCosts < 0) return;
@@ -53,4 +55,13 @@ export function requestOwnerRescue(s: GameState): number {
     s.ledger.balanceHistory.push(c.balance);
   }
   return amount;
+}
+
+export const ADMINISTRATION_POINTS = 6;
+/** Apply once per club per season, only on entry into administration. */
+export function sanctionAdministration(s: GameState, c: Club, wasInAdministration: boolean): boolean {
+  const d = c.financialDistress;
+  if (wasInAdministration || !d?.administration || !c.league || d.sanctionedYear === s.year) return false;
+  d.sanctionedYear = s.year;
+  return true;
 }

@@ -1,4 +1,4 @@
-import type { Club } from './types';
+import type { Club, Ledger } from './types';
 
 export type OwnershipKind = 'private' | 'consortium' | 'member' | 'investment' | 'public' | 'sovereign' | 'memberControlled';
 export interface Ownership {
@@ -36,8 +36,7 @@ export function contributeOwnerFunds(c: Club, requested: number): number {
   return amount;
 }
 
-/** Annual support for established ownership profiles only. Preserve at least
- * half of remaining capital and fund liquidity rather than transfer allowances.
+/** Annual support for established ownership profiles only. Preserve most of remaining capital and fund liquidity rather than transfer allowances.
  * No automatic replenishment of the owner's funds. */
 export function annualOwnerInvestment(c: Club, year: number, weeklyCosts: number): number {
   const o = c.ownership;
@@ -47,4 +46,13 @@ export function annualOwnerInvestment(c: Club, year: number, weeklyCosts: number
   const amount = contributeOwnerFunds(c, Math.floor(Math.min(gap, o.available * rate, 10_000_000)));
   if (amount) o.lastInvestmentYear = year;
   return amount;
+}
+
+/** Keep financing inflows separate from the game's trading result.
+ * Legacy ledger keys are retained for save compatibility. */
+export function ownerFinancing(income: Ledger['income']) {
+  return (income.ownerRescue ?? 0) + (income.ownerInvestment ?? 0);
+}
+export function incomeExcludingOwnerFunds(income: Ledger['income']) {
+  return Object.entries(income).reduce((sum, [key, value]) => sum + (key === 'ownerRescue' || key === 'ownerInvestment' ? 0 : value ?? 0), 0);
 }

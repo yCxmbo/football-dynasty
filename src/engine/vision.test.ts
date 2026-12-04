@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { newGame, playMatchday, squadOf, startNewSeason, totalMatchdays } from './game';
-import { askBoard, judgeVision, makeVision, maybeTakeover, renewVisionIfDone, visionOf } from './vision';
+import { askBoard, judgeVision, makeVision, maybeTakeover, takeoverClub, renewVisionIfDone, visionOf } from './vision';
 import { realWorld } from '../data/real';
 import { makeOwnership } from './ownership';
 import { reviewFinancialDistress } from './distress';
@@ -60,6 +60,23 @@ describe('club vision', () => {
     expect(c.balance - cash).toBe(c.ownership?.contributed);
     expect(s.ledger.income.ownerInvestment).toBe(c.ownership?.contributed);
     expect(maybeTakeover(s, always, 'ambitious')).toBeNull();
+  });
+  it('AI acquisitions use finite capital without changing the human ledger or vision', () => {
+    const s = newGame({ seed: 195, userClubId: 'ash', managerName: 'T', currency: 'EUR' });
+    const rng = { pick: <T,>(a: T[]) => a[0] } as unknown as Rng;
+    const c = Object.values(s.clubs).find(c => c.id !== s.userClubId && !!c.league && !c.reserve)!;
+    const v = visionOf(s), ledger = JSON.stringify(s.ledger);
+    const cash = c.balance;
+    expect(takeoverClub(s,c.id,rng,'ambitious')).not.toBeNull();
+    expect(c.ownership?.strategy).toBe('ambitious');
+    expect(c.balance - cash).toBe(c.ownership?.contributed);
+    expect(c.ownership!.available + c.ownership!.contributed).toBe(makeOwnership('investment',c.reputation).available);
+    expect(s.vision).toBe(v);
+    expect(JSON.stringify(s.ledger)).toBe(ledger);
+    expect(takeoverClub(s,c.id,rng,'cost')).toBeNull();
+    s.year++;
+    c.ownership = makeOwnership('member', c.reputation);
+    expect(takeoverClub(s,c.id,rng,'ambitious')).toBeNull();
   });
   it('protects member ownership and administration restrictions', () => {
     const s = newGame({ seed: 195, userClubId: 'ash', managerName: 'T', currency: 'EUR' });

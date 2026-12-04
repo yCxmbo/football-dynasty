@@ -7,6 +7,7 @@ export interface Ownership {
   available: number;
   contributed: number;
   takeoverYear?: number;
+  strategy?: 'ambitious' | 'cost';
 }
 export const OWNERSHIP_LABELS: Record<OwnershipKind, string> = {
   private: 'Private owner', consortium: 'Ownership consortium', member: 'Member-owned club', investment: 'Investment group',

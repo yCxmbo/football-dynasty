@@ -61,7 +61,7 @@ import { afterMatch, afterSeason, afterTournament } from './achievements';
 import { facilitiesOf, finishBuilding, trainingFacilityBoost, youthFacilityBonus } from './facilities';
 import { weeklyMood } from './media';
 import { atmosphere, atmosphereFactor, weeklyDynamics } from './dynamics';
-import { judgeVision, maybeTakeover, renewVisionIfDone, visionOf } from './vision';
+import { judgeVision, maybeTakeover, takeoverClub, renewVisionIfDone, visionOf } from './vision';
 import { developmentBoost, initStaff, injuryLengthFactor, moraleRecoveryChance, recoveryBonus, refreshPool, youthPotentialBonus } from './staff';
 import { career, compensation, makeOffers, managerWage, midSeasonVerdict, seasonVerdict, vacanciesAfterSeason } from './career';
 import { NATION, nationCode, nationName } from './nations';
@@ -968,6 +968,15 @@ function rollover(state: GameState) {
   const tables = Object.fromEntries(state.world.leagues.map((l) => [l.id, leagueTableOf(state, l.id)]));
   const moneyAll = seasonFinances(state, tables, moves);
   const verdicts = judgeSpending(state); // the spending rules, on this season's books
+  // Independent random stream so acquisitions do not perturb match/market RNG.
+  const ownerRng = createRng((state.seed ^ Math.imul(state.year, 0x45d9f3b) ^ 0x4f574e) >>> 0);
+  for (const club of Object.values(state.clubs)) {
+    if (!club.league || club.reserve || isHuman(state, club.id)) continue;
+    const news = takeoverClub(state, club.id, ownerRng);
+    if (news) forEachHuman(state, () => {
+      if (state.clubs[state.userClubId].league === club.league) addMessage(state, { category: 'media', from: 'Football news', subject: `${club.name} has new owners`, body: news });
+    });
+  }
   { const moves = updateCoefficients(state); forEachHuman(state, () => coefficientNews(state, moves)); } // places for next season follow the country rankings
   const nextQualified = qualifiers(state);
 

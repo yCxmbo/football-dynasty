@@ -1,5 +1,8 @@
 /* German (Germany). Keys are the English interface text (see src/i18n/index.ts). */
 export const de: Record<string, string> = {
+  "Emergency owner contribution": "Notfallzuschuss des Eigentümers",
+  "One-time owner rescue covers overdraft only. Administration restrictions remain.": "Der einmalige Zuschuss deckt nur die Kontoüberziehung. Die Einschränkungen der Finanzverwaltung bleiben bestehen.",
+  "Accept emergency owner contribution?": "Notfallzuschuss des Eigentümers annehmen?",
   "Financial distress": "Finanzielle Schwierigkeiten",
   "Financial administration: new signings and bank loans are restricted.": "Finanzverwaltung: Neuverpflichtungen und Bankkredite sind eingeschränkt.",
   "Recovery requires eight weeks of nonnegative cash.": "Die Erholung erfordert acht Wochen mit nicht negativem Kassenbestand.",

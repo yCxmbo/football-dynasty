@@ -1,3 +1,4 @@
+import { ownershipOf, contributeOwnerFunds } from './ownership';
 import type { Club, GameState } from './types';
 
 export interface FinancialDistress {
@@ -37,15 +38,16 @@ export const inAdministration = (c: Club | undefined) => !!c?.financialDistress?
  */
 export function ownerRescueOffer(c: Club): number {
   if (!inAdministration(c) || c.financialDistress?.ownerRescue || !Number.isFinite(c.balance) || c.balance >= 0) return 0;
-  return Math.max(0, Math.floor(Math.min(-c.balance, c.reputation ** 2 * 3000, 25_000_000)));
+  return Math.max(0, Math.floor(Math.min(-c.balance, ownershipOf(c).available, 25_000_000)));
 }
 export function acceptOwnerRescue(c: Club): number {
   const amount = ownerRescueOffer(c);
   if (!amount || !c.financialDistress) return 0;
-  c.balance += amount;
+  const paid = contributeOwnerFunds(c, amount);
+  if (!paid) return 0;
   c.transferBudget = 0;
-  c.financialDistress.ownerRescue = amount;
-  return amount;
+  c.financialDistress.ownerRescue = paid;
+  return paid;
 }
 export function requestOwnerRescue(s: GameState): number {
   const c = s.clubs[s.userClubId];

@@ -106,6 +106,7 @@ export interface Club {
   /** Simulated inherited financing, separate from cash and new bank loans. */
   inheritedDebt?: import('./inherited-debt').InheritedDebt;
   financialDistress?: import('./distress').FinancialDistress;
+  ownership?: import('./ownership').Ownership;
   transferBudget: number;
   wageBudget: number; // weekly
   /** Tier of the club's league (1 = top), 0 for clubs that only play continental football. */

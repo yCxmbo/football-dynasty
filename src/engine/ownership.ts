@@ -1,0 +1,32 @@
+import type { Club } from './types';
+
+export type OwnershipKind = 'private' | 'consortium' | 'member' | 'investment';
+export interface Ownership {
+  kind: OwnershipKind;
+  /** Simulated available funding, not personal net worth or club cash. */
+  available: number;
+  contributed: number;
+}
+export const OWNERSHIP_LABELS: Record<OwnershipKind, string> = {
+  private: 'Private owner', consortium: 'Ownership consortium', member: 'Member-owned club', investment: 'Investment group',
+};
+const FACTORS: Record<OwnershipKind, number> = { private: 3000, consortium: 2000, member: 800, investment: 5000 };
+/** Explicit simulation defaults, not assertions about actual club ownership. */
+export function makeOwnership(kind: OwnershipKind, reputation: number): Ownership {
+  return { kind, available: Math.min(50_000_000, Math.round(Math.max(0,reputation) ** 2 * FACTORS[kind])), contributed: 0 };
+}
+export function defaultOwnership(c: Club): Ownership {
+  // Keep legacy rescue capacity for existing saves; vary fictional clubs only
+  // through explicit profiles rather than inventing real-world ownership facts.
+  return makeOwnership('private', c.reputation);
+}
+export const ownershipOf = (c: Club): Ownership => c.ownership ?? defaultOwnership(c);
+export function contributeOwnerFunds(c: Club, requested: number): number {
+  if (!Number.isFinite(requested) || requested <= 0) return 0;
+  const o = c.ownership ??= defaultOwnership(c);
+  const amount = Math.max(0, Math.floor(Math.min(requested, o.available)));
+  o.available -= amount;
+  o.contributed += amount;
+  c.balance += amount;
+  return amount;
+}

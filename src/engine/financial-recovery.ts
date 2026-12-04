@@ -1,6 +1,6 @@
 import { inAdministration } from './distress';
 import { isHuman } from './humans';
-import { firstTeam } from './index';
+import { squadOf } from './index';
 import { completeDeal, spendable } from './market';
 import { seasonLabel, type GameState, type Player } from './types';
 
@@ -26,7 +26,7 @@ export function recoverAIClub(s: GameState, clubId: string): boolean {
   if (!inAdministration(c) && c.balance >= -8_000_000) return false;
   c.transferBudget = 0;
   for (let i = 0; i < 2 && c.balance < 0; i++) {
-    const candidates = recoveryCandidates(firstTeam(s, clubId));
+    const candidates = recoveryCandidates(squadOf(s, clubId).filter(p => p.squad === 'First team'));
     const buyers = Object.values(s.clubs).filter(b => b.id !== clubId && b.league && !isHuman(s,b.id) && !inAdministration(b))
       .map(b => ({ club: b, budget: spendable(s,b.id) })).filter(b => b.budget > 0)
       .sort((a,b) => b.budget - a.budget || a.club.id.localeCompare(b.club.id));
@@ -34,7 +34,7 @@ export function recoverAIClub(s: GameState, clubId: string): boolean {
     if (!p) break;
     const fee = Math.max(1, Math.round(p.value * 0.85));
     const buyer = buyers.find(b => b.budget >= fee)!;
-    completeDeal(s,p,buyer.club.id,fee,seasonLabel(s.year));
+    completeDeal(s,p,buyer.club.id,fee,seasonLabel(s.year),false,true);
     c.transferBudget = 0;
   }
   return true;

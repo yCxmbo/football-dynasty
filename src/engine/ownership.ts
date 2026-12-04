@@ -12,6 +12,8 @@ export interface Ownership {
   acquisitionCapital?: number;
   strategy?: 'ambitious' | 'cost';
   lastInvestmentYear?: number;
+  dividends?: number;
+  lastDividendYear?: number;
 }
 export const OWNERSHIP_LABELS: Record<OwnershipKind, string> = {
   private: 'Private owner', consortium: 'Ownership consortium', member: 'Member-owned club', investment: 'Investment group', public: 'Publicly traded company', sovereign: 'Sovereign investment fund', memberControlled: 'Member-controlled company',
@@ -81,6 +83,31 @@ export function ownerInvestmentReturn(owner: Ownership | undefined, equity: numb
   const contributions = owner.contributed;
   const invested = purchasePrice + contributions;
   if (!Number.isFinite(invested)) return null;
+  const dividends = owner.dividends ?? 0;
+  if (!Number.isFinite(dividends) || dividends < 0) return null;
   const gain = equity - invested;
-  return { purchasePrice, contributions, invested, equity, gain, roi: invested > 0 ? gain / invested : null };
+  const totalGain = gain + dividends;
+  return { purchasePrice, contributions, invested, equity, gain, dividends, totalGain, roi: invested > 0 ? totalGain / invested : null };
+}
+
+/** Conservative simulated distribution, not a legal dividend eligibility test.
+ * Only acquired commercial owners, with a positive projected operating surplus,
+ * no outstanding financial debt, and sufficient reserves after all commitments.
+ * Distributions never replenish the owner's separate funding allowance. */
+export function annualOwnerDividend(c: Club, year: number, weeklyIncome: number, weeklyCosts: number, commitments: number, bankDebt: number) {
+  const o = c.ownership;
+  if (!o || o.acquisitionPrice === undefined || protectedOwnership(o.kind) || c.reserve || !c.league ||
+      c.financialDistress?.administration || o.takeoverYear === year || o.lastInvestmentYear === year || o.lastDividendYear === year ||
+      (c.inheritedDebt?.remaining ?? 0) > 0 || bankDebt > 0 ||
+      ![year,weeklyIncome,weeklyCosts,commitments,bankDebt,c.balance].every(Number.isFinite) ||
+      weeklyCosts <= 0 || commitments < 0 || bankDebt < 0 || weeklyIncome <= weeklyCosts) return 0;
+  const share = o.strategy === 'cost' ? 0.15 : o.strategy === 'ambitious' ? 0.05 : 0.10;
+  const surplus = Math.max(0,c.balance - commitments - weeklyCosts*26);
+  const amount = Math.floor(Math.min(surplus*share, (weeklyIncome-weeklyCosts)*52*share, 5_000_000));
+  if (amount <= 0) return 0;
+  c.balance -= amount;
+  c.transferBudget = Math.max(0, Math.min(c.transferBudget,c.balance-commitments-weeklyCosts*26));
+  o.dividends = (o.dividends ?? 0) + amount;
+  o.lastDividendYear = year;
+  return amount;
 }

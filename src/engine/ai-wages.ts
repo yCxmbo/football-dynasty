@@ -24,3 +24,16 @@ export function aiRenewalYears(s: GameState, p: Player, rank: number) {
   const essential = squad.length <= 18 || rank <= 11 || squad.filter(q => q.pos === p.pos).length <= (p.pos === 'GK' ? 2 : 1);
   return essential ? 1 : 0;
 }
+
+/** Reduced squad target for financially constrained clubs: 18 players,
+ * including two goalkeepers and coverage across all primary positions. */
+export const RECOVERY_SQUAD_TEMPLATE: Player['pos'][] = ['GK','GK','CB','CB','CB','LB','LB','RB','RB','DM','CM','CM','AM','LW','RW','ST','ST','DM'];
+export function constrainedSquad(s: GameState, clubId: string) {
+  const c = s.clubs[clubId];
+  return !!c && (inAdministration(c) || c.balance < 0 || wageBillOf(s, clubId) >= c.wageBudget);
+}
+/** Emergency coverage exception: only for a missing position in the reduced
+ * template. New contracts use a modest wage ceiling, not a cut to existing pay. */
+export function emergencyCoverageWage(reputation: number) {
+  return Math.max(1500, Math.round(Math.max(0, reputation) * 50 / 500) * 500);
+}

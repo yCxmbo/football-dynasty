@@ -1,3 +1,4 @@
+import { recoverAIClub } from './financial-recovery';
 import { initializeInheritedDebt, inheritedDebtWeekly } from './inherited-debt';
 import { makeRumours, runMarket, spendable } from './market';
 import { pName, tagNamesakes } from './namesakes';
@@ -53,7 +54,7 @@ import { refereeFor } from './referees';
 import { pickTv, tvFee } from './tv';
 import { compsFor, eligibleBench, eligibleEleven, freezeLists, noteTrainingSeason, rulesFor } from './registration';
 import { moraleBonus, styleTilt, talkMultiplier, youthDevelopmentBoost, youthIntakeBonus } from './style';
-import { recordSeason, recordTransfer } from './records';
+import { recordSeason } from './records';
 import { afterMatch, afterSeason, afterTournament } from './achievements';
 import { facilitiesOf, finishBuilding, trainingFacilityBoost, youthFacilityBonus } from './facilities';
 import { weeklyMood } from './media';
@@ -1176,22 +1177,10 @@ function refillSquad(state: GameState, rng: ReturnType<typeof createRng>, c: Clu
  * clubs deep in debt sell their most valuable player abroad. Keeps money moving and squads competitive.
  */
 function aiTransfers(state: GameState, rng: ReturnType<typeof createRng>) {
-  const abroad = Object.values(state.clubs).filter((c) => c.country !== state.clubs[state.userClubId].country && c.reputation >= 60);
   for (const c of Object.values(state.clubs)) {
     if (isHuman(state, c.id) || !c.league) continue;
+    if (recoverAIClub(state, c.id)) continue;
     const ft = firstTeam(state, c.id);
-    if (c.balance < -8_000_000 && ft.length > 16) {
-      const star = ft.slice().sort((a, b) => b.value - a.value)[0];
-      const buyers = abroad.filter(b => b.id !== c.id && !isHuman(state, b.id) && spendable(state, b.id) >= star.value);
-      if (!buyers.length) continue;
-      const buyer = rng.pick(buyers);
-      buyer.balance -= star.value; buyer.transferBudget = Math.max(0, buyer.transferBudget - star.value);
-      c.balance += star.value; c.transferBudget += Math.round(star.value * 0.5);
-      Object.assign(star, { clubId: buyer.id, number: freeNumber(state, buyer.id), captain: false, joined: state.year });
-      noteJoined(state, star);
-      recordTransfer(state, star.name, c.name, buyer.name, star.value, seasonLabel(state.year), { playerId: star.id, fromId: c.id, toId: buyer.id, distress: true });
-      continue;
-    }
     let spend = spendable(state, c.id);
     for (let i = 0; i < 2 && spend > 0; i++) {
       const level = 60 + c.reputation * 1.15;

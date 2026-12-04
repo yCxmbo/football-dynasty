@@ -15,6 +15,12 @@ export const REPORTED_OWNERSHIP: Readonly<Partial<Record<string, ReportedOwnersh
   'eng-liverpool': { kind: 'investment', description: 'Fenway Sports Group-controlled company', source: 'https://www.liverpoolfc.com/corporate/directors' },
   'eng-arsenal': { kind: 'private', description: 'Kroenke-controlled company', source: 'https://www.arsenal.com/the-arsenal-board' },
   'ita-inter': { kind: 'investment', description: 'Oaktree-managed ownership', source: 'https://www.inter.it/en/news/statement-new-ownership-05-27-2024' },
+  'eng-mancity': { kind: 'investment', description: "City Football Group; majority owner Newton Investment and Development LLC, owned by Sheikh Mansour; Silver Lake minority investor", source: "https://www.cityfootballgroup.com/company/ownership?comp-lzp9ky2r_page=2" },
+  'eng-manutd': { kind: 'private', description: "Listed company with Glazer family voting control and INEOS minority voting interest", source: "https://ir.manutd.com/investor-faqs.aspx" },
+  'eng-newcastle': { kind: 'investment', description: "Investment group led by Saudi Public Investment Fund alongside RB Sports & Media", source: "https://www.newcastleunited.com/en/corporate-information" },
+  'ger-dortmund': { kind: 'member', description: "Listed partnership; management general partner wholly owned by the member association", source: "https://report.bvb.de/annual-report/2024-2025/group-management-report/general-information-about-the-company/management-and-control.html" },
+  'ita-juventus': { kind: 'investment', description: "Listed football company controlled by Exor", source: "https://www.borsaitaliana.it/borsa/azioni/profilo-societa-dettaglio.html?isin=IT0005572778&lang=en&mic=MTAA" },
+  'esp-osasuna': { kind: 'member', description: "Member-owned sporting association", source: "https://www.osasuna.es/estatutos-sociales" },
 };
 export function reportedOwnershipFor(clubId: string, source: string) {
   return source === 'real' ? REPORTED_OWNERSHIP[clubId] : undefined;

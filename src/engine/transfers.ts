@@ -1,3 +1,4 @@
+import { aiRenewalYears } from './ai-wages';
 import { inAdministration } from './distress';
 import { pName } from './namesakes';
 import { transferPriority, preferenceWageFactor } from './transfer-preferences';
@@ -462,7 +463,8 @@ export function expireContracts(s: GameState) {
     if (p.contractType === 'youth' && p.squad !== 'First team') { p.contractEnd = s.year + 1; continue; }
     if (p.clubId !== s.userClubId) {
       const r = rankAt(s, p, p.clubId);
-      if (r <= 16 && p.age <= 32) { p.contractEnd = s.year + (p.age >= 30 ? 1 : 3); continue; }
+      const years = aiRenewalYears(s, p, r);
+      if (years) { p.contractEnd = s.year + years; continue; }
     } else if (honourPreContract(s, p)) {
       inbox(s, { category: 'transfers', from: 'Director of football', subject: `${pName(p)} joins ${clubName(s, p.clubId)}`, body: [`${pName(p)}'s contract has run out and he has joined ${clubName(s, p.clubId)} on the pre-contract he signed.`] });
       s.lineup = s.lineup.filter((id) => id !== p.id);

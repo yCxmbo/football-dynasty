@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { newGame } from './game';
 import { realWorld } from '../data/real';
-import { initializeInheritedDebt, inheritedDebtWeekly, serviceInheritedDebt, repayInheritedDebt, restructuringOffer, restructureInheritedDebt } from './inherited-debt';
+import { initializeInheritedDebt, inheritedDebtWeekly, serviceInheritedDebt, repayInheritedDebt } from './inherited-debt';
 
 describe('inherited club financing', () => {
   it('starts real-world debt without injecting cash and keeps fictional clubs unchanged', () => {
@@ -30,28 +30,6 @@ describe('inherited club financing', () => {
     expect(s.ledger.expenses.debtPrincipal).toBe(40_000);
     expect(c.transferBudget).toBeLessThanOrEqual(c.balance);
     expect(s.ledger.balanceHistory[s.ledger.balanceHistory.length - 1]).toBe(c.balance);
-  });
-  it('allows one hardship restructuring without injecting cash or forgiving principal', () => {
-    const s = newGame({ seed: 21, userClubId: 'ash', managerName: 'T', currency: 'EUR' });
-    const c = s.clubs.ash;
-    c.inheritedDebt = { opening: 300_000_000, remaining: 300_000_000, annualRate: 0.04, annualPrincipal: 10_000_000 };
-    c.balance = 100;
-    expect(restructuringOffer(c)).toBeUndefined();
-    expect(restructureInheritedDebt(s)).toBe(false);
-    c.balance = -1_000_000; c.transferBudget = 5_000_000;
-    const weekly = inheritedDebtWeekly(c);
-    const offer = restructuringOffer(c)!;
-    expect(offer.fee).toBe(3_000_000);
-    expect(offer.years).toBe(40);
-    expect(offer.weekly).toBeLessThan(weekly);
-    expect(restructureInheritedDebt(s)).toBe(true);
-    expect(c.balance).toBe(-1_000_000);
-    expect(c.transferBudget).toBe(0);
-    expect(c.inheritedDebt.remaining).toBe(303_000_000);
-    expect(c.inheritedDebt.annualRate).toBeCloseTo(0.045);
-    expect(inheritedDebtWeekly(c)).toBeCloseTo(offer.weekly);
-    expect(restructuringOffer(c)).toBeUndefined();
-    expect(restructureInheritedDebt(s)).toBe(false);
   });
   it('reduces principal and charges interest, without charging after payoff', () => {
     const s = newGame({ seed: 21, userClubId: 'ash', managerName: 'T', currency: 'EUR' });

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { inheritedDebtWeekly, repayInheritedDebt, restructuringOffer, restructureInheritedDebt } from '../engine/inherited-debt';
+import { inheritedDebtWeekly, repayInheritedDebt } from '../engine/inherited-debt';
 import { FD } from '../ds';
 import { reportedDebtFor } from '../data/real/debt';
 import { leagueTable } from '../engine/game';
@@ -88,14 +88,13 @@ export default function Finances({ g, update }: { g: GameState; update: (fn: (d:
 function ReportedDebtCard({ g, update }: { g: GameState; update: (fn: (d: GameState) => void) => void }) {
   const reports = reportedDebtFor(g.userClubId, g.world.source);
   const debt = g.clubs[g.userClubId].inheritedDebt;
-  const offer = restructuringOffer(g.clubs[g.userClubId]);
   const [amount, setAmount] = useState(0);
   const payment = Math.round(fromCur(amount, g.currency));
   const max = Math.max(0, Math.min(debt?.remaining ?? 0, g.clubs[g.userClubId].balance));
   return <section className="pg-card fn-list">
     <h2 className="pg-h">{tr("Real-world reported debt")}</h2>
     <p className="hm-note">{tr("Historical disclosures, not simulated loan balances. Figures use the original reporting currency and may exclude other liabilities.")}</p>
-    {debt && <div className="fn-row"><span>Simulated inherited debt<br/><small>{(debt.annualRate * 100).toFixed(1)}% · {Math.ceil(debt.remaining / Math.max(1, debt.annualPrincipal))} seasons remaining</small></span><span/><strong><FD.Money amount={toCur(debt.remaining, g.currency)} currency={g.currency}/></strong></div>}
+    {debt && <div className="fn-row"><span>Simulated inherited debt<br/><small>Estimated 4% annual interest · 30-year principal schedule</small></span><span/><strong><FD.Money amount={toCur(debt.remaining, g.currency)} currency={g.currency}/></strong></div>}
     {debt && debt.remaining > 0 && <div className="pg-stack">
       <p className="hm-note">{tr("Estimated weekly payment")}: <FD.Money amount={toCur(inheritedDebtWeekly(g.clubs[g.userClubId]), g.currency)} currency={g.currency}/></p>
       <FD.Field label={tr("Voluntary principal repayment")}><FD.MoneyInput value={amount} onChange={setAmount} currency={g.currency} label={tr("Voluntary principal repayment")} /></FD.Field>
@@ -103,13 +102,6 @@ function ReportedDebtCard({ g, update }: { g: GameState; update: (fn: (d: GameSt
         if (window.confirm(tr("Confirm inherited debt repayment?"))) { update(d => { repayInheritedDebt(d, payment); }); setAmount(0); }
       }}>{tr("Repay now")}</FD.Button>
       <p className="hm-note">{tr("Available cash")}: <FD.Money amount={toCur(max, g.currency)} currency={g.currency}/></p>
-    </div>}
-    {offer && <div className="pg-stack">
-      <h3 className="pg-h">{tr("Debt restructuring")}</h3>
-      <p className="hm-note">{tr("One-time hardship refinancing adds a fee to debt and extends repayments. No new cash is received.")}</p>
-      <p className="hm-note">{tr("Refinancing fee")}: <FD.Money amount={toCur(offer.fee, g.currency)} currency={g.currency}/> · {offer.years} seasons · {(offer.annualRate * 100).toFixed(1)}%</p>
-      <p className="hm-note">{tr("Estimated weekly payment")}: <FD.Money amount={toCur(offer.weekly, g.currency)} currency={g.currency}/></p>
-      <FD.Button variant="secondary" onClick={() => { if (window.confirm(tr("Confirm debt restructuring?"))) update(d => { restructureInheritedDebt(d); }); }}>{tr("Debt restructuring")}</FD.Button>
     </div>}
     {reports?.length ? reports.map((r) => <div key={r.scope} className="fn-row">
       <span>{r.scope}<br/><small>{r.asOf} · <a href={r.source} target="_blank" rel="noopener noreferrer">Source</a></small></span>

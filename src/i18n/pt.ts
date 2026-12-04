@@ -1,9 +1,5 @@
 /* Portuguese (Brazilian usage). Keys are the English interface text (see src/i18n/index.ts). */
 export const pt: Record<string, string> = {
-  "Debt restructuring": "Reestruturação da dívida",
-  "One-time hardship refinancing adds a fee to debt and extends repayments. No new cash is received.": "O refinanciamento por dificuldades, disponível uma única vez, adiciona uma taxa à dívida e prolonga os pagamentos. Não há entrada de dinheiro.",
-  "Refinancing fee": "Taxa de refinanciamento",
-  "Confirm debt restructuring?": "Confirmar a reestruturação da dívida?",
   "Estimated weekly payment": "Pagamento semanal estimado",
   "Voluntary principal repayment": "Amortização voluntária do principal",
   "Confirm inherited debt repayment?": "Confirmar pagamento da dívida herdada?",

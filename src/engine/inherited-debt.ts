@@ -1,7 +1,7 @@
 import type { Club, GameState } from './types';
 import { reportedDebtFor } from '../data/real/debt';
 
-export interface InheritedDebt { opening: number; remaining: number; annualRate: number; annualPrincipal: number; restructured?: boolean }
+export interface InheritedDebt { opening: number; remaining: number; annualRate: number; annualPrincipal: number }
 // Fixed gameplay conversion, not a live exchange quote. Net debt is a proxy, not gross principal.
 export const GBP_TO_EUR_DEBT = 1.17;
 export function initializeInheritedDebt(s: GameState) {
@@ -43,30 +43,5 @@ export function repayInheritedDebt(s: GameState, amount: number): boolean {
   c.transferBudget = Math.max(0, Math.min(c.transferBudget, c.balance - 8 * inheritedDebtWeekly(c)));
   s.ledger.expenses.debtPrincipal = (s.ledger.expenses.debtPrincipal ?? 0) + amount;
   s.ledger.balanceHistory.push(c.balance);
-  return true;
-}
-
-/** One-time hardship restructuring: capitalize a 1% fee, raise the interest
- * rate by 0.5 percentage points and extend the remaining principal schedule
- * by ten years. Only offer it when it actually reduces weekly service.
- */
-export function restructuringOffer(c: Club) {
-  const d = c.inheritedDebt;
-  if (!d || d.restructured || d.remaining <= 0 || d.annualPrincipal <= 0 || c.balance >= 0) return undefined;
-  const fee = Math.ceil(d.remaining * 0.01);
-  const remaining = d.remaining + fee;
-  const annualRate = d.annualRate + 0.005;
-  const years = Math.ceil(d.remaining / d.annualPrincipal) + 10;
-  const annualPrincipal = Math.ceil(remaining / years);
-  const weekly = (Math.min(remaining, annualPrincipal) + remaining * annualRate) / 52;
-  if (weekly >= inheritedDebtWeekly(c)) return undefined;
-  return { fee, remaining, annualRate, annualPrincipal, years, weekly };
-}
-export function restructureInheritedDebt(s: GameState): boolean {
-  const c = s.clubs[s.userClubId], offer = restructuringOffer(c);
-  if (!offer || !c.inheritedDebt) return false;
-  Object.assign(c.inheritedDebt, { remaining: offer.remaining, annualRate: offer.annualRate, annualPrincipal: offer.annualPrincipal, restructured: true });
-  // Refinancing is not new cash and cannot replenish the transfer budget.
-  c.transferBudget = Math.max(0, Math.min(c.transferBudget, c.balance - 8 * inheritedDebtWeekly(c)));
   return true;
 }

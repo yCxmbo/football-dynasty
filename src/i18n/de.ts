@@ -1,9 +1,5 @@
 /* German (Germany). Keys are the English interface text (see src/i18n/index.ts). */
 export const de: Record<string, string> = {
-  "Debt restructuring": "Umschuldung",
-  "One-time hardship refinancing adds a fee to debt and extends repayments. No new cash is received.": "Die einmalige Umschuldung in finanzieller Notlage erhöht die Schuld um eine Gebühr und verlängert die Rückzahlung. Es fließt kein neues Geld zu.",
-  "Refinancing fee": "Umschuldungsgebühr",
-  "Confirm debt restructuring?": "Umschuldung bestätigen?",
   "Estimated weekly payment": "Geschätzte wöchentliche Zahlung",
   "Voluntary principal repayment": "Freiwillige Tilgung",
   "Confirm inherited debt repayment?": "Tilgung der übernommenen Schulden bestätigen?",

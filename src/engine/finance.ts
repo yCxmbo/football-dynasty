@@ -1,5 +1,5 @@
 import { applyAIOwnerBudget } from './owner-policy';
-import { annualOwnerInvestment } from './ownership';
+import { annualOwnerInvestment, annualOwnerDividend } from './ownership';
 import { reviewFinancialDistress, inAdministration, acceptOwnerRescue, sanctionAdministration } from './distress';
 import { inheritedDebtWeekly, serviceInheritedDebt, manageAIInheritedDebt } from './inherited-debt';
 import { tvFee } from './tv';
@@ -263,6 +263,14 @@ export function seasonFinances(s: GameState, tables: Record<string, TableRow[]>,
         s.ledger.balanceHistory.push(c.balance);
       });
       manageAIInheritedDebt(s, c, operatingCosts);
+      const commitments = (s.installments ?? []).filter(i=>i.clubId===c.id).reduce((sum,i)=>sum+Math.max(0,i.remaining),0);
+      const project = c.facilities?.project;
+      const bankDebt = isHuman(s,c.id) ? asClub(s,c.id,()=> (s.loans ?? []).reduce((sum,l)=>sum+Math.max(0,l.left),0)) : 0;
+      const dividend = annualOwnerDividend(c,s.year,weeklyIncome,operatingCosts+inheritedDebtWeekly(c),commitments+Math.max(0,(project?.cost ?? 0)-(project?.paid ?? 0)),bankDebt);
+      if (dividend && isHuman(s,c.id)) asClub(s,c.id,()=> {
+        s.ledger.ownerDividends = (s.ledger.ownerDividends ?? 0) + dividend;
+        s.ledger.balanceHistory.push(c.balance);
+      });
       const affordable = (weeklyIncome - inheritedDebtWeekly(c) - staffPerWeek(c) - upkeepPerWeek(s, c.id) - stadiumUpkeepPerWeek(c) - (rounds / 2) * matchdayOperatingCost(crowd) / 52) * 0.85 + Math.max(0, c.balance) / 520;
       c.wageBudget = Math.round(Math.max(bill * (c.balance > 0 ? 1.02 : 0.95), affordable) / 1000) * 1000;
       const market = budgetLeague.id === l.id ? 1 : divisionBudgetFactor(l.tv * roundsOf(s, leagueId), budgetLeague.tv * rounds);

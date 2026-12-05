@@ -1,5 +1,10 @@
 /* Portuguese (Brazilian usage). Keys are the English interface text (see src/i18n/index.ts). */
 export const pt: Record<string, string> = {
+  "Owner distributions": "Distribuições aos proprietários",
+  "Dividends paid": "Dividendos pagos",
+  "Estimated total return includes dividends and unrealized equity gains.": "O retorno total estimado inclui dividendos e ganhos patrimoniais não realizados.",
+  "Dividends received": "Dividendos recebidos",
+  "Total investment gain or loss": "Ganho ou perda total do investimento",
   "Owner investment return": "Retorno do investimento do proprietário",
   "Unrealized estimate based on recorded acquisition cost and capital contributions; not a cash payout.": "Estimativa não realizada baseada no custo de aquisição registrado e nas contribuições de capital; não é um pagamento em dinheiro.",
   "Acquisition price": "Preço de aquisição",

@@ -79,6 +79,8 @@ export interface Training { week: Record<Day, SessionType[]>; intensity: Intensi
 export interface Ledger {
   income: { gate: number; tv: number; sponsorship: number; merchandise: number; prize: number; sales: number; ownerRescue?: number; ownerInvestment?: number };
   expenses: { wages: number; staff: number; transfers: number; facilities?: number; debtPrincipal?: number; debtInterest?: number; /** Spending-rule fines (rules.ts). */ fines?: number };
+  /** Owner distributions are financing outflows, not operating expenses. */
+  ownerDividends?: number;
   balanceHistory: number[];
 }
 

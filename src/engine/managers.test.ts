@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { newGame, playMatchday, startNewSeason, totalMatchdays } from './game';
-import { favouriteFor, managerOf, managers, sack } from './managers';
+import { favouriteFor, managerOf, managers, sack, weeklyAppointments } from './managers';
 import { applyChance, career, moveTo } from './career';
 import { createRng } from './rng';
 import { managerReputation } from './nationaljob';
@@ -52,8 +52,11 @@ describe('AI managers', () => {
     expect(mgr.clubId).toBeUndefined();
     expect(managerOf(s, target)).toBeUndefined();
     expect(managerOf(s, 'ash')).toBeUndefined();
-    for (let i = 0; i < 20 && !managerOf(s, 'ash'); i++) playMatchday(s);
+    // Exercise the appointment process directly with a deterministic successful hiring roll.
+    const rng = createRng(1);
+    weeklyAppointments(s, { ...rng, chance: () => true });
     expect(managerOf(s, 'ash')).toBeTruthy();
+    expect(career(s).vacancies).not.toContain('ash');
   });
 
   it('a strong rival makes a job harder to get', () => {

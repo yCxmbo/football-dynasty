@@ -82,6 +82,12 @@ export default function Tactics({ g, go, update, onChange, onAutoRotate, liveNot
             {FORMATION_LIST.map((f) => <option key={f} value={f}>{f} · {tr(famWord(formationFamiliarity(g, f)))}</option>)}
           </select>
         </label>
+        <label className="tac-field"><span className="fd-label">With the ball</span>
+          <select className="fd-input" value={g.attFormation ?? ''} aria-label="Shape with the ball" onChange={(e) => { const f = e.target.value as Formation | ''; update((d) => saveActive(d, { attFormation: f || null })); }}>
+            <option value="">{tr("Same shape")}</option>
+            {FORMATION_LIST.filter(f => f !== g.formation).map(f => <option key={f} value={f}>{f}</option>)}
+          </select>
+        </label>
         <label className="tac-field"><span className="fd-label">{tr("Without the ball")}</span>
           <select className="fd-input" value={g.defFormation ?? ''} aria-label={tr("Shape without the ball")} onChange={(e) => { const f = e.target.value as Formation | ''; update((d) => setDefFormation(d, f || null)); }}>
             <option value="">{tr("Same shape")}</option>

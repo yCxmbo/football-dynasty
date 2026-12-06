@@ -76,11 +76,12 @@ export const ROLES: RoleDef[] = [
   { id: 'treq', name: 'Trequartista', short: 'TRQ', slots: [...AM, ...ST], duties: ['A'], keys: ['Flair', 'Vision', 'Technique', 'Dribbling', 'Passing', 'Finishing'], w: [0, 0.4, 0.6], scorer: 2.8, bonus: { mid: 0.008, att: 0.006, def: -0.006 }, desc: 'A free role between the lines: brilliant with the ball, no defending at all.' },
   { id: 'wtf', name: 'Wide target forward', short: 'WTF', slots: [...WM, ...WF], duties: ['S', 'A'], keys: ['Heading', 'Strength', 'Jumping Reach', 'Bravery', 'Finishing'], w: [0.05, 0.15, 0.8], scorer: 2.6, special: 'target', desc: 'A big man on the flank: wins the long ball against a smaller full-back.' },
   { id: 'chf', name: 'Channel forward', short: 'CHF', slots: ST, duties: ['S', 'A'], keys: ['Pace', 'Off the Ball', 'Work Rate', 'Dribbling', 'Crossing', 'Finishing'], w: [0, 0.15, 0.85], scorer: 3.2, desc: 'Runs into the channels between full-back and centre-back to stretch the line.' },
+  { id: 'raum', name: 'Raumdeuter', short: 'RMD', slots: WF, duties: ['A'], keys: ['Off the Ball', 'Anticipation', 'Decisions', 'Finishing', 'Composure'], w: [0, 0.1, 0.9], scorer: 3.5, bonus: { def: -0.005 }, desc: 'Finds unoccupied space and arrives in scoring positions instead of tracking back.' },
 ];
 export const ROLE_BY_ID: Record<string, RoleDef> = Object.fromEntries(ROLES.map((r) => [r.id, r]));
 
 /** Individual instructions on top of a role. Whether they help depends on the player's attributes. */
-export interface PlayerInstr { shoot?: 'less' | 'more'; dribble?: 'less' | 'more'; pass?: 'safer' | 'riskier'; move?: 'hold' | 'forward'; press?: 'less' | 'more'; tackle?: 'harder' }
+export interface PlayerInstr { shoot?: 'less' | 'more'; dribble?: 'less' | 'more'; pass?: 'safer' | 'riskier'; move?: 'hold' | 'forward'; press?: 'less' | 'more'; tackle?: 'harder'; width?: 'wide' | 'narrow'; roam?: 'yes'; cross?: 'deep' | 'byline' }
 export interface SlotRole { role: string; duty: Duty; pi?: PlayerInstr }
 
 export const PLAYER_INSTR: Array<{ key: keyof PlayerInstr; label: string; options: Array<{ value: string; label: string }>; attr: string[]; desc: string }> = [
@@ -90,7 +91,24 @@ export const PLAYER_INSTR: Array<{ key: keyof PlayerInstr; label: string; option
   { key: 'move', label: 'Movement', options: [{ value: 'hold', label: 'Hold position' }, { value: 'forward', label: 'Get forward' }], attr: ['Off the Ball', 'Stamina'], desc: 'Shifts him towards defence or attack beyond his duty.' },
   { key: 'press', label: 'Pressing', options: [{ value: 'less', label: 'Less' }, { value: 'more', label: 'More' }], attr: ['Work Rate', 'Stamina'], desc: 'More pressing unsettles their midfield but tires him faster (Work Rate and Stamina help).' },
   { key: 'tackle', label: 'Tackling', options: [{ value: 'harder', label: 'Tackle harder' }], attr: ['Tackling', 'Aggression'], desc: 'Wins more ball with good Tackling; more fouls and cards.' },
+  { key: 'width', label: 'Individual width', options: [{ value: 'wide', label: 'Stay wider' }, { value: 'narrow', label: 'Sit narrower' }], attr: ['Off the Ball', 'Positioning'], desc: 'Wide positioning supports attacks; narrow positioning supports midfield.' },
+  { key: 'roam', label: 'Positional freedom', options: [{ value: 'yes', label: 'Roam from position' }], attr: ['Off the Ball', 'Decisions'], desc: 'Find space at the cost of defensive structure.' },
+  { key: 'cross', label: 'Crossing position', options: [{ value: 'deep', label: 'Cross from deep' }, { value: 'byline', label: 'Cross from byline' }], attr: ['Crossing', 'Technique'], desc: 'Deliver early or advance to the byline at the cost of defensive cover.' },
 ];
+
+/** Restrict new positional instructions to appropriate roles. */
+export function playerInstructionAllowed(role: string, key: keyof PlayerInstr): boolean {
+  const r = ROLE_BY_ID[role];
+  if (!r) return false;
+  if (key === 'width' || key === 'cross') return r.slots.some(s => [...FB, ...WB, ...WM, ...WF].includes(s));
+  if (key === 'roam') return !r.slots.includes('GK') && !['anc', 'hb', 'nnd', 'nnfb', 'eng'].includes(role);
+  return true;
+}
+export function compatibleInstructions(role: string, pi?: PlayerInstr): PlayerInstr | undefined {
+  if (!pi) return undefined;
+  const result = Object.fromEntries(PLAYER_INSTR.filter(o => playerInstructionAllowed(role, o.key) && o.options.some(v => v.value === pi[o.key])).map(o => [o.key, pi[o.key]])) as PlayerInstr;
+  return Object.keys(result).length ? result : undefined;
+}
 
 const DEFAULT_ROLE: Record<string, SlotRole> = {
   GK: { role: 'gk', duty: 'D' }, CB: { role: 'cd', duty: 'D' }, LB: { role: 'fb', duty: 'S' }, RB: { role: 'fb', duty: 'S' },
@@ -106,7 +124,8 @@ export function fixRoles(f: Formation, roles?: SlotRole[]): SlotRole[] {
     const r = roles?.[i];
     const def = ROLE_BY_ID[r?.role ?? ''];
     if (!r || !def || !def.slots.includes(s)) return { ...DEFAULT_ROLE[s] };
-    return def.duties.includes(r.duty) ? r : { role: r.role, duty: def.duties[0], ...(r.pi ? { pi: r.pi } : {}) };
+    const pi = compatibleInstructions(r.role, r.pi);
+    return { role: r.role, duty: def.duties.includes(r.duty) ? r.duty : def.duties[0], ...(pi ? { pi } : {}) };
   });
 }
 
@@ -198,6 +217,11 @@ export function instrEffect(pi: PlayerInstr | undefined, attrs: Record<string, n
   if (pi.pass === 'riskier') { e.att *= 1 + skill('Vision', 'Passing') * 0.0025; e.mid *= 0.997; }
   else if (pi.pass === 'safer') { e.mid *= 1.004; e.att *= 0.996; }
   if (pi.tackle === 'harder') e.def *= 1 + skill('Tackling', 'Aggression') * 0.002;
+  if (pi.width === 'wide') { e.att *= 1.004; e.mid *= 0.996; }
+  if (pi.width === 'narrow') { e.mid *= 1.004; e.att *= 0.996; }
+  if (pi.roam === 'yes') { e.att *= 1 + skill('Off the Ball', 'Decisions') * 0.002; e.def *= 0.994; }
+  if (pi.cross === 'deep') e.att *= 1 + skill('Crossing', 'Technique') * 0.0015;
+  if (pi.cross === 'byline') { e.att *= 1 + skill('Crossing', 'Technique') * 0.0025; e.def *= 0.996; }
   return e;
 }
 

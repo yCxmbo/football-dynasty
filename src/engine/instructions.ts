@@ -4,6 +4,12 @@
    the score. */
 
 export interface Instructions {
+  timeWasting?: 'urgent' | 'mixed' | 'slow';
+  defWidth?: 'narrow' | 'mixed' | 'wide';
+  distribution?: 'short' | 'mixed' | 'long';
+  crossing?: 'low' | 'mixed' | 'high';
+  overlap?: 'hold' | 'mixed' | 'overlap';
+  creativity?: 'disciplined' | 'mixed' | 'expressive';
   mentality: 'very defensive' | 'defensive' | 'cautious' | 'balanced' | 'positive' | 'attacking' | 'very attacking';
   // in possession
   passing: 'short' | 'mixed' | 'direct';
@@ -22,6 +28,12 @@ export interface Instructions {
   offside: 'off' | 'on';
 }
 export const DEFAULT_INSTRUCTIONS: Instructions = {
+  timeWasting: 'mixed',
+  defWidth: 'mixed',
+  distribution: 'mixed',
+  crossing: 'mixed',
+  overlap: 'mixed',
+  creativity: 'mixed',
   mentality: 'balanced', passing: 'mixed', tempo: 'normal', width: 'normal', approach: 'mixed', finalThird: 'mixed',
   onLoss: 'mixed', onWin: 'mixed', block: 'mid', line: 'normal', press: 'medium', tackling: 'normal', offside: 'off',
 };
@@ -32,6 +44,12 @@ export type Phase = 'In possession' | 'In transition' | 'Out of possession' | 'M
 type Key = keyof Instructions;
 export interface InstructionOption { key: Key; label: string; phase: Phase; options: Array<{ value: string; label: string; desc: string }> }
 export const INSTRUCTION_OPTIONS: InstructionOption[] = [
+  { key: 'timeWasting', phase: 'In possession', label: 'Time management', options: [{ value: 'urgent', label: 'Urgent', desc: 'Increase urgency and exposure.' }, { value: 'mixed', label: 'Mixed', desc: 'No special emphasis.' }, { value: 'slow', label: 'Slow', desc: 'Reduce the pace and attacking threat.' }] },
+  { key: 'defWidth', phase: 'Out of possession', label: 'Defensive width', options: [{ value: 'narrow', label: 'Narrow', desc: 'Protect central areas, concede wide space.' }, { value: 'mixed', label: 'Mixed', desc: 'No special emphasis.' }, { value: 'wide', label: 'Wide', desc: 'Protect wide areas, concede central space.' }] },
+  { key: 'distribution', phase: 'In transition', label: 'Goalkeeper distribution', options: [{ value: 'short', label: 'Short', desc: 'Build from the back, vulnerable to pressure.' }, { value: 'mixed', label: 'Mixed', desc: 'No special emphasis.' }, { value: 'long', label: 'Long', desc: 'Bypass pressure at the cost of possession.' }] },
+  { key: 'crossing', phase: 'In possession', label: 'Crossing style', options: [{ value: 'low', label: 'Low', desc: 'Low deliveries against high defensive lines.' }, { value: 'mixed', label: 'Mixed', desc: 'No special emphasis.' }, { value: 'high', label: 'High', desc: 'Aerial deliveries against deep blocks.' }] },
+  { key: 'overlap', phase: 'In possession', label: 'Overlapping runs', options: [{ value: 'hold', label: 'Hold', desc: 'Keep supporting players behind the ball.' }, { value: 'mixed', label: 'Mixed', desc: 'No special emphasis.' }, { value: 'overlap', label: 'Overlap', desc: 'Commit supporting players wide, leaving space behind.' }] },
+  { key: 'creativity', phase: 'In possession', label: 'Creative freedom', options: [{ value: 'disciplined', label: 'Disciplined', desc: 'Keep the shape and reduce risk.' }, { value: 'mixed', label: 'Mixed', desc: 'No special emphasis.' }, { value: 'expressive', label: 'Expressive', desc: 'Encourage invention at the cost of control.' }] },
   { key: 'mentality', phase: 'Mentality', label: 'Mentality', options: [
     { value: 'very defensive', label: 'Very defensive', desc: 'Everyone behind the ball: very hard to break down, almost no threat. For seeing out a result.' },
     { value: 'defensive', label: 'Defensive', desc: 'Safety first: hard to break down, few chances made.' },
@@ -129,6 +147,19 @@ export function instructionEffects(mine?: Partial<Instructions>, theirs?: Partia
   // A high engagement line with a deep defence leaves space between the lines.
   // Patient central build-up can use that space, unlike direct balls over the top.
   if (o.block === 'high' && o.line === 'deep' && i.approach === 'middle' && i.passing === 'short') e.atk *= 1.025;
+  // Optional instructions are neutral for legacy saves. Keep effects modest.
+  if (i.creativity === 'expressive') { e.atk *= 1.025; e.mid *= 0.985; e.chaos *= 1.025; }
+  if (i.creativity === 'disciplined') { e.atk *= 0.985; e.mid *= 1.015; }
+  if (i.overlap === 'overlap') { e.corners *= 1.12; e.def *= 0.98; e.fatigue *= 1.04; }
+  if (i.overlap === 'hold') { e.def *= 1.015; e.corners *= 0.92; }
+  if (i.crossing === 'low' && o.line === 'high') e.atk *= 1.015;
+  if (i.crossing === 'high' && o.block === 'low') e.corners *= 1.1;
+  if (i.distribution === 'short') e.mid *= o.press === 'high' ? 0.98 : 1.015;
+  if (i.distribution === 'long') { e.mid *= 0.985; if (o.press === 'high') e.atk *= 1.02; }
+  if (i.defWidth === 'narrow') e.def *= o.approach === 'flanks' ? 0.975 : 1.015;
+  if (i.defWidth === 'wide') e.def *= o.approach === 'middle' ? 0.975 : 1.015;
+  if (i.timeWasting === 'slow') { e.chaos *= 0.94; e.atk *= 0.975; }
+  if (i.timeWasting === 'urgent') { e.chaos *= 1.04; e.def *= 0.985; e.fatigue *= 1.03; }
   return e;
 }
 

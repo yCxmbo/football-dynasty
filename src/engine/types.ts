@@ -300,6 +300,7 @@ export interface GameState {
   meeting?: { date: string; topic: import('./talks').MeetingTopic; reaction: import('./talks').Reaction };
   /** Your shape without the ball, if different. */
   defFormation?: import('./match').Formation;
+  attFormation?: import('./match').Formation;
   /** Your roles and duties, one per slot of your formation. */
   roles?: import('./roles').SlotRole[];
   /** Your team instructions. */

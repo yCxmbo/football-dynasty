@@ -2,7 +2,7 @@ import { pName } from '../engine/namesakes';
 import { useState } from 'react';
 import { FD } from '../ds';
 import { available, fitFor, FORMATION_LAYOUT, shapeMap, slotsOf, type Formation } from '../engine/match';
-import { DUTY_NAME, fixRoles, PLAYER_INSTR, ROLE_BY_ID, roleStars, rolesFor, type Duty, type PlayerInstr, type SlotRole } from '../engine/roles';
+import { DUTY_NAME, fixRoles, compatibleInstructions, playerInstructionAllowed, PLAYER_INSTR, ROLE_BY_ID, roleStars, rolesFor, type Duty, type PlayerInstr, type SlotRole } from '../engine/roles';
 import type { Player } from '../engine/types';
 import { tr } from '../i18n';
 
@@ -82,13 +82,13 @@ export default function TacticsBoard({ formation, defFormation, roles, xi, bench
           <section className="pg-card tb__role">
             <div className="aw-head"><h3 className="pg-h" style={{ margin: 0 }}>{cur.slot} · {cur.p?.name ?? tr("Empty")}</h3><button type="button" className="pg-link" onClick={() => setSel(null)}>{tr("Done")}</button></div>
             <label className="sp-field"><span className="fd-label">{tr("Role")}</span>
-              <select className="fd-input" value={cur.r.role} aria-label={tr("Role")} onChange={(e) => { const d = ROLE_BY_ID[e.target.value]; onRole(sel!, { role: d.id, duty: d.duties.includes(cur.r.duty) ? cur.r.duty : d.duties[0] }); }}>
+              <select className="fd-input" value={cur.r.role} aria-label={tr("Role")} onChange={(e) => { const d = ROLE_BY_ID[e.target.value]; onRole(sel!, { role: d.id, duty: d.duties.includes(cur.r.duty) ? cur.r.duty : d.duties[0], pi: compatibleInstructions(d.id, cur.r.pi) }); }}>
                 {rolesFor(cur.slot).map((r) => <option key={r.id} value={r.id}>{r.name}{cur.p ? ` · ${roleStars(cur.p, r.id)}★` : ''}</option>)}
               </select>
             </label>
             <div className="fd-seg" role="radiogroup" aria-label={tr("Duty")} style={{ marginTop: 8 }}>
               {(['D', 'S', 'A'] as Duty[]).map((d) => (
-                <button key={d} type="button" role="radio" aria-checked={cur.r.duty === d} disabled={!def.duties.includes(d)} className={'fd-seg__opt' + (cur.r.duty === d ? ' is-on' : '')} onClick={() => onRole(sel!, { role: cur.r.role, duty: d })}>{DUTY_NAME[d]}</button>
+                <button key={d} type="button" role="radio" aria-checked={cur.r.duty === d} disabled={!def.duties.includes(d)} className={'fd-seg__opt' + (cur.r.duty === d ? ' is-on' : '')} onClick={() => onRole(sel!, { ...cur.r, duty: d })}>{DUTY_NAME[d]}</button>
               ))}
             </div>
             <p className="hm-note" style={{ margin: '8px 0 4px' }}>{def.desc}</p>
@@ -100,7 +100,7 @@ export default function TacticsBoard({ formation, defFormation, roles, xi, bench
             ) : null}
             <details className="tb__pi" open={!!cur.r.pi && Object.keys(cur.r.pi).length > 0}>
               <summary className="fd-label">{tr("Player instructions")}{cur.r.pi && Object.keys(cur.r.pi).length ? ` (${Object.keys(cur.r.pi).length})` : ''}</summary>
-              {PLAYER_INSTR.map((o) => {
+              {PLAYER_INSTR.filter(o => playerInstructionAllowed(cur.r.role, o.key)).map((o) => {
                 const val = cur.r.pi?.[o.key];
                 const skill = cur.p ? o.attr.reduce((x, k) => x + (cur.p!.attributes[k] ?? 10), 0) / o.attr.length : 10;
                 const set = (v?: string) => {

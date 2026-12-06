@@ -15,7 +15,9 @@ import type { Rng } from './rng';
 import { FREE_AGENT, type GameState, type Player } from './types';
 import { wageFor, SQUAD_TEMPLATE } from './world';
 import { POS_GROUP } from './ratings';
-import { aiFormation } from './managers';
+import { aiFormation, managerOf } from './managers';
+import { identityFor } from './ai-identity';
+import { recruitmentStyleBonus } from './ai-recruitment';
 import { slotsOf, fitFor, type Formation } from './match';
 
 export interface Rumour { playerId: string; name: string; fromId: string; toId: string; window: 'Summer' | 'January'; /** 1 = talk, 3 = close to a deal. */ heat: number }
@@ -102,6 +104,7 @@ export function findTarget(s: GameState, rng: Rng, buyerId: string, pool: Player
   const groups = recruitmentProfile(s, buyerId);
   const formation = isHuman(s, buyerId) ? undefined : aiFormation(s, buyerId);
   const targets = formation ? tacticalDepthTargets(formation) : depthTargets;
+  const identity = formation ? identityFor(managerOf(s, buyerId)?.id ?? buyerId) : 'balanced';
   const options: { p: Player; score: number }[] = [];
   for (const p of pool) {
     if (p.ability > lv.avg + 25 || p.ability < lv.avg - 15) continue;
@@ -109,7 +112,7 @@ export function findTarget(s: GameState, rng: Rng, buyerId: string, pool: Player
     if (!seller || p.clubId === buyerId || seller.reputation > buyer.reputation - 3 || p.loan || p.preContract || p.squad !== 'First team') continue;
     if (marketFee(s, p) > budget) continue;
     const score = targetScore(p, groups, lv.avg, targets, formation);
-    if (Number.isFinite(score)) options.push({ p, score });
+    if (Number.isFinite(score)) options.push({ p, score: score + recruitmentStyleBonus(identity, p) });
   }
   options.sort((a, b) => b.score - a.score);
   const shortlist = options.slice(0, 6);

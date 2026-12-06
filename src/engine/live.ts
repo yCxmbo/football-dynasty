@@ -2,6 +2,7 @@ import { effectOf, styleFactor, WEATHER_WORD, type Conditions } from './weather'
 import { pName } from './namesakes';
 import { aerial, cornerFactor, counterRisk, freeKickFactor, type Routines } from './routines';
 import { fixRoles, instrEffect, ROLE_BY_ID, roleFactor, roleStars, slotShape, type SlotRole } from './roles';
+import { identityFor, identityPlan } from './ai-identity';
 import { pressingCapacity, pressingAdjustment, transitionExposure, passingPressure } from './pressing';
 import { openPlayShotProfile, tacticalShotVolume } from './chance-quality';
 import { adaptToMatch, aiInstructions, instructionEffects, type Instructions } from './instructions';
@@ -404,8 +405,10 @@ export function tick(lm: LiveMatch) {
     const ratio = (mine.attack + mine.mid + mine.defence) / Math.max(1, theirs.attack + theirs.mid + theirs.defence);
     const diff = key === 'home' ? lm.score[0] - lm.score[1] : lm.score[1] - lm.score[0];
     const other = lm[key === 'home' ? 'away' : 'home'];
-    const plan = aiInstructions(m, diff, ratio, other.instr);
     const ids = onPitch(s), opponentIds = onPitch(other);
+    const basePlan = aiInstructions(m, diff, ratio, other.instr);
+    const capacity = pressingCapacity(s.xi.slice(1).flatMap(id => id && lm.players[id] ? [lm.players[id]] : []));
+    const plan = identityPlan(basePlan, identityFor(s.name), m, diff, ratio, capacity, other.instr);
     const si = key === 'home' ? 0 : 1;
     const next = adaptToMatch(plan, {
       minute: m, goalDiff: diff,

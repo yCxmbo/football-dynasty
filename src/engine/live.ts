@@ -1,7 +1,8 @@
 import { effectOf, styleFactor, WEATHER_WORD, type Conditions } from './weather';
 import { pName } from './namesakes';
 import { aerial, cornerFactor, counterRisk, freeKickFactor, type Routines } from './routines';
-import { fixRoles, instrEffect, ROLE_BY_ID, roleFactor, roleStars, slotShape, type SlotRole } from './roles';
+import { bestRoles, fixRoles, instrEffect, ROLE_BY_ID, roleFactor, roleStars, slotShape, type SlotRole } from './roles';
+import { chooseAIFormation } from './ai-formation';
 import { identityFor, identityPlan } from './ai-identity';
 import { pressingCapacity, pressingAdjustment, transitionExposure, passingPressure } from './pressing';
 import { openPlayShotProfile, tacticalShotVolume } from './chance-quality';
@@ -91,6 +92,13 @@ const surname = (n: string) => { const i = n.indexOf(' '); return i < 0 ? n : n.
 export const conditionFactor = (c: number) => (c >= 85 ? 1 : 0.7 + c * 0.0035);
 
 export function createLive(seed: number, home: { xi: Player[]; bench: Player[]; formation: Formation; name: string; user?: boolean; resolve?: number; tilt?: { atk: number; def: number; talk: number }; captain?: string; takers?: SetPieceTakers; instr?: Instructions; roles?: SlotRole[]; defFormation?: Formation; /** One of this side's players man-marked by the opponent. */ marked?: string; routines?: Routines }, away: typeof home, venue: string, mods: MatchMods = {}): LiveMatch {
+  const prepare = (s: typeof home): typeof home => {
+    if (s.user || s.defFormation) return s;
+    const choice = chooseAIFormation(identityFor(s.name), s.formation, s.xi);
+    if (choice.formation === s.formation && choice.xi === s.xi) return s;
+    return { ...s, ...choice, roles: bestRoles(choice.formation, choice.xi) };
+  };
+  home = prepare(home); away = prepare(away);
   const rng = createRng(seed);
   const players: Record<string, Snap> = {}, perf: Record<string, Perf> = {};
   const sideOf: Record<string, SideKey> = {};

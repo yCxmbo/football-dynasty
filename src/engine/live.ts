@@ -2,6 +2,7 @@ import { effectOf, styleFactor, WEATHER_WORD, type Conditions } from './weather'
 import { pName } from './namesakes';
 import { aerial, cornerFactor, counterRisk, freeKickFactor, type Routines } from './routines';
 import { fixRoles, instrEffect, ROLE_BY_ID, roleFactor, roleStars, slotShape, type SlotRole } from './roles';
+import { openPlayShotProfile, tacticalShotVolume } from './chance-quality';
 import { adaptToMatch, aiInstructions, instructionEffects, type Instructions } from './instructions';
 /* Minute-by-minute match engine. Every match runs through it: the user's match is ticked live
    (so substitutions change the outcome), every other match is ticked straight to full time.
@@ -433,6 +434,7 @@ export function tick(lm: LiveMatch) {
   // open play (set pieces are added separately below)
   const we = weatherOf(lm);
   const xg90 = [clamp(1.085 * Math.pow(attH, 2.6) * (lm.neutral ? 1 : 1.12) * chaos * we.xg * styleFactor(we, lm.home.instr), 0.12, 4), clamp(1.085 * Math.pow(attA, 2.6) * chaos * we.xg * styleFactor(we, lm.away.instr), 0.12, 4)] as const;
+  const shotVolumes = [tacticalShotVolume(lm.home.instr, lm.away.instr), tacticalShotVolume(lm.away.instr, lm.home.instr)];
   const press = [clamp(attH, 0.6, 1.6), clamp(attA, 0.6, 1.6)] as const;
   lm.stats.possession += clamp(50 + (midH - midA) * 0.45 + rng.normal(2, 6), 25, 75) * k;
   lm.stats.passAcc[0] += clamp(72 + (H.mid - 100) * 0.25 + rng.normal(0, 3), 55, 95) * k;
@@ -446,11 +448,11 @@ export function tick(lm: LiveMatch) {
     const xg = xg90[si] * per * (s.resolve && m >= 75 && lm.score[si] < lm.score[1 - si] ? s.resolve : 1);
     const pl = ids.map((id) => lm.players[id]);
     // Keep the previous baseline probability of an open-play shot (goal or miss).
-    const shotChance = xg + (1 - xg) * xg90[si] * 6.5 * per;
-    if (rng.chance(shotChance)) {
+    const shot = openPlayShotProfile(xg, xg + (1 - xg) * xg90[si] * 6.5 * per, shotVolumes[si]);
+    if (rng.chance(shot.probability)) {
       const sc = rng.weighted(pl, (p) => scorerWeight(s, p) + 0.02);
       const gk = other.xi[0] ? lm.players[other.xi[0]!] : undefined;
-      const base = xg / Math.max(shotChance, 0.000001);
+      const base = shot.quality;
       const conversion = openPlayConversion(base, sc.attrs.Finishing, sc.attrs.Composure, gk?.attrs.Reflexes ?? 10, gk?.attrs['One on Ones'] ?? 10);
       // xG is the pre-finishing quality of actual shots, not a per-minute goal forecast.
       lm.stats.xg[si] += base;

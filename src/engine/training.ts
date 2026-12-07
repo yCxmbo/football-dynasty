@@ -1,6 +1,7 @@
 /* Training: the user's weekly plan changes development speed, injury risk, morale and match sharpness. */
 import { oppositionTrainingWeek } from './opposition';
 import { trainingLoadWeek, individualInjuryWeight } from './training-load';
+import { setPieceTrainingWeek } from './set-piece-training';
 import { roleTrainingWeek } from './role-familiarity';
 import { transitionTrainingWeek } from './transition-training';
 import { movementTrainingWeek } from './movement-training';
@@ -95,6 +96,7 @@ export function trainingWeek(rng: Rng, s: GameState, squad: Player[]): string[] 
   movementTrainingWeek(s, squad);
   transitionTrainingWeek(s, squad);
   roleTrainingWeek(s, squad);
+  setPieceTrainingWeek(s, squad);
   oppositionTrainingWeek(s, squad);
   const e = effects(s.training);
   const out: string[] = [];

@@ -1,3 +1,4 @@
+import { ROUTINE_KINDS, routineKnowledge } from '../engine/routines';
 import { projectedTrainingFatigue } from '../engine/training-load';
 import { movementTrainingPlan } from '../engine/movement-training';
 import { pName } from '../engine/namesakes';
@@ -79,6 +80,15 @@ export default function Training({ g, update }: { g: GameState; update: (fn: (d:
           {(['balanced', 'attack', 'defence'] as const).map(f => <button key={f} type="button" aria-pressed={(t.movementFocus ?? 'balanced') === f} className={'fd-seg__opt' + ((t.movementFocus ?? 'balanced') === f ? ' is-on' : '')} onClick={() => update(d => { d.training.movementFocus = f; })}>{f === 'balanced' ? tr("Balanced") : f === 'attack' ? tr("Attack") : tr("Defence")}</button>)}
         </div>
         {movementTrainingPlan(g).map(p => <div key={p.shape} className="pg-row"><strong>{p.shape}</strong><span className="fd-muted">+{Math.min(6,p.gain).toFixed(1)} / week</span></div>)}
+      </section>
+      <section className="pg-card">
+        <h2 className="pg-h">Set-piece training focus</h2>
+        <p className="hm-note">Existing set-piece sessions rehearse your selected routines. Fitness and individual workload influence learning.</p>
+        <div className="fd-seg" role="group" aria-label="Set-piece training focus">
+          {(['balanced','attack','defence'] as const).map(f=><button key={f} type="button" aria-pressed={(t.setPieceFocus??'balanced')===f} className={'fd-seg__opt'+((t.setPieceFocus??'balanced')===f?' is-on':'')} onClick={()=>update(d=>{d.training.setPieceFocus=f;})}>{f==='balanced'?tr("Balanced"):f==='attack'?tr("Attack"):tr("Defence")}</button>)}
+        </div>
+        <p className="hm-note">{Object.values(t.week).flat().filter(x=>x==='setpieces').length} set-piece sessions this week</p>
+        {ROUTINE_KINDS.map(k=><div key={k} className="pg-row"><span>{{corner:'Attacking corners',fk:'Attacking free kicks',throwIn:'Attacking throw-ins',cornerDefence:'Defending corners',fkDefence:'Defending free kicks',throwDefence:'Defending throw-ins'}[k]}</span><strong>{Math.round(routineKnowledge(g.routines,k,g.userClubId))}%</strong></div>)}
       </section>
       <section className="pg-card">
         <h2 className="pg-h">Individual training workload</h2>

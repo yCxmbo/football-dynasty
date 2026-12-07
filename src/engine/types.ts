@@ -83,7 +83,7 @@ export interface Player {
 export type SessionType = 'fitness' | 'technical' | 'tactical' | 'setpieces' | 'matchprep' | 'recovery' | 'rest' | 'match';
 export type Day = 'Mon' | 'Tue' | 'Wed' | 'Thu' | 'Fri' | 'Sat' | 'Sun';
 export type Intensity = 'low' | 'normal' | 'high';
-export interface Training { individualLoad?: Record<string, 'light' | 'normal' | 'heavy'>; movementFocus?: 'balanced' | 'attack' | 'defence'; week: Record<Day, SessionType[]>; intensity: Intensity; /** Per player: an attribute, or 'role:<id>' to work on a role's key attributes. */ focus: Record<string, string>; /** Per player: a position he is learning, and his progress towards the next level. */ learn?: Record<string, { pos: string; progress: number }> }
+export interface Training { setPieceFocus?: 'balanced'|'attack'|'defence'; individualLoad?: Record<string, 'light' | 'normal' | 'heavy'>; movementFocus?: 'balanced' | 'attack' | 'defence'; week: Record<Day, SessionType[]>; intensity: Intensity; /** Per player: an attribute, or 'role:<id>' to work on a role's key attributes. */ focus: Record<string, string>; /** Per player: a position he is learning, and his progress towards the next level. */ learn?: Record<string, { pos: string; progress: number }> }
 
 export interface Ledger {
   income: { gate: number; tv: number; sponsorship: number; merchandise: number; prize: number; sales: number; ownerRescue?: number; ownerInvestment?: number };
@@ -167,7 +167,7 @@ export interface PlayerRating { playerId: string; rating: number; goals: number;
 export interface MatchStats { possession: [number, number]; shots: [number, number]; onTarget: [number, number]; xg: [number, number]; corners: [number, number]; fouls: [number, number]; yellow: [number, number]; red: [number, number]; passAcc: [number, number] }
 export type ChanceSource = 'open' | 'counter' | 'penalty' | 'free kick' | 'corner' | 'throw-in';
 /** Kept for your matches: cumulative xG at each minute and every shot with where it came from. */
-export interface MatchAnalysis { xg: Array<[number, number]>; chances: Array<{ m: number; side: 0 | 1; src: ChanceSource; goal: boolean; player?: string }> }
+export interface MatchAnalysis { routineUsage?: [Record<string,number>,Record<string,number>]; xg: Array<[number, number]>; chances: Array<{ m: number; side: 0 | 1; src: ChanceSource; goal: boolean; player?: string }> }
 export interface MatchResult { score: [number, number]; pens?: [number, number]; winnerId?: string; events: MatchEvent[]; stats: MatchStats; ratings: { home: PlayerRating[]; away: PlayerRating[] }; analysis?: MatchAnalysis }
 
 export interface InboxMessage { id: string; category: 'board' | 'transfers' | 'scouting' | 'medical' | 'media' | 'training' | 'youth' | 'match' | 'finance'; from: string; role?: string; date: string; subject: string; body: string[]; unread: boolean; bidId?: string; playerId?: string; /** A question to answer (press conference, player request). */ choice?: import('./media').Choice; /** A screen to open from the message (and what to show there). */ link?: { screen: string; label: string; id?: string } }

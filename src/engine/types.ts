@@ -38,6 +38,7 @@ export interface Player {
   /** Fitness 0–100: drops in matches, recovers between them. */
   condition?: number;
   /** Personal tactical knowledge at the last club trained with. */
+  transitionKnowledge?: { clubId: string; counter: number; recovery: number; press: number };
   tacticalKnowledge?: { clubId: string; formations: Record<string, number> };
   suspendedFor: number; // matchdays
   yellowCards: number;

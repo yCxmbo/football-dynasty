@@ -453,8 +453,8 @@ export function tick(lm: LiveMatch) {
   const capH = capacity(lm.home), capA = capacity(lm.away);
   const spH = H.sp, spA = A.sp;
   // role specials: a sweeper keeper covers a high line; a target forward feeds on wide play
-  const defH = eH.def * transH.recovery * transitionExposure(lm.home.instr, lm.away.instr, capH) * (spH.sweeper && lm.home.instr?.line === 'high' ? 1.03 : 1), defA = eA.def * transA.recovery * transitionExposure(lm.away.instr, lm.home.instr, capA) * (spA.sweeper && lm.away.instr?.line === 'high' ? 1.03 : 1);
   const transH = transitionModifiers(lm.home.instr, lm.home.transitionKnowledge), transA = transitionModifiers(lm.away.instr, lm.away.transitionKnowledge);
+  const defH = eH.def * transH.recovery * transitionExposure(lm.home.instr, lm.away.instr, capH) * (spH.sweeper && lm.home.instr?.line === 'high' ? 1.03 : 1), defA = eA.def * transA.recovery * transitionExposure(lm.away.instr, lm.home.instr, capA) * (spA.sweeper && lm.away.instr?.line === 'high' ? 1.03 : 1);
   const atkH = eH.atk * transH.attack * (spH.target && (lm.home.instr?.width === 'wide' || lm.home.instr?.approach === 'flanks') ? 1.015 : 1);
   const atkA = eA.atk * transA.attack * (spA.target && (lm.away.instr?.width === 'wide' || lm.away.instr?.approach === 'flanks') ? 1.015 : 1);
   const midH = H.mid * eH.mid * eA.oppMid * transA.press * pressingAdjustment(lm.away.instr, capA) * Math.pow(0.99, spA.presser), midA = A.mid * eA.mid * eH.oppMid * transH.press * pressingAdjustment(lm.home.instr, capH) * Math.pow(0.99, spH.presser);

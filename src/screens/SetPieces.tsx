@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { squadOf } from '../engine/game';
 import { captainOf, setCaptain, setTaker, takersOf } from '../engine/leadership';
 import type { GameState, Player } from '../engine/types';
-import { BODIES, CORNERS, DEFAULT_ROUTINES, defensiveCornerFactor, estimateCorners, FREE_KICKS, type TakerPriorityKind, type Routines as R } from '../engine/routines';
+import { BODIES, CORNERS, DEFAULT_ROUTINES, defensiveCornerFactor, estimateCorners, FREE_KICKS, SPECIALIST_DUTIES, specialistQuality, specialistDefenceFactor, type SpecialistDuty, type TakerPriorityKind, type Routines as R } from '../engine/routines';
 import { tr } from '../i18n';
 
 type Kind = 'pen' | 'fk' | 'corner';
@@ -51,6 +51,7 @@ export default function SetPieces({ g, update }: { g: GameState; update: (fn: (d
       {note ? <p className="fd-warn" role="status" style={{ marginBottom: 0 }}>{note}</p> : null}
       <TakerPriorities g={g} update={update} players={ft} />
       <Routines g={g} update={update} />
+      <SpecialistAssignments g={g} update={update} players={ft} />
     </section>
   );
 }
@@ -154,7 +155,7 @@ function Routines({ g, update }: { g: GameState; update: (fn: (d: GameState) => 
       </div>
       <p className="hm-note">Estimated opposition corner conversion modifier with your selected XI (before finishing and goalkeeper effects):</p>
       <div style={{overflowX:'auto'}}><table className="fd-mini"><thead><tr><th>Opposition routine</th><th>Conversion modifier</th></tr></thead><tbody>
-        {CORNERS.map(o=>{const factor=defensiveCornerFactor(r,{...DEFAULT_ROUTINES,corner:o.id},xi.filter(p=>p.id!==r.cornerOutlet).map(p=>p.attributes),xi.some(p=>p.id===r.cornerOutlet));return <tr key={o.id}><td>{tr(o.label)}</td><td className={factor<1?'pred-up':factor>1?'pred-down':'fd-muted'}>{factor>1?'+':''}{((factor-1)*100).toFixed(1)}%</td></tr>;})}
+        {CORNERS.map(o=>{const factor=defensiveCornerFactor(r,{...DEFAULT_ROUTINES,corner:o.id},xi.filter(p=>p.id!==r.cornerOutlet).map(p=>p.attributes),xi.some(p=>p.id===r.cornerOutlet))*specialistDefenceFactor(r,{...DEFAULT_ROUTINES,corner:o.id},xi.filter(p=>p.id!==r.cornerOutlet).map(p=>({id:p.id,attrs:p.attributes})));return <tr key={o.id}><td>{tr(o.label)}</td><td className={factor<1?'pred-up':factor>1?'pred-down':'fd-muted'}>{factor>1?'+':''}{((factor-1)*100).toFixed(1)}%</td></tr>;})}
       </tbody></table></div>
     </div>
   );
@@ -194,5 +195,34 @@ function TakerPriorities({g,update,players}:{g:GameState;update:(fn:(d:GameState
         {list.length?<button type="button" className="pg-link" onClick={()=>save(kind,[])}>Clear order</button>:null}
       </div>;
     })}</>:null}
+  </div>;
+}
+
+function SpecialistAssignments({g,update,players}:{g:GameState;update:(fn:(d:GameState)=>void)=>void;players:Player[]}) {
+  const [open,setOpen]=useState(false);
+  const assignments=g.routines?.specialists??{};
+  const save=(duty:SpecialistDuty,id:string)=>update(d=>{
+    const r=d.routines??={...DEFAULT_ROUTINES};
+    const assignments=r.specialists??={};
+    if(!id){delete assignments[duty];return;}
+    if(d.players[id]?.clubId!==d.userClubId||d.players[id].squad!=='First team'||d.players[id].pos==='GK')return;
+    const phase=SPECIALIST_DUTIES.find(x=>x.id===duty)?.phase;
+    for(const x of SPECIALIST_DUTIES)if(x.phase===phase&&assignments[x.id]===id)delete assignments[x.id];
+    assignments[duty]=id;
+  });
+  return <div className="sp-routines">
+    <div className="pg-row"><h3 className="pg-h">Set-piece specialists</h3><button className="pg-link" type="button" aria-expanded={open} onClick={()=>setOpen(v=>!v)}>{open?'Hide assignments':'Manage assignments'}</button></div>
+    {open?<><p className="hm-note">Assign one duty per player in each phase. Players may have separate attacking and defensive duties. Assignments only apply while players are on the pitch and eligible for the task. Post guards require matching post protection.</p>
+    {(['attack','defence'] as const).map(phase=><div key={phase}><h4>{phase==='attack'?'Attacking specialists':'Defensive specialists'}</h4><div className="sp-grid">
+      {SPECIALIST_DUTIES.filter(d=>d.phase===phase).map(d=>{
+        const list=players.slice().sort((a,b)=>specialistQuality(d.id,b.attributes)-specialistQuality(d.id,a.attributes));
+        const chosen=list.find(p=>p.id===assignments[d.id]);
+        return <label key={d.id} className="sp-field"><span className="fd-label">{d.label}</span><select className="fd-input" value={chosen?.id??''} onChange={e=>save(d.id,e.target.value)}>
+          <option value="">Unassigned</option>{list.map(p=><option key={p.id} value={p.id}>{pName(p)} · {specialistQuality(d.id,p.attributes).toFixed(1)}/20{g.lineup.includes(p.id)?'':' · Not in XI'}</option>)}
+        </select><span className="hm-note">{d.keys.join(' · ')}{chosen?' · '+(g.lineup.includes(chosen.id)?'In XI':'Not in XI'):''}</span></label>;
+      })}
+    </div></div>)}
+    <p className="hm-note">Assigning a player to another duty in the same phase moves him to that duty. A player staying back is less likely to receive an attacking delivery. The counterattack outlet cannot act as a defensive marker or post guard while forward.</p>
+    </>:null}
   </div>;
 }

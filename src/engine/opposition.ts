@@ -6,6 +6,7 @@ import { pickLineup, ROLE, slotsOf, type Formation } from './match';
 import { matchOdds } from './preview';
 import { trainingLearningFactor } from './training-load';
 import { aiFormation, managerOf } from './managers';
+import { compareCapabilities, tacticalExposure, type CapabilityComparison } from './opposition-capabilities';
 import { oppositionIdentity, type OppositionIdentity } from './opposition-identity';
 import { isHuman } from './humans';
 import { eligibleEleven } from './registration';
@@ -16,6 +17,8 @@ export type Unit = 'def' | 'mid' | 'att';
 export interface OppReport {
   oppId: string;
   tacticalIdentity?: OppositionIdentity;
+  capabilities: CapabilityComparison[];
+  tacticalExposure: string[];
   /** Their usual shape under their manager. */
   formation: Formation;
   form: Array<'W' | 'D' | 'L'>;
@@ -105,7 +108,7 @@ export function oppositionReport(s: GameState, f: Fixture): OppReport | undefine
   const meetings = s.fixtures.filter((x) => x.result && x.comp !== 'friendly' && ((x.homeId === us && x.awayId === oppId) || (x.homeId === oppId && x.awayId === us)))
     .map((x) => `${s.clubs[x.homeId].short} ${x.result!.score[0]}–${x.result!.score[1]} ${s.clubs[x.awayId].short} (${s.comps[x.comp]?.short ?? ''})`);
   return {
-    oppId, tacticalIdentity, formation: shape, form, xi: xi.map(({ slot, p }) => ({ slot, id: p.id, name: p.name })), danger, missing, edges, advice, suggested,
+    oppId, tacticalIdentity, capabilities: compareCapabilities(ours,xi), tacticalExposure: tacticalExposure(tacticalIdentity?.opening), formation: shape, form, xi: xi.map(({ slot, p }) => ({ slot, id: p.id, name: p.name })), danger, missing, edges, advice, suggested,
     odds: { win: home ? o.home : o.away, draw: o.draw, loss: home ? o.away : o.home }, meetings,
   };
 }

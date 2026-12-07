@@ -50,7 +50,7 @@ export default function Tactics({ g, go, update, onChange, onAutoRotate, liveNot
   const slots = slotsOf(g.formation);
   const rotateOn = g.autoRotate !== false;
   const tired = xi.filter((p) => cond(p) < 70);
-  const ts = tacticsOf(structuredClone({ tactics: g.tactics, formation: g.formation, roles: g.roles, instructions: g.instructions }) as GameState);
+  const ts = tacticsOf(structuredClone({ tactics: g.tactics, formation: g.formation, roles: g.roles, attFormation: g.attFormation, defFormation: g.defFormation, instructions: g.instructions }) as GameState);
   const fam = familiarity({ ...g, tactics: ts } as GameState);
   const [renaming, setRenaming] = useState(false);
   return (
@@ -85,7 +85,7 @@ export default function Tactics({ g, go, update, onChange, onAutoRotate, liveNot
         <label className="tac-field"><span className="fd-label">With the ball</span>
           <select className="fd-input" value={g.attFormation ?? ''} aria-label="Shape with the ball" onChange={(e) => { const f = e.target.value as Formation | ''; update((d) => saveActive(d, { attFormation: f || null })); }}>
             <option value="">{tr("Same shape")}</option>
-            {FORMATION_LIST.filter(f => f !== g.formation).map(f => <option key={f} value={f}>{f}</option>)}
+            {FORMATION_LIST.filter(f => f !== g.formation).map(f => <option key={f} value={f}>{f} · {tr(famWord(formationFamiliarity(g, f)))}</option>)}
           </select>
         </label>
         <label className="tac-field"><span className="fd-label">{tr("Without the ball")}</span>

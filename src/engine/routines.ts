@@ -1,9 +1,9 @@
 /* Set-piece routines for your side: where corners go, whether free kicks are shot or crossed, and how many
    players go forward. The defaults ("mixed", "normal") are exactly the old behaviour. */
 export type CornerRoutine = 'mixed' | 'near' | 'far' | 'short' | 'edge' | 'central' | 'second-ball';
-export type FreeKickRoutine = 'mixed' | 'shoot' | 'cross';
+export type FreeKickRoutine = 'mixed' | 'shoot' | 'cross' | 'near' | 'far' | 'short';
 export type Bodies = 'fewer' | 'normal' | 'more';
-export interface Routines { cornerMarking?: 'mixed' | 'zonal' | 'man' | 'hybrid'; cornerPosts?: 'none' | 'near' | 'far' | 'both'; cornerOutlet?: string; cornerTarget?: string; cornerDelivery?: 'mixed' | 'inswing' | 'outswing'; corner: CornerRoutine; fk: FreeKickRoutine; bodies: Bodies }
+export interface Routines { fkTarget?: string; fkDefence?: 'mixed' | 'wall' | 'aerial' | 'short-cover'; cornerMarking?: 'mixed' | 'zonal' | 'man' | 'hybrid'; cornerPosts?: 'none' | 'near' | 'far' | 'both'; cornerOutlet?: string; cornerTarget?: string; cornerDelivery?: 'mixed' | 'inswing' | 'outswing'; corner: CornerRoutine; fk: FreeKickRoutine; bodies: Bodies }
 export const DEFAULT_ROUTINES: Routines = { corner: 'mixed', fk: 'mixed', bodies: 'normal' };
 
 export const CORNERS: Array<{ id: CornerRoutine; label: string; desc: string }> = [
@@ -19,6 +19,9 @@ export const FREE_KICKS: Array<{ id: FreeKickRoutine; label: string; desc: strin
   { id: 'mixed', label: 'Mixed', desc: 'Shoot when in range, otherwise play it in.' },
   { id: 'shoot', label: 'Shoot', desc: 'Always go for goal: best with a great free-kick taker.' },
   { id: 'cross', label: 'Cross', desc: 'Always swing it in for a header: best with strong headers.' },
+  { id: 'near', label: 'Near-post free kick', desc: 'Find a quick header at the near post.' },
+  { id: 'far', label: 'Far-post free kick', desc: 'Deliver to a strong aerial receiver.' },
+  { id: 'short', label: 'Short free kick', desc: 'Pass to a nearby player for a long-range attempt.' },
 ];
 export const BODIES: Array<{ id: Bodies; label: string; desc: string }> = [
   { id: 'fewer', label: 'Fewer forward', desc: 'Safer: fewer goals from set pieces, no counter risk.' },
@@ -55,6 +58,9 @@ export function cornerFactor(r: Routines, air: ReturnType<typeof aerial>) {
 export function freeKickFactor(r: Routines, air: ReturnType<typeof aerial>) {
   const b = r.bodies === 'more' ? 1.15 : r.bodies === 'fewer' ? 0.85 : 1;
   if (r.fk === 'shoot') return { direct: 1.15 * b, cross: 0 };
+  if (r.fk === 'near') return { direct: 0, cross: (0.65 + air.head * 0.035) * b };
+  if (r.fk === 'far') return { direct: 0, cross: (0.65 + air.phys * 0.035) * b };
+  if (r.fk === 'short') return { direct: 0, cross: (0.7 + air.long * 0.025) * b };
   if (r.fk === 'cross') return { direct: 0, cross: (0.6 + (air.head / 20) * 0.8) * b };
   return { direct: 1 * b, cross: 0 };
 }
@@ -113,4 +119,29 @@ export function cornerCounterRisk(attacking: Routines, outlet?: A): number {
   if(!outlet || attacking.corner==='short') return base;
   const pace=(at(outlet,'Pace')+at(outlet,'Acceleration'))/2;
   return Math.min(0.018,base + pace*0.00015);
+}
+
+/** Short routines are modeled as a pass followed by a shot, not a direct attempt. */
+export function freeKickRecipientWeight(r: Routines, id: string, attrs: A, base: number): number {
+  let weight = base;
+  if(r.fk==='near') weight=at(attrs,'Heading')*at(attrs,'Anticipation');
+  if(r.fk==='far') weight=at(attrs,'Heading')*(at(attrs,'Jumping Reach')+at(attrs,'Strength'))/2;
+  if(r.fk==='short') weight=at(attrs,'Long Shots')*at(attrs,'Composure');
+  return Math.max(0.1,weight)*(r.fkTarget===id?3:1);
+}
+export function freeKickExecution(r: Routines, attrs: A): number {
+  if(r.fk==='far') return (at(attrs,'Heading')+at(attrs,'Jumping Reach')+at(attrs,'Strength'))/3;
+  if(r.fk==='short') return at(attrs,'Long Shots');
+  return at(attrs,'Heading');
+}
+/** Defensive emphasis: protect one kind of restart at a small cost elsewhere. */
+export function defensiveFreeKickFactor(defence: Routines|undefined, attack: Routines|undefined, defenders:A[]):number {
+  const mode=defence?.fkDefence??'mixed', routine=attack?.fk??'mixed';
+  if(mode==='mixed'||!defenders.length) return 1;
+  const keys=mode==='wall'?['Bravery','Positioning']:mode==='aerial'?['Heading','Jumping Reach','Marking']:['Anticipation','Positioning','Teamwork'];
+  const quality=(a:A)=>keys.reduce((n,k)=>n+at(a,k),0)/keys.length;
+  const top=defenders.map(quality).sort((a,b)=>b-a).slice(0,4);
+  const avg=top.reduce((n,v)=>n+v,0)/top.length;
+  const match=mode==='wall'?(routine==='mixed'||routine==='shoot'):mode==='aerial'?['cross','near','far'].includes(routine):routine==='short';
+  return match?Math.max(0.88,1-avg*0.006):1.025;
 }

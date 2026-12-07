@@ -1,7 +1,7 @@
 import { roleMovement } from './role-movement';
 import { effectOf, styleFactor, WEATHER_WORD, type Conditions } from './weather';
 import { pName } from './namesakes';
-import { aerial, cornerFactor, cornerRecipientWeight, cornerExecution, defensiveCornerFactor, cornerCounterRisk, counterRisk, freeKickFactor, type Routines } from './routines';
+import { aerial, cornerFactor, cornerRecipientWeight, cornerExecution, defensiveCornerFactor, cornerCounterRisk, counterRisk, freeKickFactor, freeKickRecipientWeight, freeKickExecution, defensiveFreeKickFactor, type Routines } from './routines';
 import { partnershipMap, unitCohesion, type PartnershipMap } from './partnerships';
 import { learnedRoleFactor, roleKnowledge, type RoleKnowledge } from './role-familiarity';
 import { bestRoles, fixRoles, instrEffect, ROLE_BY_ID, roleFactor, roleStars, slotShape, type SlotRole } from './roles';
@@ -544,19 +544,20 @@ export function tick(lm: LiveMatch) {
     if (rng.chance(0.6 * press[si] * per)) {
       const tk = setPieceTaker(lm, s, 'fk');
       const R = s.routines, ff = R ? freeKickFactor(R, aerialOf(lm, s)) : undefined;
+      const protection = defensiveFreeKickFactor(other.routines,R,onPitch(other).map(id=>lm.players[id]).filter(p=>POS_GROUP[p.pos]!=='GK').map(p=>p.fa??p.attrs));
       if (tk && ff && ff.cross) {
         const candidates = recipients.filter((x) => x !== tk);
         if (candidates.length) {
-          const header = rng.weighted(candidates, (x) => x.attrs.Heading * (POS_GROUP[x.pos] === 'CB' || POS_GROUP[x.pos] === 'ST' ? 2 : 1));
-          const p = cornerChance(tk) * ff.cross;
+          const header = rng.weighted(candidates, (x) => freeKickRecipientWeight(R!,x.id,x.fa??x.attrs,x.attrs.Heading * (POS_GROUP[x.pos] === 'CB' || POS_GROUP[x.pos] === 'ST' ? 2 : 1)));
+          const p = (R?.fk==='short'?freeKickChance(tk)*0.65:cornerChance(tk)) * ff.cross * protection;
           lm.stats.xg[si] += p;
-          if (rng.chance(setPieceConversion(p, header.attrs.Heading, header.attrs.Composure, reflexes))) {
+          if (rng.chance(setPieceConversion(p, freeKickExecution(R!,header.fa??header.attrs), header.attrs.Composure, reflexes))) {
             noteChance(lm, si as 0 | 1, 'free kick', true, surname(header.name));
-            scoreSetPiece(header, tk, 'goal', `${tk.name} swings the free kick in and ${header.name} heads home!`);
+            scoreSetPiece(header, tk, 'goal', R?.fk==='short'?`${tk.name} rolls the free kick to ${header.name}, who fires it home!`:`${tk.name} swings the free kick in and ${header.name} heads home!`);
           } else breakAway(lm, rng, key, R!, m);
         }
       } else if (tk) {
-        const p = freeKickChance(tk) * (ff ? ff.direct : 1);
+        const p = freeKickChance(tk) * (ff ? ff.direct : 1) * protection;
         lm.stats.xg[si] += p;
         if (rng.chance(setPieceConversion(p, 10, tk.attrs.Composure, reflexes))) { noteChance(lm, si as 0 | 1, 'free kick', true, surname(tk.name)); scoreSetPiece(tk, undefined, 'goal', `Free kick, 25 yards out... ${tk.name} bends it over the wall and in!`); }
         else if (rng.chance(0.25)) { noteChance(lm, si as 0 | 1, 'free kick', false, surname(tk.name)); lm.stats.shots[si]++; push(lm, { minute: m, type: 'chance', side: key, text: `${tk.name}'s free kick clips the top of the wall.` }); }

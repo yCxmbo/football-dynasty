@@ -1,3 +1,4 @@
+import OppPlayerThreats from './OppPlayerThreats';
 import { IDENTITY_LABELS } from '../engine/opposition-identity';
 import { forecast } from '../engine/game';
 import { describe as describeWeather } from '../engine/weather';
@@ -56,6 +57,7 @@ export default function OppReport({ g, f, go, compact, update }: { g: GameState;
             <p className="hm-note">Numbers in parentheses indicate players included in each assessment. Set-piece delivery uses the two highest-rated available specialists; this is an attribute estimate, not recorded conversion.</p>
             {r.tacticalExposure.length>0?<><h4>Likely tactical exposures</h4><ul className="opp__advice">{r.tacticalExposure.map(note=><li key={note}>{note}</li>)}</ul></>:null}
           </div>
+          <OppPlayerThreats profiles={r.playerThreats} g={g} f={f} go={go} update={update} />
           {update ? <Prep g={g} f={f} r={r} update={update} /> : null}
           <div className="opp__xi">
             <span className="fd-label">{tr("Their likely eleven · ")}{r.formation}</span>

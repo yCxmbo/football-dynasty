@@ -1,7 +1,7 @@
 import { roleMovement } from './role-movement';
 import { effectOf, styleFactor, WEATHER_WORD, type Conditions } from './weather';
 import { pName } from './namesakes';
-import { aerial, cornerFactor, cornerRecipientWeight, cornerExecution, counterRisk, freeKickFactor, type Routines } from './routines';
+import { aerial, cornerFactor, cornerRecipientWeight, cornerExecution, defensiveCornerFactor, cornerCounterRisk, counterRisk, freeKickFactor, type Routines } from './routines';
 import { partnershipMap, unitCohesion, type PartnershipMap } from './partnerships';
 import { learnedRoleFactor, roleKnowledge, type RoleKnowledge } from './role-familiarity';
 import { bestRoles, fixRoles, instrEffect, ROLE_BY_ID, roleFactor, roleStars, slotShape, type SlotRole } from './roles';
@@ -569,14 +569,18 @@ export function tick(lm: LiveMatch) {
       const candidates = recipients.filter((x) => x !== tk);
       if (tk && candidates.length) {
         const edge = R?.corner === 'edge' || R?.corner === 'second-ball';
-        const p = cornerChance(tk) * (R ? cornerFactor(R, aerialOf(lm, s)) : 1) * (edge ? 1 : we.setPiece);
+        const outlet = other.routines?.cornerOutlet;
+        const defenders = onPitch(other).map(id=>lm.players[id]).filter(p=>POS_GROUP[p.pos]!=='GK');
+        const forward = defenders.find(p=>p.id===outlet);
+        const protection = defensiveCornerFactor(other.routines,R,defenders.filter(p=>p!==forward).map(p=>p.fa??p.attrs),!!forward);
+        const p = cornerChance(tk) * (R ? cornerFactor(R, aerialOf(lm, s)) : 1) * (edge ? 1 : we.setPiece) * protection;
         const shooter = rng.weighted(candidates, (x) => cornerRecipientWeight(R, x.id, x.fa ?? x.attrs, edge ? (x.fa?.['Long Shots'] ?? 10) ** 2 : x.attrs.Heading * (POS_GROUP[x.pos] === 'CB' || POS_GROUP[x.pos] === 'ST' ? 2 : 1) * (roleAt(s, x.id) === 'tf' ? 2 : 1)));
         const execution = cornerExecution(R, shooter.fa ?? shooter.attrs);
         lm.stats.xg[si] += p;
         if (rng.chance(setPieceConversion(p, execution, shooter.attrs.Composure, reflexes))) {
           noteChance(lm, si as 0 | 1, 'corner', true, surname(shooter.name));
           scoreSetPiece(shooter, tk, 'goal', R?.corner === 'second-ball' ? `${shooter.name} reacts first to the loose clearance and scores!` : edge ? `A short corner, cut back to ${shooter.name}, who drills it in from the edge of the box!` : `${tk.name} whips in the corner and ${shooter.name} heads it home!`);
-        } else if (R) breakAway(lm, rng, key, R, m);
+        } else if (R || forward) breakAway(lm, rng, key, R ?? {corner:'mixed',fk:'mixed',bodies:'normal'}, m, forward);
       }
     }
     // closing a player down means more fouls; a shout can fire players up or calm them
@@ -862,12 +866,12 @@ function aerialOf(lm: LiveMatch, s: LiveSide) {
   return aerial(onPitch(s).map((id) => lm.players[id]).filter((p) => POS_GROUP[p.pos] !== 'GK').map((p) => p.fa ?? (p.attrs as Record<string, number>)));
 }
 /** With many players forward, a failed set piece can leave you open: the other side may break and score. */
-function breakAway(lm: LiveMatch, rng: Rng, key: SideKey, r: Routines, m: number) {
-  const risk = counterRisk(r);
+function breakAway(lm: LiveMatch, rng: Rng, key: SideKey, r: Routines, m: number, outlet?: Snap) {
+  const risk = outlet ? cornerCounterRisk(r,outlet.fa??outlet.attrs) : counterRisk(r);
   if (!risk || !rng.chance(risk)) return;
   const ok: SideKey = key === 'home' ? 'away' : 'home', oi = ok === 'home' ? 0 : 1;
   const runners = onPitch(lm[ok]).map((id) => lm.players[id]).filter((p) => POS_GROUP[p.pos] !== 'GK');
-  const sc = rng.weighted(runners, (p) => scorerWeight(lm[ok], p) + 0.1);
+  const sc = rng.weighted(runners, (p) => (scorerWeight(lm[ok], p) + 0.1) * (p.id===outlet?.id?3:1));
   if (!sc) return;
   lm.perf[sc.id].goals++; lm.score[oi]++; lm.stats.shots[oi]++; lm.stats.onTarget[oi]++; lm.stats.xg[oi] += 0.35;
   push(lm, { minute: m, type: 'goal', side: ok, playerId: sc.id, player: surname(sc.name), score: [...lm.score] as [number, number], text: `Caught on the break from the set piece! ${sc.name} races clear and scores.` });

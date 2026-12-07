@@ -17,7 +17,7 @@ import { adaptToMatch, aiInstructions, instructionEffects, type Instructions } f
 import { fitFor, FORMATION_LAYOUT, improveLineup, ROLE, shapeMap, slotsOf, type Formation, type MatchMods } from './match';
 import { POS_GROUP, clamp } from './ratings';
 import { createRng, type Rng } from './rng';
-import type { ChanceSource, MatchAnalysis, MatchEvent, MatchResult, Player, PlayerRating } from './types';
+import type { ChanceSource, SetPieceOutcome, MatchAnalysis, MatchEvent, MatchResult, Player, PlayerRating } from './types';
 
 const KEY_ATTRS = ['Finishing', 'Passing', 'Aggression', 'Composure', 'Penalties', 'One on Ones', 'Reflexes', 'Stamina', 'Natural Fitness', 'Free Kicks', 'Corners', 'Leadership', 'Heading'] as const;
 export interface Snap {
@@ -128,7 +128,7 @@ export function createLive(seed: number, home: { xi: Player[]; bench: Player[]; 
     score: [0, 0], events: [{ minute: 0, order: 0, type: 'whistle', text: (mods.derby ? `Derby day: ${mods.derby}. Kick-off at ${venue}, and the noise is deafening.` : mods.neutral ? 'Kick-off at the national stadium.' : `Kick-off at ${venue}.`) + (mods.conditions && mods.conditions.weather !== 'clear' && mods.conditions.weather !== 'cloudy' ? ` ${WEATHER_WORD[mods.conditions.weather]}, ${mods.conditions.temp}°C, ${mods.conditions.pitch} pitch.` : '') + (mods.referee ? ` Referee: ${mods.referee.name}.` : '') }], order: 1,
     stats: { shots: [0, 0], onTarget: [0, 0], xg: [0, 0], corners: [0, 0], fouls: [0, 0], possession: 0, passAcc: [0, 0] },
     players, perf, sideOf,
-    ...(home.user || away.user ? { analysis: { xg: [[0, 0]], chances: [] } as MatchAnalysis } : {}),
+    ...(home.user || away.user ? { analysis: { xg: [[0, 0]], chances: [], setPieceOutcomes: [] } as MatchAnalysis } : {}),
   };
 }
 
@@ -283,6 +283,13 @@ function effectsFor(lm: LiveMatch) {
 /** Records a shot for the analysis (your matches only). Open-play chances count as counter-attacks in
     proportion to how much the side counters and how exposed the opponent is; worked out from the minute, not the
     random stream, so recording never changes a result. */
+function recordSetPiece(lm:LiveMatch,side:0|1,kind:SetPieceOutcome['kind'],xg:number,goal:boolean,takerId?:string,receiverId?:string) {
+  if(!lm.analysis?.setPieceOutcomes)return;
+  const a=side===0?lm.home:lm.away,d=side===0?lm.away:lm.home;
+  const k=kind==='corner'?'corner':kind==='free kick'?'fk':kind==='throw-in'?'throwIn':undefined;
+  const dk=k==='corner'?'cornerDefence':k==='fk'?'fkDefence':'throwDefence';
+  lm.analysis.setPieceOutcomes.push({side,minute:lm.minute,kind,attackKey:k?routineKey(a.routines??DEFAULT_ROUTINES,k):'penalty',defenceKey:k?routineKey(d.routines??DEFAULT_ROUTINES,dk):'penalty',xg,goal,takerId,receiverId});
+}
 function noteRoutine(lm:LiveMatch,si:0|1,kind:RoutineKind,r:Routines|undefined) {
   if(!lm.analysis)return;
   const usage=lm.analysis.routineUsage??=[{},{}];
@@ -537,6 +544,7 @@ export function tick(lm: LiveMatch) {
         const p = penaltyConversion(penaltyChance(tk), reflexes, keeper?.attrs['One on Ones'] ?? 10);
         lm.stats.xg[si] += 0.76;
         const scored = rng.chance(p);
+        recordSetPiece(lm,si as 0|1,'penalty',0.76,scored,tk.id,tk.id);
         noteChance(lm, si as 0 | 1, 'penalty', scored, surname(tk.name));
         if (scored) scoreSetPiece(tk, undefined, 'penalty', rng.pick([`Penalty! ${tk.name} sends the keeper the wrong way.`, `Penalty! ${tk.name} smashes it into the roof of the net.`]));
         else {
@@ -558,15 +566,19 @@ export function tick(lm: LiveMatch) {
           const header = rng.weighted(candidates, (x) => freeKickRecipientWeight(R!,x.id,x.fa??x.attrs,x.attrs.Heading * (POS_GROUP[x.pos] === 'CB' || POS_GROUP[x.pos] === 'ST' ? 2 : 1)) * specialistReceiverFactor(R,x.id,x.fa??x.attrs,'fk'));
           const p = (R?.fk==='short'?freeKickChance(tk)*0.65:cornerChance(tk)) * ff.cross * protection * routineLearningFactor(R,'fk') * routineLearningFactor(other.routines,'fkDefence');
           lm.stats.xg[si] += p;
-          if (rng.chance(setPieceConversion(p, freeKickExecution(R!,header.fa??header.attrs), header.attrs.Composure, reflexes))) {
+          const scored = rng.chance(setPieceConversion(p, freeKickExecution(R!,header.fa??header.attrs), header.attrs.Composure, reflexes));
+          recordSetPiece(lm,si as 0|1,'free kick',p,scored,tk.id,header.id);
+          if (scored) {
             noteChance(lm, si as 0 | 1, 'free kick', true, surname(header.name));
             scoreSetPiece(header, tk, 'goal', R?.fk==='short'?`${tk.name} rolls the free kick to ${header.name}, who fires it home!`:`${tk.name} swings the free kick in and ${header.name} heads home!`);
           } else breakAway(lm, rng, key, R!, m, undefined, tk.id);
-        }
+        } else recordSetPiece(lm,si as 0|1,'free kick',0,false,tk.id);
       } else if (tk) {
         const p = freeKickChance(tk) * (ff ? ff.direct : 1) * protection * routineLearningFactor(R,'fk') * routineLearningFactor(other.routines,'fkDefence');
         lm.stats.xg[si] += p;
-        if (rng.chance(setPieceConversion(p, 10, tk.attrs.Composure, reflexes))) { noteChance(lm, si as 0 | 1, 'free kick', true, surname(tk.name)); scoreSetPiece(tk, undefined, 'goal', `Free kick, 25 yards out... ${tk.name} bends it over the wall and in!`); }
+        const scored = rng.chance(setPieceConversion(p, 10, tk.attrs.Composure, reflexes));
+        recordSetPiece(lm,si as 0|1,'free kick',p,scored,tk.id,tk.id);
+        if (scored) { noteChance(lm, si as 0 | 1, 'free kick', true, surname(tk.name)); scoreSetPiece(tk, undefined, 'goal', `Free kick, 25 yards out... ${tk.name} bends it over the wall and in!`); }
         else if (rng.chance(0.25)) { noteChance(lm, si as 0 | 1, 'free kick', false, surname(tk.name)); lm.stats.shots[si]++; push(lm, { minute: m, type: 'chance', side: key, text: `${tk.name}'s free kick clips the top of the wall.` }); }
       }
     }
@@ -587,11 +599,13 @@ export function tick(lm: LiveMatch) {
         const shooter = rng.weighted(candidates, (x) => cornerRecipientWeight(R, x.id, x.fa ?? x.attrs, edge ? (x.fa?.['Long Shots'] ?? 10) ** 2 : x.attrs.Heading * (POS_GROUP[x.pos] === 'CB' || POS_GROUP[x.pos] === 'ST' ? 2 : 1) * (roleAt(s, x.id) === 'tf' ? 2 : 1)) * specialistReceiverFactor(R,x.id,x.fa??x.attrs,'corner'));
         const execution = cornerExecution(R, shooter.fa ?? shooter.attrs);
         lm.stats.xg[si] += p;
-        if (rng.chance(setPieceConversion(p, execution, shooter.attrs.Composure, reflexes))) {
+        const scored = rng.chance(setPieceConversion(p, execution, shooter.attrs.Composure, reflexes));
+        recordSetPiece(lm,si as 0|1,'corner',p,scored,tk.id,shooter.id);
+        if (scored) {
           noteChance(lm, si as 0 | 1, 'corner', true, surname(shooter.name));
           scoreSetPiece(shooter, tk, 'goal', R?.corner === 'second-ball' ? `${shooter.name} reacts first to the loose clearance and scores!` : edge ? `A short corner, cut back to ${shooter.name}, who drills it in from the edge of the box!` : `${tk.name} whips in the corner and ${shooter.name} heads it home!`);
         } else if (R || forward) breakAway(lm, rng, key, R ?? {corner:'mixed',fk:'mixed',bodies:'normal'}, m, forward, tk.id);
-      }
+      } else recordSetPiece(lm,si as 0|1,'corner',0,false,tk?.id);
     }
     // Explicitly configured throw-ins simulate a small attacking subset, not all touchline restarts.
     const throwRoutine = s.routines;
@@ -607,13 +621,14 @@ export function tick(lm: LiveMatch) {
         const xg=profile.xg*routineLearningFactor(throwRoutine,'throwIn')*routineLearningFactor(other.routines,'throwDefence');
         lm.stats.xg[si]+=xg;
         const scored=rng.chance(setPieceConversion(xg,profile.execution,receiver.attrs.Composure,reflexes));
+        recordSetPiece(lm,si as 0|1,'throw-in',xg,scored,taker.id,receiver.id);
         noteChance(lm,si as 0|1,'throw-in',scored,surname(receiver.name));
         if(scored) scoreSetPiece(receiver,taker,'goal',`${receiver.name} scores after a ${throwRoutine.throwIn} throw-in from ${taker.name}!`);
         else {
           lm.stats.shots[si]++;
           if(rng.chance(.3)){lm.stats.onTarget[si]++;if(keeper)lm.perf[keeper.id].saves++;}
         }
-      }
+      } else recordSetPiece(lm,si as 0|1,'throw-in',0,false,taker.id,receiver.id);
     }
     // closing a player down means more fouls; a shout can fire players up or calm them
     const closing = Object.values(other.instrOn ?? {}).filter((x) => x === 'close').length;

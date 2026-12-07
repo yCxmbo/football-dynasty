@@ -1,3 +1,4 @@
+import { trainingLearningFactor } from './training-load';
 import type { GameState, Player } from './types';
 import { ROLE_BY_ID, fixRoles, type SlotRole } from './roles';
 import { fitFor, slotsOf } from './match';
@@ -29,11 +30,11 @@ export function roleTrainingWeek(s: GameState, squad: Player[]) {
     const candidates = slots.map((slot,i)=>({r:roles[i],fit:fitFor(p,slot)})).filter(x => x.fit >= 0.9 && (!explicit || x.r.role === explicit.id)).sort((a,b)=>b.fit-a.fit);
     const selected = candidates[0];
     const readiness = 0.5 + Math.max(0, Math.min(100,p.condition ?? 100))/200;
-    if (selected) learnRole(p, selected.r, gain * readiness);
+    if (selected) learnRole(p, selected.r, gain * readiness * trainingLearningFactor(s.training,p));
     else if (explicit && explicit.slots.some(slot => fitFor(p,slot as Parameters<typeof fitFor>[1]) >= 0.9)) {
       // A focused role outside the current formation learns the role, not an invented duty.
       const k = roleKnowledge(p) ?? { clubId:p.clubId,roles:{},duties:{} };
-      k.roles[explicit.id] = Math.min(100,(k.roles[explicit.id] ?? 50)+gain*readiness);
+      k.roles[explicit.id] = Math.min(100,(k.roles[explicit.id] ?? 50)+gain*readiness*trainingLearningFactor(s.training,p));
       p.roleKnowledge=k;
     }
   }

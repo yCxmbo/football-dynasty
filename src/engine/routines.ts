@@ -3,7 +3,7 @@
 export type CornerRoutine = 'mixed' | 'near' | 'far' | 'short' | 'edge' | 'central' | 'second-ball';
 export type FreeKickRoutine = 'mixed' | 'shoot' | 'cross';
 export type Bodies = 'fewer' | 'normal' | 'more';
-export interface Routines { cornerTarget?: string; cornerDelivery?: 'mixed' | 'inswing' | 'outswing'; corner: CornerRoutine; fk: FreeKickRoutine; bodies: Bodies }
+export interface Routines { cornerMarking?: 'mixed' | 'zonal' | 'man' | 'hybrid'; cornerPosts?: 'none' | 'near' | 'far' | 'both'; cornerOutlet?: string; cornerTarget?: string; cornerDelivery?: 'mixed' | 'inswing' | 'outswing'; corner: CornerRoutine; fk: FreeKickRoutine; bodies: Bodies }
 export const DEFAULT_ROUTINES: Routines = { corner: 'mixed', fk: 'mixed', bodies: 'normal' };
 
 export const CORNERS: Array<{ id: CornerRoutine; label: string; desc: string }> = [
@@ -82,4 +82,35 @@ export function cornerExecution(r: Routines | undefined, attrs: A): number {
   if (r?.corner === 'second-ball') return (at(attrs,'Long Shots')+at(attrs,'Composure'))/2;
   if (r?.corner === 'far') return (at(attrs,'Heading')+at(attrs,'Jumping Reach')+at(attrs,'Strength'))/3;
   return at(attrs,'Heading');
+}
+
+/** Defensive corner organization. Undefined/mixed preserves the previous conversion rate. */
+export function defensiveCornerFactor(defence: Routines | undefined, attack: Routines | undefined, defenders: A[], outletAvailable = false): number {
+  const marking = defence?.cornerMarking ?? 'mixed', posts = defence?.cornerPosts ?? 'none';
+  let factor = 1;
+  const routine = attack?.corner ?? 'mixed';
+  const top = defenders.slice().sort((a,b)=>at(b,'Heading')+at(b,'Jumping Reach')-at(a,'Heading')-at(a,'Jumping Reach')).slice(0,4);
+  const average = (keys:string[]) => top.length ? top.reduce((sum,p)=>sum+keys.reduce((n,k)=>n+at(p,k),0)/keys.length,0)/top.length : 10;
+  if(marking==='zonal') {
+    factor *= 1 - average(['Positioning','Anticipation','Heading']) * 0.004;
+    if(routine==='short'||routine==='edge'||routine==='second-ball') factor *= 1.08;
+  } else if(marking==='man') {
+    factor *= 1 - average(['Marking','Strength','Jumping Reach']) * 0.004;
+    if(routine==='central'||routine==='near') factor *= 1.05;
+  } else if(marking==='hybrid') {
+    factor *= 1 - average(['Marking','Positioning','Heading','Teamwork']) * 0.003;
+  }
+  if(posts==='both') factor *= routine==='near'||routine==='far' ? 0.95 : 1.035;
+  else if(posts==='near') factor *= routine==='near' ? 0.94 : routine==='edge'||routine==='second-ball' ? 1.025 : 1;
+  else if(posts==='far') factor *= routine==='far' ? 0.94 : routine==='edge'||routine==='second-ball' ? 1.025 : 1;
+  // Keeping an outlet forward removes one potential defender.
+  if(outletAvailable) factor *= 1.04;
+  return Math.max(0.8,Math.min(1.2,factor));
+}
+/** Existing failed-set-piece counter risk, modestly increased by an available outlet. */
+export function cornerCounterRisk(attacking: Routines, outlet?: A): number {
+  const base = counterRisk(attacking);
+  if(!outlet || attacking.corner==='short') return base;
+  const pace=(at(outlet,'Pace')+at(outlet,'Acceleration'))/2;
+  return Math.min(0.018,base + pace*0.00015);
 }

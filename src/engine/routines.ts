@@ -1,9 +1,9 @@
 /* Set-piece routines for your side: where corners go, whether free kicks are shot or crossed, and how many
    players go forward. The defaults ("mixed", "normal") are exactly the old behaviour. */
-export type CornerRoutine = 'mixed' | 'near' | 'far' | 'short' | 'edge';
+export type CornerRoutine = 'mixed' | 'near' | 'far' | 'short' | 'edge' | 'central' | 'second-ball';
 export type FreeKickRoutine = 'mixed' | 'shoot' | 'cross';
 export type Bodies = 'fewer' | 'normal' | 'more';
-export interface Routines { corner: CornerRoutine; fk: FreeKickRoutine; bodies: Bodies }
+export interface Routines { cornerTarget?: string; cornerDelivery?: 'mixed' | 'inswing' | 'outswing'; corner: CornerRoutine; fk: FreeKickRoutine; bodies: Bodies }
 export const DEFAULT_ROUTINES: Routines = { corner: 'mixed', fk: 'mixed', bodies: 'normal' };
 
 export const CORNERS: Array<{ id: CornerRoutine; label: string; desc: string }> = [
@@ -11,6 +11,8 @@ export const CORNERS: Array<{ id: CornerRoutine; label: string; desc: string }> 
   { id: 'near', label: 'Near post', desc: 'A whipped ball for a flick or glance: rewards Heading.' },
   { id: 'far', label: 'Far post', desc: 'Over everyone to the big men: rewards Jumping Reach and Strength.' },
   { id: 'short', label: 'Short', desc: 'Keep the ball: fewer goals, but you rarely lose it.' },
+  { id: 'central', label: 'Central delivery', desc: 'Target strong aerial finishers in the middle of the box.' },
+  { id: 'second-ball', label: 'Second ball', desc: 'Look for a composed finisher after a loose clearance.' },
   { id: 'edge', label: 'Edge of the box', desc: 'Cut back for a shot: rewards Long Shots.' },
 ];
 export const FREE_KICKS: Array<{ id: FreeKickRoutine; label: string; desc: string }> = [
@@ -41,7 +43,12 @@ export function cornerFactor(r: Routines, air: ReturnType<typeof aerial>) {
   if (r.corner === 'near') k = 0.8 + (air.head / 20) * 0.4;
   if (r.corner === 'far') k = 0.7 + (air.phys / 20) * 0.6;
   if (r.corner === 'short') k = 0.6;
+  if (r.corner === 'central') k = 0.8 + air.head / 50;
+  if (r.corner === 'second-ball') k = 0.65 + air.long / 40;
   if (r.corner === 'edge') k = 0.5 + (air.long / 20) * 0.6;
+  if (r.cornerDelivery === 'inswing' && (r.corner === 'near' || r.corner === 'central')) k *= 1.06;
+  if (r.cornerDelivery === 'outswing' && (r.corner === 'far' || r.corner === 'edge' || r.corner === 'second-ball')) k *= 1.06;
+
   return k * (r.bodies === 'more' ? 1.25 : r.bodies === 'fewer' ? 0.8 : 1);
 }
 /** Free kicks: a direct shot's chance is scaled, or the kick becomes a cross (a header, like a corner). */
@@ -58,4 +65,21 @@ export const counterRisk = (r: Routines) => (r.bodies === 'more' && r.corner !==
 export function estimateCorners(r: Routines, takerCorners: number, players: A[]) {
   const base = Math.min(0.032, Math.max(0.008, 0.008 + takerCorners * 0.0011));
   return Math.round(base * cornerFactor(r, aerial(players)) * 10 * 100) / 100;
+}
+
+/** Recipient weighting for configured routines, leaving legacy mixed selection unchanged. */
+export function cornerRecipientWeight(r: Routines | undefined, id: string, attrs: A, base: number): number {
+  const target = r?.cornerTarget === id ? 3 : 1;
+  let weight = base;
+  if (r?.corner === 'near') weight = at(attrs,'Heading') ** 2;
+  if (r?.corner === 'far') weight = at(attrs,'Heading') * (at(attrs,'Jumping Reach')+at(attrs,'Strength')) / 2;
+  if (r?.corner === 'central') weight = at(attrs,'Heading') * at(attrs,'Jumping Reach');
+  if (r?.corner === 'second-ball') weight = at(attrs,'Long Shots') * at(attrs,'Anticipation');
+  return Math.max(0.1,weight)*target;
+}
+export function cornerExecution(r: Routines | undefined, attrs: A): number {
+  if (r?.corner === 'edge') return at(attrs,'Long Shots');
+  if (r?.corner === 'second-ball') return (at(attrs,'Long Shots')+at(attrs,'Composure'))/2;
+  if (r?.corner === 'far') return (at(attrs,'Heading')+at(attrs,'Jumping Reach')+at(attrs,'Strength'))/3;
+  return at(attrs,'Heading');
 }

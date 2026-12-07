@@ -1,7 +1,7 @@
 import { roleMovement } from './role-movement';
 import { effectOf, styleFactor, WEATHER_WORD, type Conditions } from './weather';
 import { pName } from './namesakes';
-import { aerial, cornerFactor, counterRisk, freeKickFactor, type Routines } from './routines';
+import { aerial, cornerFactor, cornerRecipientWeight, cornerExecution, counterRisk, freeKickFactor, type Routines } from './routines';
 import { partnershipMap, unitCohesion, type PartnershipMap } from './partnerships';
 import { learnedRoleFactor, roleKnowledge, type RoleKnowledge } from './role-familiarity';
 import { bestRoles, fixRoles, instrEffect, ROLE_BY_ID, roleFactor, roleStars, slotShape, type SlotRole } from './roles';
@@ -568,14 +568,14 @@ export function tick(lm: LiveMatch) {
       const R = s.routines;
       const candidates = recipients.filter((x) => x !== tk);
       if (tk && candidates.length) {
-        const edge = R?.corner === 'edge';
+        const edge = R?.corner === 'edge' || R?.corner === 'second-ball';
         const p = cornerChance(tk) * (R ? cornerFactor(R, aerialOf(lm, s)) : 1) * (edge ? 1 : we.setPiece);
-        const shooter = rng.weighted(candidates, (x) => edge ? (x.fa?.['Long Shots'] ?? 10) ** 2 : x.attrs.Heading * (POS_GROUP[x.pos] === 'CB' || POS_GROUP[x.pos] === 'ST' ? 2 : 1) * (roleAt(s, x.id) === 'tf' ? 2 : 1));
-        const execution = edge ? shooter.fa?.['Long Shots'] ?? 10 : shooter.attrs.Heading;
+        const shooter = rng.weighted(candidates, (x) => cornerRecipientWeight(R, x.id, x.fa ?? x.attrs, edge ? (x.fa?.['Long Shots'] ?? 10) ** 2 : x.attrs.Heading * (POS_GROUP[x.pos] === 'CB' || POS_GROUP[x.pos] === 'ST' ? 2 : 1) * (roleAt(s, x.id) === 'tf' ? 2 : 1)));
+        const execution = cornerExecution(R, shooter.fa ?? shooter.attrs);
         lm.stats.xg[si] += p;
         if (rng.chance(setPieceConversion(p, execution, shooter.attrs.Composure, reflexes))) {
           noteChance(lm, si as 0 | 1, 'corner', true, surname(shooter.name));
-          scoreSetPiece(shooter, tk, 'goal', edge ? `A short corner, cut back to ${shooter.name}, who drills it in from the edge of the box!` : `${tk.name} whips in the corner and ${shooter.name} heads it home!`);
+          scoreSetPiece(shooter, tk, 'goal', R?.corner === 'second-ball' ? `${shooter.name} reacts first to the loose clearance and scores!` : edge ? `A short corner, cut back to ${shooter.name}, who drills it in from the edge of the box!` : `${tk.name} whips in the corner and ${shooter.name} heads it home!`);
         } else if (R) breakAway(lm, rng, key, R, m);
       }
     }

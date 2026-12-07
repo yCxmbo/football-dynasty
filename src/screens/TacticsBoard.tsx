@@ -1,3 +1,4 @@
+import { roleMovement } from '../engine/role-movement';
 import { pName } from '../engine/namesakes';
 import { useState } from 'react';
 import { FD } from '../ds';
@@ -19,18 +20,20 @@ const cond = (p: Player) => Math.round(p.condition ?? 100);
 
 /** Pitch with your eleven, roles and duties; pick a slot to change its role, then another slot or a
     substitute to swap players. */
-export default function TacticsBoard({ formation, defFormation, roles, xi, bench, onSwap, onRole }: {
-  formation: Formation; defFormation?: Formation; roles?: SlotRole[]; xi: Player[]; bench: Player[];
+export default function TacticsBoard({ formation, defFormation, attFormation, roles, xi, bench, onSwap, onRole }: {
+  formation: Formation; defFormation?: Formation; attFormation?: Formation; roles?: SlotRole[]; xi: Player[]; bench: Player[];
   onSwap: (lineup: string[]) => void; onRole: (index: number, role: SlotRole) => void;
 }) {
   const [sel, setSel] = useState<number | null>(null);
-  const [view, setView] = useState<'in' | 'out'>('in');
-  const outView = view === 'out' && !!defFormation && defFormation !== formation;
+  const [view, setView] = useState<'base' | 'in' | 'out'>('base');
+  const shownFormation = (view === 'out' ? defFormation : view === 'in' ? attFormation : formation) ?? formation;
+  const outView = shownFormation !== formation;
   const slots = slotsOf(formation);
-  const outMap = outView ? shapeMap(formation, defFormation!) : null;
-  const outSlots = outView ? slotsOf(defFormation!) : null;
+  const outMap = outView ? shapeMap(formation, shownFormation) : null;
+  const outSlots = outView ? slotsOf(shownFormation) : null;
   const rs = fixRoles(formation, roles);
-  const pos = outView ? slots.map((_, i) => LAYOUT[defFormation!][outMap![i]]) : LAYOUT[formation];
+  const pos = outView ? slots.map((_, i) => LAYOUT[shownFormation][outMap![i]]) : LAYOUT[formation];
+  const movement = roleMovement(rs.map((r, i) => xi[i] ? r : undefined));
   const ids = xi.map((p) => p.id);
   const pickSlot = (i: number) => {
     if (sel === null) return setSel(i);
@@ -48,18 +51,25 @@ export default function TacticsBoard({ formation, defFormation, roles, xi, bench
   return (
     <div className="tb">
       <div className="tb__pitchcol">
-      <div className="tb__toolbar"><h2 className="pg-h">{tr("Formation")}</h2><strong>{outView ? defFormation : formation}</strong><span>{xi.filter(available).length}/{slots.length} · {tr("Players")}</span></div>
-      {defFormation && defFormation !== formation ? (
-        <div className="fd-seg tb__view" role="tablist" aria-label={tr("Shape shown")}>
-          <button type="button" role="tab" aria-selected={!outView} className={'fd-seg__opt' + (!outView ? ' is-on' : '')} onClick={() => setView('in')}>{tr("In possession · ")}{formation}</button>
-          <button type="button" role="tab" aria-selected={outView} className={'fd-seg__opt' + (outView ? ' is-on' : '')} onClick={() => setView('out')}>{tr("Out of possession · ")}{defFormation}</button>
-        </div>
-      ) : null}
-      <div className="fd-pitch tb__pitch" role="group" aria-label={tr("Starting eleven, {0}", { 0: outView ? defFormation + ' without the ball' : formation })}>
+      <div className="tb__toolbar"><h2 className="pg-h">{tr("Formation")}</h2><strong>{shownFormation}</strong><span>{xi.filter(available).length}/{slots.length} · {tr("Players")}</span></div>
+      <div className="fd-seg tb__view" role="tablist" aria-label={tr("Shape shown")}>
+        {(['base', 'in', 'out'] as const).map(phase => <button key={phase} type="button" role="tab" aria-selected={view === phase} className={'fd-seg__opt' + (view === phase ? ' is-on' : '')} onClick={() => setView(phase)}>{phase === 'base' ? 'Base · ' + formation : phase === 'in' ? tr("In possession · ") + (attFormation ?? formation) : tr("Out of possession · ") + (defFormation ?? formation)}</button>)}
+      </div>
+      <div className="fd-pitch tb__pitch" role="group" aria-label={tr("Starting eleven, {0}", { 0: shownFormation })}>
         <svg className="fd-pitch__lines" viewBox="0 0 100 140" preserveAspectRatio="none" aria-hidden="true">
           <rect x="3" y="3" width="94" height="134" /><line x1="3" y1="70" x2="97" y2="70" /><circle cx="50" cy="70" r="11" />
           <rect x="24" y="3" width="52" height="20" /><rect x="38" y="3" width="24" height="7" /><rect x="24" y="117" width="52" height="20" /><rect x="38" y="130" width="24" height="7" />
         </svg>
+        {outView && <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none' }}>
+          {pos.map(([x,y], i) => {
+            const [bx,by] = LAYOUT[formation][i];
+            const dx = x-bx, dy = y-by, len = Math.hypot(dx,dy);
+            if (!xi[i] || len < 2) return null;
+            const ux = dx/len, uy = dy/len;
+            const ex = x-ux*2, ey = y-uy*2;
+            return <g key={i} stroke="#5eead4" strokeWidth=".65" fill="none" opacity=".8"><path d={`M${bx} ${by} L${ex} ${ey}`} strokeDasharray="2 1.5"/><path d={`M${ex-ux*2-uy} ${ey-uy*2+ux} L${ex} ${ey} L${ex-ux*2+uy} ${ey-uy*2-ux}`}/></g>;
+          })}
+        </svg>}
         {slots.map((s, i) => {
           const p = xi[i], r = rs[i], shown = outView ? outSlots![outMap![i]] : s, fit = fitClass(p, shown);
           const st = p ? roleStars(p, r.role) : 0;
@@ -75,7 +85,8 @@ export default function TacticsBoard({ formation, defFormation, roles, xi, bench
           );
         })}
       </div>
-      {outView ? <p className="hm-note" style={{ margin: '6px 0 0' }}>{tr("Where each player goes without the ball. Colours show how well he fits that position; roles and swaps work as usual.")}</p> : null}
+      {outView ? <p className="hm-note" style={{ margin: '6px 0 0' }}>{view === "out" ? tr("Where each player goes without the ball. Colours show how well he fits that position; roles and swaps work as usual.") : "Attacking positions. Colours show positional suitability; arrows show changes from the base shape."}</p> : null}
+      {movement.transitionDefence < 1 && <p className="hm-note fd-warn" role="status">Defensive coverage warning: {((1-movement.transitionDefence)*100).toFixed(1)}% defensive strength penalty from forward movements.</p>}
       </div>
       <div className="tb__side">
         {cur && def ? (

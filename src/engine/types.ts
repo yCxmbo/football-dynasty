@@ -41,6 +41,8 @@ export interface Player {
   trainingFatigue?: number;
   /** Personal tactical knowledge at the last club trained with. */
   /** Club-specific role and duty knowledge, independent of attribute suitability. */
+  /** Shared match experience with teammates at the current club. */
+  partnerships?: { clubId: string; minutes: Record<string, number> };
   roleKnowledge?: { clubId: string; roles: Record<string, number>; duties: Record<string, number> };
   transitionKnowledge?: { clubId: string; counter: number; recovery: number; press: number };
   tacticalKnowledge?: { clubId: string; formations: Record<string, number> };

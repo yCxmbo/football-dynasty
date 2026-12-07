@@ -38,6 +38,7 @@ import { armbandFor, takersOf } from './leadership';
 import { withDefaults, type Instructions } from './instructions';
 import { makePredictions, predictedPos, previewMessage } from './preview';
 import { bestRoles, fixRoles, type SlotRole } from './roles';
+import { learnPartnerships } from './partnerships';
 import { lineupKnowledgeFactor, learnAppearanceShapes } from './player-familiarity';
 import { activeShapes, ensureFamiliarity, familiarity, familiarityFactor, learnFromMatch, loadPreset, saveActive, switchTactic, weeklyFamiliarity } from './tactics';
 import { addFormerPlayer, aiFormation, managerBoost, managerOf, managers, managersAfterSeason, midSeasonSackings, userTakesOver, weeklyAppointments } from './managers';
@@ -487,6 +488,7 @@ function playSlot(state: GameState, live?: { fixtureId: string; lm: LiveMatch })
   const userAfter = (f: Fixture) => {
     const result = f.result!, uh = f.homeId === state.userClubId;
     learnAppearanceShapes(state.players, uh ? result.ratings.home : result.ratings.away, state.userClubId, activeShapes(state));
+    learnPartnerships(state.players, uh ? result.ratings.home : result.ratings.away, state.userClubId);
     if (f.comp !== 'friendly' && state.clauses?.length) payAddOns(state, uh ? result.ratings.home : result.ratings.away);
     for (const p of relapses(state, (uh ? result.ratings.home : result.ratings.away).filter((x) => x.minutes > 0).map((x) => x.playerId)))
       addMessage(state, { category: 'medical', from: 'Medical team', role: 'Head physio', playerId: p.id, subject: `${pName(p)} has broken down again`, body: [`${pName(p)} came back early and the injury has flared up: ${p.injury?.type.toLowerCase()}. He's out for ${p.injuredFor} matches, longer than the first time.`] });

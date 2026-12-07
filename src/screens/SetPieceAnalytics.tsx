@@ -4,7 +4,7 @@ import {setPieceReport,conversionRate,SET_PIECE_KINDS,type Totals} from '../engi
 import {pName} from '../engine/namesakes';
 const fmt=(n:number)=>n.toFixed(2);
 const rate=(t:Totals)=>{const v=conversionRate(t);return v===null?'—':v.toFixed(1)+'%';};
-const label=(key:string)=>key.split(':').map(k=>({corner:'Corners',fk:'Free kicks',throwIn:'Throw-ins',cornerDefence:'Defending corners',fkDefence:'Defending free kicks',throwDefence:'Defending throw-ins'}[k]??k.replaceAll('-',' '))).join(' · ');
+const label=(key:string)=>key.split(':').map(k=>({corner:'Corners',fk:'Free kicks',throwIn:'Throw-ins',cornerDefence:'Defending corners',fkDefence:'Defending free kicks',throwDefence:'Defending throw-ins'}[k]??k.replace(/-/g,' '))).join(' · ');
 export default function SetPieceAnalytics({g}:{g:GameState}) {
   const [open,setOpen]=useState(false),[limit,setLimit]=useState(0);
   const report=open?setPieceReport(g.fixtures,g.userClubId,limit):undefined;

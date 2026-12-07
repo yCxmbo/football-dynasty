@@ -3,7 +3,7 @@
 export type CornerRoutine = 'mixed' | 'near' | 'far' | 'short' | 'edge' | 'central' | 'second-ball';
 export type FreeKickRoutine = 'mixed' | 'shoot' | 'cross' | 'near' | 'far' | 'short';
 export type Bodies = 'fewer' | 'normal' | 'more';
-export interface Routines { throwIn?: 'mixed' | 'short' | 'long' | 'quick'; throwTarget?: string; throwTaker?: string; throwDefence?: 'mixed' | 'press' | 'aerial' | 'compact'; fkTarget?: string; fkDefence?: 'mixed' | 'wall' | 'aerial' | 'short-cover'; cornerMarking?: 'mixed' | 'zonal' | 'man' | 'hybrid'; cornerPosts?: 'none' | 'near' | 'far' | 'both'; cornerOutlet?: string; cornerTarget?: string; cornerDelivery?: 'mixed' | 'inswing' | 'outswing'; corner: CornerRoutine; fk: FreeKickRoutine; bodies: Bodies }
+export interface Routines { takerPriorities?: Partial<Record<TakerPriorityKind, string[]>>; throwIn?: 'mixed' | 'short' | 'long' | 'quick'; throwTarget?: string; throwTaker?: string; throwDefence?: 'mixed' | 'press' | 'aerial' | 'compact'; fkTarget?: string; fkDefence?: 'mixed' | 'wall' | 'aerial' | 'short-cover'; cornerMarking?: 'mixed' | 'zonal' | 'man' | 'hybrid'; cornerPosts?: 'none' | 'near' | 'far' | 'both'; cornerOutlet?: string; cornerTarget?: string; cornerDelivery?: 'mixed' | 'inswing' | 'outswing'; corner: CornerRoutine; fk: FreeKickRoutine; bodies: Bodies }
 export const DEFAULT_ROUTINES: Routines = { corner: 'mixed', fk: 'mixed', bodies: 'normal' };
 
 export const CORNERS: Array<{ id: CornerRoutine; label: string; desc: string }> = [
@@ -168,4 +168,15 @@ export function throwReceiverWeight(r:Routines, id:string, attrs:A) {
   const mode=r.throwIn;
   const base=mode==='long'?at(attrs,'Heading')*at(attrs,'Jumping Reach'):mode==='quick'?at(attrs,'Acceleration')*at(attrs,'Off the Ball'):at(attrs,'First Touch')*at(attrs,'Passing');
   return Math.max(1,base)*(r.throwTarget===id?3:1);
+}
+
+export type TakerPriorityKind = 'pen' | 'fk' | 'corner' | 'cornerLeft' | 'cornerRight';
+/** Ordered, unique choices, ignoring players who cannot take the restart. */
+export function eligiblePriorities(list: readonly string[]|undefined, eligible: readonly string[]):string[] {
+  const allowed=new Set(eligible);
+  return [...new Set(list??[])].filter(id=>allowed.has(id));
+}
+export function orderedTakers(r:Routines|undefined,kind:'pen'|'fk'|'corner',eligible:readonly string[],primary?:string,side?:'left'|'right'):string[] {
+  const specific=kind==='corner'&&side?r?.takerPriorities?.[side==='left'?'cornerLeft':'cornerRight']:undefined;
+  return eligiblePriorities([...(specific??[]),...(r?.takerPriorities?.[kind]??[]),...(primary?[primary]:[])],eligible);
 }

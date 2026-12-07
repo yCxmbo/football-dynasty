@@ -1,4 +1,5 @@
 import { partnershipMap, unitCohesion } from '../engine/partnerships';
+import { recommendPresets } from '../engine/preset-suitability';
 import { pName } from '../engine/namesakes';
 import { RotationCard } from './Rotation';
 import SetPieces from './SetPieces';
@@ -55,6 +56,8 @@ export default function Tactics({ g, go, update, onChange, onAutoRotate, liveNot
   const ts = tacticsOf(structuredClone({ tactics: g.tactics, formation: g.formation, roles: g.roles, attFormation: g.attFormation, defFormation: g.defFormation, instructions: g.instructions }) as GameState);
   const fam = familiarity({ ...g, tactics: ts } as GameState);
   const [renaming, setRenaming] = useState(false);
+  const [showRecommendations, setShowRecommendations] = useState(false);
+  const recommendations = showRecommendations ? recommendPresets(g, ft) : [];
   return (
     <div className="pg-stack">
       <div className="pg-head" style={{ marginBottom: 0 }}>
@@ -74,6 +77,13 @@ export default function Tactics({ g, go, update, onChange, onAutoRotate, liveNot
         <div className="training-readiness__grid">
           {Object.entries(cohesion).map(([unit,value]) => <div key={unit}><span className="fd-label">{unit}</span><strong>{Math.round(value*100)}%</strong><progress max={1} value={value} aria-label={unit + ' cohesion'} /></div>)}
         </div>
+      </section>
+      <section className="pg-card">
+        <div className="pg-row"><h2 className="pg-h">Recommended tactical styles</h2><button type="button" className="pg-link" aria-expanded={showRecommendations} onClick={()=>setShowRecommendations(v=>!v)}>{showRecommendations?'Hide recommendations':'Assess squad'}</button></div>
+        {showRecommendations ? <><p className="hm-note">Based on available players, role suitability, fitness, formation familiarity and reserve coverage. Scores are estimates, not win probabilities.</p>
+        <div style={{overflowX:'auto'}}><table className="fd-mini"><thead><tr><th>Style</th><th>Fit</th><th>Position</th><th>Roles</th><th>Readiness</th><th>Familiarity</th><th>Depth</th><th /></tr></thead><tbody>
+          {recommendations.slice(0,3).map(a=><tr key={a.preset.id}><td><strong>{tr(a.preset.name)}</strong> · {a.preset.formation}</td>{[a.score,a.position,a.roles,a.readiness,a.familiarity,a.depth].map((v,i)=><td key={i}>{Math.round(v)}%</td>)}<td><button type="button" className="pg-link" onClick={()=>{if(window.confirm(tr("Replace {0} with the {1} style ({2})? {3}",{0:ts.slots[ts.active].name,1:a.preset.name,2:a.preset.formation,3:a.preset.desc}))) update(d=>applyPreset(d,a.preset.id));}}>Apply</button></td></tr>)}
+        </tbody></table></div></> : null}
       </section>
       <section className="pg-card tac-bar">
         <div className="fd-seg" role="tablist" aria-label={tr("Saved tactics")}>

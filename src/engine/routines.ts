@@ -3,7 +3,7 @@
 export type CornerRoutine = 'mixed' | 'near' | 'far' | 'short' | 'edge' | 'central' | 'second-ball';
 export type FreeKickRoutine = 'mixed' | 'shoot' | 'cross' | 'near' | 'far' | 'short';
 export type Bodies = 'fewer' | 'normal' | 'more';
-export interface Routines { takerPriorities?: Partial<Record<TakerPriorityKind, string[]>>; throwIn?: 'mixed' | 'short' | 'long' | 'quick'; throwTarget?: string; throwTaker?: string; throwDefence?: 'mixed' | 'press' | 'aerial' | 'compact'; fkTarget?: string; fkDefence?: 'mixed' | 'wall' | 'aerial' | 'short-cover'; cornerMarking?: 'mixed' | 'zonal' | 'man' | 'hybrid'; cornerPosts?: 'none' | 'near' | 'far' | 'both'; cornerOutlet?: string; cornerTarget?: string; cornerDelivery?: 'mixed' | 'inswing' | 'outswing'; corner: CornerRoutine; fk: FreeKickRoutine; bodies: Bodies }
+export interface Routines { specialists?: Partial<Record<SpecialistDuty,string>>; takerPriorities?: Partial<Record<TakerPriorityKind, string[]>>; throwIn?: 'mixed' | 'short' | 'long' | 'quick'; throwTarget?: string; throwTaker?: string; throwDefence?: 'mixed' | 'press' | 'aerial' | 'compact'; fkTarget?: string; fkDefence?: 'mixed' | 'wall' | 'aerial' | 'short-cover'; cornerMarking?: 'mixed' | 'zonal' | 'man' | 'hybrid'; cornerPosts?: 'none' | 'near' | 'far' | 'both'; cornerOutlet?: string; cornerTarget?: string; cornerDelivery?: 'mixed' | 'inswing' | 'outswing'; corner: CornerRoutine; fk: FreeKickRoutine; bodies: Bodies }
 export const DEFAULT_ROUTINES: Routines = { corner: 'mixed', fk: 'mixed', bodies: 'normal' };
 
 export const CORNERS: Array<{ id: CornerRoutine; label: string; desc: string }> = [
@@ -179,4 +179,47 @@ export function eligiblePriorities(list: readonly string[]|undefined, eligible: 
 export function orderedTakers(r:Routines|undefined,kind:'pen'|'fk'|'corner',eligible:readonly string[],primary?:string,side?:'left'|'right'):string[] {
   const specific=kind==='corner'&&side?r?.takerPriorities?.[side==='left'?'cornerLeft':'cornerRight']:undefined;
   return eligiblePriorities([...(specific??[]),...(r?.takerPriorities?.[kind]??[]),...(primary?[primary]:[])],eligible);
+}
+
+export const SPECIALIST_DUTIES = [
+  {id:'near',label:'Near-post runner',phase:'attack',keys:['Heading','Anticipation','Acceleration']},
+  {id:'far',label:'Far-post target',phase:'attack',keys:['Heading','Jumping Reach','Strength']},
+  {id:'central',label:'Central aerial threat',phase:'attack',keys:['Heading','Jumping Reach','Off the Ball']},
+  {id:'edge',label:'Edge-of-box shooter',phase:'attack',keys:['Long Shots','Technique','Composure']},
+  {id:'second',label:'Second-ball specialist',phase:'attack',keys:['Anticipation','Long Shots','Decisions']},
+  {id:'cover',label:'Stay back against counters',phase:'attack',keys:['Positioning','Pace','Tackling']},
+  {id:'marker',label:'Defensive aerial marker',phase:'defence',keys:['Marking','Heading','Jumping Reach']},
+  {id:'nearGuard',label:'Near-post guard',phase:'defence',keys:['Positioning','Anticipation','Heading']},
+  {id:'farGuard',label:'Far-post guard',phase:'defence',keys:['Positioning','Jumping Reach','Heading']},
+] as const;
+export type SpecialistDuty=typeof SPECIALIST_DUTIES[number]['id'];
+export function specialistQuality(duty:SpecialistDuty,attrs:A):number {
+  const keys=SPECIALIST_DUTIES.find(d=>d.id===duty)!.keys;
+  return Math.max(1,Math.min(20,keys.reduce((n,k)=>n+at(attrs,k),0)/keys.length));
+}
+export type SpecialistPlayer={id:string;attrs:A};
+export function assignedSpecialist(r:Routines|undefined,duty:SpecialistDuty,eligible:SpecialistPlayer[]):SpecialistPlayer|undefined {
+  const id=r?.specialists?.[duty];
+  return id?eligible.find(p=>p.id===id):undefined;
+}
+export function specialistReceiverFactor(r:Routines|undefined,id:string,attrs:A,kind:'corner'|'fk'):number {
+  if(!r?.specialists)return 1;
+  const mode=kind==='corner'?r.corner:r.fk;
+  const duty:SpecialistDuty|undefined=mode==='near'?'near':mode==='far'?'far':mode==='central'||mode==='cross'?'central':mode==='edge'||(kind==='fk'&&mode==='short')?'edge':mode==='second-ball'?'second':undefined;
+  if(r.specialists.cover===id)return 0.2;
+  return duty&&r.specialists[duty]===id?1.5+specialistQuality(duty,attrs)/20:1;
+}
+export function specialistDefenceFactor(r:Routines|undefined,attack:Routines|undefined,eligible:SpecialistPlayer[]):number {
+  let factor=1;
+  const routine=attack?.corner??'mixed';
+  const marker=assignedSpecialist(r,'marker',eligible);
+  if(marker&&!['short','edge','second-ball'].includes(routine))factor*=1-specialistQuality('marker',marker.attrs)*.002;
+  const guardDuty=routine==='near'?'nearGuard':routine==='far'?'farGuard':undefined;
+  const guard=guardDuty&&((r?.cornerPosts==='both')||(r?.cornerPosts===routine))?assignedSpecialist(r,guardDuty,eligible):undefined;
+  if(guard&&guardDuty&&guard.id!==marker?.id)factor*=1-specialistQuality(guardDuty,guard.attrs)*.002;
+  return Math.max(.92,factor);
+}
+export function specialistCounterCover(r:Routines|undefined,eligible:SpecialistPlayer[]):number {
+  const cover=assignedSpecialist(r,'cover',eligible);
+  return cover?1-specialistQuality('cover',cover.attrs)*.015:1;
 }

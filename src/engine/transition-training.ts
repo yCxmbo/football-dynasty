@@ -1,3 +1,4 @@
+import { trainingLearningFactor } from './training-load';
 import type { GameState, Player } from './types';
 import type { Instructions } from './instructions';
 export type TransitionKnowledge = { counter: number; recovery: number; press: number };
@@ -12,7 +13,7 @@ export function transitionTrainingWeek(s: GameState, squad: Player[]) {
   for (const p of squad) {
     if (p.clubId !== s.userClubId || p.squad !== 'First team' || p.injuredFor > 0) continue;
     const k = transitionKnowledge(p), readiness = 0.5 + Math.max(0,Math.min(100,p.condition ?? 100))/200;
-    const add = (v:number, focus:boolean) => Math.min(100,v+gain*readiness*(focus?1:0.25));
+    const add = (v:number, focus:boolean) => Math.min(100,v+gain*readiness*trainingLearningFactor(s.training,p)*(focus?1:0.25));
     p.transitionKnowledge = { clubId:p.clubId, counter:add(k.counter,s.instructions?.onWin === 'counter'), recovery:add(k.recovery,s.instructions?.onLoss === 'regroup'), press:add(k.press,s.instructions?.onLoss === 'counterpress') };
   }
 }

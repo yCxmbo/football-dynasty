@@ -1,4 +1,5 @@
 /* Training: the user's weekly plan changes development speed, injury risk, morale and match sharpness. */
+import { trainingLoadWeek, individualInjuryWeight } from './training-load';
 import { roleTrainingWeek } from './role-familiarity';
 import { transitionTrainingWeek } from './transition-training';
 import { movementTrainingWeek } from './movement-training';
@@ -89,6 +90,7 @@ export function developStep(rng: Rng, p: Player, share: number, factor: number, 
 
 /** Weekly side effects of the user's plan: training injuries and morale. Returns messages. */
 export function trainingWeek(rng: Rng, s: GameState, squad: Player[]): string[] {
+  trainingLoadWeek(s.training, squad);
   movementTrainingWeek(s, squad);
   transitionTrainingWeek(s, squad);
   roleTrainingWeek(s, squad);
@@ -96,7 +98,7 @@ export function trainingWeek(rng: Rng, s: GameState, squad: Player[]): string[] 
   const out: string[] = [];
   const fit = squad.filter((p) => p.injuredFor === 0 && p.squad === 'First team');
   if (fit.length && rng.chance(e.trainingInjury * trainingInjuryFactor(s))) {
-    const p = rng.weighted(fit, (x) => x.hidden.injuryProneness);
+    const p = rng.weighted(fit, individualInjuryWeight);
     p.injuredFor = rng.int(1, 3);
     recordInjury(s, p, 'training');
     out.push(`${pName(p)} picked up a knock in training and will miss ${p.injuredFor} ${p.injuredFor === 1 ? 'match' : 'matches'}.`);

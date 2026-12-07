@@ -1,3 +1,4 @@
+import { partnershipMap, unitCohesion } from '../engine/partnerships';
 import { pName } from '../engine/namesakes';
 import { RotationCard } from './Rotation';
 import SetPieces from './SetPieces';
@@ -47,6 +48,7 @@ export default function Tactics({ g, go, update, onChange, onAutoRotate, liveNot
   const bench = ft.filter((p) => !g.lineup.includes(p.id)).sort((a, b) => Number(available(b)) - Number(available(a)) || b.ability - a.ability);
   const unavailable = xi.filter((p) => !available(p));
   const next = new Set(userLineup(g));
+  const cohesion = unitCohesion(g.formation, g.lineup.map(id => g.players[id] ? id : null), Object.fromEntries(xi.map(p => [p.id, partnershipMap(p)])));
   const slots = slotsOf(g.formation);
   const rotateOn = g.autoRotate !== false;
   const tired = xi.filter((p) => cond(p) < 70);
@@ -66,6 +68,13 @@ export default function Tactics({ g, go, update, onChange, onAutoRotate, liveNot
       {unavailable.length > 0 && <p className="fd-money--neg" role="alert">{unavailable.map((p) => p.name).join(', ')} {unavailable.length === 1 ? 'is' : 'are'}{tr(" unavailable and will be replaced automatically. Pick a replacement or use Pick best XI.")}</p>}
       {nextFx && nextFx.comp !== 'friendly' ? <OppReport g={g} f={nextFx} go={go} update={update} /> : null}
       {nextFx && nextFx.comp !== 'friendly' ? <RotationCard g={g} update={update} always /> : null}
+      <section className="pg-card">
+        <h2 className="pg-h">Tactical cohesion</h2>
+        <p className="hm-note">Shared playing time builds partnerships within each tactical unit.</p>
+        <div className="training-readiness__grid">
+          {Object.entries(cohesion).map(([unit,value]) => <div key={unit}><span className="fd-label">{unit}</span><strong>{Math.round(value*100)}%</strong><progress max={1} value={value} aria-label={unit + ' cohesion'} /></div>)}
+        </div>
+      </section>
       <section className="pg-card tac-bar">
         <div className="fd-seg" role="tablist" aria-label={tr("Saved tactics")}>
           {ts.slots.map((t, i) => (

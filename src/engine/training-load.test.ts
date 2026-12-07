@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { defaultTraining } from './training';
 import { projectedTrainingFatigue, trainingLearningFactor, trainingLoadWeek, individualInjuryWeight } from './training-load';
 import type { Player } from './types';
-const player = () => ({id:'p',squad:'First team',condition:100,injuredFor:0,attributes:{'Natural Fitness':10},hidden:{injuryProneness:10}} as Player);
+const player = () => ({id:'p',squad:'First team',condition:100,injuredFor:0,attributes:{'Natural Fitness':10},hidden:{injuryProneness:10,professionalism:10,consistency:10,bigMatches:10}} as Player);
 describe('individual training workload',()=>{
   it('keeps legacy learning neutral',()=>expect(trainingLearningFactor(defaultTraining(),player())).toBe(1));
   it('reduces fatigue on light workloads and increases it on heavy workloads',()=>{

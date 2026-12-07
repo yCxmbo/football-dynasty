@@ -1,7 +1,7 @@
 import { forecast } from '../engine/game';
 import { describe as describeWeather } from '../engine/weather';
 import { refereeFor, strictLabel } from '../engine/referees';
-import { FOCUS, focusValue, oppositionReport, setPrep } from '../engine/opposition';
+import { FOCUS, focusValue, oppositionReport, rehearsalProgress, rehearsalBoost, setPrep } from '../engine/opposition';
 import { FORMATION_LAYOUT } from '../engine/match';
 import type { Fixture, GameState } from '../engine/types';
 import { badgeUrl } from './badge';
@@ -71,6 +71,7 @@ function Prep({ g, f, r, update }: { g: GameState; f: Fixture; r: NonNullable<Re
         })}
       </div>
       {prep?.focus ? (() => { const x = FOCUS.find((y) => y.id === prep.focus)!; const e = r.edges[x.edge]; return <p className={'hm-note ' + (e >= 4 ? 'pred-up' : e < 0 ? 'pred-down' : '')} style={{ margin: 0 }}>{e >= 4 ? tr("Good call: we have the edge there (+{0}). Worth {1}.", { 0: e, 1: pct(focusValue(e)) }) : e < 0 ? tr("Risky: they are stronger there ({0}). Costs {1}.", { 0: e, 1: pct(focusValue(e)) }) : tr("Little in it there ({0}{1}): a small gain at best.", { 0: e > 0 ? '+' : '', 1: e })}</p>; })() : null}
+      {prep?.focus ? <div className="tac-field"><span className="fd-label">Opponent-specific rehearsal · {Math.round(rehearsalProgress(g,f,r))}%</span><progress max={100} value={rehearsalProgress(g,f,r)} aria-label="Opponent-specific rehearsal" /><p className="hm-note" style={{ margin: 0 }}>Expected shape: {r.formation} · Rehearsal bonus: {pct(rehearsalBoost(g,f,r))}. Match preparation sessions build progress while this focus and formation remain selected.</p></div> : null}
       <label className="tac-field"><span className="fd-label">{tr("Man-mark")}</span>
         <select className="fd-input" value={prep?.mark ?? ''} aria-label={tr("Man-mark a player")} onChange={(e) => { const v = e.target.value; update((d) => setPrep(d, f.id, { mark: v || null })); }}>
           <option value="">{tr("Nobody")}</option>

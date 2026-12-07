@@ -1,3 +1,4 @@
+import { trainingLearningFactor } from './training-load';
 import type { GameState, Player } from './types';
 import type { Formation } from './match';
 import { learnPlayerShapes } from './player-familiarity';
@@ -19,7 +20,7 @@ export function movementTrainingWeek(s: GameState, squad: Player[]) {
     const readiness = 0.5 + condition/200;
     for (const {shape,gain} of plan) {
       // Existing learning helper awards six points per 90 equivalent minutes.
-      learnPlayerShapes(p, [shape], gain * readiness * 15);
+      learnPlayerShapes(p, [shape], gain * readiness * trainingLearningFactor(s.training,p) * 15);
     }
   }
 }

@@ -39,6 +39,7 @@ import { withDefaults, type Instructions } from './instructions';
 import { makePredictions, predictedPos, previewMessage } from './preview';
 import { bestRoles, fixRoles, type SlotRole } from './roles';
 import { learnPartnerships } from './partnerships';
+import { learnMatchRoutines } from './set-piece-training';
 import { lineupKnowledgeFactor, learnAppearanceShapes } from './player-familiarity';
 import { activeShapes, ensureFamiliarity, familiarity, familiarityFactor, learnFromMatch, loadPreset, saveActive, switchTactic, weeklyFamiliarity } from './tactics';
 import { addFormerPlayer, aiFormation, managerBoost, managerOf, managers, managersAfterSeason, midSeasonSackings, userTakesOver, weeklyAppointments } from './managers';
@@ -429,8 +430,8 @@ function setupCore(state: GameState, f: Fixture) {
   const conditions = forecast(state, f);
   const mods: MatchMods = { conditions, derby, homeBoost: uh ? te.matchBoost * sharp * plan * fam : managerBoost(state, f.homeId) * aiFam * rivalEdge(state, f, f.homeId), awayBoost: ua ? te.matchBoost * sharp * plan * fam : managerBoost(state, f.awayId) * aiFam * rivalEdge(state, f, f.awayId), homeInjury: uh ? te.injury : 1, awayInjury: ua ? te.injury : 1, neutral: f.neutral, knockout: f.ko, referee: refereeFor(state, f) };
   return {
-    home: { xi: hx, bench: eligibleBench(state, f.homeId, f.comp, hx.map((p) => p.id), benchFor(state, f.homeId, hx)), formation: hs.formation, roles: hr, name: H.name, user: uh, ...(!uh && !isHuman(state, f.homeId) ? { managerKey: managerOf(state, f.homeId)?.id ?? f.homeId } : {}), ...(uh && neverGiveUp(state) ? { resolve: RESOLVE } : {}), captain: armbandFor(state, f.homeId, hx.map((p) => p.id)), ...(ua && prep.marked ? { marked: prep.marked } : {}), ...(uh ? { tilt, takers: takersOf(state), instr: withDefaults(state.instructions), defFormation: state.defFormation, attFormation: state.attFormation, ...(state.routines ? { routines: state.routines } : {}) } : {}) },
-    away: { xi: ax, bench: eligibleBench(state, f.awayId, f.comp, ax.map((p) => p.id), benchFor(state, f.awayId, ax)), formation: aw.formation, roles: ar, name: A.name, user: ua, ...(!ua && !isHuman(state, f.awayId) ? { managerKey: managerOf(state, f.awayId)?.id ?? f.awayId } : {}), ...(ua && neverGiveUp(state) ? { resolve: RESOLVE } : {}), captain: armbandFor(state, f.awayId, ax.map((p) => p.id)), ...(uh && prep.marked ? { marked: prep.marked } : {}), ...(ua ? { tilt, takers: takersOf(state), instr: withDefaults(state.instructions), defFormation: state.defFormation, attFormation: state.attFormation, ...(state.routines ? { routines: state.routines } : {}) } : {}) },
+    home: { xi: hx, bench: eligibleBench(state, f.homeId, f.comp, hx.map((p) => p.id), benchFor(state, f.homeId, hx)), formation: hs.formation, roles: hr, name: H.name, user: uh, ...(!uh && !isHuman(state, f.homeId) ? { managerKey: managerOf(state, f.homeId)?.id ?? f.homeId } : {}), ...(uh && neverGiveUp(state) ? { resolve: RESOLVE } : {}), captain: armbandFor(state, f.homeId, hx.map((p) => p.id)), ...(ua && prep.marked ? { marked: prep.marked } : {}), ...(uh ? { tilt, takers: takersOf(state), instr: withDefaults(state.instructions), defFormation: state.defFormation, attFormation: state.attFormation, ...(state.routines ? { routines: { ...state.routines, familiarity: state.routines.familiarity?.clubId === state.userClubId ? state.routines.familiarity : undefined } } : {}) } : {}) },
+    away: { xi: ax, bench: eligibleBench(state, f.awayId, f.comp, ax.map((p) => p.id), benchFor(state, f.awayId, ax)), formation: aw.formation, roles: ar, name: A.name, user: ua, ...(!ua && !isHuman(state, f.awayId) ? { managerKey: managerOf(state, f.awayId)?.id ?? f.awayId } : {}), ...(ua && neverGiveUp(state) ? { resolve: RESOLVE } : {}), captain: armbandFor(state, f.awayId, ax.map((p) => p.id)), ...(uh && prep.marked ? { marked: prep.marked } : {}), ...(ua ? { tilt, takers: takersOf(state), instr: withDefaults(state.instructions), defFormation: state.defFormation, attFormation: state.attFormation, ...(state.routines ? { routines: { ...state.routines, familiarity: state.routines.familiarity?.clubId === state.userClubId ? state.routines.familiarity : undefined } } : {}) } : {}) },
     venue: (uh && stadiumName(state)) || H.stadium, mods,
   };
 }
@@ -493,6 +494,7 @@ function playSlot(state: GameState, live?: { fixtureId: string; lm: LiveMatch })
     for (const p of relapses(state, (uh ? result.ratings.home : result.ratings.away).filter((x) => x.minutes > 0).map((x) => x.playerId)))
       addMessage(state, { category: 'medical', from: 'Medical team', role: 'Head physio', playerId: p.id, subject: `${pName(p)} has broken down again`, body: [`${pName(p)} came back early and the injury has flared up: ${p.injury?.type.toLowerCase()}. He's out for ${p.injuredFor} matches, longer than the first time.`] });
     if (f.comp === 'friendly') return;
+    learnMatchRoutines(state,result,uh?0:1);
     const mine = uh ? result.ratings.home : result.ratings.away;
     const won = result.winnerId ? result.winnerId === state.userClubId : uh ? result.score[0] > result.score[1] : result.score[1] > result.score[0];
     managerExperience(state, won, mine.filter((x) => x.minutes > 0 && (state.players[x.playerId]?.age ?? 99) <= 21).length, mine.filter((x) => x.card).length);

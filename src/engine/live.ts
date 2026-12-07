@@ -2,6 +2,7 @@ import { roleMovement } from './role-movement';
 import { effectOf, styleFactor, WEATHER_WORD, type Conditions } from './weather';
 import { pName } from './namesakes';
 import { aerial, cornerFactor, counterRisk, freeKickFactor, type Routines } from './routines';
+import { partnershipMap, unitCohesion, type PartnershipMap } from './partnerships';
 import { learnedRoleFactor, roleKnowledge, type RoleKnowledge } from './role-familiarity';
 import { bestRoles, fixRoles, instrEffect, ROLE_BY_ID, roleFactor, roleStars, slotShape, type SlotRole } from './roles';
 import { chooseAIFormation } from './ai-formation';
@@ -20,6 +21,7 @@ import type { ChanceSource, MatchAnalysis, MatchEvent, MatchResult, Player, Play
 
 const KEY_ATTRS = ['Finishing', 'Passing', 'Aggression', 'Composure', 'Penalties', 'One on Ones', 'Reflexes', 'Stamina', 'Natural Fitness', 'Free Kicks', 'Corners', 'Leadership', 'Heading'] as const;
 export interface Snap {
+  partnerships?: PartnershipMap;
   roleKnowledge?: RoleKnowledge;
   id: string; name: string; number: number; pos: string; positions: Player['positions']; ability: number; morale: Player['morale'];
   attrs: Record<(typeof KEY_ATTRS)[number], number>; injuryProneness: number; condition: number;
@@ -42,6 +44,7 @@ export const snap = (p: Player): Snap => ({
   attrs: keyAttrs(p.attributes), injuryProneness: p.hidden.injuryProneness, condition: p.condition ?? 100,
   bigMatches: p.hidden.bigMatches, leader: (p.attributes.Leadership ?? 0) >= 16 && p.age >= 23, hothead: (p.attributes.Aggression ?? 0) >= 15 && p.hidden.professionalism <= 9,
   rs: {}, fa: p.attributes,
+  ...(partnershipMap(p) ? { partnerships: { ...partnershipMap(p) } } : {}),
   ...(roleKnowledge(p) ? { roleKnowledge: structuredClone(roleKnowledge(p)) } : {}),
 });
 
@@ -162,7 +165,7 @@ function strength(lm: LiveMatch, s: LiveSide) {
 
 /** The parts of a side's strength that only change with its eleven, roles or formation: each slot's value before
     fatigue, its share of each unit, role bonuses, specials and the captain. */
-interface StaticStrength { movement: ReturnType<typeof roleMovement>; attackingFit?: number; out?: { ratio: number[]; depth: number }; base: number[]; cw: [number[], number[], number[]]; wsum: [number, number, number]; bonus: [number, number, number]; gkBase: number; leaderOn: boolean; L: number; defIdx: number[]; sp: ReturnType<typeof roleSpecials> }
+interface StaticStrength { cohesion: ReturnType<typeof unitCohesion>; movement: ReturnType<typeof roleMovement>; attackingFit?: number; out?: { ratio: number[]; depth: number }; base: number[]; cw: [number[], number[], number[]]; wsum: [number, number, number]; bonus: [number, number, number]; gkBase: number; leaderOn: boolean; L: number; defIdx: number[]; sp: ReturnType<typeof roleSpecials> }
 const staticCache = new WeakMap<LiveSide, { xi: Array<string | null>; roles?: SlotRole[]; formation: Formation; def?: Formation; att?: Formation; val: StaticStrength }>();
 function staticStrength(lm: LiveMatch, s: LiveSide): StaticStrength {
   const c = staticCache.get(s);
@@ -221,6 +224,7 @@ function staticStrength(lm: LiveMatch, s: LiveSide): StaticStrength {
   }
   const cap = captainOnPitch(lm, s);
   const val: StaticStrength = {
+    cohesion: unitCohesion(s.formation, s.xi, Object.fromEntries(s.xi.filter((id): id is string => !!id).map(id => [id, lm.players[id].partnerships]))),
     movement: roleMovement(roles.map((role, i) => s.xi[i] ? role : undefined)), attackingFit, out, base, cw, wsum, bonus, gkBase: pre(s.xi[0], 0) * roleFactor(gkStars) * learnedRoleFactor(s.xi[0] ? lm.players[s.xi[0]].roleKnowledge : undefined, roles[0]),
     leaderOn: s.xi.some((id) => id && lm.players[id].leader), L: cap ? cap.attrs.Leadership : 10,
     defIdx: [0, ...roleIdx(s.formation, 'def')], sp: roleSpecials(s),
@@ -246,8 +250,9 @@ function computeStrength(lm: LiveMatch, s: LiveSide) {
   const L = st.L;
   const k = s.boost * (st.leaderOn ? 1.015 : 1) * (1 + (L - 10) * 0.0015) * (behind ? 1 + (L - 10) * 0.002 : 1);
   let defence = unit(0), mid = unit(1), attack = unit(2) * (st.attackingFit ?? 1) * st.movement.attack;
-  mid *= st.movement.midfield;
-  defence *= st.movement.transitionDefence;
+  attack *= 1 + st.cohesion.attack * 0.01;
+  mid *= st.movement.midfield * (1 + st.cohesion.midfield * 0.01);
+  defence *= st.movement.transitionDefence * (1 + st.cohesion.defence * 0.01);
   if (st.out) {
     // a separate shape without the ball: blend in how well the players suit their defensive slots; a deeper
     // shape is more solid but threatens less on the break

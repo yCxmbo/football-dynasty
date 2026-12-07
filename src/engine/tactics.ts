@@ -10,7 +10,7 @@ import type { GameState } from './types';
 export interface Tactic { name: string; formation: Formation; /** A different shape without the ball (none: the same). */ defFormation?: Formation; attFormation?: Formation; roles: SlotRole[]; instr: Instructions; /** How well the squad knows these instructions, 0–100. */ fam: number }
 export interface TacticsState { slots: Tactic[]; active: number }
 
-export interface StylePreset { id: string; name: string; desc: string; formation: Formation; defFormation?: Formation; roles: Partial<Record<string, Array<[string, Duty]>>>; instr: Partial<Instructions> }
+export interface StylePreset { id: string; name: string; desc: string; formation: Formation; attFormation?: Formation; defFormation?: Formation; roles: Partial<Record<string, Array<[string, Duty]>>>; instr: Partial<Instructions> }
 
 /** Starting points. Roles are given per slot position, in slot order. */
 export const STYLE_PRESETS: StylePreset[] = [
@@ -32,6 +32,27 @@ export const STYLE_PRESETS: StylePreset[] = [
   { id: 'block', name: 'Low block', desc: 'Defend deep in numbers, protect the box and hit them on the break.', formation: '5-4-1',
     roles: { LWB: [['wb', 'D']], RWB: [['wb', 'D']], CB: [['cd', 'D'], ['nnd', 'D'], ['cd', 'D']], CM: [['dm', 'D'], ['car', 'S']], LM: [['dw', 'S']], RM: [['dw', 'S']], ST: [['tf', 'S']] },
     instr: { mentality: 'defensive', passing: 'direct', tempo: 'normal', width: 'narrow', onLoss: 'regroup', onWin: 'counter', block: 'low', line: 'deep', press: 'low', tackling: 'normal' } },
+  { id: 'gegenpress', name: 'Gegenpressing', desc: 'Recover possession immediately and attack before the opposition reorganizes. Requires exceptional stamina.', formation: '4-3-3 DM', attFormation: '3-4-3', defFormation: '4-1-4-1',
+    roles: { GK: [['sk','S']], CB: [['bpd','D'],['cd','D']], LB: [['ifb','D']], RB: [['wb','A']], DM: [['anc','D']], CM: [['b2b','S'],['mez','A']], LW: [['if','A']], RW: [['w','S']], ST: [['pf','A']] },
+    instr: { mentality:'positive', passing:'mixed', tempo:'fast', onLoss:'counterpress', onWin:'counter', block:'high', line:'high', press:'high', distribution:'short', crossing:'low' } },
+  { id: 'tiki-taka', name: 'Tiki-Taka', desc: 'Patient short passing, central overloads and a false nine. Vulnerable to coordinated high pressing.', formation:'4-3-3 DM', attFormation:'3-4-3', defFormation:'4-1-4-1',
+    roles:{ GK:[['sk','S']], CB:[['bpd','D']], LB:[['ifb','D']], RB:[['iwb','S']], DM:[['dlp','D']], CM:[['ap','S'],['mez','S']], LW:[['if','A']], RW:[['w','S']], ST:[['f9','S']] },
+    instr:{ mentality:'positive', passing:'short', tempo:'slow', width:'narrow', approach:'middle', finalThird:'patient', onLoss:'counterpress', onWin:'hold', line:'high', distribution:'short', crossing:'low' } },
+  { id: 'vertical-tiki', name:'Vertical Tiki-Taka', desc:'Quick central combinations and penetrating runs rather than possession for its own sake.', formation:'4-4-2 diamond', defFormation:'4-4-2',
+    roles:{ LB:[['wb','S']], RB:[['wb','S']], CB:[['bpd','D']], DM:[['dlp','D']], CM:[['b2b','S'],['mez','A']], AM:[['ap','S']], ST:[['dlf','S'],['af','A']] },
+    instr:{ mentality:'positive', passing:'short', tempo:'fast', width:'narrow', approach:'middle', finalThird:'patient', onLoss:'counterpress', onWin:'counter', press:'medium', distribution:'short', crossing:'low' } },
+  { id: 'route-one', name:'Route One', desc:'Bypass midfield pressure with long distribution, aerial duels and second balls.', formation:'4-4-2',
+    roles:{ GK:[['gk','D']], CB:[['nnd','D'],['cd','D']], LB:[['fb','D']], RB:[['fb','D']], CM:[['bwm','D'],['b2b','S']], LM:[['w','S']], RM:[['w','S']], ST:[['tf','S'],['af','A']] },
+    instr:{ mentality:'balanced', passing:'direct', tempo:'fast', approach:'flanks', width:'wide', distribution:'long', crossing:'high', onWin:'counter', onLoss:'regroup', line:'normal' } },
+  { id: 'catenaccio', name:'Catenaccio', desc:'A compact back five with a covering defender and disciplined counterattacks.', formation:'5-3-2', defFormation:'5-4-1',
+    roles:{ GK:[['gk','D']], CB:[['stp','D'],['cov','D'],['cd','D']], LWB:[['wb','D']], RWB:[['wb','D']], DM:[['dm','D']], CM:[['dlp','S'],['car','S']], ST:[['dlf','S'],['af','A']] },
+    instr:{ mentality:'defensive', passing:'direct', tempo:'normal', width:'narrow', defWidth:'narrow', creativity:'disciplined', overlap:'hold', onLoss:'regroup', onWin:'counter', block:'low', line:'deep', press:'low', tackling:'stay' } },
+  { id: 'fluid-counter', name:'Fluid Counterattack', desc:'Maintain a compact midfield and release creative runners when possession is recovered.', formation:'4-2-3-1', attFormation:'4-2-4', defFormation:'4-4-1-1',
+    roles:{ LB:[['fb','S']], RB:[['fb','D']], CB:[['cd','D']], DM:[['dm','D'],['sv','S']], AM:[['ap','S']], LW:[['if','A']], RW:[['w','A']], ST:[['chf','A']] },
+    instr:{ mentality:'cautious', passing:'mixed', tempo:'fast', onLoss:'regroup', onWin:'counter', block:'mid', line:'normal', press:'medium', creativity:'expressive' } },
+  { id: 'total-football', name:'Total Football', desc:'Flexible positional movement, creative freedom and aggressive occupation of space. Demands versatile players.', formation:'4-3-3 DM', attFormation:'3-4-3', defFormation:'4-1-4-1',
+    roles:{ GK:[['sk','S']], CB:[['lib','S'],['bpd','D']], LB:[['ifb','D']], RB:[['wb','A']], DM:[['hb','D']], CM:[['rpm','S'],['mez','A']], LW:[['if','A']], RW:[['w','S']], ST:[['f9','S']] },
+    instr:{ mentality:'positive', passing:'short', tempo:'normal', width:'wide', creativity:'expressive', overlap:'overlap', onLoss:'counterpress', onWin:'hold', line:'high', block:'high', press:'medium', distribution:'short' } },
   { id: 'balanced', name: 'Balanced', desc: 'A solid all-round setup with no extremes.', formation: '4-2-3-1',
     roles: { DM: [['dm', 'D'], ['b2b', 'S']], AM: [['am', 'S']], LW: [['iw', 'S']], RW: [['w', 'A']] },
     instr: {} },
@@ -47,7 +68,7 @@ export function presetTactic(p: StylePreset, name = p.name): Tactic {
     const pick = list?.[Math.min(n, list.length - 1)];
     return pick ? { role: pick[0], duty: pick[1] } : base[i];
   });
-  return { name, formation: p.formation, ...(p.defFormation ? { defFormation: p.defFormation } : {}), roles: fixRoles(p.formation, roles), instr: withDefaults(p.instr), fam: 30 };
+  return { name, formation: p.formation, ...(p.defFormation ? { defFormation: p.defFormation } : {}), ...(p.attFormation ? { attFormation: p.attFormation } : {}), roles: fixRoles(p.formation, roles), instr: withDefaults(p.instr), fam: 30 };
 }
 
 const PRESET = (id: string) => STYLE_PRESETS.find((p) => p.id === id)!;

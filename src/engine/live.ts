@@ -2,6 +2,7 @@ import { roleMovement } from './role-movement';
 import { effectOf, styleFactor, WEATHER_WORD, type Conditions } from './weather';
 import { pName } from './namesakes';
 import { aerial, cornerFactor, counterRisk, freeKickFactor, type Routines } from './routines';
+import { learnedRoleFactor, roleKnowledge, type RoleKnowledge } from './role-familiarity';
 import { bestRoles, fixRoles, instrEffect, ROLE_BY_ID, roleFactor, roleStars, slotShape, type SlotRole } from './roles';
 import { chooseAIFormation } from './ai-formation';
 import { identityFor, identityPlan } from './ai-identity';
@@ -19,6 +20,7 @@ import type { ChanceSource, MatchAnalysis, MatchEvent, MatchResult, Player, Play
 
 const KEY_ATTRS = ['Finishing', 'Passing', 'Aggression', 'Composure', 'Penalties', 'One on Ones', 'Reflexes', 'Stamina', 'Natural Fitness', 'Free Kicks', 'Corners', 'Leadership', 'Heading'] as const;
 export interface Snap {
+  roleKnowledge?: RoleKnowledge;
   id: string; name: string; number: number; pos: string; positions: Player['positions']; ability: number; morale: Player['morale'];
   attrs: Record<(typeof KEY_ATTRS)[number], number>; injuryProneness: number; condition: number;
   /** Character: big-match temperament, this match's form (consistency), a leader, a hothead. */ bigMatches?: number; form?: number; leader?: boolean; hothead?: boolean;
@@ -40,6 +42,7 @@ export const snap = (p: Player): Snap => ({
   attrs: keyAttrs(p.attributes), injuryProneness: p.hidden.injuryProneness, condition: p.condition ?? 100,
   bigMatches: p.hidden.bigMatches, leader: (p.attributes.Leadership ?? 0) >= 16 && p.age >= 23, hothead: (p.attributes.Aggression ?? 0) >= 15 && p.hidden.professionalism <= 9,
   rs: {}, fa: p.attributes,
+  ...(roleKnowledge(p) ? { roleKnowledge: structuredClone(roleKnowledge(p)) } : {}),
 });
 
 /** A player's suitability for a role, cached on his match snapshot. */
@@ -179,7 +182,7 @@ function staticStrength(lm: LiveMatch, s: LiveSide): StaticStrength {
   for (let i = 1; i < slots.length; i++) {
     const sr = roles[i], shape = slotShape(sr), id = s.xi[i];
     const stars = id ? starsFor(lm.players[id], sr.role) : 0;
-    base[i] = pre(id, i) * (id ? roleFactor(stars) : 1);
+    base[i] = pre(id, i) * (id ? roleFactor(stars) * learnedRoleFactor(lm.players[id].roleKnowledge, sr) : 1);
     const pe = id && sr.pi ? instrEffect(sr.pi, lm.players[id].fa ?? {}) : null;
     const per = pe ? [pe.def, pe.mid, pe.att] : [1, 1, 1];
     for (let u = 0; u < 3; u++) { cw[u][i] = shape.w[u] * per[u]; wsum[u] += shape.w[u]; }
@@ -218,7 +221,7 @@ function staticStrength(lm: LiveMatch, s: LiveSide): StaticStrength {
   }
   const cap = captainOnPitch(lm, s);
   const val: StaticStrength = {
-    movement: roleMovement(roles.map((role, i) => s.xi[i] ? role : undefined)), attackingFit, out, base, cw, wsum, bonus, gkBase: pre(s.xi[0], 0) * roleFactor(gkStars),
+    movement: roleMovement(roles.map((role, i) => s.xi[i] ? role : undefined)), attackingFit, out, base, cw, wsum, bonus, gkBase: pre(s.xi[0], 0) * roleFactor(gkStars) * learnedRoleFactor(s.xi[0] ? lm.players[s.xi[0]].roleKnowledge : undefined, roles[0]),
     leaderOn: s.xi.some((id) => id && lm.players[id].leader), L: cap ? cap.attrs.Leadership : 10,
     defIdx: [0, ...roleIdx(s.formation, 'def')], sp: roleSpecials(s),
   };

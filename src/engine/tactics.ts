@@ -120,11 +120,16 @@ const FLOOR = 25;
 export function ensureFamiliarity(s: GameState) { s.familiarity ??= { [s.formation]: 75 }; return s.familiarity; }
 export const formationFamiliarity = (s: GameState, f: Formation) => s.familiarity?.[f] ?? (f === s.formation && !s.familiarity ? 75 : FLOOR);
 
+/** Distinct configured shapes: shared formations learn once per match. */
+export function activeShapes(s: Pick<GameState, 'formation' | 'attFormation' | 'defFormation'>): Formation[] {
+  return [...new Set([s.formation, s.attFormation ?? s.formation, s.defFormation ?? s.formation])];
+}
+
 /** Familiarity with the tactic you play now, 0–100: mostly the shape, partly the instructions. */
 export function familiarity(s: GameState) {
   const ts = tacticsOf(s);
-  // with a separate shape out of possession, the squad has to know both
-  const shape = s.defFormation ? (formationFamiliarity(s, s.formation) + formationFamiliarity(s, s.defFormation)) / 2 : formationFamiliarity(s, s.formation);
+  const shapes = activeShapes(s);
+  const shape = shapes.reduce((sum, f) => sum + formationFamiliarity(s, f), 0) / shapes.length;
   return Math.round(shape * 0.7 + ts.slots[ts.active].fam * 0.3);
 }
 /** On the pitch: about −2.5% with a brand-new tactic, nothing once it is fully learned. */
@@ -134,8 +139,7 @@ export const familiarityFactor = (fam: number) => 0.975 + 0.025 * Math.min(100, 
 export function learnFromMatch(s: GameState) {
   const fam = ensureFamiliarity(s);
   const k = familiarityGain(s);
-  fam[s.formation] = Math.min(100, (fam[s.formation] ?? FLOOR) + 6 * k);
-  if (s.defFormation) fam[s.defFormation] = Math.min(100, (fam[s.defFormation] ?? FLOOR) + 6 * k);
+  for (const f of activeShapes(s)) fam[f] = Math.min(100, (fam[f] ?? FLOOR) + 6 * k);
   const ts = tacticsOf(s);
   ts.slots[ts.active].fam = Math.min(100, ts.slots[ts.active].fam + 8 * k);
 }
@@ -143,7 +147,8 @@ export function learnFromMatch(s: GameState) {
 /** Each league week: shapes you aren't using fade slowly. */
 export function weeklyFamiliarity(s: GameState) {
   if (!s.familiarity) return;
-  for (const [f, v] of Object.entries(s.familiarity)) if (f !== s.formation && f !== s.defFormation && v > FLOOR) s.familiarity[f] = Math.max(FLOOR, v - 1);
+  const active = new Set<string>(activeShapes(s));
+  for (const [f, v] of Object.entries(s.familiarity)) if (!active.has(f) && v > FLOOR) s.familiarity[f] = Math.max(FLOOR, v - 1);
 }
 
 /** A new club: the squad doesn't know your ideas yet. */

@@ -1,3 +1,4 @@
+import { movementTrainingPlan } from '../engine/movement-training';
 import { pName } from '../engine/namesakes';
 import { FD } from '../ds';
 import { squadOf, youthScale, leagueScale } from '../engine/game';
@@ -70,6 +71,14 @@ export default function Training({ g, update }: { g: GameState; update: (fn: (d:
         <div className="pg-card"><span className="pg-h">{tr("Match sharpness")}</span><strong className={e.matchBoost > 1.005 ? 'fd-ok' : ''}>{e.matchBoost >= 1 ? '+' : ''}{((e.matchBoost - 1) * 100).toFixed(1)}%</strong><span className="hm-note">{tr("from match prep, tactics and set pieces")}</span></div>
         <div className="pg-card"><span className="pg-h">{tr("Days off")}</span><strong className={e.restDays === 0 ? 'fd-money--neg' : 'fd-ok'}>{e.restDays}</strong><span className="hm-note">{e.restDays === 0 ? tr("Players will get tired and unhappy") : tr("Rest and recovery keep morale up")}</span></div>
       </div>
+      <section className="pg-card">
+        <h2 className="pg-h">Tactical movement training</h2>
+        <p className="hm-note">Allocate existing tactical sessions to attacking or defensive shape practice. Fit first-team players learn even without match minutes.</p>
+        <div className="fd-seg" role="group" aria-label="Tactical movement focus">
+          {(['balanced', 'attack', 'defence'] as const).map(f => <button key={f} type="button" aria-pressed={(t.movementFocus ?? 'balanced') === f} className={'fd-seg__opt' + ((t.movementFocus ?? 'balanced') === f ? ' is-on' : '')} onClick={() => update(d => { d.training.movementFocus = f; })}>{f === 'balanced' ? tr("Balanced") : f === 'attack' ? tr("Attack") : tr("Defence")}</button>)}
+        </div>
+        {movementTrainingPlan(g).map(p => <div key={p.shape} className="pg-row"><strong>{p.shape}</strong><span className="fd-muted">+{Math.min(6,p.gain).toFixed(1)} / week</span></div>)}
+      </section>
       <InHouseCard g={g} update={update} />
       <section>
         <h2 className="pg-h">{tr("Player development · individual focus")}</h2>

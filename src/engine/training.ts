@@ -1,4 +1,5 @@
 /* Training: the user's weekly plan changes development speed, injury risk, morale and match sharpness. */
+import { movementTrainingWeek } from './movement-training';
 import { pName } from './namesakes';
 import { recordInjury } from './medical';
 import { ROLE_BY_ID } from './roles';
@@ -86,6 +87,7 @@ export function developStep(rng: Rng, p: Player, share: number, factor: number, 
 
 /** Weekly side effects of the user's plan: training injuries and morale. Returns messages. */
 export function trainingWeek(rng: Rng, s: GameState, squad: Player[]): string[] {
+  movementTrainingWeek(s, squad);
   const e = effects(s.training);
   const out: string[] = [];
   const fit = squad.filter((p) => p.injuredFor === 0 && p.squad === 'First team');

@@ -7,7 +7,7 @@ import { slotsOf, type Formation } from './match';
 import { fixRoles, type Duty, type SlotRole } from './roles';
 import type { GameState } from './types';
 
-export interface Tactic { name: string; formation: Formation; /** A different shape without the ball (none: the same). */ defFormation?: Formation; roles: SlotRole[]; instr: Instructions; /** How well the squad knows these instructions, 0–100. */ fam: number }
+export interface Tactic { name: string; formation: Formation; /** A different shape without the ball (none: the same). */ defFormation?: Formation; attFormation?: Formation; roles: SlotRole[]; instr: Instructions; /** How well the squad knows these instructions, 0–100. */ fam: number }
 export interface TacticsState { slots: Tactic[]; active: number }
 
 export interface StylePreset { id: string; name: string; desc: string; formation: Formation; defFormation?: Formation; roles: Partial<Record<string, Array<[string, Duty]>>>; instr: Partial<Instructions> }
@@ -56,7 +56,7 @@ const PRESET = (id: string) => STYLE_PRESETS.find((p) => p.id === id)!;
 export function tacticsOf(s: GameState): TacticsState {
   if (!s.tactics) {
     s.tactics = { active: 0, slots: [
-      { name: 'Tactic A', formation: s.formation, roles: fixRoles(s.formation, s.roles), instr: withDefaults(s.instructions), fam: 70 },
+      { name: 'Tactic A', formation: s.formation, attFormation: s.attFormation, defFormation: s.defFormation, roles: fixRoles(s.formation, s.roles), instr: withDefaults(s.instructions), fam: 70 },
       presetTactic(PRESET('counter'), 'Tactic B'),
       presetTactic(PRESET('press'), 'Tactic C'),
     ] };
@@ -68,16 +68,18 @@ export function tacticsOf(s: GameState): TacticsState {
 function applyActive(s: GameState) {
   const t = tacticsOf(s).slots[tacticsOf(s).active];
   s.formation = t.formation;
+  s.attFormation = t.attFormation && t.attFormation !== t.formation ? t.attFormation : undefined;
   s.defFormation = t.defFormation && t.defFormation !== t.formation ? t.defFormation : undefined;
   s.roles = fixRoles(t.formation, t.roles);
   s.instructions = { ...t.instr };
 }
 
 /** Saves edits to the active tactic: changed instructions cost familiarity (6 a setting). */
-export function saveActive(s: GameState, change: { formation?: Formation; defFormation?: Formation | null; roles?: SlotRole[]; instr?: Partial<Instructions> }) {
+export function saveActive(s: GameState, change: { formation?: Formation; defFormation?: Formation | null; attFormation?: Formation | null; roles?: SlotRole[]; instr?: Partial<Instructions> }) {
   ensureFamiliarity(s);
   const ts = tacticsOf(s), t = ts.slots[ts.active];
   if (change.formation && change.formation !== t.formation) { t.formation = change.formation; t.roles = fixRoles(change.formation, t.roles); }
+  if (change.attFormation !== undefined) { if (change.attFormation && change.attFormation !== t.formation) t.attFormation = change.attFormation; else delete t.attFormation; }
   if (change.defFormation !== undefined) { if (change.defFormation && change.defFormation !== t.formation) t.defFormation = change.defFormation; else delete t.defFormation; }
   if (change.roles) t.roles = fixRoles(t.formation, change.roles);
   if (change.instr) {

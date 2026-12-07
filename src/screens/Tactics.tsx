@@ -1,4 +1,5 @@
 import { partnershipMap, unitCohesion } from '../engine/partnerships';
+import PresetComparison from './PresetComparison';
 import { recommendPresets } from '../engine/preset-suitability';
 import { pName } from '../engine/namesakes';
 import { RotationCard } from './Rotation';
@@ -85,6 +86,7 @@ export default function Tactics({ g, go, update, onChange, onAutoRotate, liveNot
           {recommendations.slice(0,3).map(a=><tr key={a.preset.id}><td><strong>{tr(a.preset.name)}</strong> · {a.preset.formation}</td>{[a.score,a.position,a.roles,a.readiness,a.familiarity,a.depth].map((v,i)=><td key={i}>{Math.round(v)}%</td>)}<td><button type="button" className="pg-link" onClick={()=>{if(window.confirm(tr("Replace {0} with the {1} style ({2})? {3}",{0:ts.slots[ts.active].name,1:a.preset.name,2:a.preset.formation,3:a.preset.desc}))) update(d=>applyPreset(d,a.preset.id));}}>Apply</button></td></tr>)}
         </tbody></table></div></> : null}
       </section>
+      <PresetComparison g={g} squad={ft} />
       <section className="pg-card tac-bar">
         <div className="fd-seg" role="tablist" aria-label={tr("Saved tactics")}>
           {ts.slots.map((t, i) => (

@@ -4,7 +4,8 @@ import { pName } from './namesakes';
 import { squadOf } from './index';
 import { pickLineup, ROLE, slotsOf, type Formation } from './match';
 import { matchOdds } from './preview';
-import { aiFormation } from './managers';
+import { trainingLearningFactor } from './training-load';
+import { aiFormation, managerOf } from './managers';
 import type { Fixture, GameState, Player } from './types';
 
 export type Unit = 'def' | 'mid' | 'att';
@@ -121,6 +122,7 @@ export function prepFor(s: GameState, f: Fixture): { boost: number; marked?: str
   let boost = r.suggested === s.formation ? 1.015 : 1;
   const prep = s.matchPrep?.fixtureId === f.id ? s.matchPrep : undefined;
   if (prep?.focus) boost *= focusValue(r.edges[FOCUS.find((x) => x.id === prep.focus)!.edge]);
+  boost *= rehearsalBoost(s, f, r);
   const marked = prep?.mark && s.players[prep.mark]?.clubId === r.oppId ? prep.mark : undefined;
   if (marked) boost *= 0.995; // one of ours is tied up following him
   return { boost, marked };
@@ -129,7 +131,36 @@ export function prepFor(s: GameState, f: Fixture): { boost: number; marked?: str
 /** Sets (or clears, with undefined) part of the preparation for a fixture. */
 export function setPrep(s: GameState, fixtureId: string, change: { focus?: Focus | null; mark?: string | null }) {
   const cur = s.matchPrep?.fixtureId === fixtureId ? { ...s.matchPrep } : { fixtureId };
-  if (change.focus !== undefined) { if (change.focus) cur.focus = change.focus; else delete cur.focus; }
+  if (change.focus !== undefined) { if (change.focus !== cur.focus) delete cur.rehearsed; if (change.focus) cur.focus = change.focus; else delete cur.focus; }
   if (change.mark !== undefined) { if (change.mark) cur.mark = change.mark; else delete cur.mark; }
   s.matchPrep = cur;
+}
+
+/** Rehearsal is tied to the selected fixture, focus and expected tactical shapes. */
+export function rehearsalProgress(s: GameState, f: Fixture, r: Pick<OppReport,'oppId'|'formation'>): number {
+  const prep = s.matchPrep;
+  const k = prep?.rehearsed;
+  if (f.result || f.comp === 'friendly' || prep?.fixtureId !== f.id || !prep.focus || !k) return 0;
+  const managerKey = managerOf(s,r.oppId)?.id ?? r.oppId;
+  return k.focus === prep.focus && k.formation === s.formation && k.opponentFormation === r.formation && k.managerKey === managerKey ? Math.max(0,Math.min(100,k.points)) : 0;
+}
+export function rehearsalBoost(s: GameState, f: Fixture, r: Pick<OppReport,'oppId'|'formation'|'edges'>): number {
+  const focus = FOCUS.find(x => x.id === s.matchPrep?.focus);
+  if (!focus || r.edges[focus.edge] < 0) return 1;
+  return 1 + rehearsalProgress(s,f,r)*0.0001;
+}
+export function oppositionTrainingWeek(s: GameState, squad: Player[]) {
+  const prep = s.matchPrep;
+  if (!prep?.focus) return;
+  const f = s.fixtures.find(x => x.id === prep.fixtureId && !x.result && x.comp !== 'friendly' && x.matchday >= s.matchday && (x.homeId === s.userClubId || x.awayId === s.userClubId));
+  if (!f) return;
+  const count = Object.values(s.training.week).flat().filter(x=>x==='matchprep').length;
+  if (!count) return;
+  const fit = squad.filter(p=>p.clubId===s.userClubId && p.squad==='First team' && p.injuredFor===0);
+  if (!fit.length) return;
+  const oppId = f.homeId === s.userClubId ? f.awayId : f.homeId;
+  const formation = aiFormation(s,oppId);
+  const readiness = fit.reduce((n,p)=>n+(0.5+Math.max(0,Math.min(100,p.condition??100))/200)*trainingLearningFactor(s.training,p),0)/fit.length;
+  const gain = Math.min(100,count*35)*({low:0.8,normal:1,high:1.2}[s.training.intensity])*readiness;
+  prep.rehearsed = {focus:prep.focus,formation:s.formation,opponentFormation:formation,managerKey:managerOf(s,oppId)?.id ?? oppId,points:Math.min(100,rehearsalProgress(s,f,{oppId,formation})+gain)};
 }

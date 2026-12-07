@@ -6,11 +6,16 @@ import { pickLineup, ROLE, slotsOf, type Formation } from './match';
 import { matchOdds } from './preview';
 import { trainingLearningFactor } from './training-load';
 import { aiFormation, managerOf } from './managers';
+import { oppositionIdentity, type OppositionIdentity } from './opposition-identity';
+import { isHuman } from './humans';
+import { eligibleEleven } from './registration';
+import { chooseAIFormation } from './ai-formation';
 import type { Fixture, GameState, Player } from './types';
 
 export type Unit = 'def' | 'mid' | 'att';
 export interface OppReport {
   oppId: string;
+  tacticalIdentity?: OppositionIdentity;
   /** Their usual shape under their manager. */
   formation: Formation;
   form: Array<'W' | 'D' | 'L'>;
@@ -41,10 +46,15 @@ export function oppositionReport(s: GameState, f: Fixture): OppReport | undefine
   if (f.homeId !== us && f.awayId !== us) return undefined;
   const oppId = f.homeId === us ? f.awayId : f.homeId;
   const squad = squadOf(s, oppId);
-  const shape = aiFormation(s, oppId);
+  const baseShape = aiFormation(s, oppId);
+  const xiIds = eligibleEleven(s,oppId,f.comp,pickLineup(squad,baseShape),baseShape);
+  const baseXI = xiIds.map(id=>s.players[id]).filter(Boolean);
+  const manager = managerOf(s,oppId);
+  const tacticalIdentity = isHuman(s,oppId)?undefined:oppositionIdentity(manager?.id??oppId,manager?.name,baseShape,baseXI,s.lineup.map(id=>s.players[id]).filter(Boolean),s.instructions);
+  const predicted = tacticalIdentity?chooseAIFormation(tacticalIdentity.identity,baseShape,baseXI):{formation:baseShape,xi:baseXI};
+  const shape = predicted.formation;
   const slots = slotsOf(shape);
-  const xiIds = pickLineup(squad, shape);
-  const xi = xiIds.map((id, i) => ({ slot: slots[i], p: s.players[id] })).filter((x) => x.p);
+  const xi = predicted.xi.map((p,i)=>({slot:slots[i],p}));
   const ourSlots = slotsOf(s.formation);
   const ours = s.lineup.map((id, i) => ({ slot: ourSlots[i], p: s.players[id] })).filter((x) => x.p && x.slot);
   const them = unitAverages(xi), we = unitAverages(ours);
@@ -95,7 +105,7 @@ export function oppositionReport(s: GameState, f: Fixture): OppReport | undefine
   const meetings = s.fixtures.filter((x) => x.result && x.comp !== 'friendly' && ((x.homeId === us && x.awayId === oppId) || (x.homeId === oppId && x.awayId === us)))
     .map((x) => `${s.clubs[x.homeId].short} ${x.result!.score[0]}–${x.result!.score[1]} ${s.clubs[x.awayId].short} (${s.comps[x.comp]?.short ?? ''})`);
   return {
-    oppId, formation: shape, form, xi: xi.map(({ slot, p }) => ({ slot, id: p.id, name: p.name })), danger, missing, edges, advice, suggested,
+    oppId, tacticalIdentity, formation: shape, form, xi: xi.map(({ slot, p }) => ({ slot, id: p.id, name: p.name })), danger, missing, edges, advice, suggested,
     odds: { win: home ? o.home : o.away, draw: o.draw, loss: home ? o.away : o.home }, meetings,
   };
 }
@@ -159,7 +169,10 @@ export function oppositionTrainingWeek(s: GameState, squad: Player[]) {
   const fit = squad.filter(p=>p.clubId===s.userClubId && p.squad==='First team' && p.injuredFor===0);
   if (!fit.length) return;
   const oppId = f.homeId === s.userClubId ? f.awayId : f.homeId;
-  const formation = aiFormation(s,oppId);
+  const base = aiFormation(s,oppId);
+  const eligible = eligibleEleven(s,oppId,f.comp,pickLineup(squadOf(s,oppId),base),base).map(id=>s.players[id]).filter(Boolean);
+  const manager = managerOf(s,oppId);
+  const formation = isHuman(s,oppId)?base:oppositionIdentity(manager?.id??oppId,manager?.name,base,eligible,s.lineup.map(id=>s.players[id]).filter(Boolean),s.instructions).formation;
   const readiness = fit.reduce((n,p)=>n+(0.5+Math.max(0,Math.min(100,p.condition??100))/200)*trainingLearningFactor(s.training,p),0)/fit.length;
   const gain = Math.min(100,count*35)*({low:0.8,normal:1,high:1.2}[s.training.intensity])*readiness;
   prep.rehearsed = {focus:prep.focus,formation:s.formation,opponentFormation:formation,managerKey:managerOf(s,oppId)?.id ?? oppId,points:Math.min(100,rehearsalProgress(s,f,{oppId,formation})+gain)};

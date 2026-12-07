@@ -3,7 +3,7 @@
 export type CornerRoutine = 'mixed' | 'near' | 'far' | 'short' | 'edge' | 'central' | 'second-ball';
 export type FreeKickRoutine = 'mixed' | 'shoot' | 'cross' | 'near' | 'far' | 'short';
 export type Bodies = 'fewer' | 'normal' | 'more';
-export interface Routines { fkTarget?: string; fkDefence?: 'mixed' | 'wall' | 'aerial' | 'short-cover'; cornerMarking?: 'mixed' | 'zonal' | 'man' | 'hybrid'; cornerPosts?: 'none' | 'near' | 'far' | 'both'; cornerOutlet?: string; cornerTarget?: string; cornerDelivery?: 'mixed' | 'inswing' | 'outswing'; corner: CornerRoutine; fk: FreeKickRoutine; bodies: Bodies }
+export interface Routines { throwIn?: 'mixed' | 'short' | 'long' | 'quick'; throwTarget?: string; throwTaker?: string; throwDefence?: 'mixed' | 'press' | 'aerial' | 'compact'; fkTarget?: string; fkDefence?: 'mixed' | 'wall' | 'aerial' | 'short-cover'; cornerMarking?: 'mixed' | 'zonal' | 'man' | 'hybrid'; cornerPosts?: 'none' | 'near' | 'far' | 'both'; cornerOutlet?: string; cornerTarget?: string; cornerDelivery?: 'mixed' | 'inswing' | 'outswing'; corner: CornerRoutine; fk: FreeKickRoutine; bodies: Bodies }
 export const DEFAULT_ROUTINES: Routines = { corner: 'mixed', fk: 'mixed', bodies: 'normal' };
 
 export const CORNERS: Array<{ id: CornerRoutine; label: string; desc: string }> = [
@@ -144,4 +144,28 @@ export function defensiveFreeKickFactor(defence: Routines|undefined, attack: Rou
   const avg=top.reduce((n,v)=>n+v,0)/top.length;
   const match=mode==='wall'?(routine==='mixed'||routine==='shoot'):mode==='aerial'?['cross','near','far'].includes(routine):routine==='short';
   return match?Math.max(0.88,1-avg*0.006):1.025;
+}
+
+/** Model the attacking subset of throw-ins. Mixed is neutral for legacy saves. */
+export function throwInProfile(r:Routines|undefined,taker:A,receiver:A,defence:Routines|undefined,defenders:A[]) {
+  const mode=r?.throwIn??'mixed';
+  const avg=(a:A,keys:string[])=>keys.reduce((n,k)=>n+at(a,k),0)/keys.length;
+  const delivery=mode==='long'?avg(taker,['Long Throws','Strength']):mode==='quick'?avg(taker,['Decisions','Passing']):avg(taker,['Passing','Technique']);
+  const execution=mode==='long'?avg(receiver,['Heading','Jumping Reach','Strength']):mode==='quick'?avg(receiver,['Acceleration','Off the Ball','Finishing']):avg(receiver,['First Touch','Passing','Decisions']);
+  const defenceMode=defence?.throwDefence??'mixed';
+  const keys=defenceMode==='aerial'?['Heading','Jumping Reach','Marking']:defenceMode==='press'?['Work Rate','Anticipation','Tackling']:['Positioning','Teamwork','Anticipation'];
+  const sorted=defenders.map(d=>avg(d,keys)).sort((a,b)=>b-a).slice(0,4);
+  const quality=sorted.length?sorted.reduce((n,v)=>n+v,0)/sorted.length:10;
+  const matched=defenceMode==='aerial'?mode==='long':defenceMode==='press'?mode==='short':defenceMode==='compact'?mode==='quick':false;
+  const protection=defenceMode==='mixed'?1:matched?1-quality*.007:1.025;
+  const retain=mode==='short'?0.78:mode==='quick'?0.65:mode==='long'?0.48:0.65;
+  const retention=Math.max(.2,Math.min(.95,retain+(delivery+execution-20)*.007-(matched?quality*.004:0)));
+  const shot=mode==='long'?.18:mode==='quick'?.12:mode==='short'?.035:0;
+  const xg=Math.max(.015,Math.min(.16,(mode==='long'?.065:mode==='quick'?.085:.045)*(0.75+delivery*.025)*protection));
+  return {retention,shot,xg,execution};
+}
+export function throwReceiverWeight(r:Routines, id:string, attrs:A) {
+  const mode=r.throwIn;
+  const base=mode==='long'?at(attrs,'Heading')*at(attrs,'Jumping Reach'):mode==='quick'?at(attrs,'Acceleration')*at(attrs,'Off the Ball'):at(attrs,'First Touch')*at(attrs,'Passing');
+  return Math.max(1,base)*(r.throwTarget===id?3:1);
 }

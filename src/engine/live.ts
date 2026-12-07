@@ -1,7 +1,7 @@
 import { roleMovement } from './role-movement';
 import { effectOf, styleFactor, WEATHER_WORD, type Conditions } from './weather';
 import { pName } from './namesakes';
-import { aerial, cornerFactor, cornerRecipientWeight, cornerExecution, defensiveCornerFactor, cornerCounterRisk, counterRisk, freeKickFactor, freeKickRecipientWeight, freeKickExecution, defensiveFreeKickFactor, type Routines } from './routines';
+import { aerial, cornerFactor, cornerRecipientWeight, cornerExecution, defensiveCornerFactor, cornerCounterRisk, counterRisk, freeKickFactor, freeKickRecipientWeight, freeKickExecution, defensiveFreeKickFactor, throwInProfile, throwReceiverWeight, type Routines } from './routines';
 import { partnershipMap, unitCohesion, type PartnershipMap } from './partnerships';
 import { learnedRoleFactor, roleKnowledge, type RoleKnowledge } from './role-familiarity';
 import { bestRoles, fixRoles, instrEffect, ROLE_BY_ID, roleFactor, roleStars, slotShape, type SlotRole } from './roles';
@@ -582,6 +582,26 @@ export function tick(lm: LiveMatch) {
           noteChance(lm, si as 0 | 1, 'corner', true, surname(shooter.name));
           scoreSetPiece(shooter, tk, 'goal', R?.corner === 'second-ball' ? `${shooter.name} reacts first to the loose clearance and scores!` : edge ? `A short corner, cut back to ${shooter.name}, who drills it in from the edge of the box!` : `${tk.name} whips in the corner and ${shooter.name} heads it home!`);
         } else if (R || forward) breakAway(lm, rng, key, R ?? {corner:'mixed',fk:'mixed',bodies:'normal'}, m, forward);
+      }
+    }
+    // Explicitly configured throw-ins simulate a small attacking subset, not all touchline restarts.
+    const throwRoutine = s.routines;
+    if (throwRoutine?.throwIn && throwRoutine.throwIn !== 'mixed' && recipients.length > 1 && rng.chance(3 * press[si] * per)) {
+      const taker = recipients.find(p=>p.id===throwRoutine.throwTaker) ?? recipients.slice().sort((a,b)=>{
+        const quality=(p:Snap)=>throwRoutine.throwIn==='long'?(p.fa?.['Long Throws']??10)+(p.fa?.Strength??10):throwRoutine.throwIn==='quick'?(p.fa?.Decisions??10)+p.attrs.Passing:p.attrs.Passing+(p.fa?.Technique??10);
+        return quality(b)-quality(a);
+      })[0];
+      const receiver = rng.weighted(recipients.filter(p=>p!==taker),p=>throwReceiverWeight(throwRoutine,p.id,p.fa??p.attrs));
+      const profile = throwInProfile(throwRoutine,taker.fa??taker.attrs,receiver.fa??receiver.attrs,other.routines,onPitch(other).map(id=>lm.players[id]).filter(p=>POS_GROUP[p.pos]!=='GK').map(p=>p.fa??p.attrs));
+      if(rng.chance(profile.retention) && rng.chance(profile.shot)) {
+        lm.stats.xg[si]+=profile.xg;
+        const scored=rng.chance(setPieceConversion(profile.xg,profile.execution,receiver.attrs.Composure,reflexes));
+        noteChance(lm,si as 0|1,'throw-in',scored,surname(receiver.name));
+        if(scored) scoreSetPiece(receiver,taker,'goal',`${receiver.name} scores after a ${throwRoutine.throwIn} throw-in from ${taker.name}!`);
+        else {
+          lm.stats.shots[si]++;
+          if(rng.chance(.3)){lm.stats.onTarget[si]++;if(keeper)lm.perf[keeper.id].saves++;}
+        }
       }
     }
     // closing a player down means more fouls; a shout can fire players up or calm them

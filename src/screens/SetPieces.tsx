@@ -105,6 +105,32 @@ function Routines({ g, update }: { g: GameState; update: (fn: (d: GameState) => 
       </div>
       <p className="hm-note">Preferred receivers apply to delivered or short free kicks, not direct shots. Defensive emphasis reduces conversion against the chosen restart type but exposes other routines slightly.</p>
       {seg('Players forward', r.bodies, BODIES, (v) => set({ bodies: v }))}
+      <h3 className="pg-h" style={{marginTop:16}}>Throw-in strategies</h3>
+      <p className="hm-note">Configure attacking throw-ins. Mixed keeps the previous match simulation unchanged; short routines favour retention, long throws aerial chances, and quick throws movement.</p>
+      <div className="sp-grid">
+        <label className="sp-field"><span className="fd-label">Attacking throw-ins</span>
+          <select className="fd-input" value={r.throwIn??'mixed'} onChange={e=>set({throwIn:e.target.value as NonNullable<R['throwIn']>})}>
+            <option value="mixed">Default</option><option value="short">Short possession</option><option value="long">Long attacking throws</option><option value="quick">Quick restarts</option>
+          </select>
+        </label>
+        <label className="sp-field"><span className="fd-label">Throw-in taker</span>
+          <select className="fd-input" value={r.throwTaker??''} onChange={e=>set({throwTaker:e.target.value||undefined})}>
+            <option value="">Automatic selection</option>
+            {squadOf(g,g.userClubId).filter(p=>p.squad==='First team'&&p.pos!=='GK').map(p=><option key={p.id} value={p.id}>{pName(p)} · Strength {p.attributes.Strength??10} · Passing {p.attributes.Passing??10}</option>)}
+          </select>
+        </label>
+        <label className="sp-field"><span className="fd-label">Preferred throw-in receiver</span>
+          <select className="fd-input" value={r.throwTarget??''} onChange={e=>set({throwTarget:e.target.value||undefined})}>
+            <option value="">Automatic selection</option>
+            {squadOf(g,g.userClubId).filter(p=>p.squad==='First team'&&p.pos!=='GK').map(p=><option key={p.id} value={p.id}>{pName(p)}</option>)}
+          </select>
+        </label>
+        <label className="sp-field"><span className="fd-label">Defending throw-ins</span>
+          <select className="fd-input" value={r.throwDefence??'mixed'} onChange={e=>set({throwDefence:e.target.value as NonNullable<R['throwDefence']>})}>
+            <option value="mixed">Default</option><option value="press">Press short receivers</option><option value="aerial">Defend long throws</option><option value="compact">Cover quick runners</option>
+          </select>
+        </label>
+      </div>
       <h3 className="pg-h" style={{marginTop:16}}>Defending corners</h3>
       <p className="hm-note">Choose a marking system, protect the posts and optionally keep an outlet forward. The outlet reduces defensive coverage but can create a counterattack.</p>
       <div className="sp-grid">

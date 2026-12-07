@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { squadOf } from '../engine/game';
 import { captainOf, setCaptain, setTaker, takersOf } from '../engine/leadership';
 import type { GameState, Player } from '../engine/types';
-import { BODIES, CORNERS, DEFAULT_ROUTINES, defensiveCornerFactor, estimateCorners, FREE_KICKS, type Routines as R } from '../engine/routines';
+import { BODIES, CORNERS, DEFAULT_ROUTINES, defensiveCornerFactor, estimateCorners, FREE_KICKS, type TakerPriorityKind, type Routines as R } from '../engine/routines';
 import { tr } from '../i18n';
 
 type Kind = 'pen' | 'fk' | 'corner';
@@ -49,6 +49,7 @@ export default function SetPieces({ g, update }: { g: GameState; update: (fn: (d
         ))}
       </div>
       {note ? <p className="fd-warn" role="status" style={{ marginBottom: 0 }}>{note}</p> : null}
+      <TakerPriorities g={g} update={update} players={ft} />
       <Routines g={g} update={update} />
     </section>
   );
@@ -157,4 +158,41 @@ function Routines({ g, update }: { g: GameState; update: (fn: (d: GameState) => 
       </tbody></table></div>
     </div>
   );
+}
+
+function TakerPriorities({g,update,players}:{g:GameState;update:(fn:(d:GameState)=>void)=>void;players:Player[]}) {
+  const [open,setOpen]=useState(false);
+  const groups:Array<{kind:TakerPriorityKind;label:string;attr:string;limit:number}>=[
+    {kind:'pen',label:'Penalty and shootout order',attr:'Penalties',limit:5},
+    {kind:'fk',label:'Free-kick priorities',attr:'Free Kicks',limit:3},
+    {kind:'corner',label:'General corner priorities',attr:'Corners',limit:3},
+    {kind:'cornerLeft',label:'Left corner priorities',attr:'Corners',limit:3},
+    {kind:'cornerRight',label:'Right corner priorities',attr:'Corners',limit:3},
+  ];
+  const save=(kind:TakerPriorityKind,ids:string[])=>update(d=>{
+    const routines=d.routines??={...DEFAULT_ROUTINES};
+    const valid=[...new Set(ids)].filter(id=>d.players[id]?.clubId===d.userClubId&&d.players[id].squad==='First team'&&d.players[id].pos!=='GK');
+    (routines.takerPriorities??={})[kind]=valid;
+  });
+  return <div className="sp-routines">
+    <div className="pg-row"><h3 className="pg-h">Set-piece taker priorities</h3><button type="button" className="pg-link" aria-expanded={open} onClick={()=>setOpen(v=>!v)}>{open?'Hide priorities':'Manage priorities'}</button></div>
+    {open?<><p className="hm-note">Ranked choices override the single taker above. Unavailable choices are skipped; side-specific corner lists take precedence over the general list. Remaining shootout players are ordered by penalty ability.</p>
+    {groups.map(({kind,label,attr,limit})=>{
+      const list=(g.routines?.takerPriorities?.[kind]??[]).filter(id=>players.some(p=>p.id===id));
+      const sorted=players.slice().sort((a,b)=>((b.attributes[attr]??10)+(kind==='pen'?(b.attributes.Composure??10)/2:0))-((a.attributes[attr]??10)+(kind==='pen'?(a.attributes.Composure??10)/2:0)));
+      return <div key={kind} className="fd-field" style={{marginBottom:12}}>
+        <strong>{label}</strong>
+        {list.map((id,i)=><div key={id} className="pg-row" style={{gap:8,flexWrap:'wrap'}}><span>{i+1}. {g.players[id]?.name}</span>
+          <button type="button" className="pg-link" disabled={i===0} aria-label={'Move '+g.players[id]?.name+' up'} onClick={()=>{const next=[...list];[next[i-1],next[i]]=[next[i],next[i-1]];save(kind,next);}}>↑</button>
+          <button type="button" className="pg-link" disabled={i===list.length-1} aria-label={'Move '+g.players[id]?.name+' down'} onClick={()=>{const next=[...list];[next[i],next[i+1]]=[next[i+1],next[i]];save(kind,next);}}>↓</button>
+          <button type="button" className="pg-link" onClick={()=>save(kind,list.filter(x=>x!==id))}>Remove</button>
+        </div>)}
+        {list.length<limit?<select className="fd-input" aria-label={label+' add player'} value="" onChange={e=>{if(e.target.value)save(kind,[...list,e.target.value]);}}>
+          <option value="">Add specialist…</option>{sorted.filter(p=>!list.includes(p.id)).map(p=><option key={p.id} value={p.id}>{pName(p)} · {attr} {p.attributes[attr]??10}{kind==='pen'?' · Composure '+(p.attributes.Composure??10):''}</option>)}
+        </select>:null}
+        <button type="button" className="pg-link" onClick={()=>save(kind,sorted.slice(0,limit).map(p=>p.id))}>Recommend order</button>
+        {list.length?<button type="button" className="pg-link" onClick={()=>save(kind,[])}>Clear order</button>:null}
+      </div>;
+    })}</>:null}
+  </div>;
 }

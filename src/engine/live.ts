@@ -686,6 +686,18 @@ export function ratingOf(lm: LiveMatch, id: string, key: SideKey) {
 /** Finishes the simulation if needed (no more user input) and converts to a stored result. */
 export function runToEnd(lm: LiveMatch) { while (!lm.done) tick(lm); }
 
+/** Change phase shapes without moving the starting XI or altering roles. */
+export function changePhaseShape(lm: LiveMatch, key: SideKey, phase: 'attack' | 'defence', formation?: Formation) {
+  if (lm.done || (formation && !Object.prototype.hasOwnProperty.call(FORMATION_LAYOUT, formation))) return;
+  const s = lm[key];
+  const next = formation === s.formation ? undefined : formation;
+  const field = phase === 'attack' ? 'attFormation' : 'defFormation';
+  if (s[field] === next) return;
+  s[field] = next;
+  strengthCache.delete(s);
+  staticCache.delete(s);
+}
+
 /** Switches a side to another tactic mid-match: the players on the pitch move into the new shape (best fit
     first; a side down to ten leaves an attacking slot empty), with its roles and instructions. */
 export function changeTactic(lm: LiveMatch, key: SideKey, tc: { formation: Formation; defFormation?: Formation; attFormation?: Formation; roles?: SlotRole[]; instr?: Instructions; name?: string }) {
@@ -707,8 +719,10 @@ export function changeTactic(lm: LiveMatch, key: SideKey, tc: { formation: Forma
   s.xi = improved.map((x) => x || null);
   s.roles = fixRoles(tc.formation, tc.roles);
   if (tc.instr) s.instr = { ...tc.instr };
-  if ('attFormation' in tc) s.attFormation = tc.attFormation && tc.attFormation !== tc.formation ? tc.attFormation : undefined;
+  s.attFormation = tc.attFormation && tc.attFormation !== tc.formation ? tc.attFormation : undefined;
   s.defFormation = tc.defFormation && tc.defFormation !== tc.formation ? tc.defFormation : undefined;
+  strengthCache.delete(s);
+  staticCache.delete(s);
   push(lm, { minute: lm.minute, type: 'chance', side: key, text: `${s.name} change it up${tc.name ? ` (${tc.name})` : ''}: now ${tc.formation}.` });
 }
 

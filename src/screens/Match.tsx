@@ -11,9 +11,9 @@ import { staffRating } from '../engine/staff';
 import { KeyEventAnnouncer, matchSummary, setTextMatch, TextMatch, textMatchOn } from './TextMatch';
 import { FD } from '../ds';
 import { compInfo } from '../engine/competitions';
-import { changeTactic, MAX_SUBS, OPP_INSTR, ratingOf, setOppInstr, shout, SHOUTS, shoutCooldown, substitute, tick, type LiveMatch, type OppInstr, TALKS, talkDue, teamTalk } from '../engine/live';
+import { changePhaseShape, changeTactic, MAX_SUBS, OPP_INSTR, ratingOf, setOppInstr, shout, SHOUTS, shoutCooldown, substitute, tick, type LiveMatch, type OppInstr, TALKS, talkDue, teamTalk } from '../engine/live';
 import { tacticsOf } from '../engine/tactics';
-import { slotsOf } from '../engine/match';
+import { FORMATION_LAYOUT, slotsOf, type Formation } from '../engine/match';
 import type { GameState, MatchStats } from '../engine/types';
 import type { Screen } from './shared';
 import { tr, trMsg } from '../i18n';
@@ -158,17 +158,32 @@ export default function Match({ g, id, live, setLive, go, onFinish }: {
           <div className="match-tac">
             <span className="pg-h" style={{ margin: 0 }}>{tr("Tactic")}</span>
             <div className="fd-seg" role="radiogroup" aria-label={tr("Switch tactic")}>
-              {tacticsOf(structuredClone({ tactics: g.tactics, formation: g.formation, roles: g.roles, instructions: g.instructions }) as GameState).slots.map((tc, i) => (
-                <button key={i} type="button" role="radio" aria-checked={side.formation === tc.formation && JSON.stringify(side.roles) === JSON.stringify(tc.roles)} className={'fd-seg__opt' + (side.formation === tc.formation && JSON.stringify(side.roles) === JSON.stringify(tc.roles) ? ' is-on' : '')}
+              {tacticsOf(structuredClone({ tactics: g.tactics, formation: g.formation, roles: g.roles, attFormation: g.attFormation, defFormation: g.defFormation, instructions: g.instructions }) as GameState).slots.map((tc, i) => (
+                <button key={i} type="button" role="radio" aria-checked={side.formation === tc.formation && side.attFormation === tc.attFormation && side.defFormation === tc.defFormation && JSON.stringify(side.roles) === JSON.stringify(tc.roles)} className={'fd-seg__opt' + (side.formation === tc.formation && side.attFormation === tc.attFormation && side.defFormation === tc.defFormation && JSON.stringify(side.roles) === JSON.stringify(tc.roles) ? ' is-on' : '')}
                   title={`${tc.name}: ${tc.formation}`} onClick={() => setLive((prev) => {
                     if (!prev) return prev;
                     const next = structuredClone(prev.lm);
-                    changeTactic(next, view.key as 'home' | 'away', { formation: tc.formation, defFormation: tc.defFormation, roles: tc.roles, instr: tc.instr, name: tc.name });
+                    changeTactic(next, view.key as 'home' | 'away', { formation: tc.formation, attFormation: tc.attFormation, defFormation: tc.defFormation, roles: tc.roles, instr: tc.instr, name: tc.name });
                     return { ...prev, lm: next };
                   })}>{trMsg(tc.name)} · {tc.formation}</button>
               ))}
             </div>
             <span className="hm-note" style={{ margin: 0 }}>{tr("Now: ")}{side.formation}{side.defFormation ? tr(" ({0} without the ball)", { 0: side.defFormation }) : ''}</span>
+            {(['attack', 'defence'] as const).map(phase => <label key={phase} className="tac-field">
+              <span className="fd-label">{phase === 'attack' ? tr("In possession · ").trim().replace(/\s*·$/, "") : tr("Without the ball")}</span>
+              <select className="fd-input" value={(phase === 'attack' ? side.attFormation : side.defFormation) ?? ''} onChange={e => {
+                const shape = e.target.value as Formation | '';
+                setLive(prev => {
+                  if (!prev || prev.lm.done) return prev;
+                  const next = structuredClone(prev.lm);
+                  changePhaseShape(next, view.key as 'home' | 'away', phase, shape || undefined);
+                  return { ...prev, lm: next };
+                });
+              }}>
+                <option value="">{tr("Same shape")}</option>
+                {(Object.keys(FORMATION_LAYOUT) as Formation[]).filter(f => f !== side.formation).map(f => <option key={f} value={f}>{f}</option>)}
+              </select>
+            </label>)}
             <button type="button" className="pg-link" onClick={() => setAllInstr((v) => !v)}>{allInstr ? tr("Fewer instructions") : tr("More instructions")}</button>
           </div>
           <InstructionsPanel compact keys={allInstr ? undefined : ['mentality', 'passing', 'tempo', 'press', 'line']} value={side.instr} onChange={(c) => setLive((prev) => {

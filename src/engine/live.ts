@@ -1,3 +1,4 @@
+import { roleMovement } from './role-movement';
 import { effectOf, styleFactor, WEATHER_WORD, type Conditions } from './weather';
 import { pName } from './namesakes';
 import { aerial, cornerFactor, counterRisk, freeKickFactor, type Routines } from './routines';
@@ -157,7 +158,7 @@ function strength(lm: LiveMatch, s: LiveSide) {
 
 /** The parts of a side's strength that only change with its eleven, roles or formation: each slot's value before
     fatigue, its share of each unit, role bonuses, specials and the captain. */
-interface StaticStrength { attackingFit?: number; out?: { ratio: number[]; depth: number }; base: number[]; cw: [number[], number[], number[]]; wsum: [number, number, number]; bonus: [number, number, number]; gkBase: number; leaderOn: boolean; L: number; defIdx: number[]; sp: ReturnType<typeof roleSpecials> }
+interface StaticStrength { movement: ReturnType<typeof roleMovement>; attackingFit?: number; out?: { ratio: number[]; depth: number }; base: number[]; cw: [number[], number[], number[]]; wsum: [number, number, number]; bonus: [number, number, number]; gkBase: number; leaderOn: boolean; L: number; defIdx: number[]; sp: ReturnType<typeof roleSpecials> }
 const staticCache = new WeakMap<LiveSide, { xi: Array<string | null>; roles?: SlotRole[]; formation: Formation; def?: Formation; att?: Formation; val: StaticStrength }>();
 function staticStrength(lm: LiveMatch, s: LiveSide): StaticStrength {
   const c = staticCache.get(s);
@@ -216,7 +217,7 @@ function staticStrength(lm: LiveMatch, s: LiveSide): StaticStrength {
   }
   const cap = captainOnPitch(lm, s);
   const val: StaticStrength = {
-    attackingFit, out, base, cw, wsum, bonus, gkBase: pre(s.xi[0], 0) * roleFactor(gkStars),
+    movement: roleMovement(roles.map((role, i) => s.xi[i] ? role : undefined)), attackingFit, out, base, cw, wsum, bonus, gkBase: pre(s.xi[0], 0) * roleFactor(gkStars),
     leaderOn: s.xi.some((id) => id && lm.players[id].leader), L: cap ? cap.attrs.Leadership : 10,
     defIdx: [0, ...roleIdx(s.formation, 'def')], sp: roleSpecials(s),
   };
@@ -240,7 +241,9 @@ function computeStrength(lm: LiveMatch, s: LiveSide) {
   const behind = lm.minute >= 45 && lm.score[si] < lm.score[1 - si];
   const L = st.L;
   const k = s.boost * (st.leaderOn ? 1.015 : 1) * (1 + (L - 10) * 0.0015) * (behind ? 1 + (L - 10) * 0.002 : 1);
-  let defence = unit(0), mid = unit(1), attack = unit(2) * (st.attackingFit ?? 1);
+  let defence = unit(0), mid = unit(1), attack = unit(2) * (st.attackingFit ?? 1) * st.movement.attack;
+  mid *= st.movement.midfield;
+  defence *= st.movement.transitionDefence;
   if (st.out) {
     // a separate shape without the ball: blend in how well the players suit their defensive slots; a deeper
     // shape is more solid but threatens less on the break

@@ -37,6 +37,8 @@ export interface Player {
   injuredFor: number; // matchdays
   /** Fitness 0–100: drops in matches, recovers between them. */
   condition?: number;
+  /** Accumulated training fatigue, separate from match condition (0–100). */
+  trainingFatigue?: number;
   /** Personal tactical knowledge at the last club trained with. */
   /** Club-specific role and duty knowledge, independent of attribute suitability. */
   roleKnowledge?: { clubId: string; roles: Record<string, number>; duties: Record<string, number> };
@@ -79,7 +81,7 @@ export interface Player {
 export type SessionType = 'fitness' | 'technical' | 'tactical' | 'setpieces' | 'matchprep' | 'recovery' | 'rest' | 'match';
 export type Day = 'Mon' | 'Tue' | 'Wed' | 'Thu' | 'Fri' | 'Sat' | 'Sun';
 export type Intensity = 'low' | 'normal' | 'high';
-export interface Training { movementFocus?: 'balanced' | 'attack' | 'defence'; week: Record<Day, SessionType[]>; intensity: Intensity; /** Per player: an attribute, or 'role:<id>' to work on a role's key attributes. */ focus: Record<string, string>; /** Per player: a position he is learning, and his progress towards the next level. */ learn?: Record<string, { pos: string; progress: number }> }
+export interface Training { individualLoad?: Record<string, 'light' | 'normal' | 'heavy'>; movementFocus?: 'balanced' | 'attack' | 'defence'; week: Record<Day, SessionType[]>; intensity: Intensity; /** Per player: an attribute, or 'role:<id>' to work on a role's key attributes. */ focus: Record<string, string>; /** Per player: a position he is learning, and his progress towards the next level. */ learn?: Record<string, { pos: string; progress: number }> }
 
 export interface Ledger {
   income: { gate: number; tv: number; sponsorship: number; merchandise: number; prize: number; sales: number; ownerRescue?: number; ownerInvestment?: number };

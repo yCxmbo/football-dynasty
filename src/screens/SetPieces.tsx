@@ -75,6 +75,20 @@ function Routines({ g, update }: { g: GameState; update: (fn: (d: GameState) => 
       <h3 className="pg-h" style={{ marginTop: 16 }}>{tr("Set-piece routines")}</h3>
       <p className="hm-note" style={{ marginTop: 0 }}>{tr("Expected goals from ten corners with your current eleven")}{taker ? tr(" and {0} taking them", { 0: taker.name }) : ''}{tr(" are shown beside each corner routine.")}</p>
       {seg('Corners', r.corner, CORNERS, (v) => set({ corner: v }), (id) => est(id).toFixed(2))}
+      <div className="sp-grid">
+        <label className="sp-field"><span className="fd-label">Corner delivery</span>
+          <select className="fd-input" value={r.cornerDelivery ?? 'mixed'} onChange={e=>set({cornerDelivery:e.target.value as NonNullable<R['cornerDelivery']>})}>
+            <option value="mixed">Mixed delivery</option><option value="inswing">Inswinging</option><option value="outswing">Outswinging</option>
+          </select>
+        </label>
+        <label className="sp-field"><span className="fd-label">Preferred corner receiver</span>
+          <select className="fd-input" value={r.cornerTarget??''} onChange={e=>set({cornerTarget:e.target.value||undefined})}>
+            <option value="">Automatic selection</option>
+            {squadOf(g,g.userClubId).filter(p=>p.squad==='First team'&&p.pos!=='GK').map(p=><option key={p.id} value={p.id}>{pName(p)} · Heading {p.attributes.Heading??10} · Jumping {p.attributes['Jumping Reach']??10}</option>)}
+          </select>
+        </label>
+      </div>
+      <p className="hm-note">Inswinging deliveries favour near-post and central routines; outswinging deliveries favour far-post and second-ball opportunities. A preferred receiver is more likely to be selected if available and not taking the corner.</p>
       {seg('Free kicks', r.fk, FREE_KICKS, (v) => set({ fk: v }))}
       {seg('Players forward', r.bodies, BODIES, (v) => set({ bodies: v }))}
     </div>

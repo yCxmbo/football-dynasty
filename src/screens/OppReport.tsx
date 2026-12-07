@@ -47,6 +47,15 @@ export default function OppReport({ g, f, go, compact, update }: { g: GameState;
               {(['mentality','passing','tempo','width','approach','press','block','line','onLoss','onWin'] as const).map(k=><tr key={k}><td>{k}</td>{(['opening','leading','trailing'] as const).map(p=><td key={p}>{r.tacticalIdentity![p][k]}</td>)}</tr>)}
             </tbody></table></div>
           </div>:<p className="hm-note">Human opponent: no AI identity forecast is available.</p>}
+          <div className="opp__prep">
+            <h3 className="pg-h">Strengths and weaknesses</h3>
+            <p className="hm-note">Estimated attributes of the likely starting elevens, rated out of 20. Positive differences favour your team. Scores use different positional groups for each capability; fitness affects endurance and transition threat.</p>
+            <div style={{overflowX:'auto'}}><table className="fd-mini"><thead><tr><th>Capability</th><th>Our XI</th><th>Their XI</th><th>Our edge</th></tr></thead><tbody>
+              {r.capabilities.map(c=><tr key={c.id}><td>{c.label}</td><td>{c.ours?.toFixed(1)??'—'} <small className="fd-muted">({c.ourSample})</small></td><td>{c.theirs?.toFixed(1)??'—'} <small className="fd-muted">({c.theirSample})</small></td><td className={c.edge===null?'fd-muted':c.edge>=1?'pred-up':c.edge<=-1?'pred-down':'fd-muted'}>{c.edge===null?'—':(c.edge>0?'+':'')+c.edge.toFixed(1)}</td></tr>)}
+            </tbody></table></div>
+            <p className="hm-note">Numbers in parentheses indicate players included in each assessment. Set-piece delivery uses the two highest-rated available specialists; this is an attribute estimate, not recorded conversion.</p>
+            {r.tacticalExposure.length>0?<><h4>Likely tactical exposures</h4><ul className="opp__advice">{r.tacticalExposure.map(note=><li key={note}>{note}</li>)}</ul></>:null}
+          </div>
           {update ? <Prep g={g} f={f} r={r} update={update} /> : null}
           <div className="opp__xi">
             <span className="fd-label">{tr("Their likely eleven · ")}{r.formation}</span>

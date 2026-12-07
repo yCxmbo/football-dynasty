@@ -170,7 +170,7 @@ export default function Match({ g, id, live, setLive, go, onFinish }: {
             </div>
             <span className="hm-note" style={{ margin: 0 }}>{tr("Now: ")}{side.formation}{side.defFormation ? tr(" ({0} without the ball)", { 0: side.defFormation }) : ''}</span>
             {(['attack', 'defence'] as const).map(phase => <label key={phase} className="tac-field">
-              <span className="fd-label">{phase === 'attack' ? tr("In possession") : tr("Without the ball")}</span>
+              <span className="fd-label">{phase === 'attack' ? tr("In possession · ").trim().replace(/\s*·$/, "") : tr("Without the ball")}</span>
               <select className="fd-input" value={(phase === 'attack' ? side.attFormation : side.defFormation) ?? ''} onChange={e => {
                 const shape = e.target.value as Formation | '';
                 setLive(prev => {

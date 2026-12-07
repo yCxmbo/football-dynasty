@@ -3,7 +3,7 @@
 export type CornerRoutine = 'mixed' | 'near' | 'far' | 'short' | 'edge' | 'central' | 'second-ball';
 export type FreeKickRoutine = 'mixed' | 'shoot' | 'cross' | 'near' | 'far' | 'short';
 export type Bodies = 'fewer' | 'normal' | 'more';
-export interface Routines { specialists?: Partial<Record<SpecialistDuty,string>>; takerPriorities?: Partial<Record<TakerPriorityKind, string[]>>; throwIn?: 'mixed' | 'short' | 'long' | 'quick'; throwTarget?: string; throwTaker?: string; throwDefence?: 'mixed' | 'press' | 'aerial' | 'compact'; fkTarget?: string; fkDefence?: 'mixed' | 'wall' | 'aerial' | 'short-cover'; cornerMarking?: 'mixed' | 'zonal' | 'man' | 'hybrid'; cornerPosts?: 'none' | 'near' | 'far' | 'both'; cornerOutlet?: string; cornerTarget?: string; cornerDelivery?: 'mixed' | 'inswing' | 'outswing'; corner: CornerRoutine; fk: FreeKickRoutine; bodies: Bodies }
+export interface Routines { familiarity?: { clubId: string; scores: Record<string,number> }; specialists?: Partial<Record<SpecialistDuty,string>>; takerPriorities?: Partial<Record<TakerPriorityKind, string[]>>; throwIn?: 'mixed' | 'short' | 'long' | 'quick'; throwTarget?: string; throwTaker?: string; throwDefence?: 'mixed' | 'press' | 'aerial' | 'compact'; fkTarget?: string; fkDefence?: 'mixed' | 'wall' | 'aerial' | 'short-cover'; cornerMarking?: 'mixed' | 'zonal' | 'man' | 'hybrid'; cornerPosts?: 'none' | 'near' | 'far' | 'both'; cornerOutlet?: string; cornerTarget?: string; cornerDelivery?: 'mixed' | 'inswing' | 'outswing'; corner: CornerRoutine; fk: FreeKickRoutine; bodies: Bodies }
 export const DEFAULT_ROUTINES: Routines = { corner: 'mixed', fk: 'mixed', bodies: 'normal' };
 
 export const CORNERS: Array<{ id: CornerRoutine; label: string; desc: string }> = [
@@ -222,4 +222,24 @@ export function specialistDefenceFactor(r:Routines|undefined,attack:Routines|und
 export function specialistCounterCover(r:Routines|undefined,eligible:SpecialistPlayer[]):number {
   const cover=assignedSpecialist(r,'cover',eligible);
   return cover?1-specialistQuality('cover',cover.attrs)*.015:1;
+}
+
+export type RoutineKind = 'corner'|'fk'|'throwIn'|'cornerDefence'|'fkDefence'|'throwDefence';
+export const ROUTINE_KINDS: RoutineKind[]=['corner','fk','throwIn','cornerDefence','fkDefence','throwDefence'];
+/** Key by actual routine settings, not player IDs; switching plans retains previously learned knowledge. */
+export function routineKey(r:Routines,kind:RoutineKind):string {
+  const settings=kind==='corner'?[r.corner,r.cornerDelivery??'mixed',r.bodies]:kind==='fk'?[r.fk,r.bodies]:kind==='throwIn'?[r.throwIn??'mixed']:kind==='cornerDefence'?[r.cornerMarking??'mixed',r.cornerPosts??'none']:kind==='fkDefence'?[r.fkDefence??'mixed']:[r.throwDefence??'mixed'];
+  return [kind,...settings].join(':');
+}
+export function routineKnowledge(r:Routines|undefined,kind:RoutineKind,clubId?:string):number {
+  if(!r?.familiarity||(clubId!==undefined&&r.familiarity.clubId!==clubId))return 50;
+  return Math.max(0,Math.min(100,r.familiarity.scores[routineKey(r,kind)]??50));
+}
+export function routineLearningFactor(r:Routines|undefined,kind:RoutineKind):number {
+  const delta=(routineKnowledge(r,kind)-50)*.0004;
+  return 1+(kind.endsWith('Defence')?-delta:delta);
+}
+export function learnRoutineKey(r:Routines,clubId:string,key:string,gain:number) {
+  if(!r.familiarity||r.familiarity.clubId!==clubId)r.familiarity={clubId,scores:{}};
+  r.familiarity.scores[key]=Math.max(0,Math.min(100,(r.familiarity.scores[key]??50)+Math.max(0,gain)));
 }

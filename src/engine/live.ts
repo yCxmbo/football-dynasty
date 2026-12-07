@@ -1,7 +1,7 @@
 import { roleMovement } from './role-movement';
 import { effectOf, styleFactor, WEATHER_WORD, type Conditions } from './weather';
 import { pName } from './namesakes';
-import { aerial, cornerFactor, cornerRecipientWeight, cornerExecution, defensiveCornerFactor, cornerCounterRisk, counterRisk, freeKickFactor, freeKickRecipientWeight, freeKickExecution, defensiveFreeKickFactor, throwInProfile, throwReceiverWeight, type Routines } from './routines';
+import { aerial, cornerFactor, cornerRecipientWeight, cornerExecution, defensiveCornerFactor, cornerCounterRisk, counterRisk, freeKickFactor, freeKickRecipientWeight, freeKickExecution, defensiveFreeKickFactor, throwInProfile, throwReceiverWeight, orderedTakers, type Routines } from './routines';
 import { partnershipMap, unitCohesion, type PartnershipMap } from './partnerships';
 import { learnedRoleFactor, roleKnowledge, type RoleKnowledge } from './role-familiarity';
 import { bestRoles, fixRoles, instrEffect, ROLE_BY_ID, roleFactor, roleStars, slotShape, type SlotRole } from './roles';
@@ -364,10 +364,10 @@ export function aiSubstitutionPlan(lm: LiveMatch, key: SideKey): { offId: string
 }
 
 /** Who takes a set piece: the chosen taker if he's on the pitch, else the best at it. */
-export function setPieceTaker(lm: LiveMatch, s: LiveSide, kind: keyof SetPieceTakers): Snap | undefined {
+export function setPieceTaker(lm: LiveMatch, s: LiveSide, kind: keyof SetPieceTakers, side?: 'left' | 'right'): Snap | undefined {
   const ids = onPitch(s).filter((id) => POS_GROUP[lm.players[id].pos] !== 'GK');
-  const want = s.takers?.[kind];
-  if (want && ids.includes(want)) return lm.players[want];
+  const want = orderedTakers(s.routines,kind,ids,s.takers?.[kind],side)[0];
+  if (want) return lm.players[want];
   const score = (p: Snap) => (kind === 'pen' ? p.attrs.Penalties + p.attrs.Composure / 2 : kind === 'fk' ? p.attrs['Free Kicks'] : p.attrs.Corners);
   return ids.map((id) => lm.players[id]).sort((a, b) => score(b) - score(a))[0];
 }
@@ -565,7 +565,8 @@ export function tick(lm: LiveMatch) {
     }
     if (rng.chance(5 * press[si] * ef.corners * per)) {
       lm.stats.corners[si]++;
-      const tk = setPieceTaker(lm, s, 'corner');
+      const side = s.routines?.takerPriorities?.cornerLeft?.length || s.routines?.takerPriorities?.cornerRight?.length ? (rng.chance(0.5) ? 'left' : 'right') : undefined;
+      const tk = setPieceTaker(lm, s, 'corner', side);
       const R = s.routines;
       const candidates = recipients.filter((x) => x !== tk);
       if (tk && candidates.length) {
@@ -914,7 +915,10 @@ export interface Shootout { order: [string[], string[]]; kicks: ShootoutKick[] }
 export function defaultOrder(lm: LiveMatch, key: SideKey): string[] {
   const ids = onPitch(lm[key]);
   const gk = lm[key].xi[0];
-  return ids.filter((id) => id !== gk).sort((a, b) => penaltyChance(lm.players[b]) - penaltyChance(lm.players[a])).concat(gk && ids.includes(gk) ? [gk] : []);
+  const outfield = ids.filter(id=>id!==gk);
+  const configured = lm[key].routines?.takerPriorities?.pen;
+  const preferred = configured?.length ? orderedTakers(lm[key].routines,'pen',outfield,lm[key].takers?.pen) : [];
+  return preferred.concat(outfield.filter(id=>!preferred.includes(id)).sort((a,b)=>penaltyChance(lm.players[b])-penaltyChance(lm.players[a])),gk&&ids.includes(gk)?[gk]:[]);
 }
 function startShootout(lm: LiveMatch) {
   lm.shootout = { order: [defaultOrder(lm, 'home'), defaultOrder(lm, 'away')], kicks: [] };

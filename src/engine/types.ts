@@ -167,7 +167,8 @@ export interface PlayerRating { playerId: string; rating: number; goals: number;
 export interface MatchStats { possession: [number, number]; shots: [number, number]; onTarget: [number, number]; xg: [number, number]; corners: [number, number]; fouls: [number, number]; yellow: [number, number]; red: [number, number]; passAcc: [number, number] }
 export type ChanceSource = 'open' | 'counter' | 'penalty' | 'free kick' | 'corner' | 'throw-in';
 /** Kept for your matches: cumulative xG at each minute and every shot with where it came from. */
-export interface MatchAnalysis { routineUsage?: [Record<string,number>,Record<string,number>]; xg: Array<[number, number]>; chances: Array<{ m: number; side: 0 | 1; src: ChanceSource; goal: boolean; player?: string }> }
+export interface SetPieceOutcome { side: 0|1; minute: number; kind: 'penalty'|'corner'|'free kick'|'throw-in'; attackKey: string; defenceKey: string; xg: number; goal: boolean; takerId?: string; receiverId?: string; }
+export interface MatchAnalysis { setPieceOutcomes?: SetPieceOutcome[]; routineUsage?: [Record<string,number>,Record<string,number>]; xg: Array<[number, number]>; chances: Array<{ m: number; side: 0 | 1; src: ChanceSource; goal: boolean; player?: string }> }
 export interface MatchResult { score: [number, number]; pens?: [number, number]; winnerId?: string; events: MatchEvent[]; stats: MatchStats; ratings: { home: PlayerRating[]; away: PlayerRating[] }; analysis?: MatchAnalysis }
 
 export interface InboxMessage { id: string; category: 'board' | 'transfers' | 'scouting' | 'medical' | 'media' | 'training' | 'youth' | 'match' | 'finance'; from: string; role?: string; date: string; subject: string; body: string[]; unread: boolean; bidId?: string; playerId?: string; /** A question to answer (press conference, player request). */ choice?: import('./media').Choice; /** A screen to open from the message (and what to show there). */ link?: { screen: string; label: string; id?: string } }

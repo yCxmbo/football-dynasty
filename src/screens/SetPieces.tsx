@@ -1,3 +1,4 @@
+import SetPieceAnalytics from './SetPieceAnalytics';
 import { pName } from '../engine/namesakes';
 import { useState } from 'react';
 import { squadOf } from '../engine/game';
@@ -52,6 +53,7 @@ export default function SetPieces({ g, update }: { g: GameState; update: (fn: (d
       <TakerPriorities g={g} update={update} players={ft} />
       <Routines g={g} update={update} />
       <SpecialistAssignments g={g} update={update} players={ft} />
+      <SetPieceAnalytics g={g} />
     </section>
   );
 }

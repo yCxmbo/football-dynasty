@@ -108,7 +108,7 @@ export default function Tactics({ g, go, update, onChange, onAutoRotate, liveNot
           <span className="fd-meter fd-meter--wide"><span className={`fd-meter__bar fd-meter__bar--${fam >= 70 ? 'low' : fam >= 50 ? 'medium' : 'high'}`} style={{ width: fam + '%' }} /></span>
         </div>
       </section>
-      <TacticsBoard formation={g.formation} defFormation={g.defFormation} roles={g.roles} xi={xi.map(withEquivalents)} bench={bench.map(withEquivalents)}
+      <TacticsBoard attFormation={g.attFormation} formation={g.formation} defFormation={g.defFormation} roles={g.roles} xi={xi.map(withEquivalents)} bench={bench.map(withEquivalents)}
         onSwap={(l) => onChange(g.formation, l.slice(0, slots.length))} onRole={(i, r) => update((d) => setRole(d, i, r))} />
       <TacticOverview g={g} xi={xi} />
       <section className="pg-card">

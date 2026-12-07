@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { squadOf } from '../engine/game';
 import { captainOf, setCaptain, setTaker, takersOf } from '../engine/leadership';
 import type { GameState, Player } from '../engine/types';
-import { BODIES, CORNERS, DEFAULT_ROUTINES, estimateCorners, FREE_KICKS, type Routines as R } from '../engine/routines';
+import { BODIES, CORNERS, DEFAULT_ROUTINES, defensiveCornerFactor, estimateCorners, FREE_KICKS, type Routines as R } from '../engine/routines';
 import { tr } from '../i18n';
 
 type Kind = 'pen' | 'fk' | 'corner';
@@ -91,6 +91,30 @@ function Routines({ g, update }: { g: GameState; update: (fn: (d: GameState) => 
       <p className="hm-note">Inswinging deliveries favour near-post and central routines; outswinging deliveries favour far-post and second-ball opportunities. A preferred receiver is more likely to be selected if available and not taking the corner.</p>
       {seg('Free kicks', r.fk, FREE_KICKS, (v) => set({ fk: v }))}
       {seg('Players forward', r.bodies, BODIES, (v) => set({ bodies: v }))}
+      <h3 className="pg-h" style={{marginTop:16}}>Defending corners</h3>
+      <p className="hm-note">Choose a marking system, protect the posts and optionally keep an outlet forward. The outlet reduces defensive coverage but can create a counterattack.</p>
+      <div className="sp-grid">
+        <label className="sp-field"><span className="fd-label">Marking system</span>
+          <select className="fd-input" value={r.cornerMarking??'mixed'} onChange={e=>set({cornerMarking:e.target.value as NonNullable<R['cornerMarking']>})}>
+            <option value="mixed">Default</option><option value="zonal">Zonal marking</option><option value="man">Man-marking</option><option value="hybrid">Hybrid marking</option>
+          </select>
+        </label>
+        <label className="sp-field"><span className="fd-label">Post protection</span>
+          <select className="fd-input" value={r.cornerPosts??'none'} onChange={e=>set({cornerPosts:e.target.value as NonNullable<R['cornerPosts']>})}>
+            <option value="none">No dedicated post guards</option><option value="near">Near post</option><option value="far">Far post</option><option value="both">Both posts</option>
+          </select>
+        </label>
+        <label className="sp-field"><span className="fd-label">Counterattack outlet</span>
+          <select className="fd-input" value={r.cornerOutlet??''} onChange={e=>set({cornerOutlet:e.target.value||undefined})}>
+            <option value="">Everyone defends</option>
+            {squadOf(g,g.userClubId).filter(p=>p.squad==='First team'&&p.pos!=='GK').map(p=><option key={p.id} value={p.id}>{pName(p)} · Pace {p.attributes.Pace??10} · Acceleration {p.attributes.Acceleration??10}</option>)}
+          </select>
+        </label>
+      </div>
+      <p className="hm-note">Estimated opposition corner conversion modifier with your selected XI (before finishing and goalkeeper effects):</p>
+      <div style={{overflowX:'auto'}}><table className="fd-mini"><thead><tr><th>Opposition routine</th><th>Conversion modifier</th></tr></thead><tbody>
+        {CORNERS.map(o=>{const factor=defensiveCornerFactor(r,{...DEFAULT_ROUTINES,corner:o.id},xi.filter(p=>p.id!==r.cornerOutlet).map(p=>p.attributes),xi.some(p=>p.id===r.cornerOutlet));return <tr key={o.id}><td>{tr(o.label)}</td><td className={factor<1?'pred-up':factor>1?'pred-down':'fd-muted'}>{factor>1?'+':''}{((factor-1)*100).toFixed(1)}%</td></tr>;})}
+      </tbody></table></div>
     </div>
   );
 }

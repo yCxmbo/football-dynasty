@@ -131,7 +131,7 @@ export function prepFor(s: GameState, f: Fixture): { boost: number; marked?: str
 /** Sets (or clears, with undefined) part of the preparation for a fixture. */
 export function setPrep(s: GameState, fixtureId: string, change: { focus?: Focus | null; mark?: string | null }) {
   const cur = s.matchPrep?.fixtureId === fixtureId ? { ...s.matchPrep } : { fixtureId };
-  if (change.focus !== undefined) { if (change.focus) cur.focus = change.focus; else delete cur.focus; }
+  if (change.focus !== undefined) { if (change.focus !== cur.focus) delete cur.rehearsed; if (change.focus) cur.focus = change.focus; else delete cur.focus; }
   if (change.mark !== undefined) { if (change.mark) cur.mark = change.mark; else delete cur.mark; }
   s.matchPrep = cur;
 }

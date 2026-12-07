@@ -1,3 +1,4 @@
+import { projectedTrainingFatigue } from '../engine/training-load';
 import { movementTrainingPlan } from '../engine/movement-training';
 import { pName } from '../engine/namesakes';
 import { FD } from '../ds';
@@ -78,6 +79,13 @@ export default function Training({ g, update }: { g: GameState; update: (fn: (d:
           {(['balanced', 'attack', 'defence'] as const).map(f => <button key={f} type="button" aria-pressed={(t.movementFocus ?? 'balanced') === f} className={'fd-seg__opt' + ((t.movementFocus ?? 'balanced') === f ? ' is-on' : '')} onClick={() => update(d => { d.training.movementFocus = f; })}>{f === 'balanced' ? tr("Balanced") : f === 'attack' ? tr("Attack") : tr("Defence")}</button>)}
         </div>
         {movementTrainingPlan(g).map(p => <div key={p.shape} className="pg-row"><strong>{p.shape}</strong><span className="fd-muted">+{Math.min(6,p.gain).toFixed(1)} / week</span></div>)}
+      </section>
+      <section className="pg-card">
+        <h2 className="pg-h">Individual training workload</h2>
+        <p className="hm-note">Reduce training for tired players or increase it for players who can handle more work.</p>
+        <div style={{ overflowX: 'auto' }}><table className="fd-mini"><thead><tr><th>{tr("Player")}</th><th>{tr("Condition")}</th><th>Fatigue</th><th>Next week</th><th>Workload</th></tr></thead><tbody>
+          {first.map(p => <tr key={p.id}><td>{pName(p)} · {p.pos}</td><td>{Math.round(p.condition ?? 100)}%</td><td>{Math.round(p.trainingFatigue ?? 0)}%</td><td>{Math.round(p.injuredFor > 0 ? Math.max(0,(p.trainingFatigue ?? 0)-8) : projectedTrainingFatigue(t,p))}%</td><td><select className="fd-input" aria-label={p.name + ' training workload'} value={t.individualLoad?.[p.id] ?? 'normal'} onChange={e => { const v=e.target.value as 'light' | 'normal' | 'heavy'; update(d=>{ if (v === 'normal') { if(d.training.individualLoad) delete d.training.individualLoad[p.id]; } else (d.training.individualLoad ??= {})[p.id]=v; }); }}><option value="light">Light</option><option value="normal">Normal</option><option value="heavy">Heavy</option></select></td></tr>)}
+        </tbody></table></div>
       </section>
       <InHouseCard g={g} update={update} />
       <section>

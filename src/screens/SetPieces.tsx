@@ -90,6 +90,20 @@ function Routines({ g, update }: { g: GameState; update: (fn: (d: GameState) => 
       </div>
       <p className="hm-note">Inswinging deliveries favour near-post and central routines; outswinging deliveries favour far-post and second-ball opportunities. A preferred receiver is more likely to be selected if available and not taking the corner.</p>
       {seg('Free kicks', r.fk, FREE_KICKS, (v) => set({ fk: v }))}
+      <div className="sp-grid">
+        <label className="sp-field"><span className="fd-label">Preferred free-kick receiver</span>
+          <select className="fd-input" value={r.fkTarget??''} onChange={e=>set({fkTarget:e.target.value||undefined})}>
+            <option value="">Automatic selection</option>
+            {squadOf(g,g.userClubId).filter(p=>p.squad==='First team'&&p.pos!=='GK').map(p=><option key={p.id} value={p.id}>{pName(p)} · Heading {p.attributes.Heading??10} · Long Shots {p.attributes['Long Shots']??10}</option>)}
+          </select>
+        </label>
+        <label className="sp-field"><span className="fd-label">Defensive free-kick emphasis</span>
+          <select className="fd-input" value={r.fkDefence??'mixed'} onChange={e=>set({fkDefence:e.target.value as NonNullable<R['fkDefence']>})}>
+            <option value="mixed">Default</option><option value="wall">Protect against direct shots</option><option value="aerial">Defend aerial deliveries</option><option value="short-cover">Cover short passes</option>
+          </select>
+        </label>
+      </div>
+      <p className="hm-note">Preferred receivers apply to delivered or short free kicks, not direct shots. Defensive emphasis reduces conversion against the chosen restart type but exposes other routines slightly.</p>
       {seg('Players forward', r.bodies, BODIES, (v) => set({ bodies: v }))}
       <h3 className="pg-h" style={{marginTop:16}}>Defending corners</h3>
       <p className="hm-note">Choose a marking system, protect the posts and optionally keep an outlet forward. The outlet reduces defensive coverage but can create a counterattack.</p>

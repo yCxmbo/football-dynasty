@@ -1,3 +1,4 @@
+import { IDENTITY_LABELS } from '../engine/opposition-identity';
 import { forecast } from '../engine/game';
 import { describe as describeWeather } from '../engine/weather';
 import { refereeFor, strictLabel } from '../engine/referees';
@@ -30,6 +31,7 @@ export default function OppReport({ g, f, go, compact, update }: { g: GameState;
       <p className="hm-note" style={{ margin: '0 0 6px' }}>{tr("Forecast: ")}{trMsg(describeWeather(forecast(g, f)))}</p>
       {ref ? <p className="hm-note" style={{ margin: '0 0 6px' }}>{tr('Referee: {0} ({1})', { 0: ref.name, 1: tr(strictLabel(ref)) })}{strictLabel(ref) === 'strict' ? tr(' · hard tackling costs more cards today') : ''}</p> : null}
       <p className="hm-note" style={{ margin: '0 0 6px' }}>{tr("Our edge: attack v their defence ")}{edge(r.edges.attack)}{tr(" · midfield ")}{edge(r.edges.midfield)}{tr(" · defence v their attack ")}{edge(r.edges.defence)}</p>
+      {r.tacticalIdentity ? <p className="hm-note" style={{margin:'6px 0'}}>{r.tacticalIdentity.managerName??'Caretaker'} · {IDENTITY_LABELS[r.tacticalIdentity.identity]} · {r.tacticalIdentity.risk} · {r.tacticalIdentity.flexible?'Adaptable':'System-oriented'}</p>:null}
       <ul className="opp__advice">{r.advice.map((a, i) => <li key={i}>{trMsg(a)}</li>)}</ul>
       <p className="hm-note" style={{ margin: '6px 0 0' }}>
         {tr('Suggested formation: {0}', { 0: '' })}<strong>{r.suggested}</strong> {following ? <span className="pred-up">{tr("(you're using it: a small edge on the day)")}</span> : <span className="fd-muted">{tr("(you're in {0}; {1} for a small edge)", { 0: g.formation, 1: compact ? tr("switch on the Tactics screen") : tr("pick it below") })}</span>}
@@ -37,6 +39,14 @@ export default function OppReport({ g, f, go, compact, update }: { g: GameState;
       {!compact ? (
         <>
           {r.danger.length ? <p className="hm-note" style={{ margin: '8px 0 0' }}>{tr("Danger men: ")}{r.danger.map((d, i) => <span key={d.id}>{i ? ', ' : ''}<button type="button" className="pg-link club-name" onClick={() => go('player', d.id)}><strong>{d.name}</strong></button> ({trMsg(d.why)})</span>)}</p> : null}
+          {r.tacticalIdentity ? <div className="opp__prep">
+            <h3 className="pg-h">Tactical identity forecast</h3>
+            <p className="hm-note">Preferred formations: {r.tacticalIdentity.preferred.join(' / ')} · Base: {r.tacticalIdentity.baseFormation} · Expected: {r.tacticalIdentity.formation}</p>
+            <p className="hm-note">Estimated pressing capacity: {Math.round(r.tacticalIdentity.capacity*100)}% of neutral. Forecasts reflect the expected squad and your current instructions; actual decisions may differ.</p>
+            <div style={{overflowX:'auto'}}><table className="fd-mini"><thead><tr><th>Instruction</th><th>Opening</th><th>Leading at 75′</th><th>Trailing at 75′</th></tr></thead><tbody>
+              {(['mentality','passing','tempo','width','approach','press','block','line','onLoss','onWin'] as const).map(k=><tr key={k}><td>{k}</td>{(['opening','leading','trailing'] as const).map(p=><td key={p}>{r.tacticalIdentity![p][k]}</td>)}</tr>)}
+            </tbody></table></div>
+          </div>:<p className="hm-note">Human opponent: no AI identity forecast is available.</p>}
           {update ? <Prep g={g} f={f} r={r} update={update} /> : null}
           <div className="opp__xi">
             <span className="fd-label">{tr("Their likely eleven · ")}{r.formation}</span>

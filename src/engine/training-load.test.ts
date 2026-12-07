@@ -1,0 +1,22 @@
+import { describe, expect, it } from 'vitest';
+import { defaultTraining } from './training';
+import { projectedTrainingFatigue, trainingLearningFactor, trainingLoadWeek, individualInjuryWeight } from './training-load';
+import type { Player } from './types';
+const player = () => ({id:'p',squad:'First team',condition:100,injuredFor:0,attributes:{'Natural Fitness':10},hidden:{injuryProneness:10}} as Player);
+describe('individual training workload',()=>{
+  it('keeps legacy learning neutral',()=>expect(trainingLearningFactor(defaultTraining(),player())).toBe(1));
+  it('reduces fatigue on light workloads and increases it on heavy workloads',()=>{
+    const t=defaultTraining(),p=player(); p.trainingFatigue=30; t.intensity='high';
+    t.individualLoad={p:'light'}; const light=projectedTrainingFatigue(t,p);
+    t.individualLoad.p='heavy'; expect(projectedTrainingFatigue(t,p)).toBeGreaterThan(light);
+  });
+  it('penalizes excessive fatigue and allows injured players to recover',()=>{
+    const t=defaultTraining(),p=player(); p.trainingFatigue=90;t.intensity='high';t.individualLoad={p:'heavy'};
+    trainingLoadWeek(t,[p]);expect(p.condition).toBeLessThan(100);expect(individualInjuryWeight(p)).toBeGreaterThan(10);
+    p.injuredFor=2;const before=p.trainingFatigue!;trainingLoadWeek(t,[p]);expect(p.trainingFatigue).toBe(before-8);
+  });
+  it('reduces learning efficiency as fatigue accumulates',()=>{
+    const t=defaultTraining(),p=player();p.trainingFatigue=80;
+    expect(trainingLearningFactor(t,p)).toBeCloseTo(0.6);
+  });
+});

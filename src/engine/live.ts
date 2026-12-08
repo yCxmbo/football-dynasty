@@ -802,6 +802,7 @@ export function toResult(lm: LiveMatch, homeId: string, awayId: string): { resul
   const winnerId = lm.knockout ? (lm.score[0] !== lm.score[1] ? (lm.score[0] > lm.score[1] ? homeId : awayId) : lm.pens && lm.pens[1] > lm.pens[0] ? awayId : homeId) : undefined;
   return {
     result: {
+      tacticalSnapshot: { model:'live', sides:[{formation:lm.home.formation,passing:lm.home.instr?.passing,press:lm.home.instr?.press,mentality:lm.home.instr?.mentality},{formation:lm.away.formation,passing:lm.away.instr?.passing,press:lm.away.instr?.press,mentality:lm.away.instr?.mentality}] },
       score: [...lm.score] as [number, number], pens: lm.pens, winnerId,
       events: [...lm.events].sort((a, b) => a.minute - b.minute || a.order - b.order),
       stats: {

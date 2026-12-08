@@ -1,3 +1,4 @@
+import { derbyName } from './rivalries';
 import { aiRenewalYears } from './ai-wages';
 import { inAdministration } from './distress';
 import { pName } from './namesakes';
@@ -112,7 +113,8 @@ export function askingPrice(s: GameState, p: Player) {
   const r = rankAt(s, p, p.clubId);
   const importance = p.squad !== 'First team' ? 1.2 : r <= 5 ? 1.6 : r <= 11 ? 1.35 : 1.1;
   const context = valuationContext(s, p);
-  const leverage = Object.values(context).reduce((a, b) => a * b, 1);
+  const rivalry = derbyName(s, p.clubId, s.userClubId) ? 1.5 : 1;
+  const leverage = Object.values(context).reduce((a, b) => a * b, rivalry);
   return Math.max(100000, Math.round((p.value * importance * leverage * priceFactor(s) * feederPrice(s, p) * agentPriceFactor(s, p)) / 100000) * 100000);
 }
 
@@ -227,7 +229,8 @@ export function makeOffer(s: GameState, playerId: string, o: OfferTerms): OfferO
   // 2. the player
   const priority = transferPriority(s, p);
   const reputationChange = s.clubs[s.userClubId].reputation - (s.clubs[p.clubId]?.reputation ?? s.clubs[s.userClubId].reputation);
-  const want = wageDemand(s, p) * preferenceWageFactor(priority, reputationChange, SQUAD_ROLES.indexOf(o.role) - SQUAD_ROLES.indexOf(expectedRole(s, p)));
+  const rivalry = derbyName(s, p.clubId, s.userClubId);
+  const want = wageDemand(s, p) * preferenceWageFactor(priority, reputationChange, SQUAD_ROLES.indexOf(o.role) - SQUAD_ROLES.indexOf(expectedRole(s, p))) * (rivalry ? 1.25 : 1);
   // an agent paid what he asks talks his client into a little less
   const effWage = (o.wage + o.signingBonus / (52 * o.years)) * (o.agentFee >= agentDemand(p, o.fee, s) ? 1.1 : 1);
   const expected = expectedRole(s, p);
@@ -235,6 +238,7 @@ export function makeOffer(s: GameState, playerId: string, o: OfferTerms): OfferO
   if (o.contractType === 'youth' && p.age > 19) return save(neg, { status: 'rejected', message: `${pName(p)} is ${p.age}: youth contracts are only for players aged 19 or under.` });
   if (p.age >= 32 && o.years > 2) return save(neg, { status: 'rejected', message: `${pName(p)} only wants a contract of up to 2 years at this age.` });
   if (roleGap >= 2 && o.role !== 'Hot prospect' && o.role !== 'Youngster') return save(neg, { status: 'rejected', message: `${pName(p)} expects to be a ${expected.toLowerCase()} and won't accept a smaller role.` });
+  if (rivalry && effWage < want * 0.95) return save(neg, { status: 'rejected', message: `${pName(p)} is reluctant to join a rival club (${rivalry}) and wants a significantly better contract.` });
   if (effWage < want * 0.95) return save(neg, { status: 'rejected', message: `${pName(p)} turns down the contract. His agent wants about ${Math.round(want / 1000)}k a week.` });
 
   // a bidding war: other clubs match your bid for a sought-after player (contests.ts)

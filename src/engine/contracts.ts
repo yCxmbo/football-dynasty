@@ -1,3 +1,4 @@
+import { derbyName } from './rivalries';
 import { inAdministration } from './distress';
 /* Contract drama: release clauses (Spanish clubs have one for every player), players who won't renew,
    and pre-contracts with other clubs in the final six months. */
@@ -41,7 +42,7 @@ export function triggerClauses(s: GameState, rng: Rng) {
   for (const p of Object.values(s.players)) {
     if (p.clubId !== us.id || !p.releaseClause || p.loan || p.squad !== 'First team') continue;
     if (p.value < p.releaseClause * 0.55 || !rng.chance(0.12)) continue; // only when the clause is a bargain
-    const buyers = Object.values(s.clubs).filter((c) => c.id !== us.id && c.league && !inAdministration(c) && c.reputation >= us.reputation - 5 && c.transferBudget >= p.releaseClause!);
+    const buyers = Object.values(s.clubs).filter((c) => c.id !== us.id && !derbyName(s, us.id, c.id) && c.league && !inAdministration(c) && c.reputation >= us.reputation - 5 && c.transferBudget >= p.releaseClause!);
     if (!buyers.length) continue;
     const buyer = rng.pick(buyers);
     const fee = p.releaseClause;
@@ -65,7 +66,7 @@ export function preContracts(s: GameState, rng: Rng) {
   for (const p of Object.values(s.players)) {
     if (p.clubId !== us.id || p.preContract || p.contractEnd > s.year || p.squad !== 'First team' || p.loan || p.age > 33) continue;
     if (!rng.chance(wantsOut(s, p) ? 0.25 : 0.06)) continue;
-    const suitors = Object.values(s.clubs).filter((c) => c.id !== us.id && c.league && !inAdministration(c) && clubLevel(c.reputation) >= p.ability - 10 && c.reputation >= us.reputation - 10);
+    const suitors = Object.values(s.clubs).filter((c) => c.id !== us.id && !derbyName(s, us.id, c.id) && c.league && !inAdministration(c) && clubLevel(c.reputation) >= p.ability - 10 && c.reputation >= us.reputation - 10);
     if (!suitors.length) continue;
     const c = rng.pick(suitors);
     p.preContract = c.id;

@@ -1,3 +1,4 @@
+import { DEFAULT_PRESSING_PLAN, type PressingPlan } from '../engine/pressing-traps';
 import OppRecommendations from './OppRecommendations';
 import OppPlayerThreats from './OppPlayerThreats';
 import { IDENTITY_LABELS } from '../engine/opposition-identity';
@@ -60,7 +61,7 @@ export default function OppReport({ g, f, go, compact, update }: { g: GameState;
           </div>
           <OppRecommendations g={g} report={r} update={update} />
           <OppPlayerThreats profiles={r.playerThreats} g={g} f={f} go={go} update={update} />
-          {update ? <Prep g={g} f={f} r={r} update={update} /> : null}
+          {update ? <><Prep g={g} f={f} r={r} update={update} /><PressingPrep g={g} f={f} r={r} update={update} /></> : null}
           <div className="opp__xi">
             <span className="fd-label">{tr("Their likely eleven · ")}{r.formation}</span>
             <div className="opp__pitch" role="img" aria-label={tr('Likely eleven: {0}', { 0: r.xi.map((x) => `${x.name} (${x.slot})`).join(', ') })}>
@@ -104,4 +105,25 @@ function Prep({ g, f, r, update }: { g: GameState; f: Fixture; r: NonNullable<Re
       {prep?.mark ? <p className="hm-note" style={{ margin: 0 }}>{tr("He'll get far fewer chances, but tying up one of ours costs a little elsewhere (−0.5%). Worth it against a player who scores the goals.")}</p> : null}
     </div>
   );
+}
+
+function PressingPrep({g,f,r,update}:{g:GameState;f:Fixture;r:NonNullable<ReturnType<typeof oppositionReport>>;update:(fn:(d:GameState)=>void)=>void}){
+  const plan=(g.matchPrep?.fixtureId===f.id?g.matchPrep.pressingPlan:undefined)??DEFAULT_PRESSING_PLAN;
+  const set=(change:Partial<PressingPlan>)=>update(d=>{
+    const prep=d.matchPrep?.fixtureId===f.id?d.matchPrep:{fixtureId:f.id};
+    prep.pressingPlan={...DEFAULT_PRESSING_PLAN,...prep.pressingPlan,...change};
+    d.matchPrep=prep;
+  });
+  const candidates=r.playerThreats.slice().sort((a,b)=>a.pressResistance-b.pressResistance);
+  const targets=plan.targets.filter(id=>candidates.some(p=>p.id===id));
+  return <div className="opp__prep">
+    <h3 className="pg-h">Pressing traps and targets</h3>
+    <p className="hm-note">Fixture-specific pressure reduces opposition midfield control and passing accuracy, but adds fatigue. A high line can expose you to quick transitions. Targets only affect play while on the pitch.</p>
+    <label className="tac-field"><span className="fd-label">Pressing trap</span><select className="fd-input" value={plan.trap} onChange={e=>set({trap:e.target.value as PressingPlan['trap']})}><option value="none">None</option><option value="central">Central buildup</option><option value="wide">Wide buildup</option></select></label>
+    <label className="tac-field"><span className="fd-label">Opposition distribution</span><select className="fd-input" value={plan.distribution} onChange={e=>set({distribution:e.target.value as PressingPlan['distribution']})}><option value="normal">Normal</option><option value="force-long">Pressure short distribution</option></select></label>
+    <span className="fd-label">Targeted pressing (maximum two)</span>
+    {candidates.map(p=><label key={p.id} className="pg-row" style={{justifyContent:'space-between'}}><span>{p.name} · {p.slot} · resistance {p.pressResistance.toFixed(1)}/20{p.pressCandidate?' · Suggested':''}</span><input type="checkbox" checked={targets.includes(p.id)} disabled={!targets.includes(p.id)&&targets.length>=2} onChange={e=>set({targets:e.target.checked?[...targets,p.id]:targets.filter(id=>id!==p.id)})}/></label>)}
+    <button type="button" className="pg-link" onClick={()=>set({targets:candidates.filter(p=>p.pressCandidate).slice(0,2).map(p=>p.id)})}>Select suggested targets</button>
+    <button type="button" className="pg-link" onClick={()=>set({...DEFAULT_PRESSING_PLAN,targets:[]})}>Clear pressing plan</button>
+  </div>;
 }

@@ -1,3 +1,4 @@
+import { loyaltyWageFactor, moveAppeal } from './transfer-preferences';
 import { derbyName } from './rivalries';
 import { aiOwnerPolicy } from './owner-policy';
 import { aiCanCommitWage } from './ai-wages';
@@ -113,7 +114,7 @@ export function findTarget(s: GameState, rng: Rng, buyerId: string, pool: Player
     if (!seller || p.clubId === buyerId || seller.reputation > buyer.reputation - 3 || p.loan || p.preContract || p.squad !== 'First team') continue;
     if (derbyName(s, p.clubId, buyerId) || marketFee(s, p) > budget) continue;
     const score = targetScore(p, groups, lv.avg, targets, formation);
-    if (Number.isFinite(score)) options.push({ p, score: score + recruitmentStyleBonus(identity, p) });
+    if (Number.isFinite(score)) options.push({ p, score: score + recruitmentStyleBonus(identity, p) + moveAppeal(s, p, buyerId) });
   }
   options.sort((a, b) => b.score - a.score);
   const shortlist = options.slice(0, 6);
@@ -138,14 +139,19 @@ function freeNumber(s: GameState, clubId: string) {
 }
 
 /** Completes a deal between two computer-run clubs. The buyer lets its weakest first-teamer go if the squad is full. */
+export function marketWage(s: GameState, p: Player, buyerId: string) {
+  return Math.ceil(Math.max(p.wage, wageFor(p.ability, s.clubs[buyerId].reputation)) * loyaltyWageFactor(s, p, buyerId));
+}
+
 export function completeDeal(s: GameState, p: Player, buyerId: string, fee: number, season: string, rumoured = false, distress = false) {
   const buyer = s.clubs[buyerId], seller = s.clubs[p.clubId];
+  const agreedWage = distress ? Math.max(p.wage, wageFor(p.ability, buyer.reputation)) : marketWage(s, p, buyerId);
   seller.balance += fee; seller.transferBudget = inAdministration(seller) || distress ? 0 : seller.transferBudget + Math.round(fee * aiOwnerPolicy(seller).saleReinvestment);
   buyer.balance -= fee; buyer.transferBudget = Math.max(0, buyer.transferBudget - fee);
   recordTransfer(s, p.name, seller.name, buyer.name, fee, season, { playerId: p.id, fromId: seller.id, toId: buyer.id, rumoured, distress });
   settleSale(s, p.id, seller.id, fee);
   Object.assign(p, { clubId: buyerId, number: freeNumber(s, buyerId), captain: false, joined: s.year, morale: 'high', contractEnd: Math.max(p.contractEnd, s.year + 4),
-    wage: Math.max(p.wage, wageFor(p.ability, buyer.reputation)) });
+    wage: agreedWage });
   delete p.releaseClause;
   noteJoined(s, p);
   const ft = firstTeam(s, buyerId);
@@ -190,7 +196,7 @@ export function runMarket(s: GameState, rng: Rng, window: 'Summer' | 'January', 
       p ??= rng.chance(light ? 0.5 : 0.7) ? findTarget(s, rng, c.id, pool, budget) : undefined;
       if (!p) break;
       const fee = marketFee(s, p);
-      if (!aiCanCommitWage(s, c.id, Math.max(p.wage, wageFor(p.ability, c.reputation)))) break;
+      if (!aiCanCommitWage(s, c.id, marketWage(s, p, c.id))) break;
       completeDeal(s, p, c.id, fee, season, !!r && r.playerId === p.id);
       const at = pool.indexOf(p);
       if (at >= 0) pool.splice(at, 1);

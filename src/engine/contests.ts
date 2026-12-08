@@ -8,12 +8,12 @@ import { inAdministration } from './distress';
    (a "mover" likes bigger clubs). You're told who won and why. Randomness comes from the seed, the player and the
    date, never the game's own sequence. */
 import { pName } from './namesakes';
-import { transferPriority, preferenceWeights } from './transfer-preferences';
+import { transferPriority, preferenceWeights, loyaltyWageFactor } from './transfer-preferences';
 import { agentOf } from './agents';
 import { formatDate } from './fixtures';
 import { isHuman } from './humans';
 import { squadOf } from './index';
-import { completeDeal } from './market';
+import { completeDeal, marketWage } from './market';
 import { POS_GROUP } from './ratings';
 import { createRng } from './rng';
 import { completeTransfer, offerBlocked, SQUAD_ROLES, wageBill, wageDemand, type OfferTerms, type SquadRole } from './transfers';
@@ -51,7 +51,7 @@ export function rivalCanAfford(s: GameState, p: Player, r: Rival) {
   const c = s.clubs[r.clubId];
   return !!c?.league && !inAdministration(c) && c.id !== p.clubId && !isHuman(s, c.id) && !derbyName(s, p.clubId, c.id) &&
     r.fee <= c.transferBudget && r.fee <= (r.maxFee ?? Infinity) &&
-    Math.max(p.wage, r.wage) <= c.wageBudget - wageBill(s, c.id);
+    Math.max(marketWage(s, p, c.id), r.wage) <= c.wageBudget - wageBill(s, c.id);
 }
 
 /** Called when your offer would be accepted: maybe other clubs join in. Returns the contest started, if any. */
@@ -64,7 +64,7 @@ export function maybeContest(s: GameState, p: Player, o: OfferTerms, ask: number
   const us = s.clubs[s.userClubId], seller = s.clubs[p.clubId];
   const fee = Math.max(ask, o.fee);
   const able = Object.values(s.clubs).filter(c => c.league && c.id !== p.clubId && !isHuman(s, c.id) && c.transferBudget >= fee && c.reputation >= Math.max(seller.reputation - 10, us.reputation - 15))
-    .map(c => ({ clubId: c.id, fee, wage: Math.max(p.wage, Math.round(wageFor(p.ability, c.reputation) * 1.1 / 500) * 500), maxFee: Math.min(c.transferBudget, Math.floor(fee * 1.15 / 100000) * 100000), need: rivalRecruitmentNeed(s, p, c.id) }))
+    .map(c => ({ clubId: c.id, fee, wage: Math.max(marketWage(s, p, c.id), Math.round(wageFor(p.ability, c.reputation) * 1.1 / 500) * 500), maxFee: Math.min(c.transferBudget, Math.floor(fee * 1.15 / 100000) * 100000), need: rivalRecruitmentNeed(s, p, c.id) }))
     .filter(r => rivalCanAfford(s, p, r))
     .sort((a, b) => b.need - a.need || s.clubs[b.clubId].reputation - s.clubs[a.clubId].reputation).slice(0, 8);
   if (!able.length) return undefined;
@@ -103,7 +103,7 @@ export function raiseInContest(s: GameState, c: Contest, o: OfferTerms) {
 
 /** How attractive an offer is to the player. */
 export function offerScore(s: GameState, p: Player, clubId: string, wage: number, role: SquadRole) {
-  const want = wageDemand(s, p);
+  const want = wageDemand(s, p) * loyaltyWageFactor(s, p, clubId);
   const wageScore = Math.max(-1, Math.min(1, (wage - want) / Math.max(1, want))) * 30;
   const roleScore = (SQUAD_ROLES.length - SQUAD_ROLES.indexOf(role)) * 4;
   const club = s.clubs[clubId];

@@ -8,6 +8,7 @@ import { bestRoles, fixRoles, instrEffect, ROLE_BY_ID, roleFactor, roleStars, sl
 import { chooseAIFormation } from './ai-formation';
 import { identityFor, identityPlan } from './ai-identity';
 import { lineupTransitions, transitionModifiers, type TransitionKnowledge } from './transition-training';
+import { pressingPlanEffects, type PressingPlan } from './pressing-traps';
 import { pressingCapacity, pressingAdjustment, transitionExposure, passingPressure } from './pressing';
 import { openPlayShotProfile, tacticalShotVolume } from './chance-quality';
 import { adaptToMatch, aiInstructions, instructionEffects, type Instructions } from './instructions';
@@ -59,7 +60,7 @@ export function starsFor(p: Snap, role: string) {
 interface Perf { base: number; goals: number; assists: number; saves: number; card?: 'yellow' | 'red'; onAt: number; offAt?: number; injured?: boolean }
 type SideKey = 'home' | 'away';
 export interface SetPieceTakers { pen?: string; fk?: string; corner?: string }
-export interface LiveSide { transitionKnowledge?: TransitionKnowledge; managerKey?: string; /** "Never give up": a little more threat from 75′ while behind (dynamics.ts). */ resolve?: number; formation: Formation; xi: Array<string | null>; bench: string[]; subsUsed: number; boost: number; injury: number; user: boolean; name: string; /** Style tilt: attack and defence multipliers. */ atk?: number; def?: number; /** Team talks count this much more. */ talk?: number; /** The captain (else the best leader on the pitch) and chosen set-piece takers. */ captain?: string; takers?: SetPieceTakers; /** Team instructions (computer-run sides change theirs with the score). */ instr?: Instructions; /** Role and duty per slot. */ roles?: SlotRole[]; /** Shape without the ball, if different. */ defFormation?: Formation; attFormation?: Formation; /** Man-marked by the opponent: gets fewer chances. */ marked?: string; /** Your set-piece routines. */ routines?: Routines; /** A touchline shout in effect, and the minute of the last one. */ shout?: { kind: ShoutKind; until: number; factor: number; fouls: number }; lastShout?: number; /** Opposition instructions the other side has put on this side's players. */ instrOn?: Record<string, OppInstr> }
+export interface LiveSide { pressingPlan?: PressingPlan; transitionKnowledge?: TransitionKnowledge; managerKey?: string; /** "Never give up": a little more threat from 75′ while behind (dynamics.ts). */ resolve?: number; formation: Formation; xi: Array<string | null>; bench: string[]; subsUsed: number; boost: number; injury: number; user: boolean; name: string; /** Style tilt: attack and defence multipliers. */ atk?: number; def?: number; /** Team talks count this much more. */ talk?: number; /** The captain (else the best leader on the pitch) and chosen set-piece takers. */ captain?: string; takers?: SetPieceTakers; /** Team instructions (computer-run sides change theirs with the score). */ instr?: Instructions; /** Role and duty per slot. */ roles?: SlotRole[]; /** Shape without the ball, if different. */ defFormation?: Formation; attFormation?: Formation; /** Man-marked by the opponent: gets fewer chances. */ marked?: string; /** Your set-piece routines. */ routines?: Routines; /** A touchline shout in effect, and the minute of the last one. */ shout?: { kind: ShoutKind; until: number; factor: number; fouls: number }; lastShout?: number; /** Opposition instructions the other side has put on this side's players. */ instrOn?: Record<string, OppInstr> }
 export interface LiveMatch {
   /** Minutes added at the end of the second half (set when 90 is reached). */
   added?: number;
@@ -99,7 +100,7 @@ const surname = (n: string) => { const i = n.indexOf(' '); return i < 0 ? n : n.
 /** Tired players play worse: full strength above 85%, about −10% at 55%. */
 export const conditionFactor = (c: number) => (c >= 85 ? 1 : 0.7 + c * 0.0035);
 
-export function createLive(seed: number, home: { xi: Player[]; bench: Player[]; formation: Formation; name: string; managerKey?: string; user?: boolean; resolve?: number; tilt?: { atk: number; def: number; talk: number }; captain?: string; takers?: SetPieceTakers; instr?: Instructions; roles?: SlotRole[]; defFormation?: Formation; attFormation?: Formation; /** One of this side's players man-marked by the opponent. */ marked?: string; routines?: Routines }, away: typeof home, venue: string, mods: MatchMods = {}): LiveMatch {
+export function createLive(seed: number, home: { xi: Player[]; bench: Player[]; formation: Formation; name: string; managerKey?: string; user?: boolean; resolve?: number; tilt?: { atk: number; def: number; talk: number }; captain?: string; takers?: SetPieceTakers; instr?: Instructions; roles?: SlotRole[]; defFormation?: Formation; attFormation?: Formation; /** One of this side's players man-marked by the opponent. */ marked?: string; routines?: Routines; pressingPlan?: PressingPlan }, away: typeof home, venue: string, mods: MatchMods = {}): LiveMatch {
   const prepare = (s: typeof home): typeof home => {
     if (s.user || s.defFormation) return s;
     const choice = chooseAIFormation(identityFor(s.managerKey ?? s.name), s.formation, s.xi);
@@ -121,7 +122,7 @@ export function createLive(seed: number, home: { xi: Player[]; bench: Player[]; 
   for (const p of all) if (p.tag && all.some((q) => q !== p && q.name === p.name)) players[p.id].name = pName(p);
   for (const p of home.xi) perf[p.id] = { base: 6.3 + rng.normal(0, 0.3), goals: 0, assists: 0, saves: 0, onAt: 0 };
   for (const p of away.xi) perf[p.id] = { base: 6.3 + rng.normal(0, 0.3), goals: 0, assists: 0, saves: 0, onAt: 0 };
-  const side = (s: typeof home, boost = 1, injury = 1): LiveSide => ({ formation: s.formation, xi: s.xi.map((p) => p.id), bench: s.bench.map((p) => p.id), subsUsed: 0, boost, injury, user: !!s.user, name: s.name, ...(s.user ? { transitionKnowledge: lineupTransitions(s.xi) } : {}), ...(s.managerKey ? { managerKey: s.managerKey } : {}), ...(s.resolve ? { resolve: s.resolve } : {}), ...(s.tilt ? { atk: s.tilt.atk, def: s.tilt.def, talk: s.tilt.talk } : {}), ...(s.captain ? { captain: s.captain } : {}), ...(s.takers ? { takers: s.takers } : {}), ...(s.instr ? { instr: { ...s.instr } } : {}), roles: fixRoles(s.formation, s.roles), ...(s.attFormation && s.attFormation !== s.formation ? { attFormation: s.attFormation } : {}), ...(s.defFormation && s.defFormation !== s.formation ? { defFormation: s.defFormation } : {}), ...(s.marked ? { marked: s.marked } : {}), ...(s.routines ? { routines: s.routines } : {}) });
+  const side = (s: typeof home, boost = 1, injury = 1): LiveSide => ({ formation: s.formation, xi: s.xi.map((p) => p.id), bench: s.bench.map((p) => p.id), subsUsed: 0, boost, injury, user: !!s.user, name: s.name, ...(s.user ? { transitionKnowledge: lineupTransitions(s.xi) } : {}), ...(s.managerKey ? { managerKey: s.managerKey } : {}), ...(s.resolve ? { resolve: s.resolve } : {}), ...(s.tilt ? { atk: s.tilt.atk, def: s.tilt.def, talk: s.tilt.talk } : {}), ...(s.captain ? { captain: s.captain } : {}), ...(s.takers ? { takers: s.takers } : {}), ...(s.instr ? { instr: { ...s.instr } } : {}), roles: fixRoles(s.formation, s.roles), ...(s.attFormation && s.attFormation !== s.formation ? { attFormation: s.attFormation } : {}), ...(s.defFormation && s.defFormation !== s.formation ? { defFormation: s.defFormation } : {}), ...(s.marked ? { marked: s.marked } : {}), ...(s.routines ? { routines: s.routines } : {}), ...(s.pressingPlan ? { pressingPlan: { ...s.pressingPlan, targets: [...s.pressingPlan.targets] } } : {}) });
   return {
     rng: rng.state(), minute: 0, done: false, neutral: !!mods.neutral, knockout: !!mods.knockout, venue, ...(mods.derby ? { derby: mods.derby } : {}), ...(mods.conditions ? { cond: mods.conditions } : {}), ...(mods.referee ? { referee: mods.referee } : {}),
     home: side(home, mods.homeBoost, mods.homeInjury), away: side(away, mods.awayBoost, mods.awayInjury),
@@ -472,13 +473,16 @@ export function tick(lm: LiveMatch) {
   const { eH, eA } = effectsFor(lm);
   const capacity = (s: LiveSide) => pressingCapacity(s.xi.slice(1).flatMap(id => id && lm.players[id] ? [lm.players[id]] : []));
   const capH = capacity(lm.home), capA = capacity(lm.away);
+  const pressTargets = (s:LiveSide) => s.xi.flatMap((id,i)=>id&&lm.players[id]?[{id,slot:slotsOf(s.formation)[i],attrs:lm.players[id].fa??lm.players[id].attrs,condition:lm.players[id].condition}]:[]);
+  const trapH = pressingPlanEffects(lm.home.pressingPlan,lm.home.instr,lm.away.instr,capH,pressTargets(lm.away));
+  const trapA = pressingPlanEffects(lm.away.pressingPlan,lm.away.instr,lm.home.instr,capA,pressTargets(lm.home));
   const spH = H.sp, spA = A.sp;
   // role specials: a sweeper keeper covers a high line; a target forward feeds on wide play
   const transH = transitionModifiers(lm.home.instr, lm.home.transitionKnowledge), transA = transitionModifiers(lm.away.instr, lm.away.transitionKnowledge);
-  const defH = eH.def * transH.recovery * transitionExposure(lm.home.instr, lm.away.instr, capH) * (spH.sweeper && lm.home.instr?.line === 'high' ? 1.03 : 1), defA = eA.def * transA.recovery * transitionExposure(lm.away.instr, lm.home.instr, capA) * (spA.sweeper && lm.away.instr?.line === 'high' ? 1.03 : 1);
+  const defH = trapH.def * eH.def * transH.recovery * transitionExposure(lm.home.instr, lm.away.instr, capH) * (spH.sweeper && lm.home.instr?.line === 'high' ? 1.03 : 1), defA = trapA.def * eA.def * transA.recovery * transitionExposure(lm.away.instr, lm.home.instr, capA) * (spA.sweeper && lm.away.instr?.line === 'high' ? 1.03 : 1);
   const atkH = eH.atk * transH.attack * (spH.target && (lm.home.instr?.width === 'wide' || lm.home.instr?.approach === 'flanks') ? 1.015 : 1);
   const atkA = eA.atk * transA.attack * (spA.target && (lm.away.instr?.width === 'wide' || lm.away.instr?.approach === 'flanks') ? 1.015 : 1);
-  const midH = H.mid * eH.mid * eA.oppMid * transA.press * pressingAdjustment(lm.away.instr, capA) * Math.pow(0.99, spA.presser), midA = A.mid * eA.mid * eH.oppMid * transH.press * pressingAdjustment(lm.home.instr, capH) * Math.pow(0.99, spH.presser);
+  const midH = trapA.mid * H.mid * eH.mid * eA.oppMid * transA.press * pressingAdjustment(lm.away.instr, capA) * Math.pow(0.99, spA.presser), midA = trapH.mid * A.mid * eA.mid * eH.oppMid * transH.press * pressingAdjustment(lm.home.instr, capH) * Math.pow(0.99, spH.presser);
   const reds = (s: LiveSide) => s.xi.filter((x) => !x).length;
   const redH = Math.pow(0.82, reds(lm.home)), redA = Math.pow(0.82, reds(lm.away));
   const tH = lm.home, tA = lm.away;
@@ -491,8 +495,8 @@ export function tick(lm: LiveMatch) {
   const shotVolumes = [tacticalShotVolume(lm.home.instr, lm.away.instr), tacticalShotVolume(lm.away.instr, lm.home.instr)];
   const press = [clamp(attH, 0.6, 1.6), clamp(attA, 0.6, 1.6)] as const;
   lm.stats.possession += clamp(50 + (midH - midA) * 0.45 + rng.normal(2, 6), 25, 75) * k;
-  lm.stats.passAcc[0] += clamp(72 + (H.mid - 100) * 0.25 + passingPressure(lm.home.instr, lm.away.instr, capA) + rng.normal(0, 3), 55, 95) * k;
-  lm.stats.passAcc[1] += clamp(72 + (A.mid - 100) * 0.25 + passingPressure(lm.away.instr, lm.home.instr, capH) + rng.normal(0, 3), 55, 95) * k;
+  lm.stats.passAcc[0] += clamp(72 + (H.mid - 100) * 0.25 + passingPressure(lm.home.instr, lm.away.instr, capA) + trapA.pass + rng.normal(0, 3), 55, 95) * k;
+  lm.stats.passAcc[1] += clamp(72 + (A.mid - 100) * 0.25 + passingPressure(lm.away.instr, lm.home.instr, capH) + trapH.pass + rng.normal(0, 3), 55, 95) * k;
 
   (['home', 'away'] as const).forEach((key, si) => {
     const s = lm[key], other = lm[key === 'home' ? 'away' : 'home'];
@@ -675,7 +679,7 @@ export function tick(lm: LiveMatch) {
       if (!id) continue;
       const p = lm.players[id];
       const pp = s.roles?.[i]?.pi?.press;
-      p.condition = Math.max(20, p.condition - (0.26 + (20 - p.attrs.Stamina) * 0.012) * ef.fatigue * (pp === 'more' ? 1.2 : pp === 'less' ? 0.9 : 1) * k * we.fatigue);
+      p.condition = Math.max(20, p.condition - (0.26 + (20 - p.attrs.Stamina) * 0.012) * ef.fatigue * (si===0?trapH.fatigue:trapA.fatigue) * (pp === 'more' ? 1.2 : pp === 'less' ? 0.9 : 1) * k * we.fatigue);
     }
     // Computer sides use the three legal substitution windows (60', 70', 80').
     // The first two windows can include a double change; the final window uses the last available slot.

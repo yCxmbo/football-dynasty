@@ -4,7 +4,9 @@ import { setOppInstr, shout, shoutCooldown, tick } from './live';
 
 function liveMatch() {
   const s = newGame({ seed: 8, userClubId: 'ash', managerName: 'T', currency: 'EUR' });
-  for (let i = 0; i < 40 && !todaysFixture(s); i++) advanceDay(s);
+  // The transfer-window career start precedes the first fixture by several weeks.
+  for (let i = 0; i < 150 && !todaysFixture(s); i++) advanceDay(s);
+  if (!todaysFixture(s)) throw new Error('Could not reach a user fixture within 150 days');
   return { s, lm: startUserMatch(s)! };
 }
 

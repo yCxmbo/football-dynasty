@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { builtinWorld } from './builtin';
 import { inHouseEdge } from './friendlies';
-import { advanceDay, daysToNextMatch, newGame, today } from './game';
+import { advanceDay, daysToNextMatch, newGame, nextUserFixture, today } from './game';
 import { cantPlayInHouse, playInHouse } from './inhouse';
 
 const game = () => {
   const w = builtinWorld();
   const s = newGame({ seed: 31, userClubId: w.clubs.find((c) => c.league === 'eng1')!.id, managerName: 'T', currency: 'EUR', world: w, source: 'builtin' });
-  // move on to a quiet midweek day: two or more days before the next match
-  for (let i = 0; i < 40 && !((daysToNextMatch(s) ?? 0) >= 2 && !cantPlayInHouse(s)); i++) advanceDay(s);
+  // A useful practice match must fall 2–7 days before our next fixture.
+  // Careers now start at the transfer window, several weeks before the season.
+  for (let i = 0; i < 150 && !((daysToNextMatch(s) ?? 0) >= 2 && (daysToNextMatch(s) ?? 99) <= 7 && !cantPlayInHouse(s)); i++) advanceDay(s);
   return s;
 };
 
@@ -20,7 +21,8 @@ describe('in-house games', () => {
     expect(playInHouse(s)).toBeNull();
     expect(s.inbox[0].subject).toMatch(/^In-house game: first team \d+–\d+ reserves$/);
     expect(Object.values(s.players).filter((p) => p.clubId === s.userClubId).reduce((a, p) => a + p.current.apps, 0)).toBe(apps);
-    const next = s.calendar.find((c) => c.date > today(s))?.date;
+    const f = nextUserFixture(s);
+    const next = f ? s.calendar[f.matchday - 1]?.date : undefined;
     expect(inHouseEdge(s, next)).toBeGreaterThan(1);
     expect(inHouseEdge(s, '2099-01-01')).toBe(1);
   });

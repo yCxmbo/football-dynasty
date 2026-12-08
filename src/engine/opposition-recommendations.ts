@@ -2,8 +2,7 @@ import { withDefaults, instructionEffects, type Instructions } from './instructi
 import { assessPreset } from './preset-suitability';
 import { presetTactic, STYLE_PRESETS } from './tactics';
 import type { GameState, Player } from './types';
-import type { CapabilityComparison, CapabilityId } from './opposition-capabilities';
-import type { PlayerThreat } from './opposition-threats';
+import type { CapabilityId } from './opposition-capabilities';
 import type { OppReport } from './opposition';
 export type RecommendationInput=Pick<OppReport,'capabilities'|'playerThreats'|'edges'|'tacticalIdentity'|'suggested'>;
 export interface TacticalAdjustment {label:string;reason:string;change:Partial<Instructions>}

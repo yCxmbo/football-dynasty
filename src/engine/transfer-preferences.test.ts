@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { marketWage } from './market';
 import { newGame } from './game';
-import { clubLoyalty, loyaltyWageFactor, preferenceWageFactor, preferenceWeights, transferPriority } from './transfer-preferences';
+import { moveAppeal, clubLoyalty, loyaltyWageFactor, preferenceWageFactor, preferenceWeights, transferPriority } from './transfer-preferences';
 
 describe('individual transfer preferences', () => {
   it('assigns stable and varied priorities without advancing game randomness', () => {
@@ -56,5 +57,18 @@ describe('club loyalty', () => {
     s.clubs.ash.reputation += 15;
     expect(loyaltyWageFactor(s, p, 'ash')).toBeLessThan(equal);
     expect(s.rngState).toBe(before);
+  });
+});
+
+
+describe('AI transfer willingness', () => {
+  it('makes settled players more expensive and less attractive to recruit', () => {
+    const s = newGame({ seed: 21, userClubId: 'ash', managerName: 'Test', currency: 'EUR' });
+    const p = Object.values(s.players).find(p => p.clubId === 'bla')!;
+    p.joined = s.year; p.captain = false; p.morale = 'low';
+    const wage = marketWage(s, p, 'ash'), appeal = moveAppeal(s, p, 'ash');
+    p.joined = s.year - 10; p.captain = true; p.morale = 'high';
+    expect(marketWage(s, p, 'ash')).toBeGreaterThan(wage);
+    expect(moveAppeal(s, p, 'ash')).toBeLessThan(appeal);
   });
 });

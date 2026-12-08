@@ -1,3 +1,4 @@
+import { derbyName } from './rivalries';
 import { inAdministration } from './distress';
 /* Bidding wars. When you bid for a sought-after player (worth 5M or more) and both his club and he would say yes,
    other clubs may join in: a computer club that can afford him and is big enough to tempt him matches your bid.
@@ -48,7 +49,7 @@ export function rivalRecruitmentNeed(s: GameState, p: Player, clubId: string) {
 
 export function rivalCanAfford(s: GameState, p: Player, r: Rival) {
   const c = s.clubs[r.clubId];
-  return !!c?.league && !inAdministration(c) && c.id !== p.clubId && !isHuman(s, c.id) &&
+  return !!c?.league && !inAdministration(c) && c.id !== p.clubId && !isHuman(s, c.id) && !derbyName(s, p.clubId, c.id) &&
     r.fee <= c.transferBudget && r.fee <= (r.maxFee ?? Infinity) &&
     Math.max(p.wage, r.wage) <= c.wageBudget - wageBill(s, c.id);
 }

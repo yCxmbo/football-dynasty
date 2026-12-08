@@ -1,3 +1,4 @@
+import { derbyName } from './rivalries';
 import { aiOwnerPolicy } from './owner-policy';
 import { aiCanCommitWage } from './ai-wages';
 import { inAdministration } from './distress';
@@ -110,7 +111,7 @@ export function findTarget(s: GameState, rng: Rng, buyerId: string, pool: Player
     if (p.ability > lv.avg + 25 || p.ability < lv.avg - 15) continue;
     const seller = s.clubs[p.clubId];
     if (!seller || p.clubId === buyerId || seller.reputation > buyer.reputation - 3 || p.loan || p.preContract || p.squad !== 'First team') continue;
-    if (marketFee(s, p) > budget) continue;
+    if (derbyName(s, p.clubId, buyerId) || marketFee(s, p) > budget) continue;
     const score = targetScore(p, groups, lv.avg, targets, formation);
     if (Number.isFinite(score)) options.push({ p, score: score + recruitmentStyleBonus(identity, p) });
   }
@@ -185,7 +186,7 @@ export function runMarket(s: GameState, rng: Rng, window: 'Summer' | 'January', 
       // a rumoured target first, if he's still there and affordable
       const r = (s.rumours ?? []).find((x) => x.toId === c.id && x.window === window && s.players[x.playerId]?.clubId === x.fromId && x.fromId !== s.userClubId);
       let p = r && rng.chance(0.45 + r.heat * 0.15) ? s.players[r.playerId] : undefined;
-      if (p && (isHuman(s, p.clubId) || p.loan || p.preContract || p.squad !== 'First team' || marketFee(s, p) > budget)) p = undefined;
+      if (p && (derbyName(s, p.clubId, c.id) || isHuman(s, p.clubId) || p.loan || p.preContract || p.squad !== 'First team' || marketFee(s, p) > budget)) p = undefined;
       p ??= rng.chance(light ? 0.5 : 0.7) ? findTarget(s, rng, c.id, pool, budget) : undefined;
       if (!p) break;
       const fee = marketFee(s, p);

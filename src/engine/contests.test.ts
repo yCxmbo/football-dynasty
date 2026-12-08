@@ -115,3 +115,23 @@ describe('bidding wars', () => {
     expect(high).toBeGreaterThan(low);
   });
 });
+
+
+describe('derby-aware bidding wars', () => {
+  it('revalidates rivalry eligibility for a previously affordable AI bid', () => {
+    const s = game(), p = others(s)[0];
+    const club = Object.values(s.clubs).find(c => c.league && c.id !== s.userClubId && c.id !== p.clubId)!;
+    club.transferBudget = 100_000_000; club.wageBudget = 50_000_000;
+    const bid = { clubId: club.id, fee: 1_000_000, wage: p.wage };
+    s.world = { ...s.world, rivalries: [] };
+    expect(rivalCanAfford(s, p, bid)).toBe(true);
+    s.world = { ...s.world, rivalries: [{ a: club.id, b: p.clubId, name: 'Test derby' }] };
+    expect(rivalCanAfford(s, p, bid)).toBe(false);
+    const original = p.clubId;
+    s.clubs[s.userClubId].wageBudget = 0;
+    s.contests = { [p.id]: { playerId: p.id, terms: terms(s, p, askingPrice(s, p)), rivals: [bid], started: s.today!, until: s.today! } };
+    settleContests(s);
+    expect(p.clubId).toBe(original);
+    expect(club.transferBudget).toBe(100_000_000);
+  });
+});

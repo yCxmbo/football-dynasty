@@ -273,3 +273,27 @@ describe('installment cash accounting', () => {
     expect(s.installments).toHaveLength(0);
   });
 });
+
+
+describe('rival transfer negotiations', () => {
+  it('raises the asking price for a named rival without changing market value', () => {
+    const s = game(), p = target(s);
+    s.world = { ...s.world, rivalries: [] };
+    const normal = askingPrice(s, p), value = p.value;
+    s.world = { ...s.world, rivalries: [{ a: 'bla', b: 'ash', name: 'Test derby' }] };
+    expect(askingPrice(s, p)).toBeGreaterThan(normal);
+    expect(p.value).toBe(value);
+  });
+  it('requires improved personal terms even when a release clause is met', () => {
+    const s = game(), p = target(s);
+    s.world = { ...s.world, rivalries: [{ a: 'ash', b: 'bla', name: 'Test derby' }] };
+    p.age = 25;
+    p.releaseClause = 100_000;
+    const budget = s.clubs.ash.transferBudget;
+    const result = makeOffer(s, p.id, terms(s, p, { fee: 100_000, wage: wageDemand(s, p) }));
+    expect(result.status).toBe('rejected');
+    expect(result.message).toContain('reluctant to join a rival club');
+    expect(p.clubId).toBe('bla');
+    expect(s.clubs.ash.transferBudget).toBe(budget);
+  });
+});

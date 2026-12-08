@@ -144,6 +144,11 @@ export function effectiveFee(o: OfferTerms, value: number) {
   return o.fee * (0.85 + 0.15 * (o.upfront / 100)) + (o.appearanceFee + o.goalBonus) * 0.35 + (o.sellOn / 100) * value * 0.5;
 }
 
+/** Minimum weekly wage that satisfies the current personal terms. */
+export function counterWage(want: number, o: Pick<OfferTerms, 'signingBonus' | 'years'>, agentPaid: boolean) {
+  return Math.max(0, Math.ceil((want * 0.95 / (agentPaid ? 1.1 : 1) - o.signingBonus / (52 * o.years)) / 100) * 100);
+}
+
 export type OfferOutcome = OfferResponse & { done?: boolean };
 
 /** Revalidate financial and player eligibility at submission and delayed settlement.
@@ -232,14 +237,16 @@ export function makeOffer(s: GameState, playerId: string, o: OfferTerms): OfferO
   const rivalry = derbyName(s, p.clubId, s.userClubId);
   const want = wageDemand(s, p) * preferenceWageFactor(priority, reputationChange, SQUAD_ROLES.indexOf(o.role) - SQUAD_ROLES.indexOf(expectedRole(s, p))) * (rivalry ? 1.25 : 1) * loyaltyWageFactor(s, p, s.userClubId);
   // an agent paid what he asks talks his client into a little less
-  const effWage = (o.wage + o.signingBonus / (52 * o.years)) * (o.agentFee >= agentDemand(p, o.fee, s) ? 1.1 : 1);
+  const agentPaid = o.agentFee >= agentDemand(p, o.fee, s);
+  const effWage = (o.wage + o.signingBonus / (52 * o.years)) * (agentPaid ? 1.1 : 1);
+  const suggestedWage = counterWage(want, o, agentPaid);
   const expected = expectedRole(s, p);
   const roleGap = SQUAD_ROLES.indexOf(o.role) - SQUAD_ROLES.indexOf(expected);
   if (o.contractType === 'youth' && p.age > 19) return save(neg, { status: 'rejected', message: `${pName(p)} is ${p.age}: youth contracts are only for players aged 19 or under.` });
   if (p.age >= 32 && o.years > 2) return save(neg, { status: 'rejected', message: `${pName(p)} only wants a contract of up to 2 years at this age.` });
   if (roleGap >= 2 && o.role !== 'Hot prospect' && o.role !== 'Youngster') return save(neg, { status: 'rejected', message: `${pName(p)} expects to be a ${expected.toLowerCase()} and won't accept a smaller role.` });
-  if (rivalry && effWage < want * 0.95) return save(neg, { status: 'rejected', message: `${pName(p)} is reluctant to join a rival club (${rivalry}) and wants a significantly better contract.` });
-  if (effWage < want * 0.95) return save(neg, { status: 'rejected', message: `${pName(p)} turns down the contract. His agent wants about ${Math.round(want / 1000)}k a week.` });
+  if (rivalry && effWage < want * 0.95) return save(neg, { status: 'rejected', message: `${pName(p)} is reluctant to join a rival club (${rivalry}) and wants a significantly better contract. Offer at least ${suggestedWage.toLocaleString('en-US')} per week with the current bonuses and agent fee.` });
+  if (effWage < want * 0.95) return save(neg, { status: 'rejected', message: `${pName(p)} turns down the contract. His agent wants at least ${suggestedWage.toLocaleString('en-US')} per week with the current bonuses and agent fee.` });
 
   // a bidding war: other clubs match your bid for a sought-after player (contests.ts)
   const war = s.contests?.[playerId];

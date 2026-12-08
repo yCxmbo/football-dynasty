@@ -58,7 +58,7 @@ describe('buying', () => {
     const p = target(s);
     const r = makeOffer(s, p.id, terms(s, p, { wage: Math.round(wageDemand(s, p) * 0.6) }));
     expect(r.status).toBe('rejected');
-    expect(r.message).toMatch(/wants about/);
+    expect(r.message).toMatch(/wants at least [\d,]+ per week/);
   });
   it('the board blocks deals over the transfer budget', () => {
     const s = game();
@@ -210,7 +210,7 @@ describe('selling-club negotiation strategies', () => {
     for (let i = 0; i < 5; i++) {
       const r = makeOffer(s, p.id, offer);
       expect(r.status).toBe('rejected');
-      expect(r.message).toMatch(/wants about/);
+      expect(r.message).toMatch(/wants at least [\d,]+ per week/);
     }
     expect(s.negotiations[p.id].attempts).toBe(0);
     expect(s.negotiations[p.id].blockedUntilWindow).toBeFalsy();

@@ -329,7 +329,7 @@ export function aiBids(s: GameState, seed: number) {
   // a rumoured interest in one of your players becomes a bid
   for (const r of (s.rumours ?? []).filter((x) => x.fromId === s.userClubId)) {
     const p = s.players[r.playerId], c = s.clubs[r.toId];
-    if (!p || !c || p.clubId !== s.userClubId) { s.rumours = s.rumours!.filter((x) => x !== r); continue; }
+    if (!p || !c || p.clubId !== s.userClubId || derbyName(s, p.clubId, c.id)) { s.rumours = s.rumours!.filter((x) => x !== r); continue; }
     if (!rng.chance(0.3 + r.heat * 0.15) || s.bids.some((b) => b.playerId === p.id && b.status === 'open')) continue;
     const fee = Math.round((marketFee(s, p) * (0.95 + rng.next() * 0.3)) / 100000) * 100000;
     if (isHuman(s, c.id) || fee <= 0 || fee > spendable(s, c.id)) continue;
@@ -343,7 +343,7 @@ export function aiBids(s: GameState, seed: number) {
   for (const p of mine) {
     const listed = s.transferListed.includes(p.id);
     if (!rng.chance(listed ? 0.45 : 0.03)) continue;
-    const buyers = Object.values(s.clubs).filter((c) => !isHuman(s, c.id) && c.transferBudget >= p.value * 0.8 && Math.abs(c.reputation - s.clubs[s.userClubId].reputation) <= 18);
+    const buyers = Object.values(s.clubs).filter((c) => !isHuman(s, c.id) && !derbyName(s, p.clubId, c.id) && c.transferBudget >= p.value * 0.8 && Math.abs(c.reputation - s.clubs[s.userClubId].reputation) <= 18);
     if (!buyers.length) continue;
     const c = rng.pick(buyers);
     const fee = Math.round((p.value * (listed ? rng.next() * 0.3 + 0.75 : rng.next() * 0.35 + 1.0)) / 100000) * 100000;
@@ -409,6 +409,11 @@ export function respondToBid(s: GameState, bidId: string, accept: boolean) {
   const p = s.players[b.playerId];
   if (!accept || !p || p.clubId !== s.userClubId) { b.status = 'rejected'; return; }
   const buyer = s.clubs[b.fromClubId], club = s.clubs[s.userClubId];
+  if (buyer && !isHuman(s, buyer.id) && derbyName(s, p.clubId, buyer.id)) {
+    b.status = 'expired';
+    inbox(s, { category: 'transfers', from: 'Director of football', subject: 'Transfer offer withdrawn', body: ['The player is unwilling to join a rival club.'] });
+    return;
+  }
   if (!buyer || inAdministration(buyer) || (!isHuman(s, buyer.id) && b.fee > spendable(s, buyer.id))) {
     b.status = 'expired';
     inbox(s, { category: 'transfers', from: 'Director of football', subject: 'Transfer offer withdrawn', body: ['The buying club can no longer afford the agreed fee.'] });

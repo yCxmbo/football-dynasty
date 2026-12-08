@@ -1,3 +1,4 @@
+import { derbyName } from './rivalries';
 import { inAdministration } from './distress';
 import { pName } from './namesakes';
 import { isHuman } from './humans';
@@ -42,10 +43,10 @@ function message(s: GameState, m: Pick<InboxMessage, 'subject' | 'body'> & { pla
 export function loanDestinations(s: GameState, p: Player) {
   const home = s.clubs[s.userClubId];
   // your feeder clubs always take him, to develop
-  const feeders = (s.affiliates ?? []).filter((a) => a.kind === 'feeder' && s.clubs[a.clubId] && !inAdministration(s.clubs[a.clubId])).map((a) => ({ clubId: a.clubId, role: 'Development loan (feeder club)', country: s.clubs[a.clubId].country }));
+  const feeders = (s.affiliates ?? []).filter((a) => a.kind === 'feeder' && !derbyName(s, home.id, a.clubId) && s.clubs[a.clubId] && !inAdministration(s.clubs[a.clubId])).map((a) => ({ clubId: a.clubId, role: 'Development loan (feeder club)', country: s.clubs[a.clubId].country }));
   const tierOf = (id: string) => leagueDef(s, s.clubs[id].league)?.tier ?? 9;
   const others = Object.values(s.clubs)
-    .filter((c) => c.league && !inAdministration(c) && c.id !== home.id && c.reputation <= home.reputation)
+    .filter((c) => c.league && !inAdministration(c) && c.id !== home.id && !derbyName(s, home.id, c.id) && c.reputation <= home.reputation)
     .map((c) => ({ clubId: c.id, ...roleRank(s, p, c.id), tier: tierOf(c.id), rep: c.reputation }))
     // only clubs where he'd start in his position, the strongest first
     .filter((o) => o.rank <= o.starters)
@@ -67,6 +68,7 @@ export function loanOut(s: GameState, playerId: string, clubId: string): string 
   const p = s.players[playerId];
   const err = p ? canLoanOut(s, p) : 'Player not found.';
   if (err) return err;
+  if (derbyName(s, s.userClubId, clubId)) return 'The club will not agree to a loan with a rival.';
   if (!loanDestinations(s, p).some((d) => d.clubId === clubId)) return `${s.clubs[clubId]?.name ?? 'That club'} doesn't want him.`;
   p.loan = { from: s.userClubId, until: s.year, squad: p.squad, at: startOf(s, p) };
   p.clubId = clubId; p.squad = 'First team'; p.captain = false;
@@ -91,6 +93,7 @@ export function recall(s: GameState, playerId: string): string | null {
 export function loanInVerdict(s: GameState, p: Player): { ok: boolean; reason: string } {
   { const b = signingBlocked(s, p.age); if (b) return { ok: false, reason: b }; }
   if (p.clubId === s.userClubId) return { ok: false, reason: 'He is already your player.' };
+  if (derbyName(s, p.clubId, s.userClubId)) return { ok: false, reason: 'The club will not loan players to a rival.' };
   if (isHuman(s, p.clubId)) return { ok: false, reason: 'He plays for the other manager: make your offer to them from his profile.' };
   if (p.loan) return { ok: false, reason: `He is already on loan at ${s.clubs[p.clubId]?.name}.` };
   if (!s.clubs[p.clubId]?.league) return { ok: false, reason: 'Free agents sign contracts, not loans.' };

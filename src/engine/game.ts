@@ -456,7 +456,7 @@ const recoveryOf = (p: Player, extra: number) => Math.max(2.5, 5.5 + (p.attribut
 /** Keeps full match detail only for the user's games so saves stay small. */
 function slim(f: Fixture) {
   if (!f.result) return;
-  f.result = { score: f.result.score, pens: f.result.pens, winnerId: f.result.winnerId, events: f.result.events.filter((e) => e.type === 'goal' || e.type === 'penalty' || e.type === 'red' || e.type === 'owngoal').map((e) => ({ ...e, text: '' })),
+  f.result = { tacticalSnapshot:f.result.tacticalSnapshot, score: f.result.score, pens: f.result.pens, winnerId: f.result.winnerId, events: f.result.events.filter((e) => e.type === 'goal' || e.type === 'penalty' || e.type === 'red' || e.type === 'owngoal').map((e) => ({ ...e, text: '' })),
     stats: f.result.stats, ratings: { home: [], away: [] } };
 }
 

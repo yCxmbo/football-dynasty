@@ -216,7 +216,7 @@ export function quickResult(rng: Rng, home: QuickSide, away: QuickSide, o: { neu
   const mid = clamp(50 + (th - ta) * 0.45, 25, 75);
   const list = (s: QuickSide) => { const ids = new Set([...s.xi, ...s.bench].map((p) => p.id)); return Object.values(perf).filter((r) => ids.has(r.playerId)); };
   return {
-    result: { score, pens, winnerId, events, stats: { ...stats, possession: [Math.round(mid), 100 - Math.round(mid)], passAcc: [Math.round(clamp(72 + (th - 100) * 0.25, 55, 95)), Math.round(clamp(72 + (ta - 100) * 0.25, 55, 95))] }, ratings: { home: list(home), away: list(away) } },
+    result: { tacticalSnapshot:{model:'quick',sides:[{formation:home.formation},{formation:away.formation}]}, score, pens, winnerId, events, stats: { ...stats, possession: [Math.round(mid), 100 - Math.round(mid)], passAcc: [Math.round(clamp(72 + (th - 100) * 0.25, 55, 95)), Math.round(clamp(72 + (ta - 100) * 0.25, 55, 95))] }, ratings: { home: list(home), away: list(away) } },
     conditions,
   };
 }

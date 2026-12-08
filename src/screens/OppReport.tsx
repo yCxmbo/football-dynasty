@@ -1,3 +1,4 @@
+import OppHistory from './OppHistory';
 import { DEFAULT_PRESSING_PLAN, type PressingPlan } from '../engine/pressing-traps';
 import OppRecommendations from './OppRecommendations';
 import OppPlayerThreats from './OppPlayerThreats';
@@ -59,6 +60,7 @@ export default function OppReport({ g, f, go, compact, update }: { g: GameState;
             <p className="hm-note">Numbers in parentheses indicate players included in each assessment. Set-piece delivery uses the two highest-rated available specialists; this is an attribute estimate, not recorded conversion.</p>
             {r.tacticalExposure.length>0?<><h4>Likely tactical exposures</h4><ul className="opp__advice">{r.tacticalExposure.map(note=><li key={note}>{note}</li>)}</ul></>:null}
           </div>
+          <OppHistory g={g} f={f} oppId={r.oppId} />
           <OppRecommendations g={g} report={r} update={update} />
           <OppPlayerThreats profiles={r.playerThreats} g={g} f={f} go={go} update={update} />
           {update ? <><Prep g={g} f={f} r={r} update={update} /><PressingPrep g={g} f={f} r={r} update={update} /></> : null}

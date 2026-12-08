@@ -14,6 +14,8 @@ test('sim four weeks: results, messages, and a stop for anything that needs you'
   const stopped = page.getByText(/The sim stopped early/);
   if (await stopped.count()) await expect(stopped).toBeVisible();
   await goTo(page, 'f');
-  await expect(page.locator('.fd-main')).toContainText(/\d+–\d+/);
+  // Four weeks from a June window opening may contain no competitive results yet.
+  // The fixture list must still identify the next scheduled game.
+  await expect(page.locator('.fd-main')).toContainText(/Next match|\d+–\d+/);
   await w.assertClean();
 });

@@ -28,3 +28,18 @@ export function preferenceWageFactor(priority: TransferPriority, reputationChang
   if (priority === 'earnings') factor += 0.04;
   return factor;
 }
+
+/** Club attachment in [0, 1], derived from existing save data. */
+export function clubLoyalty(s: GameState, p: Player): number {
+  if (!s.clubs[p.clubId]?.league) return 0;
+  const tenure = Math.max(0, Math.min(10, s.year - (p.joined ?? s.year)));
+  return Math.min(1, tenure * 0.06 + (p.captain ? 0.2 : 0) + (p.morale === 'high' ? 0.15 : 0));
+}
+
+/** Ambitious players accept a smaller loyalty premium for a clear step up. */
+export function loyaltyWageFactor(s: GameState, p: Player, buyerId: string): number {
+  const change = (s.clubs[buyerId]?.reputation ?? 0) - (s.clubs[p.clubId]?.reputation ?? 0);
+  const ambition = transferPriority(s, p) === 'ambition' && change >= 10 ? 0.5 : 1;
+  const morale = p.morale === 'low' ? 0.25 : 1;
+  return 1 + clubLoyalty(s, p) * 0.15 * ambition * morale;
+}

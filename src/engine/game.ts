@@ -112,6 +112,7 @@ export function newGame(opts: NewGameOpts): GameState {
   ensureCoefficients(state);
   buildComps(state);
   state.calendar = makeCalendar(state, year);
+  state.today = windowsFor(clubs[opts.userClubId].country, year).find(w => w.name === 'Summer')?.from ?? state.calendar[0]?.date;
   setupSeason(state, rng);
   state.rngState = rng.state();
   state.lineup = pickLineup(squadOf(state, opts.userClubId));

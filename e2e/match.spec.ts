@@ -1,12 +1,9 @@
 import { expect, test } from '@playwright/test';
-import { axe, isPhone, primary, setLanguage, startCareer, watch, expectHome } from './helpers';
+import { axe, isPhone, reachFirstMatch, setLanguage, startCareer, watch, expectHome } from './helpers';
 
 /** Presses Space (or Play match) until today's match starts and the team talk opens. */
 async function toKickOff(page: import('@playwright/test').Page) {
-  const talk = page.locator('[role=dialog][aria-label="Team talk"]');
-  for (let i = 0; i < 20 && !(await talk.count()); i++) { await primary(page).click(); await page.waitForTimeout(400); }
-  await expect(talk).toBeVisible();
-  return talk;
+  return reachFirstMatch(page);
 }
 
 test('a live match with the keyboard alone, in the text-first view', async ({ page }, info) => {

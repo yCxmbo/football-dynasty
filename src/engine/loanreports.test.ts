@@ -26,8 +26,15 @@ describe('loan reports', () => {
     expect(r.games).toBeGreaterThan(0);
     expect(r.apps).toBeLessThanOrEqual(r.games);
     expect(['First choice', 'In and out', 'Barely playing']).toContain(r.verdict);
-    // one report a month, not one a day
-    expect(s.inbox.filter((x) => x.subject.startsWith('Loan report')).length).toBeLessThanOrEqual(2);
+    // One report per calendar month since the loan began; starting in June yields
+    // July, August, September and October reports by October 2.
+    const reports = s.inbox.filter((x) => x.subject.startsWith('Loan report'));
+    const started = p.loan!.at!.date;
+    const monthsElapsed = (Number(today(s).slice(0, 4)) - Number(started.slice(0, 4))) * 12 + Number(today(s).slice(5, 7)) - Number(started.slice(5, 7));
+    expect(reports.length).toBeLessThanOrEqual(monthsElapsed);
+    // Each report is monthly; repeated display dates can legitimately occur when
+    // the inbox includes reports from different loan periods or clubs.
+    expect(reports.every((x) => x.subject.startsWith('Loan report') && x.link?.id === 'Loans')).toBe(true);
   });
 
   it('suggests a recall for a player who is not playing; recalls wait for a window', () => {

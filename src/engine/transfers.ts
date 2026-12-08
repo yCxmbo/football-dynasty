@@ -2,7 +2,7 @@ import { derbyName } from './rivalries';
 import { aiRenewalYears } from './ai-wages';
 import { inAdministration } from './distress';
 import { pName } from './namesakes';
-import { transferPriority, preferenceWageFactor } from './transfer-preferences';
+import { transferPriority, preferenceWageFactor, loyaltyWageFactor } from './transfer-preferences';
 import { maybeContest, raiseInContest } from './contests';
 import { goalWageFactor } from './goals';
 import { isHuman, otherCtx } from './humans';
@@ -230,7 +230,7 @@ export function makeOffer(s: GameState, playerId: string, o: OfferTerms): OfferO
   const priority = transferPriority(s, p);
   const reputationChange = s.clubs[s.userClubId].reputation - (s.clubs[p.clubId]?.reputation ?? s.clubs[s.userClubId].reputation);
   const rivalry = derbyName(s, p.clubId, s.userClubId);
-  const want = wageDemand(s, p) * preferenceWageFactor(priority, reputationChange, SQUAD_ROLES.indexOf(o.role) - SQUAD_ROLES.indexOf(expectedRole(s, p))) * (rivalry ? 1.25 : 1);
+  const want = wageDemand(s, p) * preferenceWageFactor(priority, reputationChange, SQUAD_ROLES.indexOf(o.role) - SQUAD_ROLES.indexOf(expectedRole(s, p))) * (rivalry ? 1.25 : 1) * loyaltyWageFactor(s, p, s.userClubId);
   // an agent paid what he asks talks his client into a little less
   const effWage = (o.wage + o.signingBonus / (52 * o.years)) * (o.agentFee >= agentDemand(p, o.fee, s) ? 1.1 : 1);
   const expected = expectedRole(s, p);

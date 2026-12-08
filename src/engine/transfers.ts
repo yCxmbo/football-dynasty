@@ -203,6 +203,15 @@ export function sellerCounteroffer(s: GameState, p: Player, o: OfferTerms, ask =
   return { fee, upfront, months, appearanceFee: o.appearanceFee, goalBonus: o.goalBonus, sellOn: o.sellOn, swapPlayerId: o.swapPlayerId };
 }
 
+/** Improved credible bids restore some patience; repeated low bids exhaust it. */
+export function negotiationPatience(neg: { attempts: number; bestFeeRatio?: number }, ratio: number, rejection: number) {
+  const best = neg.bestFeeRatio;
+  const improved = best !== undefined && ratio >= rejection && ratio >= best + 0.05;
+  neg.attempts = improved ? Math.max(0, neg.attempts - 1) : neg.attempts + 1;
+  neg.bestFeeRatio = Math.max(best ?? 0, ratio);
+  return improved;
+}
+
 /** Evaluates and, if both club and player agree, completes the transfer. */
 export function makeOffer(s: GameState, playerId: string, o: OfferTerms): OfferOutcome {
   const p = s.players[playerId];
@@ -224,11 +233,11 @@ export function makeOffer(s: GameState, playerId: string, o: OfferTerms): OfferO
     const ask = askingPrice(s, p);
     const eff = effectiveFee(o, p.value) + swapValue(s, o.swapPlayerId, p.clubId);
     if (eff < ask * strategy.acceptance) {
-      neg.attempts++;
+      const improved = negotiationPatience(neg, eff / Math.max(1, ask), strategy.rejection);
       if (neg.attempts >= strategy.patience) { neg.blockedUntilWindow = true; return save(neg, { status: 'rejected', message: `${clubName(s, p.clubId)} are tired of the low offers and end talks until the next window.` }); }
       if (eff < ask * strategy.rejection) return save(neg, { status: 'rejected', message: `${clubName(s, p.clubId)} say the offer is nowhere near their valuation.` });
       const counterTerms = sellerCounteroffer(s, p, o, ask, strategy);
-      return save(neg, { status: 'counter', counter: counterTerms.fee, counterTerms, message: strategy.stance === 'protective' ? `${clubName(s, p.clubId)} lack a suitable replacement and demand a premium.` : counterTerms.upfront > o.upfront ? `${clubName(s, p.clubId)} want more of the fee up front.` : `${clubName(s, p.clubId)} want a higher fee.` });
+      return save(neg, { status: 'counter', counter: counterTerms.fee, counterTerms, message: improved ? `${clubName(s, p.clubId)} appreciate the improved offer and are willing to keep negotiating.` : strategy.stance === 'protective' ? `${clubName(s, p.clubId)} lack a suitable replacement and demand a premium.` : counterTerms.upfront > o.upfront ? `${clubName(s, p.clubId)} want more of the fee up front.` : `${clubName(s, p.clubId)} want a higher fee.` });
     }
   }
   // 2. the player

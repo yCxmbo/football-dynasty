@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { newGame } from './game';
-import { preferenceWageFactor, preferenceWeights, transferPriority } from './transfer-preferences';
+import { clubLoyalty, loyaltyWageFactor, preferenceWageFactor, preferenceWeights, transferPriority } from './transfer-preferences';
 
 describe('individual transfer preferences', () => {
   it('assigns stable and varied priorities without advancing game randomness', () => {
@@ -27,5 +27,34 @@ describe('individual transfer preferences', () => {
     expect(preferenceWageFactor('ambition', -100, 0)).toBeCloseTo(1.06);
     expect(preferenceWageFactor('earnings', 0, 0)).toBeCloseTo(1.04);
     expect(preferenceWageFactor('balanced', 0, 0)).toBe(1);
+  });
+});
+
+
+describe('club loyalty', () => {
+  it('rewards tenure and captaincy and reduces the premium for unhappy players', () => {
+    const s = newGame({ seed: 21, userClubId: 'ash', managerName: 'Test', currency: 'EUR' });
+    const p = Object.values(s.players).find(p => p.clubId === 'bla')!;
+    p.joined = s.year; p.captain = false;
+    const initial = clubLoyalty(s, p);
+    p.joined = s.year - 10; p.captain = true; p.morale = 'high';
+    expect(clubLoyalty(s, p)).toBeGreaterThan(initial);
+    const happy = loyaltyWageFactor(s, p, 'ash');
+    expect(happy).toBeGreaterThan(1);
+    expect(happy).toBeLessThanOrEqual(1.15);
+    p.morale = 'low';
+    expect(loyaltyWageFactor(s, p, 'ash')).toBeLessThan(happy);
+    p.clubId = 'free';
+    expect(loyaltyWageFactor(s, p, 'ash')).toBe(1);
+  });
+  it('makes ambitious players more receptive to a prestigious move without consuming randomness', () => {
+    const s = newGame({ seed: 21, userClubId: 'ash', managerName: 'Test', currency: 'EUR' });
+    const p = Object.values(s.players).find(p => p.clubId === 'bla' && transferPriority(s, p) === 'ambition')!;
+    p.joined = s.year - 8; p.morale = 'high';
+    s.clubs.ash.reputation = s.clubs.bla.reputation;
+    const before = s.rngState, equal = loyaltyWageFactor(s, p, 'ash');
+    s.clubs.ash.reputation += 15;
+    expect(loyaltyWageFactor(s, p, 'ash')).toBeLessThan(equal);
+    expect(s.rngState).toBe(before);
   });
 });

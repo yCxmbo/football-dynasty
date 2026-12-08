@@ -1,14 +1,12 @@
 import { expect, test } from '@playwright/test';
-import { axe, isPhone, primary, setLanguage, startCareer, watch } from './helpers';
+import { axe, isPhone, reachFirstMatch, setLanguage, startCareer, watch } from './helpers';
 
 test('a drawn knockout tie goes to a shootout you take by keyboard', async ({ page }, info) => {
   test.skip(isPhone(info), 'keyboard play is a desktop check');
   const w = watch(page);
   await setLanguage(page, 'en', { 'fd-e2e': '1' });
   await startCareer(page);
-  const talk = page.locator('[role=dialog][aria-label="Team talk"]');
-  for (let i = 0; i < 20 && !(await talk.count()); i++) { await primary(page).click(); await page.waitForTimeout(400); }
-  await expect(talk).toBeVisible();
+  const talk = await reachFirstMatch(page);
   await page.keyboard.press('Enter');
   await page.keyboard.press('p');
   // make it a level knockout tie in added time

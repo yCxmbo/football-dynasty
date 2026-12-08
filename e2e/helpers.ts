@@ -39,6 +39,17 @@ export async function startCareer(page: Page, button = 'Start career') {
   await page.waitForTimeout(500);
 }
 
+/** Move through preseason until a real first-team match can be started. */
+export async function reachFirstMatch(page: Page) {
+  const talk = page.locator('[role=dialog][aria-label="Team talk"]');
+  for (let i = 0; i < 100 && !(await talk.count()); i++) {
+    await primary(page).click();
+    await page.waitForTimeout(120);
+  }
+  await expect(talk).toBeVisible({ timeout: 15_000 });
+  return talk;
+}
+
 /** Opens a screen with the keyboard shortcut (works at every width). */
 export async function goTo(page: Page, key: string) {
   await page.locator('body').press('g');

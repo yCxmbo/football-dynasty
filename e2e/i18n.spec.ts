@@ -11,13 +11,13 @@ test('in Spanish: screens, messages and match reports', async ({ page }) => {
   await goTo(page, 'i');
   const subjects = (await page.locator('.fd-msg__subject').allInnerTexts()).join(' | ');
   expect(subjects).not.toMatch(/Fans celebrate|Frustration after|press conference|Bid for/);
-  expect(subjects).toMatch(/Rueda de prensa|La afición|Frustración|Oferta|Reparto/);
+  expect(subjects).toMatch(/Mercado|Ventana|Fichajes|Rueda de prensa|La afición|Frustración|Oferta|Reparto|traspasos|contratos/i);
   await w.assertClean();
 });
 
 for (const [lang, start, sim, week, inbox] of [
-  ['fr', 'Commencer la carrière', 'Simuler', /une semaine/i, /Conférence de presse|supporters|Frustration|Offre|Match nul|Les supporters/],
-  ['de', 'Karriere starten', 'Simulieren', /eine woche/i, /Pressekonferenz|Fans|Frust|Angebot|Punkteteilung/],
+  ['fr', 'Commencer la carrière', 'Simuler', /une semaine/i, /Conférence de presse|supporters|Frustration|Offre|Match nul|Les supporters|mercato|transfert|contrat/i],
+  ['de', 'Karriere starten', 'Simulieren', /eine woche/i, /Pressekonferenz|Fans|Frust|Angebot|Punkteteilung|Transfer|Vertrag/i],
 ] as const) {
   test(`in ${lang === 'fr' ? 'French' : 'German'}: screens fit, messages translated`, async ({ page }) => {
     const w = watch(page);

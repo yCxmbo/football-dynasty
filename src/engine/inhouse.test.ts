@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { builtinWorld } from './builtin';
 import { inHouseEdge } from './friendlies';
-import { advanceDay, daysToNextMatch, newGame, nextUserFixture, today } from './game';
+import { advanceDay, daysToNextMatch, newGame, nextUserFixture } from './game';
 import { cantPlayInHouse, playInHouse } from './inhouse';
 
 const game = () => {

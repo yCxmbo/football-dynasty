@@ -1,3 +1,4 @@
+import { fixtureDate, sharedSeasonAnchor } from './fixture-dates';
 import { ADMINISTRATION_POINTS } from './distress';
 /* Competitions, driven entirely by the world definition: leagues of any size with promotion and
    relegation, domestic cups (byes for any number of entrants), play-offs, super cups and continental
@@ -218,9 +219,8 @@ export function makeCalendar(s: GameState, year: number): Slot[] {
       entries.push({ week: W + 1, day: 'Tue', comp: c.id, round: 'Round of 16' }, { week: W + 2, day: 'Sun', comp: c.id, round: 'Quarter-final' }, { week: W + 2, day: 'Wed', comp: c.id, round: 'Semi-final' }, { week: W + 3, day: 'Sun', comp: c.id, round: 'Final' });
     } else entries.push({ week: W + 1, day: 'Tue', comp: c.id, round: 'Quarter-final' }, { week: W + 2, day: 'Sun', comp: c.id, round: 'Semi-final' }, { week: W + 3, day: 'Sun', comp: c.id, round: 'Final' });
   }
-  const start = new Date(Date.UTC(year, 7, 8));
-  while (start.getUTCDay() !== 6) start.setUTCDate(start.getUTCDate() + 1);
-  const dateOf = (e: Entry) => new Date(start.getTime() + ((e.week - 1) * 7 + OFFSET[e.day]) * 86400000).toISOString().slice(0, 10);
+  const start = sharedSeasonAnchor(year);
+  const dateOf = (e: Entry) => fixtureDate(start, e.week, OFFSET[e.day]);
   const byKey = new Map<string, Slot>();
   for (const e of entries) {
     const key = `${e.week}-${e.day}`;

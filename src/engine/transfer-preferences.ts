@@ -43,3 +43,11 @@ export function loyaltyWageFactor(s: GameState, p: Player, buyerId: string): num
   const morale = p.morale === 'low' ? 0.25 : 1;
   return 1 + clubLoyalty(s, p) * 0.15 * ambition * morale;
 }
+
+/** Bounded recruitment tie-breaker: player willingness, not squad quality. */
+export function moveAppeal(s: GameState, p: Player, buyerId: string): number {
+  const change = (s.clubs[buyerId]?.reputation ?? 0) - (s.clubs[p.clubId]?.reputation ?? 0);
+  const priority = transferPriority(s, p);
+  const prestige = Math.max(-2, Math.min(2, change / 10)) * (priority === 'ambition' ? 1.5 : 0.5);
+  return prestige - (loyaltyWageFactor(s, p, buyerId) - 1) * 20;
+}

@@ -128,3 +128,19 @@ describe('AI transfer spending discipline', () => {
     expect(spendable(s, club.id)).toBe(0);
   });
 });
+
+
+describe('derby-aware recruitment', () => {
+  it('excludes a named rival even when the player is an affordable positional upgrade', () => {
+    const s = newGame({ seed: 21, userClubId: 'ash', managerName: 'T', currency: 'EUR' });
+    s.clubs.ash.reputation = 90; s.clubs.bla.reputation = 50;
+    for (const q of squadOf(s, 'ash').filter(q => q.squad === 'First team')) q.ability = POS_GROUP[q.pos] === 'CB' ? 90 : 130;
+    const p = squadOf(s, 'bla').find(q => q.squad === 'First team' && q.pos === 'CB')!;
+    p.ability = 120; p.value = 1_000_000; p.age = 24;
+    delete p.loan; delete p.preContract;
+    s.world = { ...s.world, rivalries: [] };
+    expect(findTarget(s, createRng(1), 'ash', [p], 10_000_000)?.id).toBe(p.id);
+    s.world = { ...s.world, rivalries: [{ a: 'bla', b: 'ash', name: 'Test derby' }] };
+    expect(findTarget(s, createRng(1), 'ash', [p], 10_000_000)).toBeUndefined();
+  });
+});

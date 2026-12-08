@@ -169,7 +169,8 @@ export type ChanceSource = 'open' | 'counter' | 'penalty' | 'free kick' | 'corne
 /** Kept for your matches: cumulative xG at each minute and every shot with where it came from. */
 export interface SetPieceOutcome { side: 0|1; minute: number; kind: 'penalty'|'corner'|'free kick'|'throw-in'; attackKey: string; defenceKey: string; xg: number; goal: boolean; takerId?: string; receiverId?: string; }
 export interface MatchAnalysis { setPieceOutcomes?: SetPieceOutcome[]; routineUsage?: [Record<string,number>,Record<string,number>]; xg: Array<[number, number]>; chances: Array<{ m: number; side: 0 | 1; src: ChanceSource; goal: boolean; player?: string }> }
-export interface MatchResult { score: [number, number]; pens?: [number, number]; winnerId?: string; events: MatchEvent[]; stats: MatchStats; ratings: { home: PlayerRating[]; away: PlayerRating[] }; analysis?: MatchAnalysis }
+export interface TacticalSnapshot { model: 'live'|'quick'; sides: [{formation:string;passing?:string;press?:string;mentality?:string},{formation:string;passing?:string;press?:string;mentality?:string}] }
+export interface MatchResult { tacticalSnapshot?: TacticalSnapshot; score: [number, number]; pens?: [number, number]; winnerId?: string; events: MatchEvent[]; stats: MatchStats; ratings: { home: PlayerRating[]; away: PlayerRating[] }; analysis?: MatchAnalysis }
 
 export interface InboxMessage { id: string; category: 'board' | 'transfers' | 'scouting' | 'medical' | 'media' | 'training' | 'youth' | 'match' | 'finance'; from: string; role?: string; date: string; subject: string; body: string[]; unread: boolean; bidId?: string; playerId?: string; /** A question to answer (press conference, player request). */ choice?: import('./media').Choice; /** A screen to open from the message (and what to show there). */ link?: { screen: string; label: string; id?: string } }
 

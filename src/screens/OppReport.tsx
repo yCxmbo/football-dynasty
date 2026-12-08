@@ -62,7 +62,7 @@ export default function OppReport({ g, f, go, compact, update }: { g: GameState;
             {REPORT_TABS.map(t=><button key={t.id} id={uid+'-'+t.id} type="button" role="tab" aria-selected={tab===t.id} aria-controls={uid+'-panel-'+t.id} tabIndex={tab===t.id?0:-1} className={'fd-seg__opt'+(tab===t.id?' is-on':'')} onClick={()=>setTab(t.id)}>{t.label}</button>)}
           </div>
           <p className="hm-note" style={{margin:'6px 0'}}>Predicted XI: {r.formation} · Lineup confidence: {confidenceLabel(confidence.lineup)} · {prep?.focus?'Match focus selected':'No match focus'} · {prep?.pressingPlan?.targets.length??0} pressing targets</p>
-          {tab==='overview'?<div role="tabpanel" id={uid+'-panel-overview'} aria-labelledby={uid+'-overview'} tabIndex={0}>
+          <div role="tabpanel" id={uid+'-panel-overview'} aria-labelledby={uid+'-overview'} tabIndex={0} hidden={tab!=='overview'}>{tab==='overview'?<>
           <div className="opp__prep"><h3 className="pg-h">Scouting confidence</h3><p className="hm-note">Evidence-based estimates, not calibrated probabilities. Recorded match results remain exact.</p><div className="training-readiness__grid">{(['lineup','attributes','tactics'] as const).map(k=><div key={k}><span className="fd-label">{k}</span><strong>{confidenceLabel(confidence[k])} · {confidence[k]}/100</strong><progress max={100} value={confidence[k]} aria-label={k+' scouting confidence'}/></div>)}</div><p className="hm-note">Assistant {confidence.assistant}/20 · Chief scout {confidence.scout}/20 · Player knowledge {confidence.knowledge}% · Recent matches {confidence.matches} · Formation records {confidence.formationRecords} · Instruction records {confidence.instructionRecords}. Existing player scouting assignments improve knowledge; new recorded matches expand the evidence.</p></div>
           {r.danger.length ? <p className="hm-note" style={{ margin: '8px 0 0' }}>{tr("Danger men: ")}{r.danger.map((d, i) => <span key={d.id}>{i ? ', ' : ''}<button type="button" className="pg-link club-name" onClick={() => go('player', d.id)}><strong>{d.name}</strong></button> ({trMsg(d.why)})</span>)}</p> : null}
           <div className="opp__xi">
@@ -75,8 +75,8 @@ export default function OppReport({ g, f, go, compact, update }: { g: GameState;
               })}
             </div>
           </div>
-          </div>:null}
-          {tab==='identity'?<div role="tabpanel" id={uid+'-panel-identity'} aria-labelledby={uid+'-identity'} tabIndex={0}>
+          </>:null}</div>
+          <div role="tabpanel" id={uid+'-panel-identity'} aria-labelledby={uid+'-identity'} tabIndex={0} hidden={tab!=='identity'}>{tab==='identity'?<>
           {r.tacticalIdentity && confidence.tactics>=50 ? <div className="opp__prep">
             <h3 className="pg-h">Tactical identity forecast</h3>
             <p className="hm-note">Preferred formations: {r.tacticalIdentity.preferred.join(' / ')} · Base: {r.tacticalIdentity.baseFormation} · Expected: {r.tacticalIdentity.formation}</p>
@@ -85,8 +85,8 @@ export default function OppReport({ g, f, go, compact, update }: { g: GameState;
               {(['mentality','passing','tempo','width','approach','press','block','line','onLoss','onWin'] as const).map(k=><tr key={k}><td>{k}</td>{(['opening','leading','trailing'] as const).map(p=><td key={p}>{r.tacticalIdentity![p][k]}</td>)}</tr>)}
             </tbody></table></div>
           </div>:<p className="hm-note">{r.tacticalIdentity?'Detailed instruction forecast withheld: limited scouting evidence.':'Human opponent: no AI identity forecast is available.'}</p>}
-          </div>:null}
-          {tab==='capabilities'?<div role="tabpanel" id={uid+'-panel-capabilities'} aria-labelledby={uid+'-capabilities'} tabIndex={0}>
+          </>:null}</div>
+          <div role="tabpanel" id={uid+'-panel-capabilities'} aria-labelledby={uid+'-capabilities'} tabIndex={0} hidden={tab!=='capabilities'}>{tab==='capabilities'?<>
           <div className="opp__prep">
             <h3 className="pg-h">Strengths and weaknesses</h3>
             <p className="hm-note">Estimated attributes of the likely starting elevens, rated out of 20. Opposition ranges widen when scouting confidence is limited. Positive differences favour your team. Scores use different positional groups for each capability; fitness affects endurance and transition threat.</p>
@@ -96,18 +96,19 @@ export default function OppReport({ g, f, go, compact, update }: { g: GameState;
             <p className="hm-note">Numbers in parentheses indicate players included in each assessment. Set-piece delivery uses the two highest-rated available specialists; this is an attribute estimate, not recorded conversion.</p>
             {r.tacticalExposure.length>0?<><h4>Likely tactical exposures</h4><ul className="opp__advice">{r.tacticalExposure.map(note=><li key={note}>{note}</li>)}</ul></>:null}
           </div>
-          </div>:null}
-          {tab==='players'?<div role="tabpanel" id={uid+'-panel-players'} aria-labelledby={uid+'-players'} tabIndex={0}>
+          </>:null}</div>
+          <div role="tabpanel" id={uid+'-panel-players'} aria-labelledby={uid+'-players'} tabIndex={0} hidden={tab!=='players'}>{tab==='players'?<>
           <OppPlayerThreats confidence={confidence.attributes} profiles={r.playerThreats} g={g} f={f} go={go} update={update} />
-          </div>:null}
-          {tab==='history'?<div role="tabpanel" id={uid+'-panel-history'} aria-labelledby={uid+'-history'} tabIndex={0}>
+          </>:null}</div>
+          <div role="tabpanel" id={uid+'-panel-history'} aria-labelledby={uid+'-history'} tabIndex={0} hidden={tab!=='history'}>{tab==='history'?<>
           <OppHistory g={g} f={f} oppId={r.oppId} defaultOpen />
           {r.meetings.length ? <p className="hm-note" style={{ margin: '8px 0 0' }}>{tr("This season: ")}{r.meetings.join(' · ')}</p> : null}
-          </div>:null}
-          {tab==='prep'?<div role="tabpanel" id={uid+'-panel-prep'} aria-labelledby={uid+'-prep'} tabIndex={0}>
+          </>:null}</div>
+          <div role="tabpanel" id={uid+'-panel-prep'} aria-labelledby={uid+'-prep'} tabIndex={0} hidden={tab!=='prep'}>{tab==='prep'?<>
           <OppRecommendations g={g} report={r} update={update} defaultOpen />
+          {!update?<p className="hm-note">Match preparation controls are available on the Tactics screen.</p>:null}
           {update ? <><Prep g={g} f={f} r={r} update={update} /><PressingPrep g={g} f={f} r={r} update={update} /></> : null}
-          </div>:null}
+          </>:null}</div>
         </>
       ) : null}
     </section>

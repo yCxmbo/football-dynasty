@@ -29,3 +29,31 @@ export function domesticSeasonAnchor(country: string | undefined, year: number):
 export function fixtureDate(anchor: Date, week: number, offset: number): string {
   return new Date(anchor.getTime() + ((week - 1) * 7 + offset) * DAY).toISOString().slice(0, 10);
 }
+
+/** Provisional regular-season span in weeks, including the opening weekend. */
+export function domesticSeasonWeeks(country: string | undefined): number {
+  if (country === 'bra') return 36;
+  if (country === 'usa') return 35;
+  if (country === 'arg') return 43;
+  return 42;
+}
+
+export interface DomesticRoundDate { round: number; date: string }
+
+/** Plan regular-season rounds in chronological order. When a league has more
+ * rounds than weekends, use midweek slots as well. This planner does not yet
+ * reserve cup dates or replace the live shared competition calendar. */
+export function planDomesticRounds(country: string | undefined, year: number, rounds: number): DomesticRoundDate[] {
+  if (!Number.isSafeInteger(rounds) || rounds < 0) throw new RangeError('Invalid domestic round count');
+  if (rounds === 0) return [];
+  const anchor = domesticSeasonAnchor(country, year);
+  const weeks = domesticSeasonWeeks(country);
+  const slots = Array.from({ length: weeks * 2 - 1 }, (_, i) =>
+    fixtureDate(anchor, Math.floor(i / 2) + 1, i % 2 === 0 ? 0 : 4));
+  if (rounds > slots.length) throw new RangeError('Too many rounds for domestic season');
+  const candidates = rounds <= weeks ? slots.filter((_, i) => i % 2 === 0) : slots;
+  return Array.from({ length: rounds }, (_, i) => ({
+    round: i + 1,
+    date: candidates[rounds === 1 ? 0 : Math.round(i * (candidates.length - 1) / (rounds - 1))],
+  }));
+}

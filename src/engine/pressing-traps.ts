@@ -18,5 +18,5 @@ export function pressingPlanEffects(plan:PressingPlan|undefined,own:Partial<Inst
   const pressure=clamp((avg(zone)*.018+avg(target)*.016+distribution)*effort*match,0,.045);
   const active=Number(zone.length>0)+Number(target.length>0)+Number(distribution>0);
   const risk=active&&own?.line==='high'&&(opp?.onWin==='counter'||opp?.tempo==='fast')?Math.min(.025,.009*active*(1.5-clamp(capacity,.4,1.25))):0;
-  return {mid:1-pressure,def:1-risk,pass:-pressure*65,fatigue:1+active*.025*effort};
+  return {mid:1-pressure,def:1-risk,pass:pressure===0?0:-pressure*65,fatigue:1+active*.025*effort};
 }

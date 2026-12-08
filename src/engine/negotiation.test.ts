@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { advanceDay, newGame, squadOf } from './game';
+import { advanceDay, newGame, squadOf, today } from './game';
 import { askingWage, checkContractPromises, negotiate, summerWages } from './negotiation';
 import { squadMoods } from './dynamics';
 import { wageDemand } from './transfers';
@@ -40,7 +40,10 @@ describe('contract talks', () => {
     const o = { years: 2, terms: {}, promises: ['signing' as const] };
     expect(negotiate(s, p.id, { wage: askingWage(s, p, o) * 2, ...o })).toBeNull();
     expect(p.promises?.length).toBe(1);
-    for (let i = 0; i < 40 && p.promises?.length; i++) { advanceDay(s); checkContractPromises(s); }
+    // The signing promise expires at the transfer deadline, not a fixed number of days after career creation.
+    const deadline = p.promises![0].due;
+    for (let i = 0; i < 200 && today(s) <= deadline && p.promises?.length; i++) { advanceDay(s); checkContractPromises(s); }
+    checkContractPromises(s);
     expect(p.promises).toBeUndefined();
     expect(p.brokenPromises).toBe(1);
     expect(p.morale).toBe('low');

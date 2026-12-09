@@ -12,7 +12,7 @@ const state = () => ({
     { index: 3, entries: [{ comp: 'cup' }] },
   ],
   fixtures: [fixture('a', 1, true), fixture('b', 1, true), fixture('cup', 3, false)],
-}) as Pick<GameState, 'calendar' | 'fixtures' | 'comps'>;
+}) as unknown as Pick<GameState, 'calendar' | 'fixtures' | 'comps'>;
 
 describe('domestic league progress', () => {
   it('does not mark ungenerated future rounds complete', () => {

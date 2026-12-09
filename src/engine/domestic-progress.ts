@@ -32,3 +32,21 @@ export function domesticProgress(s: Pick<GameState, 'calendar' | 'fixtures' | 'c
     complete: slots.length > 0 && completedRounds === slots.length && remainingFixtures === 0,
   };
 }
+
+export interface DomesticSeasonReadiness {
+  regularSeasonComplete: boolean;
+  pendingPlayoffs: string[];
+  ready: boolean;
+}
+
+/** A league cannot finalize before its associated title and promotion
+ * playoffs have a winner. Unrelated cups do not block domestic completion.
+ * This is a read-only readiness check, not a rollover operation. */
+export function domesticSeasonReadiness(s: Pick<GameState, 'calendar' | 'fixtures' | 'comps' | 'cups'>, leagueId: string): DomesticSeasonReadiness {
+  const regularSeasonComplete = domesticProgress(s, leagueId).complete;
+  const pendingPlayoffs = Object.values(s.comps)
+    .filter(comp => comp.leagueId === leagueId && (comp.kind === 'title' || comp.kind === 'playoff'))
+    .filter(comp => !s.cups[comp.id]?.winner || s.fixtures.some(f => f.comp === comp.id && !f.result))
+    .map(comp => comp.id).sort();
+  return { regularSeasonComplete, pendingPlayoffs, ready: regularSeasonComplete && pendingPlayoffs.length === 0 };
+}

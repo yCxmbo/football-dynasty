@@ -39,11 +39,16 @@ export function domesticSeasonWeeks(country: string | undefined): number {
 }
 
 export interface DomesticRoundDate { round: number; date: string }
+export interface DomesticRoundOptions {
+  reservedDates?: readonly string[];
+  /** Minimum calendar days between games, including reserved fixtures. */
+  minimumGapDays?: number;
+}
 
 /** Plan regular-season rounds in chronological order. When a league has more
  * rounds than weekends, use midweek slots as well. This planner does not yet
- * reserve cup dates or replace the live shared competition calendar. */
-export function planDomesticRounds(country: string | undefined, year: number, rounds: number): DomesticRoundDate[] {
+ * discover cup dates itself or replace the live shared competition calendar. */
+export function planDomesticRounds(country: string | undefined, year: number, rounds: number, options: DomesticRoundOptions = {}): DomesticRoundDate[] {
   if (!Number.isSafeInteger(rounds) || rounds < 0) throw new RangeError('Invalid domestic round count');
   if (rounds === 0) return [];
   const anchor = domesticSeasonAnchor(country, year);
@@ -51,7 +56,24 @@ export function planDomesticRounds(country: string | undefined, year: number, ro
   const slots = Array.from({ length: weeks * 2 - 1 }, (_, i) =>
     fixtureDate(anchor, Math.floor(i / 2) + 1, i % 2 === 0 ? 0 : 4));
   if (rounds > slots.length) throw new RangeError('Too many rounds for domestic season');
-  const candidates = rounds <= weeks ? slots.filter((_, i) => i % 2 === 0) : slots;
+  const gap = options.minimumGapDays ?? 3;
+  if (!Number.isSafeInteger(gap) || gap < 1) throw new RangeError('Invalid fixture gap');
+  const reserved = (options.reservedDates ?? []).map(date => {
+    const time = Date.parse(date);
+    if (!Number.isFinite(time) || new Date(time).toISOString().slice(0, 10) !== date) throw new RangeError('Invalid reserved date');
+    return time;
+  });
+  const available = slots.filter(date => reserved.every(time => Math.abs(Date.parse(date) - time) >= gap * DAY));
+  const spaced = (dates: string[]) => {
+    const result: string[] = [];
+    for (const date of dates) {
+      if (!result.length || Date.parse(date) - Date.parse(result[result.length - 1]) >= gap * DAY) result.push(date);
+    }
+    return result;
+  };
+  const weekends = spaced(available.filter(date => new Date(date).getUTCDay() === 6));
+  const candidates = rounds <= weekends.length ? weekends : spaced(available);
+  if (rounds > candidates.length) throw new RangeError('Too few conflict-free domestic fixture dates');
   return Array.from({ length: rounds }, (_, i) => ({
     round: i + 1,
     date: candidates[rounds === 1 ? 0 : Math.round(i * (candidates.length - 1) / (rounds - 1))],

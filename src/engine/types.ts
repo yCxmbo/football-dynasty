@@ -183,7 +183,14 @@ export interface OfferResponse { status: 'accepted' | 'rejected' | 'counter'; me
 export interface SeasonRecord { season: string; division: string; pos: number; pts: number; champion: string; topScorer?: { name: string; goals: number }; manager: string; isYou: boolean; movement?: 'promoted' | 'relegated'; cup?: string; leagueCup?: string; europe?: string }
 export interface Trophy { name: string; tier: 'league' | 'cup' | 'continental' | 'super'; seasons: string[] }
 
+export interface DomesticSeasonRecord {
+  year: number;
+  finalizedYear?: number;
+}
+
 export interface GameState {
+  /** Optional lifecycle metadata; legacy saves initialize lazily. */
+  domesticSeasons?: Record<string, DomesticSeasonRecord>;
   version: 3;
   seed: number;
   rngState: number;

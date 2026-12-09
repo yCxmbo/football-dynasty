@@ -1,3 +1,4 @@
+import { claimWeeklySimulation } from './weekly-simulation';
 import { recordDomesticCompletion } from './domestic-lifecycle';
 import { recordValuations } from './valuation';
 import { inAdministration } from './distress';
@@ -549,8 +550,9 @@ function playSlot(state: GameState, live?: { fixtureId: string; lm: LiveMatch })
   });
   const cupNews = advanceCups(state, rng, slot);
   for (const e of slot.entries) if (isLeague(state, e.comp)) setupSplit(state, e.comp, Number(e.round.replace('Matchday ', '')));
-  if (leagueWeek) {
-    financeWeek(state, leagueIds, homeIds, positions, derbyHomes);
+  if (leagueWeek) financeWeek(state, leagueIds, homeIds, positions, derbyHomes);
+  const globalWeek = leagueWeek && claimWeeklySimulation(state, slot.week);
+  if (globalWeek) {
     const devTable: Record<string, number[]> = {};
     forEachHuman(state, () => {
     if (leagueIds.has(state.clubs[state.userClubId]?.league ?? '')) noteCourse(state);
@@ -608,7 +610,7 @@ function playSlot(state: GameState, live?: { fixtureId: string; lm: LiveMatch })
   }
   state.rngState = rng.state();
   state.matchday++;
-  if (leagueWeek) {
+  if (globalWeek) {
     payInstallments(state);
     forEachHuman(state, (i) => {
     scoutingTick(state);

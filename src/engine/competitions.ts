@@ -223,8 +223,9 @@ export function makeCalendar(s: GameState, year: number): Slot[] {
   const dateOf = (e: Entry) => fixtureDate(start, e.week, OFFSET[e.day]);
   const byKey = new Map<string, Slot>();
   for (const e of entries) {
-    const key = `${e.week}-${e.day}`;
-    if (!byKey.has(key)) byKey.set(key, { index: 0, date: dateOf(e), week: e.week, day: e.day, entries: [] });
+    // Absolute dates are the slot identity, not a competition's relative week.
+    const key = dateOf(e);
+    if (!byKey.has(key)) byKey.set(key, { index: 0, date: key, week: e.week, day: e.day, entries: [] });
     const slot = byKey.get(key)!;
     if (!slot.entries.some((x) => x.comp === e.comp)) slot.entries.push({ comp: e.comp, round: e.round });
   }

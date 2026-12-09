@@ -1,3 +1,4 @@
+import { recordDomesticCompletion } from './domestic-lifecycle';
 import { recordValuations } from './valuation';
 import { inAdministration } from './distress';
 import { aiCanCommitWage, constrainedSquad, emergencyCoverageWage, RECOVERY_SQUAD_TEMPLATE } from './ai-wages';
@@ -594,6 +595,16 @@ function playSlot(state: GameState, live?: { fixtureId: string; lm: LiveMatch })
         `${c.offers.length} club${c.offers.length === 1 ? '' : 's'} would give you a new start. Choose one on the Career screen to carry on.`] });
     }
     });
+  }
+  // Check only leagues whose last scheduled round or associated playoff has arrived.
+  const affectedLeagues = new Set<string>();
+  for (const entry of slot.entries) {
+    const comp = state.comps[entry.comp];
+    if (comp?.kind === 'league') affectedLeagues.add(comp.id);
+    else if ((comp?.kind === 'title' || comp?.kind === 'playoff') && comp.leagueId) affectedLeagues.add(comp.leagueId);
+  }
+  for (const id of affectedLeagues) {
+    if (!state.calendar.slice(md).some(next => next.entries.some(entry => entry.comp === id))) recordDomesticCompletion(state, id);
   }
   state.rngState = rng.state();
   state.matchday++;

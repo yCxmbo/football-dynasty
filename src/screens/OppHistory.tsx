@@ -1,8 +1,8 @@
 import {useState} from 'react';
 import {historicalMatches,summarizeHistory,historicalTendencies} from '../engine/opposition-history';
 import type {Fixture,GameState} from '../engine/types';
-export default function OppHistory({g,f,oppId}:{g:GameState;f:Fixture;oppId:string}){
-  const [open,setOpen]=useState(false),[venue,setVenue]=useState('all'),[limit,setLimit]=useState(10);
+export default function OppHistory({g,f,oppId,defaultOpen=false}:{defaultOpen?:boolean;g:GameState;f:Fixture;oppId:string}){
+  const [open,setOpen]=useState(defaultOpen),[venue,setVenue]=useState('all'),[limit,setLimit]=useState(10);
   const all=open?historicalMatches(g.fixtures,oppId,f):[];
   const rows=all.filter(r=>venue==='all'||r.venue===venue||(venue==='h2h'&&r.opponentId===g.userClubId)).slice(0,limit||undefined);
   const summary=summarizeHistory(rows);

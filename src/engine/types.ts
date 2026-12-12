@@ -189,6 +189,8 @@ export interface DomesticSeasonRecord {
 }
 
 export interface GameState {
+  /** Last shared season/week in which global weekly work ran. */
+  weeklySimulation?: { year: number; week: number };
   /** Optional lifecycle metadata; legacy saves initialize lazily. */
   domesticSeasons?: Record<string, DomesticSeasonRecord>;
   version: 3;

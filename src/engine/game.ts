@@ -1,3 +1,4 @@
+import { domesticProgress } from './domestic-progress';
 import { claimWeeklySimulation } from './weekly-simulation';
 import { recordDomesticCompletion } from './domestic-lifecycle';
 import { recordValuations } from './valuation';
@@ -581,7 +582,6 @@ function playSlot(state: GameState, live?: { fixtureId: string; lm: LiveMatch })
         developStep(rng, p, 0.6 / Math.floor(state.leagueWeeks / every), (mine ? mine[Math.min(49, p.age)] : feederDevelopment(state, p)) * youthPlayFactor(state, p), focus);
       }
     }
-    if (slot.week === state.leagueWeeks) setupPlayoffs(state);
     // a board that has lost all faith acts before the season is out
     if (slot.week % 4 === 0) managerNews(state, midSeasonSackings(state, rng, slot.week, (id) => boardTarget(state, id)), []);
     if (slot.week % 4 === 0) forEachHuman(state, () => {
@@ -597,6 +597,10 @@ function playSlot(state: GameState, live?: { fixtureId: string; lm: LiveMatch })
         `${c.offers.length} club${c.offers.length === 1 ? '' : 's'} would give you a new start. Choose one on the Career screen to carry on.`] });
     }
     });
+  }
+  // Generate playoffs after the league's own final scheduled round, not a global weekly tick.
+  for (const id of leagueIds) {
+    if (!state.calendar.slice(md).some(next => next.entries.some(entry => entry.comp === id)) && domesticProgress(state, id).complete) setupPlayoffs(state, id);
   }
   // Check only leagues whose last scheduled round or associated playoff has arrived.
   const affectedLeagues = new Set<string>();

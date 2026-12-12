@@ -532,14 +532,14 @@ export function advanceCups(s: GameState, rng: Rng, slot: Slot): string[] {
 }
 
 /** After the last league round: promotion play-off semi-finals, and title play-off quarter-finals (1 v 8, 4 v 5, 2 v 7, 3 v 6). */
-export function setupPlayoffs(s: GameState) {
-  for (const l of s.world.leagues) if (l.zones) setupZoneKnockout(s, l.id, 1);
-  for (const c of Object.values(s.comps).filter((x) => x.kind === 'title' && x.id.startsWith('tp-'))) {
+export function setupPlayoffs(s: GameState, leagueId?: string) {
+  for (const l of s.world.leagues) if (l.zones && (!leagueId || l.id === leagueId)) setupZoneKnockout(s, l.id, 1);
+  for (const c of Object.values(s.comps).filter((x) => x.kind === 'title' && x.id.startsWith('tp-') && (!leagueId || x.leagueId === leagueId) && !s.cups[x.id])) {
     const top = leagueTableOf(s, c.leagueId!).slice(0, 8).map((r) => r.clubId);
     s.cups[c.id] = { round: 0, alive: top, exits: {}, seeds: top };
     for (const [a, b] of [[0, 7], [3, 4], [1, 6], [2, 5]]) add(s, c.id, 'Quarter-final', top[a], top[b], { ko: true });
   }
-  for (const c of Object.values(s.comps).filter((x) => x.kind === 'playoff')) {
+  for (const c of Object.values(s.comps).filter((x) => x.kind === 'playoff' && (!leagueId || x.leagueId === leagueId) && !s.cups[x.id])) {
     const l = leagueDef(s, c.leagueId)!;
     const t = leagueTableOf(s, l.id);
     const [a] = l.playoff!;

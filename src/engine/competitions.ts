@@ -1,3 +1,4 @@
+import { buildCalendarSlots } from './calendar-builder';
 import { fixtureDate, sharedSeasonAnchor } from './fixture-dates';
 import { ADMINISTRATION_POINTS } from './distress';
 /* Competitions, driven entirely by the world definition: leagues of any size with promotion and
@@ -226,17 +227,7 @@ export function makeCalendar(s: GameState, year: number): Slot[] {
   }
   const start = sharedSeasonAnchor(year);
   const dateOf = (e: Entry) => fixtureDate(start, e.week, OFFSET[e.day]);
-  const byKey = new Map<string, Slot>();
-  for (const e of entries) {
-    // Absolute dates are the slot identity, not a competition's relative week.
-    const key = dateOf(e);
-    if (!byKey.has(key)) byKey.set(key, { index: 0, date: key, week: e.week, day: e.day, entries: [] });
-    const slot = byKey.get(key)!;
-    if (!slot.entries.some((x) => x.comp === e.comp)) slot.entries.push({ comp: e.comp, round: e.round });
-  }
-  const slots = [...byKey.values()].sort((a, b) => a.date.localeCompare(b.date));
-  slots.forEach((x, i) => { x.index = i + 1; });
-  return slots;
+  return buildCalendarSlots(entries.map(e => ({ comp: e.comp, round: e.round, date: dateOf(e) })), start.toISOString().slice(0, 10));
 }
 
 export const slotFor = (s: GameState, comp: CompId, round: string) => s.calendar.find((x) => x.entries.some((e) => e.comp === comp && e.round === round));

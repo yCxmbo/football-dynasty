@@ -551,6 +551,7 @@ function playSlot(state: GameState, live?: { fixtureId: string; lm: LiveMatch })
     if (p.suspendedFor > 0) p.suspendedFor--;
     if (p.condition !== undefined && p.condition < 100) p.condition = Math.min(100, Math.round(p.condition + Math.max(0, days - (late[p.clubId] ?? 0)) * recoveryOf(p, p.clubId === state.userClubId ? myExtra : 0)));
   });
+  const fixtureCountBeforeDraws = state.fixtures.length;
   const cupNews = advanceCups(state, rng, slot);
   for (const e of slot.entries) if (isLeague(state, e.comp)) setupSplit(state, e.comp, Number(e.round.replace('Matchday ', '')));
   if (leagueWeek) financeWeek(state, leagueIds, homeIds, positions, derbyHomes);
@@ -614,6 +615,8 @@ function playSlot(state: GameState, live?: { fixtureId: string; lm: LiveMatch })
   for (const id of affectedLeagues) {
     if (!state.calendar.slice(md).some(next => next.entries.some(entry => entry.comp === id))) recordDomesticCompletion(state, id);
   }
+  // New knockout or split fixtures may introduce future scheduling conflicts.
+  if (state.fixtures.length > fixtureCountBeforeDraws) resolveRoundConflicts(state);
   state.rngState = rng.state();
   state.matchday++;
   if (globalWeek) {
@@ -1126,6 +1129,8 @@ function rollover(state: GameState) {
   state.calendar = makeCalendar(state, state.year);
   setupSeason(state, rng);
   state.matchday = 1;
+  delete state.today;
+  resolveRoundConflicts(state);
   state.rngState = rng.state();
   for (const p of Object.values(state.players)) { p.caStart = p.ability; p.progress = {}; p.condition = 95; }
   makePredictions(state);

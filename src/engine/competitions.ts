@@ -1,3 +1,4 @@
+import { seasonProfile } from './season-profiles';
 import { buildCalendarSlots } from './calendar-builder';
 import { fixtureDate, sharedSeasonAnchor, planDomesticRounds } from './fixture-dates';
 import { ADMINISTRATION_POINTS } from './distress';
@@ -259,6 +260,28 @@ export function makeCalendar(s: GameState, year: number, options: { experimental
       if (!original || !revised) continue;
       const shiftWeeks = Math.floor((Date.parse(revised.date) - Date.parse(dateOf(original))) / (7 * 86400000));
       for (const entry of dated) if (entry.comp === comp.id) {
+        entry.date = new Date(Date.parse(entry.date) + shiftWeeks * 7 * 86400000).toISOString().slice(0, 10);
+      }
+    }
+    // Continental competitions with exclusively calendar-year qualification
+    // countries follow those countries' opening season. Mixed or unspecified
+    // qualification regions retain the shared dates rather than guessing.
+    for (const def of s.world.continental) {
+      const countries = Object.entries(def.places).filter(([, places]) => places > 0).map(([country]) => country);
+      if (!countries.length || !countries.every(country => seasonProfile(country).format === 'calendar-year')) continue;
+      const shifts: number[] = [];
+      for (const country of countries) {
+        const league = topLeague(s, country);
+        if (!league) continue;
+        const original = entries.find(e => e.comp === league.id && e.round === 'Matchday 1');
+        const revised = dated.find(e => e.comp === league.id && e.round === 'Matchday 1');
+        if (original && revised) shifts.push(Math.floor((Date.parse(revised.date) - Date.parse(dateOf(original))) / (7 * 86400000)));
+      }
+      if (shifts.length !== countries.length) continue;
+      // Use the latest opening among the qualifying countries, retaining
+      // the existing group/knockout intervals and weekdays.
+      const shiftWeeks = Math.max(...shifts);
+      for (const entry of dated) if (entry.comp === def.id) {
         entry.date = new Date(Date.parse(entry.date) + shiftWeeks * 7 * 86400000).toISOString().slice(0, 10);
       }
     }

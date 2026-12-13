@@ -19,6 +19,10 @@ describe('automatic round conflict resolution', () => {
         { id: 'c', comp: 'cup', round: 'Final', date: '2026-08-08', matchday: 2, homeId: 'a', awayId: 'c' },
       ],
     } as unknown as GameState;
+    // The cup pairing is generated after the original calendar is established.
+    const drawn = s.fixtures.pop()!;
+    expect(resolveRoundConflicts(s)).toBe(0);
+    s.fixtures.push(drawn);
     expect(resolveRoundConflicts(s)).toBe(1);
     expect(s.fixtures[0].date).toBe('2026-08-12');
     expect(s.fixtures[1].date).toBe('2026-08-08');

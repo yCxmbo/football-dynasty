@@ -1,5 +1,5 @@
 import { buildCalendarSlots } from './calendar-builder';
-import { fixtureDate, sharedSeasonAnchor } from './fixture-dates';
+import { fixtureDate, sharedSeasonAnchor, planDomesticRounds } from './fixture-dates';
 import { ADMINISTRATION_POINTS } from './distress';
 /* Competitions, driven entirely by the world definition: leagues of any size with promotion and
    relegation, domestic cups (byes for any number of entrants), play-offs, super cups and continental
@@ -164,7 +164,7 @@ export function buildComps(s: GameState) {
 interface Entry { week: number; day: Slot['day']; comp: CompId; round: string }
 const OFFSET: Record<Slot['day'], number> = { Sat: 0, Sun: 1, Tue: 3, Wed: 4, Thu: 5 };
 
-export function makeCalendar(s: GameState, year: number): Slot[] {
+export function makeCalendar(s: GameState, year: number, options: { experimentalDomestic?: boolean } = {}): Slot[] {
   const leagues = s.world.leagues.map((l) => ({ l, r: roundsOf(s, l.id) }));
   const W = Math.max(...leagues.map((x) => x.r));
   s.leagueWeeks = W;
@@ -227,7 +227,33 @@ export function makeCalendar(s: GameState, year: number): Slot[] {
   }
   const start = sharedSeasonAnchor(year);
   const dateOf = (e: Entry) => fixtureDate(start, e.week, OFFSET[e.day]);
-  return buildCalendarSlots(entries.map(e => ({ comp: e.comp, round: e.round, date: dateOf(e) })), start.toISOString().slice(0, 10));
+  const dated = entries.map(e => ({ comp: e.comp, round: e.round, date: dateOf(e) }));
+  // Experimental construction only: callers must not install this calendar in
+  // a career until independent season lifecycle and cup scheduling are ready.
+  if (options.experimentalDomestic) {
+    for (const { l, r } of leagues) {
+      const planned = planDomesticRounds(l.country, year, r);
+      const dates = new Map(planned.map(p => [`Matchday ${p.round}`, p.date]));
+      for (const entry of dated) if (entry.comp === l.id) entry.date = dates.get(entry.round) ?? entry.date;
+    }
+    // Preserve the existing knockout intervals relative to each qualifying round.
+    for (const comp of Object.values(s.comps)) {
+      if ((comp.kind !== 'title' && comp.kind !== 'playoff') || !comp.leagueId) continue;
+      const round = `Matchday ${roundsOf(s, comp.leagueId) / (comp.id.startsWith('tpa-') ? 2 : 1)}`;
+      const original = entries.find(e => e.comp === comp.leagueId && e.round === round);
+      const revised = dated.find(e => e.comp === comp.leagueId && e.round === round);
+      if (!original || !revised) continue;
+      const shiftWeeks = Math.ceil((Date.parse(revised.date) - Date.parse(dateOf(original))) / (7 * 86400000));
+      for (const entry of dated) if (entry.comp === comp.id) {
+        entry.date = new Date(Date.parse(entry.date) + shiftWeeks * 7 * 86400000).toISOString().slice(0, 10);
+      }
+    }
+    const earliest = dated.reduce((min, e) => e.date < min ? e.date : min, start.toISOString().slice(0, 10));
+    const anchor = new Date(earliest);
+    anchor.setUTCDate(anchor.getUTCDate() - (anchor.getUTCDay() + 1) % 7);
+    return buildCalendarSlots(dated, anchor.toISOString().slice(0, 10));
+  }
+  return buildCalendarSlots(dated, start.toISOString().slice(0, 10));
 }
 
 export const slotFor = (s: GameState, comp: CompId, round: string) => s.calendar.find((x) => x.entries.some((e) => e.comp === comp && e.round === round));

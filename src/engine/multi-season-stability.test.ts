@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { compactJSON, expandJSON } from '../savecodec';
 import { clubsInLeague } from './competitions';
+import { domesticSeasonReadiness } from './domestic-progress';
+import type { GameState } from './types';
 import { career, moveTo } from './career';
 import { newGame, playMatchday, seasonOver, startNewSeason } from './game';
 import { createRng } from './rng';
@@ -10,9 +12,28 @@ import { aiFormation } from './managers';
 import { slotsOf } from './match';
 import { isHuman } from './humans';
 
+function assertCalendarIntegrity(s: GameState) {
+  const dates = s.calendar.map(slot => slot.date);
+  expect(dates).toEqual([...new Set(dates)].sort());
+  expect(s.calendar.map(slot => slot.index)).toEqual(dates.map((_, i) => i + 1));
+  const entries = new Set<string>();
+  for (const slot of s.calendar) for (const e of slot.entries) {
+    const key = JSON.stringify([e.comp, e.round]);
+    expect(entries.has(key), key).toBe(false);
+    entries.add(key);
+  }
+  for (const f of s.fixtures) {
+    const slot = s.calendar[f.matchday - 1];
+    expect(slot, f.id).toBeDefined();
+    expect(slot.date, f.id).toBe(f.date);
+    expect(slot.entries.some(e => e.comp === f.comp && e.round === f.round), f.id).toBe(true);
+  }
+}
+
 describe('multi-season career stability', () => {
   it('completes three seasons, replenishes squads and preserves a resumable save', () => {
     let s = newGame({ seed: 73, userClubId: 'ash', managerName: 'Stability', currency: 'EUR' });
+    assertCalendarIntegrity(s);
     const initialYear = s.year;
     const initialPopulation = Object.keys(s.players).length;
     const leagueSizes = new Map(s.world.leagues.map((l) => [l.id, clubsInLeague(s, l.id).length]));
@@ -41,6 +62,11 @@ describe('multi-season career stability', () => {
         captureDeals();
       }
       expect(seasonOver(s)).toBe(true);
+      assertCalendarIntegrity(s);
+      for (const l of s.world.leagues) {
+        expect(domesticSeasonReadiness(s, l.id).ready, l.id).toBe(true);
+        expect(s.domesticSeasons?.[l.id]?.finalizedYear, l.id).toBe(s.year);
+      }
       expect(s.fixtures.every((f) => !!f.result)).toBe(true);
       expect(new Set(s.fixtures.map((f) => f.id)).size).toBe(s.fixtures.length);
       const before = new Map(Object.values(s.players).map((p) => [p.id, p.age]));
@@ -50,6 +76,7 @@ describe('multi-season career stability', () => {
       captureDeals();
       expect(s.year).toBe(initialYear + season + 1);
       expect(s.matchday).toBe(1);
+      assertCalendarIntegrity(s);
       expect(Object.keys(s.clubs).sort()).toEqual(initialClubs);
       for (const [id, size] of leagueSizes) expect(clubsInLeague(s, id).length, id).toBe(size);
       expect(s.calendar.map((slot) => slot.date)).toEqual(s.calendar.map((slot) => slot.date).sort());
@@ -119,6 +146,7 @@ describe('multi-season career stability', () => {
       const restored = expandJSON(json);
       expect(compactJSON(restored)).toBe(json);
       s = restored;
+      assertCalendarIntegrity(s);
       // Existing news entries are not new deals in the next reporting period.
       const baseline = new Set(s.records?.deals ?? []);
       // Keep a baseline separately from observed new entries across the next season.

@@ -205,19 +205,24 @@ export function makeCalendar(s: GameState, year: number): Slot[] {
       entries.push(ci === 0 ? { week: Math.max(W + 1, last + 1), day: 'Sat', comp: c.id, round: 'Final' } : { week: Math.max(frac(0.62), last + 1), day: 'Sun', comp: c.id, round: 'Final' });
     });
   }
+  // Anchor each knockout phase to the actual scheduled league round.
+  const roundWeek = (leagueId: string, round: number) => entries.find(e => e.comp === leagueId && e.round === `Matchday ${round}`)?.week ?? W;
   // play-offs straight after the league
   for (const c of Object.values(s.comps).filter((x) => x.kind === 'playoff')) {
-    entries.push({ week: W, day: 'Wed', comp: c.id, round: 'Semi-final' }, { week: W + 1, day: 'Sun', comp: c.id, round: 'Final' });
+    const end = roundWeek(c.leagueId!, roundsOf(s, c.leagueId!));
+    entries.push({ week: end, day: 'Wed', comp: c.id, round: 'Semi-final' }, { week: end + 1, day: 'Sun', comp: c.id, round: 'Final' });
   }
   // title play-offs after the regular season, at the higher seed's ground
   for (const c of Object.values(s.comps).filter((x) => x.kind === 'title')) {
     if (c.id.startsWith('tpa-')) {
       // the Apertura's knockout, midweek after its last round
-      const r = roundsOf(s, c.leagueId!), w = Math.round(((r / 2) * W) / r);
+      const r = roundsOf(s, c.leagueId!), w = roundWeek(c.leagueId!, r / 2);
       ['Round of 16', 'Quarter-final', 'Semi-final', 'Final'].forEach((round, i) => entries.push({ week: w + 1 + i, day: 'Wed', comp: c.id, round }));
-    } else if (c.id.startsWith('tpc-')) {
-      entries.push({ week: W + 1, day: 'Tue', comp: c.id, round: 'Round of 16' }, { week: W + 2, day: 'Sun', comp: c.id, round: 'Quarter-final' }, { week: W + 2, day: 'Wed', comp: c.id, round: 'Semi-final' }, { week: W + 3, day: 'Sun', comp: c.id, round: 'Final' });
-    } else entries.push({ week: W + 1, day: 'Tue', comp: c.id, round: 'Quarter-final' }, { week: W + 2, day: 'Sun', comp: c.id, round: 'Semi-final' }, { week: W + 3, day: 'Sun', comp: c.id, round: 'Final' });
+    } else {
+      const end = roundWeek(c.leagueId!, roundsOf(s, c.leagueId!));
+      if (c.id.startsWith('tpc-')) entries.push({ week: end + 1, day: 'Tue', comp: c.id, round: 'Round of 16' }, { week: end + 2, day: 'Sun', comp: c.id, round: 'Quarter-final' }, { week: end + 2, day: 'Wed', comp: c.id, round: 'Semi-final' }, { week: end + 3, day: 'Sun', comp: c.id, round: 'Final' });
+      else entries.push({ week: end + 1, day: 'Tue', comp: c.id, round: 'Quarter-final' }, { week: end + 2, day: 'Sun', comp: c.id, round: 'Semi-final' }, { week: end + 3, day: 'Sun', comp: c.id, round: 'Final' });
+    }
   }
   const start = sharedSeasonAnchor(year);
   const dateOf = (e: Entry) => fixtureDate(start, e.week, OFFSET[e.day]);

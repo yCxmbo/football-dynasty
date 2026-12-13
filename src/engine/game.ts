@@ -1,3 +1,4 @@
+import { resolveRoundConflicts } from './round-conflict-resolution';
 import { domesticProgress } from './domestic-progress';
 import { claimWeeklySimulation } from './weekly-simulation';
 import { recordDomesticCompletion } from './domestic-lifecycle';
@@ -117,6 +118,7 @@ export function newGame(opts: NewGameOpts): GameState {
   state.calendar = makeCalendar(state, year);
   state.today = windowsFor(clubs[opts.userClubId].country, year).find(w => w.name === 'Summer')?.from ?? state.calendar[0]?.date;
   setupSeason(state, rng);
+  resolveRoundConflicts(state);
   state.rngState = rng.state();
   state.lineup = pickLineup(squadOf(state, opts.userClubId));
   career(state);

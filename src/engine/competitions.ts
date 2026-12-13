@@ -248,6 +248,20 @@ export function makeCalendar(s: GameState, year: number, options: { experimental
         entry.date = new Date(Date.parse(entry.date) + shiftWeeks * 7 * 86400000).toISOString().slice(0, 10);
       }
     }
+    // Domestic cups follow the top division's opening date. Retain the
+    // original weekday and knockout spacing by shifting in whole weeks.
+    for (const comp of Object.values(s.comps)) {
+      if ((comp.kind !== 'cup' && comp.kind !== 'super') || !comp.country) continue;
+      const league = topLeague(s, comp.country);
+      if (!league) continue;
+      const original = entries.find(e => e.comp === league.id && e.round === 'Matchday 1');
+      const revised = dated.find(e => e.comp === league.id && e.round === 'Matchday 1');
+      if (!original || !revised) continue;
+      const shiftWeeks = Math.floor((Date.parse(revised.date) - Date.parse(dateOf(original))) / (7 * 86400000));
+      for (const entry of dated) if (entry.comp === comp.id) {
+        entry.date = new Date(Date.parse(entry.date) + shiftWeeks * 7 * 86400000).toISOString().slice(0, 10);
+      }
+    }
     const earliest = dated.reduce((min, e) => e.date < min ? e.date : min, start.toISOString().slice(0, 10));
     const anchor = new Date(earliest);
     anchor.setUTCDate(anchor.getUTCDate() - (anchor.getUTCDay() + 1) % 7);

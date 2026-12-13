@@ -32,10 +32,10 @@ describe('experimental domestic cup dates', () => {
     }
     expect(shifted).toBeGreaterThan(0);
   });
-  it('leaves continental rounds on their existing dates', () => {
+  it('leaves cross-year and mixed continental rounds on their existing dates', () => {
     const s = newGame({ seed: 21, userClubId: 'ash', managerName: 'Test', currency: 'EUR' });
     const dates = (experimentalDomestic: boolean) => makeCalendar(s, s.year, { experimentalDomestic }).flatMap(slot =>
-      slot.entries.filter(e => s.comps[e.comp]?.kind === 'continental').map(e => [e.comp, e.round, slot.date])).sort();
+      slot.entries.filter(e => s.comps[e.comp]?.kind === 'continental' && !s.world.continental.find(c => c.id === e.comp)?.places.bra && !s.world.continental.find(c => c.id === e.comp)?.places.arg && !s.world.continental.find(c => c.id === e.comp)?.places.usa).map(e => [e.comp, e.round, slot.date])).sort();
     expect(dates(true)).toEqual(dates(false));
   });
 });

@@ -5,6 +5,16 @@ import { makeCalendar, topLeague } from './competitions';
 describe('experimental domestic cup dates', () => {
   it('shifts domestic cups with their league opening while preserving round intervals', () => {
     const s = newGame({ seed: 21, userClubId: 'ash', managerName: 'Test', currency: 'EUR' });
+    // The built-in test world may contain only cross-year domestic cups.
+    // Relabel one cup-bearing country as a calendar-year country to exercise
+    // a nonzero shift without relying on the optional real-world database.
+    const country = Object.values(s.comps).find(c => c.kind === 'cup' && c.country && topLeague(s, c.country))!.country!;
+    const calendarCountry = 'bra';
+    if (country !== calendarCountry) {
+      for (const c of s.world.countries) if (c.id === country) c.id = calendarCountry;
+      for (const l of s.world.leagues) if (l.country === country) l.country = calendarCountry;
+      for (const c of Object.values(s.comps)) if (c.country === country) c.country = calendarCountry;
+    }
     const shared = makeCalendar(s, s.year);
     const mixed = makeCalendar(s, s.year, { experimentalDomestic: true });
     const date = (slots: typeof shared, comp: string, round: string) =>

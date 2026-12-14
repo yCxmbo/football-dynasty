@@ -69,6 +69,36 @@ describe('country sporting rollover', () => {
       expect(rolled!.fixtures.filter(f => f.comp === l.id).every(f => !f.result)).toBe(true);
     }
     expect(prepareAtomicDomesticRollover(rolled!, 'eng')).toBeUndefined();
+    // Opt-in cup rollover rejects unfinished cups without touching the save.
+    expect(prepareAtomicDomesticRollover(completed, 'eng', { includeCups: true })).toBeUndefined();
+    expect(JSON.stringify(completed)).toBe(original);
+    const cupScope = Object.values(completed.comps).filter(c => c.country === 'eng' && (c.kind === 'cup' || c.kind === 'super'));
+    for (const c of cupScope) {
+      const matches = completed.fixtures.filter(f => f.comp === c.id);
+      const slot = completed.calendar.find(slot => slot.entries.some(e => e.comp === c.id && e.round === 'Final'))!;
+      const clubs = Object.values(completed.clubs).filter(club => club.country === 'eng' && club.league);
+      const final = matches.find(f => f.round === 'Final') ?? { id: 'test-final-' + c.id, comp: c.id, round: 'Final', date: slot.date, matchday: slot.index, homeId: clubs[0].id, awayId: clubs[1].id };
+      const cupResult = { score: [2, 1] } as NonNullable<GameState['fixtures'][number]['result']>;
+      for (const f of matches) f.result = cupResult;
+      if (!matches.includes(final)) completed.fixtures.push({ ...final, result: cupResult });
+      completed.cups[c.id] = { round: 0, alive: [final.homeId], exits: {}, winner: final.homeId, runnerUp: final.awayId };
+    }
+    const beforeCups = JSON.stringify(completed);
+    const withCups = prepareAtomicDomesticRollover(completed, 'eng', { includeCups: true });
+    expect(withCups).toBeDefined();
+    expect(JSON.stringify(completed)).toBe(beforeCups);
+    for (const c of cupScope) {
+      expect(withCups!.domesticCupArchive?.[c.id]?.[s.year]?.state.winner).toBe(completed.cups[c.id].winner);
+      const fresh = withCups!.fixtures.filter(f => f.comp === c.id);
+      expect(fresh.length).toBeGreaterThan(0);
+      expect(fresh.every(f => !f.result && f.date > completed.calendar[completed.calendar.length - 1].date)).toBe(true);
+    }
+    expect(withCups!.qualified['sc-eng']).toHaveLength(2);
+    expect(new Set(withCups!.qualified['sc-eng']).size).toBe(2);
+    expect(withCups!.fixtures.filter(f => f.comp === 'sc-eng').map(f => [f.homeId, f.awayId])).toEqual([withCups!.qualified['sc-eng']]);
+    const unaffected = completed.fixtures.filter(f => completed.comps[f.comp]?.country !== 'eng');
+    expect(withCups!.fixtures.filter(f => withCups!.comps[f.comp]?.country !== 'eng').map(({ matchday, ...f }) => f)).toEqual(unaffected.map(({ matchday, ...f }) => f));
+
     const sizes = leagues.map(l => clubsInLeague(s, l.id).length);
     const before = Object.fromEntries(Object.values(s.clubs).map(c => [c.id, c.league]));
     const standings = Object.fromEntries(leagues.map(l => [l.id, leagueTableOf(s, l.id).map(r => r.clubId)]));

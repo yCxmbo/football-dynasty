@@ -193,6 +193,8 @@ export interface GameState {
   weeklySimulation?: { year: number; week: number };
   /** Optional lifecycle metadata; legacy saves initialize lazily. */
   domesticSeasons?: Record<string, DomesticSeasonRecord>;
+  /** Experimental independent opening-year ledger; absent in normal careers. */
+  independentDomesticSeasons?: Record<string, DomesticSeasonRecord>;
   version: 3;
   seed: number;
   rngState: number;

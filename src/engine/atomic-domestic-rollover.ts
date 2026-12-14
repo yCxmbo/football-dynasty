@@ -1,4 +1,5 @@
 import type { GameState } from './types';
+import { reindexTvRounds } from './calendar-tv-reindex';
 import { leaguesOf, setupDomesticLeagueFixtures, makeCalendar } from './competitions';
 import { planCountryRollover, applyCountrySportingOutcomes } from './country-rollover';
 import { markIndependentDomesticCompletion, advanceIndependentDomesticYear } from './domestic-lifecycle';
@@ -25,7 +26,9 @@ export function prepareAtomicDomesticRollover(s: GameState, country: string): Ga
   draft.leagueWeeks = originalWeeks;
   const calendar = planDomesticCalendarReplacement(draft, scope, replacement);
   if (!calendar) return undefined;
+  const tvRounds = reindexTvRounds(draft, calendar.calendar, scope);
   Object.assign(draft, calendar);
+  if (tvRounds) draft.tvRounds = tvRounds;
   for (const id of scope) {
     delete draft.cups[id];
     delete draft.groups[id];

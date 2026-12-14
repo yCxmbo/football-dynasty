@@ -1,3 +1,4 @@
+import { contractSeasonYear, newContractEnd } from './contract-years';
 import { loyaltyWageFactor, moveAppeal } from './transfer-preferences';
 import { derbyName } from './rivalries';
 import { aiOwnerPolicy } from './owner-policy';
@@ -35,7 +36,7 @@ function level(s: GameState, clubId: string) {
 
 /** What it takes to prise a player away: his value, more with a long contract, capped by a release clause. */
 export function marketFee(s: GameState, p: Player) {
-  const years = p.contractEnd - s.year;
+  const years = p.contractEnd - contractSeasonYear(s, p.loan?.from ?? p.clubId);
   let fee = p.value * (years <= 0 ? 0.6 : years === 1 ? 1.0 : 1.2);
   if (p.releaseClause && p.releaseClause < fee) fee = p.releaseClause;
   return Math.round(fee / 100_000) * 100_000;
@@ -150,7 +151,8 @@ export function completeDeal(s: GameState, p: Player, buyerId: string, fee: numb
   buyer.balance -= fee; buyer.transferBudget = Math.max(0, buyer.transferBudget - fee);
   recordTransfer(s, p.name, seller.name, buyer.name, fee, season, { playerId: p.id, fromId: seller.id, toId: buyer.id, rumoured, distress });
   settleSale(s, p.id, seller.id, fee);
-  Object.assign(p, { clubId: buyerId, number: freeNumber(s, buyerId), captain: false, joined: s.year, morale: 'high', contractEnd: Math.max(p.contractEnd, s.year + 4),
+  const independent = buyer.league && s.independentDomesticSeasons?.[buyer.league];
+  Object.assign(p, { clubId: buyerId, number: freeNumber(s, buyerId), captain: false, joined: contractSeasonYear(s, buyerId), morale: 'high', contractEnd: independent ? newContractEnd(s, buyerId, 5) : Math.max(p.contractEnd, s.year + 4),
     wage: agreedWage });
   delete p.releaseClause;
   noteJoined(s, p);

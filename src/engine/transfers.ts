@@ -1,3 +1,4 @@
+import { contractSeasonYear, newContractEnd } from './contract-years';
 import { derbyName } from './rivalries';
 import { aiRenewalYears } from './ai-wages';
 import { inAdministration } from './distress';
@@ -96,7 +97,7 @@ export function wageDemand(s: GameState, p: Player, renewing = false) {
  * development premiums small. Form uses a minimum sample of appearances.
  */
 export function valuationContext(s: GameState, p: Player) {
-  const years = p.contractEnd - s.year;
+  const years = p.contractEnd - contractSeasonYear(s, p.loan?.from ?? p.clubId);
   const contract = years <= 0 ? 0.60 : years === 1 ? 0.92 : years >= 3 ? 1.06 : 1;
   const form = p.current.apps >= 8 ? clamp(1 + (p.current.ratingSum / p.current.apps - 6.5) * 0.06, 0.94, 1.09) : 1;
   const prospect = p.age <= 21 && p.potential - p.ability >= 25 ? 1.05 : 1;
@@ -178,7 +179,7 @@ export function offerBlocked(s: GameState, p: Player, o: OfferTerms): string | u
  */
 export function sellerStrategy(s: GameState, p: Player) {
   const listed = !!s.transferListedAI?.includes(p.id);
-  const expiring = p.contractEnd <= s.year;
+  const expiring = p.contractEnd <= contractSeasonYear(s, p.loan?.from ?? p.clubId);
   const debt = (s.clubs[p.clubId]?.balance ?? 0) < 0;
   const alternatives = squadOf(s, p.clubId).filter((q) => q.id !== p.id && q.squad === 'First team' &&
     !q.loan && POS_GROUP[q.pos] === POS_GROUP[p.pos] && q.ability >= p.ability * 0.8).length;
@@ -314,7 +315,7 @@ export function completeTransfer(s: GameState, p: Player, o: OfferTerms) {
   }
   const youth = o.contractType === 'youth';
   Object.assign(p, {
-    clubId: s.userClubId, wage: o.wage, contractEnd: s.year + o.years - (s.matchday > s.calendar.length ? 0 : 1),
+    clubId: s.userClubId, wage: o.wage, contractEnd: newContractEnd(s, s.userClubId, o.years),
     contractType: youth ? 'youth' : 'full-time', squad: youth ? (p.age >= 18 ? 'U21' : 'U18') : 'First team',
     number: freeNumber(s, s.userClubId), captain: false, releaseClause: o.releaseClause || undefined, joined: s.year,
     morale: 'high', injuredFor: p.injuredFor, suspendedFor: 0,
@@ -468,8 +469,7 @@ export function renewContract(s: GameState, playerId: string, wage: number, year
   const club = s.clubs[s.userClubId];
   if (wage - p.wage > club.wageBudget - wageBill(s)) return 'The board refuses: the raise would take you over the wage budget.';
   if (wage < want * 0.95) return `${pName(p)} turns it down. He wants about ${Math.round(want / 1000)}k a week.`;
-  const over = s.matchday > s.calendar.length;
-  p.wage = wage; p.contractEnd = s.year + years - (over ? 0 : 1);
+  p.wage = wage; p.contractEnd = newContractEnd(s, p.clubId, years);
   if (p.contractType === 'youth' && p.squad === 'First team') p.contractType = 'full-time';
   if (p.morale === 'low') p.morale = 'ok';
   inbox(s, { category: 'transfers', from: 'Director of football', subject: `${pName(p)} signs a new contract`, body: [`${pName(p)} has agreed a new deal until June ${p.contractEnd + 1} at ${Math.round(wage / 1000)}k a week.`] });

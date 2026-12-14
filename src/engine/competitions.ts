@@ -416,11 +416,12 @@ function drawPairs(rng: Rng, ids: string[]): Array<[string, string]> {
 }
 
 /** Everything drawn at the start of a season: league fixtures, super cups, first cup rounds, continental groups. */
-export function setupSeason(s: GameState, rng: Rng) {
-  s.fixtures = [];
-  s.cups = {};
-  s.groups = {};
+/** Append initial regular-season fixtures only for the selected leagues.
+ * Caller supplies an empty fixture scope and the new calendar slots. */
+export function setupDomesticLeagueFixtures(s: GameState, leagueIds: ReadonlySet<string>) {
+  if (s.fixtures.some(f => leagueIds.has(f.comp))) throw new RangeError('Domestic fixtures already exist');
   for (const l of s.world.leagues) {
+    if (!leagueIds.has(l.id)) continue;
     if (l.zones) {
       // Apertura (rounds 1..n), then the Clausura: the same games, home and away swapped
       const ap = zoneRounds(zonesOf(s, l.id));
@@ -432,6 +433,13 @@ export function setupSeason(s: GameState, rng: Rng) {
     const rounds = l.split ? [...rr, ...rr.slice(0, rr.length / 2).map((ps) => ps.map(([h, a]) => [a, h] as [string, string]))] : l.single ? rr.slice(0, rr.length / 2) : rr;
     rounds.forEach((pairs, i) => pairs.forEach(([h, a]) => add(s, l.id, `Matchday ${i + 1}`, h, a)));
   }
+}
+
+export function setupSeason(s: GameState, rng: Rng) {
+  s.fixtures = [];
+  s.cups = {};
+  s.groups = {};
+  setupDomesticLeagueFixtures(s, new Set(s.world.leagues.map(l => l.id)));
   for (const c of Object.values(s.comps)) {
     if (c.kind === 'super') {
       const [a, b] = s.qualified[c.id] ?? [];

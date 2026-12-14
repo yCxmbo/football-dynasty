@@ -19,7 +19,7 @@ export function planDomesticCalendarReplacement(
   if (!scope.size || !replacement.length || !s.calendar.length || Object.keys(s.pendingLive ?? {}).length) return undefined;
   for (const id of scope) {
     const kind = s.comps[id]?.kind;
-    if (kind !== 'league' && kind !== 'title' && kind !== 'playoff' && kind !== 'cup' && kind !== 'super') return undefined;
+    if (kind !== 'league' && kind !== 'title' && kind !== 'playoff' && kind !== 'cup' && kind !== 'super' && kind !== 'continental') return undefined;
     if (!replacement.some(e => e.comp === id)) return undefined;
   }
   const next = s.calendar[s.matchday - 1];

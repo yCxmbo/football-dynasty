@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { newGame } from './game';
 import { promotionsAndRelegations, leaguesOf, clubsInLeague, leagueTableOf } from './competitions';
 import { planCountryRollover, applyCountrySportingOutcomes } from './country-rollover';
+import { prepareAtomicDomesticRollover } from './atomic-domestic-rollover';
 import type { GameState } from './types';
 
 describe('country sporting rollover', () => {
@@ -50,6 +51,24 @@ describe('country sporting rollover', () => {
     expect(planCountryRollover(s, 'eng')).toBeUndefined();
     delete s.independentDomesticSeasons;
     const plan = planCountryRollover(s, 'eng')!;
+    // The completed sporting results alone are insufficient until the
+    // simulation has passed the final scoped calendar slot.
+    const beforeRejected = JSON.stringify(s);
+    expect(prepareAtomicDomesticRollover(s, 'eng')).toBeUndefined();
+    expect(JSON.stringify(s)).toBe(beforeRejected);
+    const completed = structuredClone(s);
+    completed.matchday = completed.calendar.length + 1;
+    delete completed.today;
+    const original = JSON.stringify(completed);
+    const rolled = prepareAtomicDomesticRollover(completed, 'eng');
+    expect(rolled).toBeDefined();
+    expect(JSON.stringify(completed)).toBe(original);
+    expect(rolled!.domesticCompetitionArchive?.eng?.[s.year]).toBeDefined();
+    for (const l of leagues) {
+      expect(rolled!.independentDomesticSeasons?.[l.id]?.year).toBe(s.year + 1);
+      expect(rolled!.fixtures.filter(f => f.comp === l.id).every(f => !f.result)).toBe(true);
+    }
+    expect(prepareAtomicDomesticRollover(rolled!, 'eng')).toBeUndefined();
     const sizes = leagues.map(l => clubsInLeague(s, l.id).length);
     const before = Object.fromEntries(Object.values(s.clubs).map(c => [c.id, c.league]));
     const standings = Object.fromEntries(leagues.map(l => [l.id, leagueTableOf(s, l.id).map(r => r.clubId)]));

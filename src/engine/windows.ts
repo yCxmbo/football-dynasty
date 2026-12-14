@@ -40,8 +40,24 @@ export function windowsFor(country: string | undefined, year: number): WindowDat
 export const dateOf = (s: GameState) => s.today ?? s.calendar[Math.min(s.matchday, s.calendar.length) - 1]?.date ?? '';
 const over = (s: GameState) => s.matchday > s.calendar.length;
 
+/** Independent careers use absolute registration dates, including the
+ * preceding year's definitions for windows spanning January. */
+function datedWindows(country: string | undefined, date: string): WindowDates[] {
+  const year = Number(date.slice(0, 4));
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(Date.parse(date))) return [];
+  return [year - 1, year, year + 1].flatMap(y => windowsFor(country, y)).sort((a, b) => a.from.localeCompare(b.from));
+}
+
+function usesIndependentWindows(s: GameState, country: string | undefined): boolean {
+  return !!s.independentDomesticSeasons && s.world.leagues.some(l => l.country === country && !!s.independentDomesticSeasons?.[l.id]);
+}
+
 /** The window open today in a country, if any. Between seasons the summer window is open. */
 export function openWindow(s: GameState, country: string | undefined): WindowDates | undefined {
+  if (usesIndependentWindows(s, country)) {
+    const d = dateOf(s);
+    return datedWindows(country, d).find(w => d >= w.from && d <= w.to);
+  }
   const all = windowsFor(country, s.year);
   if (over(s)) return windowsFor(country, s.year + 1).find((w) => w.name === 'Summer');
   const d = dateOf(s);
@@ -50,5 +66,5 @@ export function openWindow(s: GameState, country: string | undefined): WindowDat
 /** The next window to open in a country this season, if any. */
 export function nextWindow(s: GameState, country: string | undefined): WindowDates | undefined {
   const d = dateOf(s);
-  return windowsFor(country, s.year).filter((w) => w.from > d).sort((a, b) => a.from.localeCompare(b.from))[0];
+  return (usesIndependentWindows(s, country) ? datedWindows(country, d) : windowsFor(country, s.year)).filter((w) => w.from > d).sort((a, b) => a.from.localeCompare(b.from))[0];
 }

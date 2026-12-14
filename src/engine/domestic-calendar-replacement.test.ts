@@ -45,7 +45,8 @@ describe('domestic calendar replacement planning', () => {
     delete s.fixtures[0].result;
     expect(planDomesticCalendarReplacement(s, new Set(['a']), replacement)).toBeUndefined();
     s.fixtures[0].result = s.fixtures[1].result;
-    s.pendingLive = { active: {} } as GameState['pendingLive'];
+    // Only the presence of a pending match is relevant to this rejection test.
+    s.pendingLive = { active: {} } as unknown as GameState['pendingLive'];
     expect(planDomesticCalendarReplacement(s, new Set(['a']), replacement)).toBeUndefined();
   });
 });

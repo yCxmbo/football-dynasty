@@ -473,6 +473,25 @@ export function setupSeason(s: GameState, rng: Rng) {
   }
 }
 
+/** Prepare the selected continental field using the existing filler policy.
+ * Strict scoped initialization requires a compatible complete calendar. */
+export function setupScopedContinental(s: GameState, rng: Rng, id: string): boolean {
+  const c = s.comps[id], def = s.world.continental.find(k => k.id === id);
+  if (!c || c.kind !== 'continental' || !def || s.cups[id] || s.groups[id] || s.fixtures.some(f => f.comp === id)) return false;
+  const qualified = s.qualified[id] ?? [];
+  if (new Set(qualified).size !== qualified.length || qualified.some(club => !s.clubs[club])) return false;
+  if (qualified.some(club => Object.entries(s.qualified).some(([other, field]) => other !== id && s.comps[other]?.kind === 'continental' && field.includes(club)))) return false;
+  const field = [...qualified];
+  for (const filler of def.fillers ?? []) {
+    if (field.length >= (c.size ?? 16)) break;
+    if (s.clubs[filler] && !field.includes(filler) && !Object.values(s.qualified).some(q => q.includes(filler))) field.push(filler);
+  }
+  const size = continentalSize(field.length, def);
+  if (!size || size < qualified.length || continentalRounds(size).some(round => !slotFor(s, id, round))) return false;
+  setupContinental(s, rng, c);
+  return true;
+}
+
 function setupContinental(s: GameState, rng: Rng, c: CompInfo) {
   const def = s.world.continental.find((k) => k.id === c.id)!;
   const field = [...new Set(s.qualified[c.id] ?? [])].filter((id) => s.clubs[id]);

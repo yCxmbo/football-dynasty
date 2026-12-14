@@ -183,6 +183,16 @@ export interface OfferResponse { status: 'accepted' | 'rejected' | 'counter'; me
 export interface SeasonRecord { season: string; division: string; pos: number; pts: number; champion: string; topScorer?: { name: string; goals: number }; manager: string; isYou: boolean; movement?: 'promoted' | 'relegated'; cup?: string; leagueCup?: string; europe?: string }
 export interface Trophy { name: string; tier: 'league' | 'cup' | 'continental' | 'super'; seasons: string[] }
 
+/** Compact historical sporting snapshot, independent of current club membership. */
+export interface DomesticCompetitionArchive {
+  year: number;
+  standings: Record<string, Array<{ clubId: string; pos: number; p: number; w: number; d: number; l: number; gf: number; ga: number; pts: number }>>;
+  champions: Record<string, string>;
+  moves: Record<string, { to: string; dir: 'promoted' | 'relegated' }>;
+  matches: Array<{ id: string; comp: string; round: string; date: string; homeId: string; awayId: string; score: MatchResult['score']; pens?: MatchResult['pens']; winnerId?: string }>;
+  playoffs: Record<string, CupState>;
+}
+
 export interface DomesticSeasonRecord {
   year: number;
   finalizedYear?: number;
@@ -195,6 +205,8 @@ export interface GameState {
   domesticSeasons?: Record<string, DomesticSeasonRecord>;
   /** Experimental independent opening-year ledger; absent in normal careers. */
   independentDomesticSeasons?: Record<string, DomesticSeasonRecord>;
+  /** Completed experimental domestic seasons, keyed by country and opening year. */
+  domesticCompetitionArchive?: Record<string, Record<string, DomesticCompetitionArchive>>;
   /** Latest experimental sporting outcome snapshot per country. */
   countrySportingOutcomes?: Record<string, { year: number; champions: Record<string, string>; moves: Record<string, { to: string; dir: 'promoted' | 'relegated' }> }>;
   version: 3;

@@ -435,12 +435,18 @@ export function setupDomesticLeagueFixtures(s: GameState, leagueIds: ReadonlySet
   }
 }
 
-export function setupSeason(s: GameState, rng: Rng) {
-  s.fixtures = [];
-  s.cups = {};
-  s.groups = {};
-  setupDomesticLeagueFixtures(s, new Set(s.world.leagues.map(l => l.id)));
+/** Initialize only selected domestic cups and super cups on an existing calendar.
+ * Callers must archive and remove old fixtures and cup state first. */
+export function setupDomesticCupFixtures(s: GameState, rng: Rng, scope: ReadonlySet<string>) {
+  for (const id of scope) {
+    const c = s.comps[id];
+    if (!c || (c.kind !== 'cup' && c.kind !== 'super')) throw new RangeError('Unknown domestic cup');
+    if (s.fixtures.some(f => f.comp === id) || s.cups[id]) throw new RangeError('Domestic cup already initialized');
+    if (c.kind === 'cup' && !slotFor(s, id, c.rounds![0])) throw new RangeError('Missing domestic cup opening round');
+    if (c.kind === 'super' && (s.qualified[id]?.length ?? 0) >= 2 && !slotFor(s, id, 'Final')) throw new RangeError('Missing super cup final');
+  }
   for (const c of Object.values(s.comps)) {
+    if (!scope.has(c.id)) continue;
     if (c.kind === 'super') {
       const [a, b] = s.qualified[c.id] ?? [];
       if (a && b) { add(s, c.id, 'Final', a, b, { ko: true, neutral: true }); s.cups[c.id] = { round: 0, alive: [a, b], exits: {} }; }
@@ -451,7 +457,19 @@ export function setupSeason(s: GameState, rng: Rng) {
       const waiting = entrants.length > p ? entrants.slice(0, entrants.length - 2 * (entrants.length - p)) : [];
       s.cups[c.id] = { round: 0, alive: waiting, exits: {} };
       for (const [h, a] of drawPairs(rng, first)) add(s, c.id, c.rounds![0], h, a, { ko: true, neutral: c.rounds![0] === 'Final' });
-    } else if (c.kind === 'continental') setupContinental(s, rng, c);
+    }
+  }
+}
+
+export function setupSeason(s: GameState, rng: Rng) {
+  s.fixtures = [];
+  s.cups = {};
+  s.groups = {};
+  setupDomesticLeagueFixtures(s, new Set(s.world.leagues.map(l => l.id)));
+  // Preserve competition iteration order, including random draws.
+  for (const c of Object.values(s.comps)) {
+    if (c.kind === 'cup' || c.kind === 'super') setupDomesticCupFixtures(s, rng, new Set([c.id]));
+    else if (c.kind === 'continental') setupContinental(s, rng, c);
   }
 }
 

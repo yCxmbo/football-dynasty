@@ -489,10 +489,19 @@ export function expireContracts(s: GameState, country?: string) {
     const record = club?.league ? s.independentDomesticSeasons?.[club.league] : undefined;
     // Scoped processing only touches completed independent domestic seasons.
     // Loans and pre-contracts need their own cross-country settlement step.
-    if (country !== undefined && (club?.country !== country || !record || record.finalizedYear !== record.year || p.loan || p.preContract)) continue;
+    if (country !== undefined && (club?.country !== country || !record || record.finalizedYear !== record.year || p.loan)) continue;
     if (country === undefined && record) continue;
     const year = country === undefined ? s.year : record!.year;
     if (p.contractEnd > year) continue;
+    if (country !== undefined && p.preContract) {
+      const wasUser = p.clubId === s.userClubId;
+      if (!honourPreContract(s, p)) continue;
+      if (wasUser) {
+        s.lineup = s.lineup.filter(id => id !== p.id);
+        inbox(s, { category: 'transfers', from: 'Director of football', subject: `${pName(p)} joins ${clubName(s, p.clubId)}`, body: ['His contract has ended and his pre-contract has been completed.'], playerId: p.id });
+      }
+      continue;
+    }
     if (p.contractType === 'youth' && p.squad !== 'First team') { p.contractEnd = year + 1; continue; }
     if (p.clubId !== s.userClubId) {
       const r = rankAt(s, p, p.clubId);

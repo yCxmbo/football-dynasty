@@ -621,10 +621,11 @@ export function cupResult(s: GameState, comp: CompId, clubId: string): string | 
 }
 
 /** Season end: promotion (automatic + play-off winner) and relegation along each country's pyramid. */
-export function promotionsAndRelegations(s: GameState) {
+export function promotionsAndRelegations(s: GameState, countryId?: string) {
   const moves: Record<string, { to: string; dir: 'promoted' | 'relegated' }> = {};
   const champions: Record<string, string> = {};
   for (const country of s.world.countries) {
+    if (countryId !== undefined && country.id !== countryId) continue;
     const ls = leaguesOf(s, country.id);
     ls.forEach((l, i) => {
       const t = leagueTableOf(s, l.id);

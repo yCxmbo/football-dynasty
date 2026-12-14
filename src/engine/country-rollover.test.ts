@@ -1,0 +1,51 @@
+import { describe, expect, it } from 'vitest';
+import { newGame } from './game';
+import { promotionsAndRelegations, leaguesOf } from './competitions';
+import { planCountryRollover } from './country-rollover';
+import type { GameState } from './types';
+
+describe('country sporting rollover', () => {
+  it('partitions shared sporting outcomes by country without changing membership', () => {
+    const s = newGame({ seed: 21, userClubId: 'ash', managerName: 'Test', currency: 'EUR' });
+    const before = JSON.stringify(s.clubs);
+    const global = promotionsAndRelegations(s);
+    const parts = s.world.countries.map(c => promotionsAndRelegations(s, c.id));
+    expect(Object.assign({}, ...parts.map(p => p.champions))).toEqual(global.champions);
+    expect(Object.assign({}, ...parts.map(p => p.moves))).toEqual(global.moves);
+    const england = promotionsAndRelegations(s, 'eng');
+    const leagueIds = new Set(leaguesOf(s, 'eng').map(l => l.id));
+    expect(Object.keys(england.champions).length).toBeGreaterThan(0);
+    expect(Object.keys(england.champions).every(id => leagueIds.has(id))).toBe(true);
+    expect(Object.values(england.moves).every(m => leagueIds.has(m.to))).toBe(true);
+    expect(JSON.stringify(s.clubs)).toBe(before);
+  });
+  it('does not prepare outcomes for unfinished or unknown pyramids', () => {
+    const s = newGame({ seed: 21, userClubId: 'ash', managerName: 'Test', currency: 'EUR' });
+    expect(planCountryRollover(s, 'eng')).toBeUndefined();
+    expect(planCountryRollover(s, 'unknown')).toBeUndefined();
+  });
+  it('requires matching domestic years across tiers and all associated playoffs', () => {
+    const s = newGame({ seed: 21, userClubId: 'ash', managerName: 'Test', currency: 'EUR' });
+    const leagues = leaguesOf(s, 'eng');
+    expect(leagues.length).toBeGreaterThan(1);
+    const ids = new Set(leagues.map(l => l.id));
+    const result = { score: [0, 0] } as NonNullable<GameState['fixtures'][number]['result']>;
+    // Populate every scheduled league round, including any not yet drawn.
+    for (const slot of s.calendar) for (const entry of slot.entries) {
+      if (!ids.has(entry.comp)) continue;
+      const fixtures = s.fixtures.filter(f => f.comp === entry.comp && f.matchday === slot.index);
+      if (!fixtures.length) {
+        const clubs = Object.values(s.clubs).filter(c => c.league === entry.comp);
+        s.fixtures.push({ id: 'test-' + entry.comp + '-' + slot.index, comp: entry.comp, round: entry.round, date: slot.date, matchday: slot.index, homeId: clubs[0].id, awayId: clubs[1].id, result });
+      } else for (const f of fixtures) f.result = result;
+    }
+    for (const c of Object.values(s.comps)) if (c.leagueId && ids.has(c.leagueId) && (c.kind === 'title' || c.kind === 'playoff')) {
+      const winner = Object.values(s.clubs).find(club => club.league === c.leagueId)!.id;
+      s.cups[c.id] = { round: 0, alive: [], exits: {}, winner };
+      for (const f of s.fixtures.filter(f => f.comp === c.id)) f.result = result;
+    }
+    expect(planCountryRollover(s, 'eng')?.year).toBe(s.year);
+    s.independentDomesticSeasons = { [leagues[0].id]: { year: s.year + 1 } };
+    expect(planCountryRollover(s, 'eng')).toBeUndefined();
+  });
+});

@@ -14,7 +14,8 @@ import { storyDay } from './stories';
 import { goalsWeek, judgeGoals, setGoals } from './goals';
 import { settleContests } from './contests';
 import { addSecondManager, asClub, forEachHuman, hotSeat, isHuman, otherCtx, type ManagerCtx } from './humans';
-import { windowsFor } from './windows';
+import { windowsFor, windowEventCandidates, windowEventKey, usesIndependentWindows } from './windows';
+import { contractSeasonYear } from './contract-years';
 import { prepFor } from './opposition';
 import { fansAfterMatch, fansNewSeason } from './fans';
 import { atmosphereLift } from './matchday';
@@ -785,25 +786,27 @@ function windowNews(state: GameState, winter: Map<string, string[]>) {
   rivalsOf(state); // a new season or a new club brings new rivals
   for (const n of youthNews(state, youthDay(state))) addMessage(state, { category: 'youth', from: 'Head of youth development', ...n, link: { screen: 'youth', label: 'Academy' } });
   const fmt = (iso: string) => new Date(iso + 'T12:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' });
-  for (const w of windowsFor(us.country, year)) {
-    if (w.name === 'Winter' && d >= addDays(w.from, -21) && d <= w.to && once('rumours-winter')) {
+  for (const w of windowEventCandidates(state, us.country)) {
+    const key = windowEventKey(state, us.country, w);
+    const independent = usesIndependentWindows(state, us.country);
+    if (w.name === 'Winter' && d >= addDays(w.from, -21) && d <= w.to && once(independent ? `rumours-${key}` : 'rumours-winter')) {
       // made once for the world; each manager gets their own news of them
-      const made = log[`${year}:rumours-made-January`];
-      log[`${year}:rumours-made-January`] = true;
+      const made = log[`${year}:rumours-made-${independent ? key : 'January'}`];
+      log[`${year}:rumours-made-${independent ? key : 'January'}`] = true;
       rumourNews(state, made ? (state.rumours ?? []).filter((r) => r.window === 'January') : makeRumours(state, createRng((state.rngState ^ 0x72756d) >>> 0), 'January'), 'January');
     }
-    if (d >= w.from && d <= w.to && once(`open-${w.name}`)) {
-      const expiring = squadOf(state, state.userClubId).filter((p) => p.squad === 'First team' && p.contractEnd <= year);
+    if (d >= w.from && d <= w.to && once(`open-${key}`)) {
+      const expiring = squadOf(state, state.userClubId).filter((p) => p.squad === 'First team' && p.contractEnd <= contractSeasonYear(state, p.loan?.from ?? p.clubId));
       addMessage(state, { category: 'transfers', from: 'Director of football', subject: `The ${w.label} is open`, body: [
         `It closes on ${fmt(w.to)}. Bids, loans and signings can be made until then.`,
-        ...(w.name === 'Winter' ? [expiring.length ? `${expiring.length} ${expiring.length === 1 ? 'player\'s contract ends' : 'players\' contracts end'} this summer: ${expiring.map((p) => p.name).join(', ')}. Renew them from their profiles or they will leave for free.` : 'No contracts run out this summer.'] : []),
+        ...(w.name === 'Winter' ? [expiring.length ? `${expiring.length} ${expiring.length === 1 ? 'player\'s contract ends' : 'players\' contracts end'} this season: ${expiring.map((p) => p.name).join(', ')}. Renew them from their profiles or they will leave for free.` : 'No contracts run out this season.'] : []),
       ] });
     }
-    if (d === w.to && once(`deadline-${w.name}`)) addMessage(state, { category: 'transfers', from: 'Director of football', subject: `Deadline day: the ${w.label} closes tonight`, body: ['Any deal still to be done has to be done today. Follow the day live: late bids for our players, agents calling, and every deal around the league as it happens.'], link: { screen: 'deadline', label: 'Follow deadline day live' } });
+    if (d === w.to && once(`deadline-${key}`)) addMessage(state, { category: 'transfers', from: 'Director of football', subject: `Deadline day: the ${w.label} closes tonight`, body: ['Any deal still to be done has to be done today. Follow the day live: late bids for our players, agents calling, and every deal around the league as it happens.'], link: { screen: 'deadline', label: 'Follow deadline day live' } });
     // squad registration: a reminder a week before the close, and the lists are frozen when it shuts
-    if (d === addDays(w.to, -7) && compsFor(state, us.id).length && once(`reg-remind-${w.name}`))
+    if (d === addDays(w.to, -7) && compsFor(state, us.id).length && once(`reg-remind-${key}`))
       addMessage(state, { category: 'transfers', from: 'Director of football', subject: 'Squad registration closes in a week', body: [`Our lists for ${compsFor(state, us.id).map((c) => rulesFor(state, c)!.name).join(' and ')} are frozen when the ${w.label} closes. Check them on the Squad screen (Registration): anyone not registered can't play in that competition until the next window.`], link: { screen: 'squad', label: 'Squad registration' } });
-    if (d > w.to && once(`closed-${w.name}`)) {
+    if (d > w.to && once(`closed-${key}`)) {
       const notes = freezeLists(state, us.id);
       if (notes.length) addMessage(state, { category: 'transfers', from: 'Director of football', subject: 'Squad lists registered', body: notes });
       state.negotiations = {};

@@ -1,3 +1,4 @@
+import { contractSeasonYear, newContractEnd } from './contract-years';
 import { derbyName } from './rivalries';
 import { inAdministration } from './distress';
 /* Contract drama: release clauses (Spanish clubs have one for every player), players who won't renew,
@@ -25,10 +26,11 @@ const clubLevel = (rep: number) => 60 + rep * 1.15;
 
 /** In his final year: does he want to leave rather than renew? (Unhappy, or far too good for the club.) Fixed for the season. */
 export function wantsOut(s: GameState, p: Player) {
-  if (p.contractEnd > s.year || p.age > 31) return false;
+  const year = contractSeasonYear(s, p.loan?.from ?? p.clubId);
+  if (p.contractEnd > year || p.age > 31) return false;
   const tooGood = p.ability >= clubLevel(s.clubs[p.clubId]?.reputation ?? 50) + 18;
   if (!tooGood && p.morale !== 'low') return false;
-  return hash(`${p.id}|${s.year}`) % 100 < (tooGood ? 65 : 45);
+  return hash(`${p.id}|${year}`) % 100 < (tooGood ? 65 : 45);
 }
 
 function message(s: GameState, m: Pick<InboxMessage, 'subject' | 'body'> & { playerId?: string; from?: string }) {
@@ -64,7 +66,7 @@ export function triggerClauses(s: GameState, rng: Rng) {
 export function preContracts(s: GameState, rng: Rng) {
   const us = s.clubs[s.userClubId];
   for (const p of Object.values(s.players)) {
-    if (p.clubId !== us.id || p.preContract || p.contractEnd > s.year || p.squad !== 'First team' || p.loan || p.age > 33) continue;
+    if (p.clubId !== us.id || p.preContract || p.contractEnd > contractSeasonYear(s, us.id) || p.squad !== 'First team' || p.loan || p.age > 33) continue;
     if (!rng.chance(wantsOut(s, p) ? 0.25 : 0.06)) continue;
     const suitors = Object.values(s.clubs).filter((c) => c.id !== us.id && !derbyName(s, us.id, c.id) && c.league && !inAdministration(c) && clubLevel(c.reputation) >= p.ability - 10 && c.reputation >= us.reputation - 10);
     if (!suitors.length) continue;
@@ -79,7 +81,13 @@ export function preContracts(s: GameState, rng: Rng) {
 export function honourPreContract(s: GameState, p: Player) {
   const to = p.preContract && s.clubs[p.preContract];
   if (!to) return false;
-  p.clubId = to.id; p.preContract = undefined; p.contractEnd = s.year + 3; p.wage = Math.round(p.wage * 1.15); p.joined = s.year + 1; p.captain = false;
+  const source = s.clubs[p.clubId];
+  const sourceRecord = source?.league ? s.independentDomesticSeasons?.[source.league] : undefined;
+  if (sourceRecord && (sourceRecord.finalizedYear !== sourceRecord.year || p.contractEnd > sourceRecord.year || p.loan)) return false;
+  const destinationRecord = to.league ? s.independentDomesticSeasons?.[to.league] : undefined;
+  const joined = destinationRecord ? destinationRecord.year + (destinationRecord.finalizedYear === destinationRecord.year ? 1 : 0) : s.year + 1;
+  const end = destinationRecord ? newContractEnd(s, to.id, 3) : s.year + 3;
+  p.clubId = to.id; p.preContract = undefined; p.contractEnd = end; p.wage = Math.round(p.wage * 1.15); p.joined = joined; p.captain = false;
   noteJoined(s, p);
   return true;
 }

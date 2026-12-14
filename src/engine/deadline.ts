@@ -11,7 +11,8 @@ import { createRng } from './rng';
 import { signingBlocked } from './rules';
 import { bidLines, inbox, newBid } from './transfers';
 import { FREE_AGENT, seasonLabel, type GameState, type Player } from './types';
-import { dateOf as today, openWindow, windowsFor, type WindowDates } from './windows';
+import { dateOf as today, openWindow, windowEventCandidates, usesIndependentWindows, type WindowDates } from './windows';
+import { independentMarketEvent } from './independent-market-events';
 import { agentOf } from './agents';
 
 export const OPEN = 9, CLOSE = 23;
@@ -19,7 +20,7 @@ export const OPEN = 9, CLOSE = 23;
 const SUMMER_CHANCE = 0.3;
 export type TickerKind = 'info' | 'deal' | 'bid' | 'approach' | 'in' | 'out' | 'lapsed';
 export interface TickerItem { hour: number; kind: TickerKind; text: string; playerId?: string; bidId?: string; fee?: number; /** A deal in another country. */ abroad?: boolean }
-export interface DeadlineState { date: string; window: 'Summer' | 'Winter'; hour: number; ticker: TickerItem[]; bidUntil: Record<string, number>; squad: string[]; done: boolean }
+export interface DeadlineState { date: string; window: 'Summer' | 'Winter'; hour: number; ticker: TickerItem[]; bidUntil: Record<string, number>; squad: string[]; done: boolean; marketAlreadySettled?: boolean }
 
 const m1 = (v: number) => `${Math.round(v / 1e5) / 10}M`;
 const hash = (t: string) => { let h = 2166136261; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
@@ -28,7 +29,7 @@ const userCountry = (s: GameState) => s.clubs[s.userClubId]?.country;
 /** Your window that closes today, if any. */
 export function closingWindow(s: GameState): WindowDates | undefined {
   const d = today(s);
-  return windowsFor(userCountry(s), s.year).find((w) => w.to === d);
+  return windowEventCandidates(s, userCountry(s)).find((w) => w.to === d);
 }
 
 /** Deadline day is on, and not yet finished. */
@@ -46,7 +47,13 @@ export function startDeadline(s: GameState): DeadlineState | undefined {
   if (s.deadline?.date === w.to) return s.deadline;
   s.deadline = { date: w.to, window: w.name, hour: OPEN, ticker: [], bidUntil: {}, squad: squadOf(s, s.userClubId).map((p) => p.id), done: false };
   // the business normally done the day after the winter window closes happens today instead
-  if (w.name === 'Winter') (s.windowLog ??= {})[`${s.year}:market-${userCountry(s)}`] = true;
+  const country = userCountry(s);
+  if (country && usesIndependentWindows(s, country)) {
+    const event = independentMarketEvent(country, w);
+    const log = (s.windowLog ??= {});
+    s.deadline.marketAlreadySettled = !!log[event.key];
+    log[event.key] = true;
+  } else if (w.name === 'Winter') (s.windowLog ??= {})[`${s.year}:market-${country}`] = true;
   s.deadline.ticker.push({ hour: OPEN, kind: 'info', text: `Deadline day: the ${w.label} shuts at midnight. Phones are ringing.` });
   hourEvents(s);
   return s.deadline;
@@ -86,7 +93,9 @@ function hourEvents(s: GameState) {
     if (b?.status === 'open' && until <= h) { b.status = 'expired'; dl.ticker.push({ hour: h, kind: 'lapsed', text: `${s.clubs[b.fromClubId]?.name} withdraw their offer for ${s.players[b.playerId]?.name}.`, playerId: b.playerId }); }
   }
   // computer clubs' business: each club in its hour
-  const deals = runMarket(s, rng, dl.window === 'Winter' ? 'January' : 'Summer', seasonLabel(s.year), country, { buyer: (id) => hourOf(id, dl.date) === h, keepRumours: h < CLOSE, light: dl.window === 'Summer', chance: SUMMER_CHANCE });
+  const closing = closingWindow(s);
+  const event = country && closing && usesIndependentWindows(s, country) ? independentMarketEvent(country, closing) : undefined;
+  const deals = dl.marketAlreadySettled ? [] : runMarket(s, rng, event?.window ?? (dl.window === 'Winter' ? 'January' : 'Summer'), seasonLabel(event?.year ?? s.year), country, { buyer: (id) => hourOf(id, dl.date) === h, keepRumours: h < CLOSE, light: !event && dl.window === 'Summer', chance: event ? undefined : SUMMER_CHANCE });
   for (const p of deals) {
     const t = s.records?.deals?.find((x) => x.playerId === p.id); // the deal just recorded (fee and seller)
     const fee = t?.fee ?? marketFee(s, p), from = t?.from ?? '';
@@ -127,7 +136,7 @@ function hourEvents(s: GameState) {
 /** One deal in another country whose summer window is still open today (a big club there buys). */
 function abroad(s: GameState, rng: ReturnType<typeof createRng>, h: number) {
   const dl = s.deadline!, mine = userCountry(s);
-  const open = s.world.countries.filter((c) => c.id !== mine && openWindow(s, c.id)?.name === 'Summer');
+  const open = s.world.countries.filter((c) => c.id !== mine && !usesIndependentWindows(s, c.id) && openWindow(s, c.id)?.name === 'Summer');
   if (!open.length) return;
   const country = open[rng.int(0, open.length - 1)];
   const buyers = Object.values(s.clubs).filter((c) => c.country === country.id && c.league && c.reputation >= 60);

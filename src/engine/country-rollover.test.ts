@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { newGame } from './game';
-import { promotionsAndRelegations, leaguesOf } from './competitions';
-import { planCountryRollover } from './country-rollover';
+import { promotionsAndRelegations, leaguesOf, clubsInLeague } from './competitions';
+import { planCountryRollover, applyCountrySportingOutcomes } from './country-rollover';
 import type { GameState } from './types';
 
 describe('country sporting rollover', () => {
@@ -23,6 +23,7 @@ describe('country sporting rollover', () => {
     const s = newGame({ seed: 21, userClubId: 'ash', managerName: 'Test', currency: 'EUR' });
     expect(planCountryRollover(s, 'eng')).toBeUndefined();
     expect(planCountryRollover(s, 'unknown')).toBeUndefined();
+    expect(applyCountrySportingOutcomes(s, 'eng')).toBe(false);
   });
   it('requires matching domestic years across tiers and all associated playoffs', () => {
     const s = newGame({ seed: 21, userClubId: 'ash', managerName: 'Test', currency: 'EUR' });
@@ -47,5 +48,18 @@ describe('country sporting rollover', () => {
     expect(planCountryRollover(s, 'eng')?.year).toBe(s.year);
     s.independentDomesticSeasons = { [leagues[0].id]: { year: s.year + 1 } };
     expect(planCountryRollover(s, 'eng')).toBeUndefined();
+    delete s.independentDomesticSeasons;
+    const plan = planCountryRollover(s, 'eng')!;
+    const sizes = leagues.map(l => clubsInLeague(s, l.id).length);
+    const before = Object.fromEntries(Object.values(s.clubs).map(c => [c.id, c.league]));
+    expect(applyCountrySportingOutcomes(s, 'eng')).toBe(true);
+    expect(leagues.map(l => clubsInLeague(s, l.id).length)).toEqual(sizes);
+    expect(s.countrySportingOutcomes?.eng).toEqual({ year: s.year, ...plan.outcomes });
+    for (const club of Object.values(s.clubs)) {
+      expect(club.league).toBe(plan.outcomes.moves[club.id]?.to ?? before[club.id]);
+    }
+    expect(applyCountrySportingOutcomes(s, 'eng')).toBe(false);
+    const loaded = JSON.parse(JSON.stringify(s)) as GameState;
+    expect(applyCountrySportingOutcomes(loaded, 'eng')).toBe(false);
   });
 });

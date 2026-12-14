@@ -1,6 +1,7 @@
 /* Pre-season friendlies and tours. Arranged before the first game of the season; played on the weekends
    before it. They don't count for stats or records; each one played sharpens your team for the opening weeks. */
 import type { Rng } from './rng';
+import { reindexTvRounds } from './calendar-tv-reindex';
 import type { Fixture, GameState } from './types';
 
 export interface FriendlyOffer { clubId: string; kind: 'home' | 'tour'; region?: string; fee: number }
@@ -53,8 +54,10 @@ export function arrangeFriendly(s: GameState, clubId: string): string | null {
   const first = new Date(s.calendar[0].date + 'T12:00:00Z');
   first.setUTCDate(first.getUTCDate() - 7);
   for (const f of s.fixtures) f.matchday += 1;
-  s.calendar = [{ index: 0, date: first.toISOString().slice(0, 10), week: 0, day: 'Sat', entries: [{ comp: 'friendly', round: offer.kind === 'tour' ? `${offer.region} tour` : 'Friendly' }] }, ...s.calendar];
-  s.calendar.forEach((sl, i) => { sl.index = i; });
+  const calendar: GameState['calendar'] = [{ index: 1, date: first.toISOString().slice(0, 10), week: Math.min(0, s.calendar[0].week - 1), day: 'Sat', entries: [{ comp: 'friendly', round: offer.kind === 'tour' ? `${offer.region} tour` : 'Friendly' }] }, ...s.calendar.map((slot, i) => ({ ...slot, index: i + 2 }))];
+  const tvRounds = reindexTvRounds(s, calendar, new Set());
+  s.calendar = calendar;
+  if (tvRounds) s.tvRounds = tvRounds;
   const tour = offer.kind === 'tour';
   (s.friendlyFees ??= {});
   const f: Fixture = { id: `x${s.nextId++}`, comp: 'friendly', round: tour ? `${offer.region} tour` : 'Friendly', matchday: 1, date: s.calendar[0].date,

@@ -255,7 +255,7 @@ export interface GameState {
   /** AI managers: every other club's, and those out of work. */
   managers?: import('./managers').ManagersState;
   /** Options to buy players you had on loan, open until the summer window shuts. */
-  loanOptions?: Array<{ playerId: string; fromId: string; fee: number; year: number }>;
+  loanOptions?: Array<{ playerId: string; fromId: string; fee: number; year: number; deadline?: string; borrowerId?: string }>;
   /** Window events already handled this season (opening news, AI winter business per country...). */
   windowLog?: Record<string, boolean>;
   /** Your clubs' frozen registration lists, by "competition:club" (computer-run clubs use their best valid list). */

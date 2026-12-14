@@ -1,3 +1,4 @@
+import { newContractEnd } from './contract-years';
 /* Contract talks with your own players, beyond wage and length: the squad role you promise him (his playing-time
    expectation), yearly wage rises, relegation and promotion wage clauses, a minimum-fee release clause, and
    promises (the captaincy, a quality signing this window). Each term moves the wage he'll accept. Terms then
@@ -59,8 +60,7 @@ export function negotiate(s: GameState, playerId: string, o: Offer): string | nu
   if (o.wage - p.wage > club.wageBudget - wageBill(s)) return 'The board refuses: the raise would take you over the wage budget.';
   const want = askingWage(s, p, o);
   if (o.wage < want * 0.97) return `${pName(p)} turns it down. For this package he wants about ${Math.round(want / 1000)}k a week.`;
-  const over = s.matchday > s.calendar.length;
-  p.wage = o.wage; p.contractEnd = s.year + o.years - (over ? 0 : 1);
+  p.wage = o.wage; p.contractEnd = newContractEnd(s, p.clubId, o.years);
   if (p.contractType === 'youth' && p.squad === 'First team') p.contractType = 'full-time';
   if (p.morale === 'low') p.morale = 'ok';
   p.terms = { ...(o.terms.role ? { role: o.terms.role } : {}), ...(o.terms.rise ? { rise: o.terms.rise } : {}), ...(o.terms.relegationCut ? { relegationCut: o.terms.relegationCut } : {}), ...(o.terms.promotionRise ? { promotionRise: o.terms.promotionRise } : {}) };

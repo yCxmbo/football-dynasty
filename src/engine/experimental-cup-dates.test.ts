@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { newGame } from './game';
 import { makeCalendar, topLeague } from './competitions';
+import { seasonProfile } from './season-profiles';
 
 describe('experimental domestic cup dates', () => {
   it('shifts domestic cups with their league opening while preserving round intervals', () => {
@@ -32,10 +33,10 @@ describe('experimental domestic cup dates', () => {
     }
     expect(shifted).toBeGreaterThan(0);
   });
-  it('leaves continental rounds on their existing dates', () => {
+  it('leaves cross-year and mixed continental rounds on their existing dates', () => {
     const s = newGame({ seed: 21, userClubId: 'ash', managerName: 'Test', currency: 'EUR' });
     const dates = (experimentalDomestic: boolean) => makeCalendar(s, s.year, { experimentalDomestic }).flatMap(slot =>
-      slot.entries.filter(e => s.comps[e.comp]?.kind === 'continental').map(e => [e.comp, e.round, slot.date])).sort();
+      slot.entries.filter(e => s.comps[e.comp]?.kind === 'continental' && !Object.entries(s.world.continental.find(c => c.id === e.comp)?.places ?? {}).filter(([, n]) => n > 0).every(([country]) => seasonProfile(country).format === 'calendar-year')).map(e => [e.comp, e.round, slot.date])).sort();
     expect(dates(true)).toEqual(dates(false));
   });
 });

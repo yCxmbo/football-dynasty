@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { newGame } from './game';
-import { promotionsAndRelegations, leaguesOf, clubsInLeague } from './competitions';
+import { promotionsAndRelegations, leaguesOf, clubsInLeague, leagueTableOf } from './competitions';
 import { planCountryRollover, applyCountrySportingOutcomes } from './country-rollover';
 import type { GameState } from './types';
 
@@ -52,7 +52,18 @@ describe('country sporting rollover', () => {
     const plan = planCountryRollover(s, 'eng')!;
     const sizes = leagues.map(l => clubsInLeague(s, l.id).length);
     const before = Object.fromEntries(Object.values(s.clubs).map(c => [c.id, c.league]));
+    const standings = Object.fromEntries(leagues.map(l => [l.id, leagueTableOf(s, l.id).map(r => r.clubId)]));
     expect(applyCountrySportingOutcomes(s, 'eng')).toBe(true);
+    const archive = s.domesticCompetitionArchive?.eng?.[s.year];
+    expect(archive).toBeDefined();
+    expect(archive!.champions).toEqual(plan.outcomes.champions);
+    expect(archive!.moves).toEqual(plan.outcomes.moves);
+    for (const l of leagues) expect(archive!.standings[l.id].map(r => r.clubId)).toEqual(standings[l.id]);
+    expect(archive!.matches.length).toBeGreaterThan(0);
+    const archived = JSON.stringify(archive);
+    const match = s.fixtures.find(f => f.id === archive!.matches[0].id)!;
+    match.result = { ...match.result!, score: [9, 9] };
+    expect(JSON.stringify(archive)).toBe(archived);
     expect(leagues.map(l => clubsInLeague(s, l.id).length)).toEqual(sizes);
     expect(s.countrySportingOutcomes?.eng).toEqual({ year: s.year, ...plan.outcomes });
     for (const club of Object.values(s.clubs)) {
@@ -61,5 +72,6 @@ describe('country sporting rollover', () => {
     expect(applyCountrySportingOutcomes(s, 'eng')).toBe(false);
     const loaded = JSON.parse(JSON.stringify(s)) as GameState;
     expect(applyCountrySportingOutcomes(loaded, 'eng')).toBe(false);
+    expect(JSON.stringify(loaded.domesticCompetitionArchive?.eng?.[s.year])).toBe(archived);
   });
 });

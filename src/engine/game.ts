@@ -16,6 +16,7 @@ import { settleContests } from './contests';
 import { addSecondManager, asClub, forEachHuman, hotSeat, isHuman, otherCtx, type ManagerCtx } from './humans';
 import { windowsFor, windowEventCandidates, windowEventKey, usesIndependentWindows } from './windows';
 import { contractSeasonYear } from './contract-years';
+import { independentMarketEvents } from './independent-market-events';
 import { prepFor } from './opposition';
 import { fansAfterMatch, fansNewSeason } from './fans';
 import { atmosphereLift } from './matchday';
@@ -729,6 +730,14 @@ function newDay(state: GameState) {
     addMessage(state, { category: 'media', from: 'Commercial director', subject: `Picked for TV: ${opp.name}`, body: [`Our game against ${opp.name} will be shown live: kick-off moves to ${f.tv!.day} ${f.tv!.time}.`, `Each club earns a TV fee of ${Math.round(tvFee(state, f) / 1e4) / 100}M.`, ...(f.tv!.shift ? [`That is ${f.tv!.shift === 1 ? 'a day' : 'two days'} less rest before our next match.`] : [])] });
   } });
   const winter = winterBusiness(state);
+  for (const event of independentMarketEvents(state)) {
+    (state.windowLog ??= {})[event.key] = true;
+    let h = 0; for (const ch of event.key) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    const deals = runMarket(state, createRng((state.rngState ^ h) >>> 0), event.window, seasonLabel(event.year), event.country);
+    forEachHuman(state, () => {
+      if (state.clubs[state.userClubId]?.country === event.country) marketNews(state, event.window, deals.map(p => p.id));
+    });
+  }
   forEachHuman(state, () => windowNews(state, winter));
 }
 /** A new day for the manager swapped in: youth candidates, promises, scouting, the pre-match press, badges. */
@@ -763,6 +772,7 @@ function winterBusiness(state: GameState) {
   const out = new Map<string, string[]>();
   const countries = new Set(Object.values(state.clubs).filter((c) => c.league).map((c) => c.country));
   for (const country of countries) {
+    if (usesIndependentWindows(state, country)) continue;
     const w = windowsFor(country, year).find((x) => x.name === 'Winter');
     if (!w || d <= w.to || log[`${year}:market-${country}`]) continue;
     log[`${year}:market-${country}`] = true;
@@ -895,7 +905,7 @@ export function startNewSeason(state: GameState) {
   withSquadIndex(state, () => rollover(state));
   delete state.today; // the new season starts on its first fixture date
   delete state.talks;
-  if (state.windowLog) for (const k of Object.keys(state.windowLog)) if (!k.startsWith(`${state.year}:`)) delete state.windowLog[k];
+  if (state.windowLog) for (const k of Object.keys(state.windowLog)) if (!k.startsWith(`${state.year}:`) && !k.startsWith('independent-market:')) delete state.windowLog[k];
   if (state.tvRounds) for (const k of Object.keys(state.tvRounds)) if (!k.startsWith(`${state.year}:`)) delete state.tvRounds[k];
   tagNamesakes(state); // new youngsters may share a name with someone
   recordValuations(state);
@@ -1108,7 +1118,7 @@ function rollover(state: GameState) {
   });
 
   state.year++;
-  const summerDeals = runMarket(state, rng, 'Summer', seasonLabel(state.year));
+  const summerDeals = runMarket(state, rng, 'Summer', seasonLabel(state.year), undefined, { buyer: id => !usesIndependentWindows(state, state.clubs[id]?.country) });
   aiTransfers(state, rng);
   forEachHuman(state, () => marketNews(state, 'Summer', summerDeals.map((p) => p.id)));
   pruneFreeAgents(state);

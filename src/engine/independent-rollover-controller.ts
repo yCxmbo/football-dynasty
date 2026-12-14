@@ -48,14 +48,14 @@ export interface IndependentRolloverResult {
  * are installed first so continental qualification can consume them. Related
  * continental tiers roll as a batch only when all are explicitly enabled and
  * complete. Failed transactions leave the last accepted state unchanged.
- * This is not yet wired into live simulation or economic season settlement. */
+ * This is not yet wired into live simulation ; other economic season settlement remains pending. */
 export function prepareIndependentRollovers(s: GameState): IndependentRolloverResult {
   const candidates = independentRolloverCandidates(s);
   const result: IndependentRolloverResult = { state: s, countries: [], continental: [], deferredCountries: [], deferredContinental: [] };
   // Capture the simulation date before replacing any calendar slots.
   const cutoff = dateOf(s);
   for (const country of candidates.countries) {
-    const draft = prepareAtomicDomesticRollover(result.state, country, { includeCups: true });
+    const draft = prepareAtomicDomesticRollover(result.state, country, { includeCups: true, settleContracts: true });
     if (!draft) { result.deferredCountries.push(country); continue; }
     if (!draft.today) draft.today = cutoff;
     result.state = draft;

@@ -201,6 +201,17 @@ export interface DomesticCupArchive {
   matches: DomesticCompetitionArchive['matches'];
 }
 
+export interface ContinentalCompetitionArchive {
+  year: number;
+  competitionId: string;
+  qualification?: ContinentalSeasonRecord['qualification'];
+  entrants: string[];
+  state: CupState;
+  groups: string[][];
+  standings: Array<DomesticCompetitionArchive['standings'][string]>;
+  matches: DomesticCompetitionArchive['matches'];
+}
+
 export interface ContinentalSeasonRecord {
   year: number;
   finalizedYear?: number;
@@ -221,6 +232,8 @@ export interface GameState {
   independentDomesticSeasons?: Record<string, DomesticSeasonRecord>;
   /** Experimental continental lifecycle records, keyed by competition. */
   independentContinentalSeasons?: Record<string, ContinentalSeasonRecord>;
+  /** Completed continental competitions, keyed by competition and season year. */
+  continentalCompetitionArchive?: Record<string, Record<string, ContinentalCompetitionArchive>>;
   /** Completed experimental domestic seasons, keyed by country and opening year. */
   domesticCompetitionArchive?: Record<string, Record<string, DomesticCompetitionArchive>>;
   /** Completed domestic cups and super cups, keyed by competition and opening year. */

@@ -48,7 +48,7 @@ function datedWindows(country: string | undefined, date: string): WindowDates[] 
   return [year - 1, year, year + 1].flatMap(y => windowsFor(country, y)).sort((a, b) => a.from.localeCompare(b.from));
 }
 
-function usesIndependentWindows(s: GameState, country: string | undefined): boolean {
+export function usesIndependentWindows(s: GameState, country: string | undefined): boolean {
   return !!s.independentDomesticSeasons && s.world.leagues.some(l => l.country === country && !!s.independentDomesticSeasons?.[l.id]);
 }
 
@@ -67,4 +67,22 @@ export function openWindow(s: GameState, country: string | undefined): WindowDat
 export function nextWindow(s: GameState, country: string | undefined): WindowDates | undefined {
   const d = dateOf(s);
   return (usesIndependentWindows(s, country) ? datedWindows(country, d) : windowsFor(country, s.year)).filter((w) => w.from > d).sort((a, b) => a.from.localeCompare(b.from))[0];
+}
+
+/** Event candidates for independent careers: retain only the current or
+ * approaching window, plus the day immediately after closure. Avoid replaying
+ * historical closing events when a country first joins the rolling calendar. */
+export function windowEventCandidates(s: GameState, country: string | undefined): WindowDates[] {
+  if (!usesIndependentWindows(s, country)) return windowsFor(country, s.year);
+  const d = dateOf(s);
+  const time = Date.parse(d);
+  if (!Number.isFinite(time)) return [];
+  const soon = new Date(time + 21 * 86400000).toISOString().slice(0, 10);
+  const yesterday = new Date(time - 86400000).toISOString().slice(0, 10);
+  return datedWindows(country, d).filter(w => w.from <= soon && w.to >= yesterday);
+}
+
+/** Stable per-window identity for recurring independent registration events. */
+export function windowEventKey(s: GameState, country: string | undefined, w: WindowDates): string {
+  return usesIndependentWindows(s, country) ? `${country ?? ''}:${w.from}:${w.name}` : w.name;
 }

@@ -267,7 +267,7 @@ export function makeOffer(s: GameState, playerId: string, o: OfferTerms): OfferO
   const started = !isFree(p) ? maybeContest(s, p, o, askingPrice(s, p)) : undefined;
   if (started) return save(neg, { status: 'counter', counter: Math.max(...started.rivals.map((r) => r.fee)), message: `Bidding war: ${started.rivals.map((r) => clubName(s, r.clubId)).join(' and ')} have also bid. Improve your offer by ${started.until}, or wait for his decision.` })
   completeTransfer(s, p, o);
-  return save(neg, { status: 'accepted', message: `${pName(p)} has signed through season ${p.contractEnd}.`, done: true });
+  return save(neg, { status: 'accepted', message: `${pName(p)} has signed until June ${s.year + o.years}.`, done: true });
 }
 
 function save(neg: { lastResponse?: OfferResponse }, r: OfferOutcome): OfferOutcome {

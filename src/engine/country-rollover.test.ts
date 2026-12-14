@@ -91,7 +91,7 @@ describe('country sporting rollover', () => {
       expect(withCups!.domesticCupArchive?.[c.id]?.[s.year]?.state.winner).toBe(completed.cups[c.id].winner);
       const fresh = withCups!.fixtures.filter(f => f.comp === c.id);
       expect(fresh.length).toBeGreaterThan(0);
-      expect(fresh.every(f => !f.result && f.date > completed.calendar.at(-1)!.date)).toBe(true);
+      expect(fresh.every(f => !f.result && f.date > completed.calendar[completed.calendar.length - 1].date)).toBe(true);
     }
     expect(withCups!.qualified['sc-eng']).toHaveLength(2);
     expect(new Set(withCups!.qualified['sc-eng']).size).toBe(2);

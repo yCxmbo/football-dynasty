@@ -69,6 +69,23 @@ describe('country sporting rollover', () => {
       expect(rolled!.fixtures.filter(f => f.comp === l.id).every(f => !f.result)).toBe(true);
     }
     expect(prepareAtomicDomesticRollover(rolled!, 'eng')).toBeUndefined();
+    // Settlement runs before the domestic ledger advances and is scoped to England.
+    const settlement = structuredClone(completed);
+    const expiring = Object.values(settlement.players).find(p => p.clubId === settlement.userClubId && !p.loan && !p.preContract)!;
+    expiring.contractType = 'full-time';
+    expiring.contractEnd = settlement.year;
+    const foreign = Object.values(settlement.players).find(p => settlement.clubs[p.clubId]?.country !== 'eng' && settlement.clubs[p.clubId] && !p.loan)!;
+    foreign.contractEnd = settlement.year;
+    const foreignClub = foreign.clubId;
+    const snapshot = JSON.stringify(settlement);
+    const settled = prepareAtomicDomesticRollover(settlement, 'eng', { settleContracts: true });
+    expect(settled).toBeDefined();
+    expect(JSON.stringify(settlement)).toBe(snapshot);
+    expect(settled!.players[expiring.id].clubId).not.toBe(settlement.userClubId);
+    expect(settled!.players[foreign.id].clubId).toBe(foreignClub);
+    expect(settled!.players[foreign.id].contractEnd).toBe(settlement.year);
+    expect(prepareAtomicDomesticRollover(settled!, 'eng', { settleContracts: true })).toBeUndefined();
+
     // Opt-in cup rollover rejects unfinished cups without touching the save.
     expect(prepareAtomicDomesticRollover(completed, 'eng', { includeCups: true })).toBeUndefined();
     expect(JSON.stringify(completed)).toBe(original);

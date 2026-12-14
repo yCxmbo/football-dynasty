@@ -482,14 +482,22 @@ export function renewContract(s: GameState, playerId: string, wage: number, year
  * AI clubs keep useful players; everyone else (and the user's unrenewed players) become free agents.
  * Youth contracts are extended automatically (youth players leave at 22 instead).
  */
-export function expireContracts(s: GameState) {
+export function expireContracts(s: GameState, country?: string) {
   for (const p of Object.values(s.players)) {
-    if (p.clubId === FREE_AGENT || p.contractEnd > s.year) continue;
-    if (p.contractType === 'youth' && p.squad !== 'First team') { p.contractEnd = s.year + 1; continue; }
+    if (p.clubId === FREE_AGENT) continue;
+    const club = s.clubs[p.clubId];
+    const record = club?.league ? s.independentDomesticSeasons?.[club.league] : undefined;
+    // Scoped processing only touches completed independent domestic seasons.
+    // Loans and pre-contracts need their own cross-country settlement step.
+    if (country !== undefined && (club?.country !== country || !record || record.finalizedYear !== record.year || p.loan || p.preContract)) continue;
+    if (country === undefined && record) continue;
+    const year = country === undefined ? s.year : record!.year;
+    if (p.contractEnd > year) continue;
+    if (p.contractType === 'youth' && p.squad !== 'First team') { p.contractEnd = year + 1; continue; }
     if (p.clubId !== s.userClubId) {
       const r = rankAt(s, p, p.clubId);
       const years = aiRenewalYears(s, p, r);
-      if (years) { p.contractEnd = s.year + years; continue; }
+      if (years) { p.contractEnd = year + years; continue; }
     } else if (honourPreContract(s, p)) {
       inbox(s, { category: 'transfers', from: 'Director of football', subject: `${pName(p)} joins ${clubName(s, p.clubId)}`, body: [`${pName(p)}'s contract has run out and he has joined ${clubName(s, p.clubId)} on the pre-contract he signed.`] });
       s.lineup = s.lineup.filter((id) => id !== p.id);

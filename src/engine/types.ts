@@ -195,6 +195,8 @@ export interface GameState {
   domesticSeasons?: Record<string, DomesticSeasonRecord>;
   /** Experimental independent opening-year ledger; absent in normal careers. */
   independentDomesticSeasons?: Record<string, DomesticSeasonRecord>;
+  /** Latest experimental sporting outcome snapshot per country. */
+  countrySportingOutcomes?: Record<string, { year: number; champions: Record<string, string>; moves: Record<string, { to: string; dir: 'promoted' | 'relegated' }> }>;
   version: 3;
   seed: number;
   rngState: number;

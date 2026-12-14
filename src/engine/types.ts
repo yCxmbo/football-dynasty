@@ -193,6 +193,14 @@ export interface DomesticCompetitionArchive {
   playoffs: Record<string, CupState>;
 }
 
+export interface DomesticCupArchive {
+  year: number;
+  competitionId: string;
+  country: string;
+  state: CupState;
+  matches: DomesticCompetitionArchive['matches'];
+}
+
 export interface DomesticSeasonRecord {
   year: number;
   finalizedYear?: number;
@@ -207,6 +215,8 @@ export interface GameState {
   independentDomesticSeasons?: Record<string, DomesticSeasonRecord>;
   /** Completed experimental domestic seasons, keyed by country and opening year. */
   domesticCompetitionArchive?: Record<string, Record<string, DomesticCompetitionArchive>>;
+  /** Completed domestic cups and super cups, keyed by competition and opening year. */
+  domesticCupArchive?: Record<string, Record<string, DomesticCupArchive>>;
   /** Latest experimental sporting outcome snapshot per country. */
   countrySportingOutcomes?: Record<string, { year: number; champions: Record<string, string>; moves: Record<string, { to: string; dir: 'promoted' | 'relegated' }> }>;
   version: 3;

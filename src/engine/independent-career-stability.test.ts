@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { compactJSON, expandJSON } from '../savecodec';
 import { newGame, playMatchday, seasonOver, today } from './game';
-import { career } from './career';
+import { career, moveTo } from './career';
 import { clubsInLeague } from './competitions';
 import { hasIndependentLiveCalendar } from './live-independent-rollover';
 import { independentRolloverCandidates } from './independent-rollover-controller';
+import { createRng } from './rng';
 import { FREE_AGENT, type GameState } from './types';
 
 function assertIntegrity(s: GameState) {
@@ -29,7 +30,7 @@ function assertIntegrity(s: GameState) {
 }
 
 describe('experimental independent career stability', () => {
-  it('simulates a bounded rolling calendar and reports completed and deferred transitions', () => {
+  it('completes three independent seasons for every domestic and continental competition', () => {
     let s = newGame({ seed: 73, userClubId: 'ash', managerName: 'Stability', currency: 'EUR', experimentalIndependentRollover: true });
     const sizes = new Map(s.world.leagues.map(l => [l.id, clubsInLeague(s, l.id).length]));
     const start = today(s);
@@ -37,10 +38,16 @@ describe('experimental independent career stability', () => {
     let steps = 0;
     let stop = 'step limit';
     assertIntegrity(s);
-    // Diagnostic first: report unresolved calendar exhaustion rather than
-    // hiding it by invoking the incompatible shared season reset.
-    while (steps < 180) {
-      if (career(s).sacked) { stop = 'manager dismissed'; break; }
+    const target = initialYear + 3;
+    const reachedTarget = () =>
+      s.world.leagues.every(l => (s.independentDomesticSeasons?.[l.id]?.year ?? 0) >= target) &&
+      Object.values(s.comps).filter(c => c.kind === 'continental').every(c => (s.independentContinentalSeasons?.[c.id]?.year ?? 0) >= target);
+    while (steps < 500) {
+      if (career(s).sacked) {
+        const offer = career(s).offers[0];
+        expect(offer, 'dismissed manager must have an offer').toBeDefined();
+        moveTo(s, createRng(s.seed + steps), offer.clubId, 'moved');
+      }
       career(s).trust = 100;
       const before = today(s);
       const old = s.calendar[s.matchday - 1]?.date;
@@ -59,7 +66,7 @@ describe('experimental independent career stability', () => {
         expect(s.year).toBe(initialYear);
       }
       if (seasonOver(s)) { stop = 'calendar exhausted'; break; }
-      if (Number(today(s).slice(0, 4)) >= Number(start.slice(0, 4)) + 2) { stop = 'two calendar-year boundaries'; break; }
+      if (reachedTarget()) { stop = 'three completed seasons'; break; }
     }
     assertIntegrity(s);
     expect(steps).toBeGreaterThan(0);
@@ -74,5 +81,19 @@ describe('experimental independent career stability', () => {
       players: Object.keys(s.players).length,
       retiredPlayers: Object.keys(s.retiredPlayerArchive ?? {}).length,
     }));
-  }, 240_000);
+    expect(stop).toBe('three completed seasons');
+    expect(seasonOver(s)).toBe(false);
+    expect(reachedTarget()).toBe(true);
+    for (const country of new Set(s.world.leagues.map(l => l.country))) {
+      for (let year = initialYear; year < target; year++) {
+        expect(s.domesticCompetitionArchive?.[country]?.[year], country + ':' + year).toBeDefined();
+      }
+    }
+    for (const c of Object.values(s.comps).filter(c => c.kind === 'continental')) {
+      for (let year = initialYear; year < target; year++) {
+        expect(s.continentalCompetitionArchive?.[c.id]?.[year], c.id + ':' + year).toBeDefined();
+        expect(s.continentalPrizeSettlements?.[c.id]?.[year], c.id + ':' + year).toBeDefined();
+      }
+    }
+  }, 360_000);
 });

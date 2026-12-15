@@ -1,3 +1,4 @@
+import { settleContinentalPrizes } from './continental-prizes';
 import type { GameState } from './types';
 import { makeCalendar, setupScopedContinental } from './competitions';
 import { continentalSeasonRecord, markContinentalCompletion, recordContinentalQualification } from './continental-lifecycle';
@@ -12,7 +13,7 @@ import { dateOf } from './windows';
  * competitions. Roll related tiers together if their entrants exchange places.
  * The caller supplies the qualification cutoff, which cannot be in the future.
  * Existing competition formats must fit the next field and calendar. */
-export function prepareAtomicContinentalRollover(s: GameState, scope: ReadonlySet<string>, cutoff: string): GameState | undefined {
+export function prepareAtomicContinentalRollover(s: GameState, scope: ReadonlySet<string>, cutoff: string, options: { settlePrizes?: boolean } = {}): GameState | undefined {
   if (!scope.size || cutoff > dateOf(s)) return undefined;
   for (const id of scope) if (s.comps[id]?.kind !== 'continental') return undefined;
   const qualification = planContinentalQualificationAt(s, cutoff);
@@ -24,6 +25,7 @@ export function prepareAtomicContinentalRollover(s: GameState, scope: ReadonlySe
     const record = continentalSeasonRecord(draft, id);
     if (!markContinentalCompletion(draft, id) && record.finalizedYear !== record.year) return undefined;
     if (!archiveContinentalCompetition(draft, id)) return undefined;
+    if (options.settlePrizes && !settleContinentalPrizes(draft, id)) return undefined;
     if (!qualification.entrants[id]?.length || record.year >= 9999) return undefined;
     years.set(id, record.year + 1);
   }

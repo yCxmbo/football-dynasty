@@ -1298,7 +1298,7 @@ export function promote(state: GameState, playerId: string, notify = true) {
   if (!p || p.squad === 'First team') return;
   p.squad = 'First team'; p.contractType = 'full-time';
   p.wage = wageFor(p.ability, state.clubs[p.clubId].reputation);
-  p.contractEnd = state.year + 3;
+  p.contractEnd = contractSeasonYear(state, p.clubId) + 3;
   if (notify) addMessage(state, { category: 'youth', from: 'Head of youth development', subject: `${pName(p)} promoted to the first team`, body: [`${pName(p)} has signed a professional contract until ${seasonLabel(p.contractEnd)} and joins the senior squad.`] });
 }
 

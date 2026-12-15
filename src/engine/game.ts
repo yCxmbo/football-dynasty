@@ -1,3 +1,4 @@
+import { hasIndependentLiveCalendar, installIndependentRollovers } from './live-independent-rollover';
 import { develop } from './player-development';
 export { develop } from './player-development';
 import { recordIndependentPlayerStats } from './independent-player-stats';
@@ -479,9 +480,11 @@ export function playMatchday(state: GameState, live?: { fixtureId: string; lm: L
   const f = withSquadIndex(state, () => {
     const r = playSlot(state, live);
     // the day is over: tomorrow is next
-    if (date) { state.today = addDays(date, 1); newDay(state); }
+    if (date) state.today = addDays(date, 1);
     return r;
   });
+  installIndependentRollovers(state);
+  if (date) withSquadIndex(state, () => newDay(state));
   return f;
 }
 
@@ -656,7 +659,7 @@ function playSlot(state: GameState, live?: { fixtureId: string; lm: LiveMatch })
     afterMatch(state, mf);
   }
   for (const line of cupNews) if (line.includes(state.clubs[state.userClubId].name) || line.startsWith('Continental')) addMessage(state, { category: 'media', from: 'Football news', subject: line, body: [line] });
-  if (seasonOver(state)) seasonEndMessage(state);
+  if (seasonOver(state) && !hasIndependentLiveCalendar(state)) seasonEndMessage(state);
   if (first) { uf = mf; first = false; } // the fixture of the manager whose turn it is
   });
   return uf;
@@ -905,6 +908,7 @@ function award(state: GameState, clubId: string | undefined, name: string, tier:
 const STAGE = ['Winners', 'Final', 'Semi-final', 'Quarter-final', 'Round of 16', 'Knockout play-off', 'Round of 32', 'Round of 64', 'Round of 128', 'First round', 'Group stage', 'League phase'];
 
 export function startNewSeason(state: GameState) {
+  if (hasIndependentLiveCalendar(state)) throw new Error('Independent calendars cannot use the shared season reset');
   if (!seasonOver(state)) throw new Error('Season not finished');
   withSquadIndex(state, () => rollover(state));
   delete state.today; // the new season starts on its first fixture date

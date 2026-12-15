@@ -63,7 +63,7 @@ export function prepareIndependentRollovers(s: GameState): IndependentRolloverRe
   }
   const all = Object.values(s.comps).filter(c => c.kind === 'continental').map(c => c.id);
   if (candidates.continental.length && candidates.continental.length === all.length) {
-    const draft = prepareAtomicContinentalRollover(result.state, new Set(candidates.continental), cutoff);
+    const draft = prepareAtomicContinentalRollover(result.state, new Set(candidates.continental), cutoff, { settlePrizes: true });
     if (draft) {
       if (!draft.today) draft.today = cutoff;
       result.state = draft;

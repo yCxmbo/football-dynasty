@@ -1,3 +1,4 @@
+import { settleIndependentDevelopment } from './independent-player-development';
 import { closeIndependentFinancialLedgers } from './independent-financial-ledgers';
 import { seasonFinances } from './finance';
 import { settleIndependentPlayerStats } from './independent-player-stats';
@@ -16,7 +17,7 @@ import { planDomesticCalendarReplacement } from './domestic-calendar-replacement
 /** Experimental transaction: return a new state only when every sporting
  * transition succeeds. Never install this in live careers until other
  * matchday-indexed systems and country cup/qualification rollover are adapted. */
-export function prepareAtomicDomesticRollover(s: GameState, country: string, options: { includeCups?: boolean; settleContracts?: boolean; settleFinances?: boolean } = {}): GameState | undefined {
+export function prepareAtomicDomesticRollover(s: GameState, country: string, options: { includeCups?: boolean; settleContracts?: boolean; settleFinances?: boolean; settleDevelopment?: boolean } = {}): GameState | undefined {
   const plan = planCountryRollover(s, country);
   if (!plan || (s.countrySportingOutcomes?.[country]?.year ?? -1) >= plan.year) return undefined;
   const leagues = new Set(leaguesOf(s, country).map(l => l.id));
@@ -56,6 +57,7 @@ export function prepareAtomicDomesticRollover(s: GameState, country: string, opt
   const tvRounds = reindexTvRounds(draft, calendar.calendar, scope);
   // Settle while the old season's fixtures and finalized ledgers remain
   // available, especially for appearance-based loan purchase obligations.
+  if (options.settleDevelopment && !settleIndependentDevelopment(draft, country, plan.year)) return undefined;
   if (options.settleContracts) {
     returnLoans(draft, id => plan.outcomes.moves[id]?.dir === 'relegated', country);
     expireContracts(draft, country);

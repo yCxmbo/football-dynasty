@@ -72,7 +72,13 @@ describe('country sporting rollover', () => {
     const financial = prepareAtomicDomesticRollover(completed, 'eng', { settleFinances: true });
     expect(financial).toBeDefined();
     expect(JSON.stringify(completed)).toBe(original);
-    expect(financial!.ledger.income.prize).toBeGreaterThan(completed.ledger.income.prize);
+    const books = financial!.independentFinancialArchive?.[completed.userClubId]?.[completed.year];
+    expect(books?.ledger?.income.prize).toBeGreaterThan(completed.ledger.income.prize);
+    expect(financial!.lastLedger).toEqual(books?.ledger);
+    expect(financial!.ledger.income.prize).toBe(0);
+    expect(financial!.ledger.balanceHistory).toEqual([financial!.clubs[completed.userClubId].balance]);
+    expect(financial!.installments).toEqual(completed.installments);
+    expect(books?.balance).toBe(financial!.clubs[completed.userClubId].balance);
     expect(financial!.clubs[completed.userClubId].wageBudget).toBeGreaterThan(0);
     for (const club of Object.values(completed.clubs).filter(c => c.country !== 'eng')) {
       expect(financial!.clubs[club.id]).toEqual(club);

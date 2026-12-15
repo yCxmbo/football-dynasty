@@ -38,6 +38,26 @@ describe('domestic calendar replacement planning', () => {
     expect(plan.fixtures).toEqual([{ ...s.fixtures[2], matchday: 1 }, { ...s.fixtures[3], matchday: 2 }]);
     expect(JSON.stringify(s)).toBe(before);
   });
+  it('allows an unplayed same-day replacement but never rewinds past today', () => {
+    const s = state();
+    s.today = '2026-08-19';
+    const rounds = [{ ...replacement[0], date: s.today }, replacement[1]];
+    const plan = planDomesticCalendarReplacement(s, new Set(['a']), rounds);
+    expect(plan).toBeDefined();
+    expect(plan!.calendar[plan!.matchday - 1].date).toBe(s.today);
+    s.today = '2026-08-20';
+    expect(planDomesticCalendarReplacement(s, new Set(['a']), rounds)).toBeUndefined();
+  });
+  it('can extend an exhausted calendar without replaying completed slots', () => {
+    const s = state();
+    s.matchday = 4;
+    s.today = '2027-01-09';
+    s.fixtures[3].result = s.fixtures[0].result;
+    const plan = planDomesticCalendarReplacement(s, new Set(['a']), replacement);
+    expect(plan).toBeDefined();
+    expect(plan!.calendar[plan!.matchday - 1].date).toBe(s.today);
+    expect(plan!.fixtures.every(f => f.matchday < plan!.matchday && !!f.result)).toBe(true);
+  });
   it('rejects unfinished competitions, past dates and active live matches', () => {
     const s = state();
     expect(planDomesticCalendarReplacement(s, new Set(['b']), replacement.map(e => ({ ...e, comp: 'b' })))).toBeUndefined();

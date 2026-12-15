@@ -1,3 +1,4 @@
+import { recordIndependentPlayerStats } from './independent-player-stats';
 import { resolveRoundConflicts } from './round-conflict-resolution';
 import { domesticProgress } from './domestic-progress';
 import { claimWeeklySimulation } from './weekly-simulation';
@@ -660,6 +661,7 @@ function playSlot(state: GameState, live?: { fixtureId: string; lm: LiveMatch })
 }
 
 function applyResult(state: GameState, f: Fixture, rng: ReturnType<typeof createRng>) {
+  recordIndependentPlayerStats(state, f);
   const r = f.result!;
   const friendly = f.comp === 'friendly';
   for (const pr of [...r.ratings.home, ...r.ratings.away]) {

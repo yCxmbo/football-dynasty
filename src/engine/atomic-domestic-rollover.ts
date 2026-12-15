@@ -1,3 +1,4 @@
+import { settleIndependentPlayerStats } from './independent-player-stats';
 import type { GameState } from './types';
 import { returnLoans } from './loans';
 import { expireContracts } from './transfers';
@@ -50,6 +51,7 @@ export function prepareAtomicDomesticRollover(s: GameState, country: string, opt
     returnLoans(draft, id => plan.outcomes.moves[id]?.dir === 'relegated', country);
     expireContracts(draft, country);
   }
+  settleIndependentPlayerStats(draft, country, plan.year);
   Object.assign(draft, calendar);
   if (tvRounds) draft.tvRounds = tvRounds;
   for (const id of scope) {

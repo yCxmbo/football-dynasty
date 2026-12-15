@@ -50,6 +50,9 @@ export interface Player {
   yellowCards: number;
   captain?: boolean;
   career: SeasonLine[];
+  /** Experimental country/year/club statistics, separate from legacy totals. */
+  independentStats?: Record<string, IndependentPlayerSeasonStats>;
+  independentCareer?: IndependentPlayerSeasonStats[];
   /** Seasons trained aged 15–21, by club id and by country ('@' + id), for the registration rules (estimated until counted). */
   trained?: Record<string, number>;
   current: { apps: number; goals: number; assists: number; ratingSum: number; /** Goalkeepers playing an hour or more without conceding. */ cleanSheets?: number; /** Player of the match awards. */ potm?: number };
@@ -95,6 +98,19 @@ export interface Ledger {
 
 /** clubId for players without a club. */
 export const FREE_AGENT = 'free';
+
+export interface IndependentPlayerSeasonStats {
+  country: string;
+  year: number;
+  clubId: string;
+  club: string;
+  apps: number;
+  goals: number;
+  assists: number;
+  ratingSum: number;
+  cleanSheets: number;
+  potm: number;
+}
 
 export interface SeasonLine { season: string; club: string; apps: number; goals: number; rating?: number; honour?: string }
 

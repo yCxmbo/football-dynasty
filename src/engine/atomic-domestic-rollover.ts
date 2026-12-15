@@ -1,3 +1,4 @@
+import { closeIndependentFinancialLedgers } from './independent-financial-ledgers';
 import { seasonFinances } from './finance';
 import { settleIndependentPlayerStats } from './independent-player-stats';
 import type { GameState } from './types';
@@ -59,6 +60,7 @@ export function prepareAtomicDomesticRollover(s: GameState, country: string, opt
     returnLoans(draft, id => plan.outcomes.moves[id]?.dir === 'relegated', country);
     expireContracts(draft, country);
   }
+  if (options.settleFinances && !closeIndependentFinancialLedgers(draft, country, plan.year)) return undefined;
   settleIndependentPlayerStats(draft, country, plan.year);
   Object.assign(draft, calendar);
   if (tvRounds) draft.tvRounds = tvRounds;

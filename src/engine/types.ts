@@ -113,6 +113,22 @@ export interface Ledger {
 /** clubId for players without a club. */
 export const FREE_AGENT = 'free';
 
+export interface RetiredPlayerArchive {
+  playerId: string;
+  name: string;
+  nationality: string;
+  position: Position;
+  age: number;
+  clubId: string;
+  retiredOn: string;
+  career: SeasonLine[];
+  independentCareer: IndependentPlayerSeasonStats[];
+  /** Legacy aggregate at retirement; not added to independent totals. */
+  current: Player['current'];
+  awards?: string[];
+  international?: Player['intl'];
+}
+
 export interface IndependentPlayerSeasonStats {
   country: string;
   year: number;
@@ -268,6 +284,8 @@ export interface GameState {
   continentalPrizeSettlements?: Record<string, Record<string, Record<string, number>>>;
   /** Financial closing snapshots keyed by club and domestic season year. */
   independentFinancialArchive?: Record<string, Record<string, IndependentFinancialArchive>>;
+  /** Historical profiles of players removed by independent retirement. */
+  retiredPlayerArchive?: Record<string, RetiredPlayerArchive>;
   /** Completed experimental domestic seasons, keyed by country and opening year. */
   domesticCompetitionArchive?: Record<string, Record<string, DomesticCompetitionArchive>>;
   /** Completed domestic cups and super cups, keyed by competition and opening year. */

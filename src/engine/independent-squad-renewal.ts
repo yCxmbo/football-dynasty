@@ -1,6 +1,6 @@
 import type { GameState, Player } from './types';
 import { createRng } from './rng';
-import { removePlayer } from './index';
+import { archiveRetiredPlayer } from './retired-player-archive';
 import { asClub, isHuman, forEachHuman } from './humans';
 import { refillSquad, youthIntakeAt } from './game';
 import { dateOf } from './windows';
@@ -20,9 +20,7 @@ export function renewIndependentSquads(s: GameState, country: string, year: numb
   for (const p of Object.values(s.players)) {
     if (!clubIds.has(p.clubId) || p.loan || p.preContract || p.independentDevelopmentYear !== calendarYear) continue;
     if (p.age >= 36 || (p.age >= 33 && p.ability < 80)) {
-      // Preserve historical independent records until a retired-player archive exists.
-      if (p.independentCareer?.length || Object.keys(p.independentStats ?? {}).length) continue;
-      removePlayer(s, p);
+      if (!archiveRetiredPlayer(s, p.id)) return false;
     }
   }
   const noFreeAgents = new Map<string, Player[]>();

@@ -286,6 +286,8 @@ export interface GameState {
   independentFinancialArchive?: Record<string, Record<string, IndependentFinancialArchive>>;
   /** Historical profiles of players removed by independent retirement. */
   retiredPlayerArchive?: Record<string, RetiredPlayerArchive>;
+  /** Last absolute year of independent free-agent pool maintenance. */
+  independentFreeAgentYear?: number;
   /** Completed experimental domestic seasons, keyed by country and opening year. */
   domesticCompetitionArchive?: Record<string, Record<string, DomesticCompetitionArchive>>;
   /** Completed domestic cups and super cups, keyed by competition and opening year. */

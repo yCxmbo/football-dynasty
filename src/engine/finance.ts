@@ -224,7 +224,7 @@ export function sustainableTransferBudget(proposed: number, balance: number, wee
  * Season end: league and cup prize money, reputation change, and the board's new budgets.
  * Returns a summary for each manager's club (by club id).
  */
-export function seasonFinances(s: GameState, tables: Record<string, TableRow[]>, moves: Record<string, { to: string; dir: 'promoted' | 'relegated' }> = {}) {
+export function seasonFinances(s: GameState, tables: Record<string, TableRow[]>, moves: Record<string, { to: string; dir: 'promoted' | 'relegated' }> = {}, options: { year?: number; cupIds?: ReadonlySet<string> } = {}) {
   const summary: Record<string, { prize: number; transferBudget: number; wageBudget: number; reputation: number; repChange: number; balance: number }> = {};
   for (const [leagueId, table] of Object.entries(tables)) {
     const l = leagueDef(s, leagueId)!;
@@ -234,7 +234,7 @@ export function seasonFinances(s: GameState, tables: Record<string, TableRow[]>,
       const c = s.clubs[row.clubId];
       const pos = i + 1;
       let prize = prizeMoney(pos, n, l.tv, roundsOf(s, leagueId));
-      for (const comp of Object.keys(s.cups)) { const r = cupResult(s, comp, c.id); if (r) prize += cupPrize(s, comp, r); }
+      for (const comp of Object.keys(s.cups)) { if (options.cupIds && !options.cupIds.has(comp)) continue; const r = cupResult(s, comp, c.id); if (r) prize += cupPrize(s, comp, r); }
       const move = moves[c.id];
       if (move) {
         const destination = leagueDef(s, move.to);
@@ -257,7 +257,7 @@ export function seasonFinances(s: GameState, tables: Record<string, TableRow[]>,
       const weeklyIncome = (rounds * budgetLeague.tv + (rounds / 2) * crowd * ticketPrice(c)) / 52 + sponsorshipPerWeek(c) + merchandisePerWeek(c);
       const bill = wageBillOf(s, c.id);
       const operatingCosts = bill + staffPerWeek(c) + upkeepPerWeek(s, c.id) + stadiumUpkeepPerWeek(c) + (rounds / 2) * matchdayOperatingCost(crowd) / 52;
-      const investment = annualOwnerInvestment(c, s.year, operatingCosts + inheritedDebtWeekly(c));
+      const investment = annualOwnerInvestment(c, options.year ?? s.year, operatingCosts + inheritedDebtWeekly(c));
       if (investment && isHuman(s,c.id)) asClub(s,c.id, () => {
         s.ledger.income.ownerInvestment = (s.ledger.income.ownerInvestment ?? 0) + investment;
         s.ledger.balanceHistory.push(c.balance);
@@ -266,7 +266,7 @@ export function seasonFinances(s: GameState, tables: Record<string, TableRow[]>,
       const commitments = (s.installments ?? []).filter(i=>i.clubId===c.id).reduce((sum,i)=>sum+Math.max(0,i.remaining),0);
       const project = c.facilities?.project;
       const bankDebt = isHuman(s,c.id) ? asClub(s,c.id,()=> (s.loans ?? []).reduce((sum,l)=>sum+Math.max(0,l.left),0)) : 0;
-      const dividend = annualOwnerDividend(c,s.year,weeklyIncome,operatingCosts+inheritedDebtWeekly(c),commitments+Math.max(0,(project?.cost ?? 0)-(project?.paid ?? 0)),bankDebt);
+      const dividend = annualOwnerDividend(c,options.year ?? s.year,weeklyIncome,operatingCosts+inheritedDebtWeekly(c),commitments+Math.max(0,(project?.cost ?? 0)-(project?.paid ?? 0)),bankDebt);
       if (dividend && isHuman(s,c.id)) asClub(s,c.id,()=> {
         s.ledger.ownerDividends = (s.ledger.ownerDividends ?? 0) + dividend;
         s.ledger.balanceHistory.push(c.balance);

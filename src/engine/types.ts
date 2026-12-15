@@ -270,6 +270,8 @@ export interface DomesticSeasonRecord {
 }
 
 export interface GameState {
+  /** Internal opt-in for rolling calendars; not exposed in career creation yet. */
+  experimentalIndependentRollover?: boolean;
   /** Last shared season/week in which global weekly work ran. */
   weeklySimulation?: { year: number; week: number };
   /** Optional lifecycle metadata; legacy saves initialize lazily. */

@@ -1,3 +1,4 @@
+import { primaryRegistrationWindow } from './season-profiles';
 import { hasIndependentLiveCalendar, installIndependentRollovers } from './live-independent-rollover';
 import { develop } from './player-development';
 export { develop } from './player-development';
@@ -97,7 +98,7 @@ import { quickFor } from './prefs';
 
 export type { TableRow };
 
-export interface NewGameOpts { seed: number; userClubId: string; managerName: string; currency: Currency; year?: number; world?: WorldDef; source?: 'builtin' | 'real' | 'import'; style?: import('./style').ManagerStyle; scenario?: import('./scenarios').ScenarioId }
+export interface NewGameOpts { experimentalIndependentRollover?: boolean; seed: number; userClubId: string; managerName: string; currency: Currency; year?: number; world?: WorldDef; source?: 'builtin' | 'real' | 'import'; style?: import('./style').ManagerStyle; scenario?: import('./scenarios').ScenarioId }
 
 export function newGame(opts: NewGameOpts): GameState {
   const def = opts.world ?? builtinWorld();
@@ -121,8 +122,19 @@ export function newGame(opts: NewGameOpts): GameState {
   state.qualified = qualifiers(state, true, def.firstQualified);
   ensureCoefficients(state);
   buildComps(state);
-  state.calendar = makeCalendar(state, year);
-  state.today = windowsFor(clubs[opts.userClubId].country, year).find(w => w.name === 'Summer')?.from ?? state.calendar[0]?.date;
+  if (opts.experimentalIndependentRollover) {
+    state.experimentalIndependentRollover = true;
+    state.independentDomesticSeasons = Object.fromEntries(state.world.leagues.map(l => [l.id, { year }]));
+    state.independentContinentalSeasons = Object.fromEntries(Object.values(state.comps).filter(c => c.kind === 'continental').map(c => [c.id, { year }]));
+    state.calendar = makeCalendar(state, year, { experimentalDomestic: true });
+    // A rolling world cannot start after another country's opening fixture.
+    // Begin at the earliest primary window or scheduled competition date.
+    const openings = state.world.leagues.map(l => primaryRegistrationWindow(l.country, year).from);
+    state.today = [...openings, ...state.calendar.slice(0, 1).map(slot => slot.date)].sort()[0];
+  } else {
+    state.calendar = makeCalendar(state, year);
+    state.today = windowsFor(clubs[opts.userClubId].country, year).find(w => w.name === 'Summer')?.from ?? state.calendar[0]?.date;
+  }
   setupSeason(state, rng);
   resolveRoundConflicts(state);
   state.rngState = rng.state();

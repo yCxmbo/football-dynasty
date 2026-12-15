@@ -1181,7 +1181,7 @@ function rollover(state: GameState) {
 
 /** CA moves toward PA for young players, declines after 30; attributes follow. */
 
-export function refillSquad(state: GameState, rng: ReturnType<typeof createRng>, c: Club, fas: Map<string, Player[]>) {
+export function refillSquad(state: GameState, rng: ReturnType<typeof createRng>, c: Club, fas: Map<string, Player[]>, year = contractSeasonYear(state, c.id)) {
   const ft = firstTeam(state, c.id);
   const ai = !isHuman(state, c.id);
   const constrained = ai && constrainedSquad(state, c.id);
@@ -1198,19 +1198,19 @@ export function refillSquad(state: GameState, rng: ReturnType<typeof createRng>,
       const at = ai && !inAdministration(c) ? list.findIndex((p) => p.clubId === FREE_AGENT && (constrained ? wageFor(p.ability,c.reputation) <= emergencyCoverageWage(c.reputation) : p.ability >= level - 25 && aiCanCommitWage(state,c.id,wageFor(p.ability,c.reputation)))) : -1;
       const fa = at >= 0 ? list.splice(at, 1)[0] : undefined;
       if (fa) {
-        Object.assign(fa, { clubId: c.id, number: freeNumber(state, c.id), wage: wageFor(fa.ability, c.reputation), contractEnd: state.year + (constrained ? 1 : 2), joined: state.year });
+        Object.assign(fa, { clubId: c.id, number: freeNumber(state, c.id), wage: wageFor(fa.ability, c.reputation), contractEnd: year + (constrained ? 1 : 2), joined: year });
         noteJoined(state, fa);
         continue;
       }
       const age = rng.int(22, 29);
       const ca = constrained ? rng.int(45,65) : clamp(Math.round(rng.normal(60 + c.reputation * 1.1, 8)), 60, 185);
-      const p = makePlayer(rng, { id: `p${state.nextId++}`, clubId: c.id, pos: pos as Player['pos'], ca, pa: ca + rng.int(0, 10), age, squad: 'First team', number: freeNumber(state, c.id), year: state.year, reputation: c.reputation, country: c.country });
+      const p = makePlayer(rng, { id: `p${state.nextId++}`, clubId: c.id, pos: pos as Player['pos'], ca, pa: ca + rng.int(0, 10), age, squad: 'First team', number: freeNumber(state, c.id), year: year, reputation: c.reputation, country: c.country });
       if (ai && (constrained || !aiCanCommitWage(state,c.id,p.wage))) {
         // Minimum viable squad exception, not a normal market signing.
         const minimum = RECOVERY_SQUAD_TEMPLATE.filter(x => x === pos).length;
         if (firstTeam(state,c.id).filter(q => q.pos === pos).length >= minimum) continue;
         p.wage = Math.min(p.wage, emergencyCoverageWage(c.reputation));
-        p.contractEnd = state.year + 1;
+        p.contractEnd = year + 1;
       }
       state.players[p.id] = p; noteJoined(state, p);
       if (c.id === state.userClubId) addMessage(state, { category: 'transfers', from: 'Director of football', subject: `${pName(p)} (${p.pos}) joins on a free transfer`, body: [`To keep the squad at full strength, we have signed ${pName(p)}, ${p.age}, a ${p.pos}.`] });
@@ -1265,7 +1265,7 @@ function youthIntake(state: GameState, rng: ReturnType<typeof createRng>) {
     asClub(state, c.id, () => youthIntakeAt(state, rng, c));
   }
 }
-function youthIntakeAt(state: GameState, rng: ReturnType<typeof createRng>, c: Club) {
+export function youthIntakeAt(state: GameState, rng: ReturnType<typeof createRng>, c: Club, year = contractSeasonYear(state, c.id)) {
   {
     // U21 players who turn 22 leave if not promoted; U18 aged 18+ move up to U21
     for (const p of [...squadOf(state, c.id)]) {
@@ -1274,7 +1274,7 @@ function youthIntakeAt(state: GameState, rng: ReturnType<typeof createRng>, c: C
     }
     if (c.id === state.userClubId && state.youth) {
       // your chosen candidates join (the best four if you didn't choose)
-      const joined = signIntake(state, (p) => { const id = `p${state.nextId++}`; Object.assign(p, { id, clubId: c.id, number: freeNumber(state, c.id) }); state.players[id] = p; noteJoined(state, p); });
+      const joined = signIntake(state, (p) => { const id = `p${state.nextId++}`; Object.assign(p, { id, clubId: c.id, number: freeNumber(state, c.id), ...(state.independentDomesticSeasons?.[c.league ?? ''] ? { joined: year, contractEnd: year + 1 } : {}) }); state.players[id] = p; noteJoined(state, p); });
       const fee = regionFee(state) * (state.youthRegions?.length ?? 0);
       if (fee) { c.balance -= fee; state.ledger.expenses.staff += fee; }
       addMessage(state, { category: 'youth', from: 'Head of youth development', subject: 'Youth intake has arrived', body: [`${joined.length} new players join the U18s: ${joined.map((p) => `${pName(p)} (${p.pos})`).join(', ')}.`, ...(fee ? [`Our youth scouting abroad cost ${Math.round(fee / 1e5) / 10}M this year.`] : []), 'Keep an eye on their development in the Academy.'] });
@@ -1285,7 +1285,7 @@ function youthIntakeAt(state: GameState, rng: ReturnType<typeof createRng>, c: C
     for (let i = 0; i < n; i++) {
       const pos = rng.pick(['GK', 'CB', 'LB', 'RB', 'DM', 'CM', 'AM', 'LW', 'RW', 'ST'] as const);
       const pa = clamp(Math.round(rng.normal(115 + c.reputation * 0.35 + (c.id === state.userClubId ? youthPotentialBonus(state) + youthFacilityBonus(state) + youthIntakeBonus(state) : 0), 20)), 70, 195);
-      const p = makePlayer(rng, { id: `p${state.nextId++}`, clubId: c.id, pos, ca: rng.int(40, 70), pa, age: rng.int(15, 16), squad: 'U18', number: freeNumber(state, c.id), year: state.year, reputation: c.reputation, country: c.country });
+      const p = makePlayer(rng, { id: `p${state.nextId++}`, clubId: c.id, pos, ca: rng.int(40, 70), pa, age: rng.int(15, 16), squad: 'U18', number: freeNumber(state, c.id), year, reputation: c.reputation, country: c.country });
       state.players[p.id] = p; noteJoined(state, p); names.push(`${pName(p)} (${p.pos})`);
     }
     if (c.id === state.userClubId) addMessage(state, { category: 'youth', from: 'Head of youth development', subject: 'Youth intake has arrived', body: [`${n} new players join the U18s: ${names.join(', ')}.`, 'Keep an eye on their development in the Academy.'] });
@@ -1298,7 +1298,7 @@ export function promote(state: GameState, playerId: string, notify = true) {
   if (!p || p.squad === 'First team') return;
   p.squad = 'First team'; p.contractType = 'full-time';
   p.wage = wageFor(p.ability, state.clubs[p.clubId].reputation);
-  p.contractEnd = state.year + 3;
+  p.contractEnd = contractSeasonYear(state, p.clubId) + 3;
   if (notify) addMessage(state, { category: 'youth', from: 'Head of youth development', subject: `${pName(p)} promoted to the first team`, body: [`${pName(p)} has signed a professional contract until ${seasonLabel(p.contractEnd)} and joins the senior squad.`] });
 }
 

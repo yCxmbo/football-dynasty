@@ -1,3 +1,4 @@
+import { renewIndependentSquads } from './independent-squad-renewal';
 import { settleIndependentDevelopment } from './independent-player-development';
 import { closeIndependentFinancialLedgers } from './independent-financial-ledgers';
 import { seasonFinances } from './finance';
@@ -17,7 +18,7 @@ import { planDomesticCalendarReplacement } from './domestic-calendar-replacement
 /** Experimental transaction: return a new state only when every sporting
  * transition succeeds. Never install this in live careers until other
  * matchday-indexed systems and country cup/qualification rollover are adapted. */
-export function prepareAtomicDomesticRollover(s: GameState, country: string, options: { includeCups?: boolean; settleContracts?: boolean; settleFinances?: boolean; settleDevelopment?: boolean } = {}): GameState | undefined {
+export function prepareAtomicDomesticRollover(s: GameState, country: string, options: { includeCups?: boolean; settleContracts?: boolean; settleFinances?: boolean; settleDevelopment?: boolean; renewSquads?: boolean } = {}): GameState | undefined {
   const plan = planCountryRollover(s, country);
   if (!plan || (s.countrySportingOutcomes?.[country]?.year ?? -1) >= plan.year) return undefined;
   const leagues = new Set(leaguesOf(s, country).map(l => l.id));
@@ -82,5 +83,9 @@ export function prepareAtomicDomesticRollover(s: GameState, country: string, opt
     draft.rngState = rng.state();
   }
   for (const id of leagues) if (!advanceIndependentDomesticYear(draft, id)) return undefined;
+  if (options.renewSquads) {
+    if (!draft.today) draft.today = s.today ?? s.calendar[Math.min(s.matchday, s.calendar.length) - 1]?.date;
+    if (!renewIndependentSquads(draft, country, plan.year + 1)) return undefined;
+  }
   return draft;
 }

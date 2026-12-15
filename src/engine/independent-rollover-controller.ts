@@ -55,7 +55,7 @@ export function prepareIndependentRollovers(s: GameState): IndependentRolloverRe
   // Capture the simulation date before replacing any calendar slots.
   const cutoff = dateOf(s);
   for (const country of candidates.countries) {
-    const draft = prepareAtomicDomesticRollover(result.state, country, { includeCups: true, settleContracts: true, settleFinances: true, settleDevelopment: true });
+    const draft = prepareAtomicDomesticRollover(result.state, country, { includeCups: true, settleContracts: true, settleFinances: true, settleDevelopment: true, renewSquads: true });
     if (!draft) { result.deferredCountries.push(country); continue; }
     if (!draft.today) draft.today = cutoff;
     result.state = draft;

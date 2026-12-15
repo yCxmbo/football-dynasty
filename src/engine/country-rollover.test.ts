@@ -69,6 +69,16 @@ describe('country sporting rollover', () => {
       expect(rolled!.fixtures.filter(f => f.comp === l.id).every(f => !f.result)).toBe(true);
     }
     expect(prepareAtomicDomesticRollover(rolled!, 'eng')).toBeUndefined();
+    const financial = prepareAtomicDomesticRollover(completed, 'eng', { settleFinances: true });
+    expect(financial).toBeDefined();
+    expect(JSON.stringify(completed)).toBe(original);
+    expect(financial!.ledger.income.prize).toBeGreaterThan(completed.ledger.income.prize);
+    expect(financial!.clubs[completed.userClubId].wageBudget).toBeGreaterThan(0);
+    for (const club of Object.values(completed.clubs).filter(c => c.country !== 'eng')) {
+      expect(financial!.clubs[club.id]).toEqual(club);
+    }
+    expect(prepareAtomicDomesticRollover(financial!, 'eng', { settleFinances: true })).toBeUndefined();
+
     // Settlement runs before the domestic ledger advances and is scoped to England.
     const settlement = structuredClone(completed);
     const expiring = Object.values(settlement.players).find(p => p.clubId === settlement.userClubId && !p.loan && !p.preContract)!;

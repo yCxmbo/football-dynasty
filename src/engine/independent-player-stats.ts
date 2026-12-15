@@ -1,4 +1,4 @@
-import type { GameState, Fixture } from './types';
+import type { GameState, Fixture, DomesticSeasonRecord } from './types';
 
 /** Track the playing club's domestic year at match time, not the player's
  * eventual employer. Include competitive continental games, exclude friendlies.
@@ -9,7 +9,7 @@ export function recordIndependentPlayerStats(s: GameState, f: Fixture): void {
   const best = [...r.ratings.home, ...r.ratings.away].filter(x => x.minutes >= 30).sort((a,b) => b.rating-a.rating)[0];
   for (const [id, ratings, conceded] of [[f.homeId, r.ratings.home, r.score[1]], [f.awayId, r.ratings.away, r.score[0]]] as const) {
     const club = s.clubs[id];
-    const record = club?.league && s.independentDomesticSeasons[club.league];
+    const record: DomesticSeasonRecord | undefined = club?.league ? s.independentDomesticSeasons[club.league] : undefined;
     if (!record) continue;
     const key = JSON.stringify([club.country, record.year, id]);
     for (const rating of ratings) {

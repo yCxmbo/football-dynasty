@@ -25,8 +25,9 @@ export function planDomesticCalendarReplacement(
   const next = s.calendar[s.matchday - 1];
   const previous = s.calendar[Math.min(s.matchday - 2, s.calendar.length - 1)];
   if (!previous) return undefined;
-  const cutoff = [previous.date, s.today ?? previous.date].sort()[1];
-  if (replacement.some(e => !scope.has(e.comp) || e.date <= cutoff)) return undefined;
+  // Today's fixtures have not yet been played at a day boundary. Allow
+  // replacement on today, but never on or before the last completed slot.
+  if (replacement.some(e => !scope.has(e.comp) || e.date <= previous.date || (s.today !== undefined && e.date < s.today))) return undefined;
   if (s.calendar.some(slot => slot.index >= s.matchday && slot.entries.some(e => scope.has(e.comp)))) return undefined;
   if (s.fixtures.some(f => scope.has(f.comp) && (!f.result || f.matchday >= s.matchday))) return undefined;
   const first = s.calendar[0];
@@ -50,6 +51,7 @@ export function planDomesticCalendarReplacement(
   }
   const firstFuture = calendar.find(slot => slot.date > previous.date);
   // If the old next slot survived, no replacement may rewind progression.
-  if (next && firstFuture && firstFuture.date < (s.today ?? next.date)) return undefined;
+  if (firstFuture && s.today && firstFuture.date < s.today) return undefined;
+  if (next && !s.today && firstFuture && firstFuture.date < next.date) return undefined;
   return { calendar, fixtures, matchday: firstFuture?.index ?? calendar.length + 1 };
 }

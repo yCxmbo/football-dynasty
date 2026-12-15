@@ -88,6 +88,18 @@ export type Day = 'Mon' | 'Tue' | 'Wed' | 'Thu' | 'Fri' | 'Sat' | 'Sun';
 export type Intensity = 'low' | 'normal' | 'high';
 export interface Training { setPieceFocus?: 'balanced'|'attack'|'defence'; individualLoad?: Record<string, 'light' | 'normal' | 'heavy'>; movementFocus?: 'balanced' | 'attack' | 'defence'; week: Record<Day, SessionType[]>; intensity: Intensity; /** Per player: an attribute, or 'role:<id>' to work on a role's key attributes. */ focus: Record<string, string>; /** Per player: a position he is learning, and his progress towards the next level. */ learn?: Record<string, { pos: string; progress: number }> }
 
+export interface IndependentFinancialArchive {
+  year: number;
+  country: string;
+  clubId: string;
+  balance: number;
+  transferBudget: number;
+  wageBudget: number;
+  outstandingInstallments: number;
+  /** Detailed books are available for human-managed clubs only. */
+  ledger?: Ledger;
+}
+
 export interface Ledger {
   income: { gate: number; tv: number; sponsorship: number; merchandise: number; prize: number; sales: number; ownerRescue?: number; ownerInvestment?: number };
   expenses: { wages: number; staff: number; transfers: number; facilities?: number; debtPrincipal?: number; debtInterest?: number; /** Spending-rule fines (rules.ts). */ fines?: number };
@@ -252,6 +264,8 @@ export interface GameState {
   continentalCompetitionArchive?: Record<string, Record<string, ContinentalCompetitionArchive>>;
   /** Continental progression prize payments, keyed by competition and season. */
   continentalPrizeSettlements?: Record<string, Record<string, Record<string, number>>>;
+  /** Financial closing snapshots keyed by club and domestic season year. */
+  independentFinancialArchive?: Record<string, Record<string, IndependentFinancialArchive>>;
   /** Completed experimental domestic seasons, keyed by country and opening year. */
   domesticCompetitionArchive?: Record<string, Record<string, DomesticCompetitionArchive>>;
   /** Completed domestic cups and super cups, keyed by competition and opening year. */

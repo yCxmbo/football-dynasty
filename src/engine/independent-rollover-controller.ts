@@ -1,3 +1,4 @@
+import { settleIndependentFreeAgents } from './independent-free-agents';
 import type { GameState } from './types';
 import { planCountryRollover } from './country-rollover';
 import { continentalSeasonComplete } from './continental-lifecycle';
@@ -61,6 +62,9 @@ export function prepareIndependentRollovers(s: GameState): IndependentRolloverRe
     result.state = draft;
     result.countries.push(country);
   }
+  // Only install annual maintenance alongside a successful domestic rollover.
+  // Never mutate the caller's state when no transaction was accepted.
+  if (result.countries.length) settleIndependentFreeAgents(result.state);
   const all = Object.values(s.comps).filter(c => c.kind === 'continental').map(c => c.id);
   if (candidates.continental.length && candidates.continental.length === all.length) {
     const draft = prepareAtomicContinentalRollover(result.state, new Set(candidates.continental), cutoff, { settlePrizes: true });

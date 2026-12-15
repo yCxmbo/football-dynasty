@@ -1,3 +1,4 @@
+import { seasonFinances } from './finance';
 import { settleIndependentPlayerStats } from './independent-player-stats';
 import type { GameState } from './types';
 import { returnLoans } from './loans';
@@ -6,7 +7,7 @@ import { archiveDomesticCups } from './domestic-cup-archive';
 import { planDomesticSuperCup } from './domestic-super-cup';
 import { createRng } from './rng';
 import { reindexTvRounds } from './calendar-tv-reindex';
-import { leaguesOf, setupDomesticLeagueFixtures, setupDomesticCupFixtures, makeCalendar } from './competitions';
+import { leagueTableOf, leaguesOf, setupDomesticLeagueFixtures, setupDomesticCupFixtures, makeCalendar } from './competitions';
 import { planCountryRollover, applyCountrySportingOutcomes } from './country-rollover';
 import { markIndependentDomesticCompletion, advanceIndependentDomesticYear } from './domestic-lifecycle';
 import { planDomesticCalendarReplacement } from './domestic-calendar-replacement';
@@ -14,7 +15,7 @@ import { planDomesticCalendarReplacement } from './domestic-calendar-replacement
 /** Experimental transaction: return a new state only when every sporting
  * transition succeeds. Never install this in live careers until other
  * matchday-indexed systems and country cup/qualification rollover are adapted. */
-export function prepareAtomicDomesticRollover(s: GameState, country: string, options: { includeCups?: boolean; settleContracts?: boolean } = {}): GameState | undefined {
+export function prepareAtomicDomesticRollover(s: GameState, country: string, options: { includeCups?: boolean; settleContracts?: boolean; settleFinances?: boolean } = {}): GameState | undefined {
   const plan = planCountryRollover(s, country);
   if (!plan || (s.countrySportingOutcomes?.[country]?.year ?? -1) >= plan.year) return undefined;
   const leagues = new Set(leaguesOf(s, country).map(l => l.id));
@@ -26,6 +27,13 @@ export function prepareAtomicDomesticRollover(s: GameState, country: string, opt
   const draft: GameState = structuredClone(s);
   for (const id of leagues) {
     if (!markIndependentDomesticCompletion(draft, id) && draft.independentDomesticSeasons?.[id]?.finalizedYear !== plan.year) return undefined;
+  }
+  // Compute budgets from the completed tables before changing membership.
+  // Only domestic prizes in the closing scope are paid here; continental
+  // prizes require a separate competition-specific settlement.
+  if (options.settleFinances) {
+    const tables = Object.fromEntries([...leagues].map(id => [id, leagueTableOf(draft, id)]));
+    seasonFinances(draft, tables, plan.outcomes.moves, { year: plan.year, cupIds: cups });
   }
   if (!applyCountrySportingOutcomes(draft, country)) return undefined;
   if (cups.size) {

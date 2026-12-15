@@ -250,6 +250,8 @@ export interface GameState {
   independentContinentalSeasons?: Record<string, ContinentalSeasonRecord>;
   /** Completed continental competitions, keyed by competition and season year. */
   continentalCompetitionArchive?: Record<string, Record<string, ContinentalCompetitionArchive>>;
+  /** Continental progression prize payments, keyed by competition and season. */
+  continentalPrizeSettlements?: Record<string, Record<string, Record<string, number>>>;
   /** Completed experimental domestic seasons, keyed by country and opening year. */
   domesticCompetitionArchive?: Record<string, Record<string, DomesticCompetitionArchive>>;
   /** Completed domestic cups and super cups, keyed by competition and opening year. */

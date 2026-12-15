@@ -53,6 +53,8 @@ export interface Player {
   /** Experimental country/year/club statistics, separate from legacy totals. */
   independentStats?: Record<string, IndependentPlayerSeasonStats>;
   independentCareer?: IndependentPlayerSeasonStats[];
+  /** Last absolute calendar year of experimental annual development. */
+  independentDevelopmentYear?: number;
   /** Seasons trained aged 15–21, by club id and by country ('@' + id), for the registration rules (estimated until counted). */
   trained?: Record<string, number>;
   current: { apps: number; goals: number; assists: number; ratingSum: number; /** Goalkeepers playing an hour or more without conceding. */ cleanSheets?: number; /** Player of the match awards. */ potm?: number };

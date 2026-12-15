@@ -251,10 +251,12 @@ export const fixturesToday = (state: GameState) => { const slot = state.calendar
 export function todaysFixture(state: GameState) { return fixturesToday(state) ? userFixture(state) : undefined; }
 /** Moves the game on by one day: today's fixtures (yours included, simulated) are played first. */
 export function advanceDay(state: GameState) {
-  if (seasonOver(state) || state.career?.sacked) return;
+  if (state.career?.sacked) return;
+  if (hasIndependentLiveCalendar(state) && seasonOver(state)) installIndependentRollovers(state);
+  if (seasonOver(state)) return;
   forEachHuman(state, () => { if (state.deadline && !state.deadline.done && state.deadline.date === today(state)) finishDeadline(state); }); // moving on shuts the window
   if (fixturesToday(state)) playMatchday(state);
-  else { state.today = addDays(today(state), 1); withSquadIndex(state, () => newDay(state)); }
+  else { state.today = addDays(today(state), 1); installIndependentRollovers(state); withSquadIndex(state, () => newDay(state)); }
 }
 /** Days until your next fixture (0 if it's today). */
 export function daysToNextMatch(state: GameState) {
@@ -487,7 +489,9 @@ function slim(f: Fixture) {
 /** Plays every fixture in the current calendar slot. Returns the user's fixture (with result), if any. */
 /** Plays every fixture in the current calendar slot. Pass the user's live match to use its result (with their substitutions). */
 export function playMatchday(state: GameState, live?: { fixtureId: string; lm: LiveMatch }): Fixture | undefined {
-  if (seasonOver(state) || state.career?.sacked) return undefined;
+  if (state.career?.sacked) return undefined;
+  if (!live && hasIndependentLiveCalendar(state) && seasonOver(state)) installIndependentRollovers(state);
+  if (seasonOver(state)) return undefined;
   const date = state.calendar[state.matchday - 1]?.date;
   const f = withSquadIndex(state, () => {
     const r = playSlot(state, live);

@@ -1,3 +1,4 @@
+import { claimIndependentDay } from './daily-clock';
 import { primaryRegistrationWindow } from './season-profiles';
 import { hasIndependentLiveCalendar, installIndependentRollovers } from './live-independent-rollover';
 import { develop } from './player-development';
@@ -492,6 +493,18 @@ export function playMatchday(state: GameState, live?: { fixtureId: string; lm: L
   if (state.career?.sacked) return undefined;
   if (!live && hasIndependentLiveCalendar(state) && seasonOver(state)) installIndependentRollovers(state);
   if (seasonOver(state)) return undefined;
+  // Direct matchday simulation must not skip intervening daily events in
+  // rolling careers. Re-read the next slot after every day: a rollover
+  // can replace the calendar while the manager is waiting.
+  if (hasIndependentLiveCalendar(state)) {
+    while (!seasonOver(state) && !fixturesToday(state)) {
+      if (live || state.career?.sacked) return undefined;
+      const before = today(state);
+      advanceDay(state);
+      if (today(state) <= before) return undefined;
+    }
+    if (seasonOver(state) || state.career?.sacked) return undefined;
+  }
   const date = state.calendar[state.matchday - 1]?.date;
   const f = withSquadIndex(state, () => {
     const r = playSlot(state, live);
@@ -746,6 +759,7 @@ function standingOf(state: GameState) {
 
 function newDay(state: GameState) {
   if (seasonOver(state)) return;
+  if (hasIndependentLiveCalendar(state) && !claimIndependentDay(state, today(state))) return;
   forEachHuman(state, () => newDayFor(state));
   const picks = pickTv(state);
   if (picks.length) forEachHuman(state, () => { for (const f of picks) if (f.homeId === state.userClubId || f.awayId === state.userClubId) {

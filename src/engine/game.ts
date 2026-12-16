@@ -1,3 +1,4 @@
+import { runScoutingEvent } from './scouting-event-transaction';
 import { advanceIntraday } from './intraday-clock';
 import { scheduleDailyEvent } from './daily-event-queue';
 import { executeDueDailyEvents } from './daily-event-executor';
@@ -777,8 +778,7 @@ function newDay(state: GameState) {
         executeDueDailyEvents(state, today(state), {
           scouting: event => {
             if (!isHuman(state, event.subjectId)) return true; // obsolete assignment owner
-            asClub(state, event.subjectId, () => deliverScoutingReports(state));
-            return true;
+            return runScoutingEvent(state, event.subjectId, () => deliverScoutingReports(state));
           },
         }, minute);
       });

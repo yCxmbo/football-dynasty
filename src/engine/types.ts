@@ -34,7 +34,8 @@ export interface Player {
   value: number; // base currency
   contractEnd: number; // season year the contract ends
   morale: Morale;
-  injuredFor: number; // matchdays
+  injuredFor: number; // legacy matchdays; approximate remaining severity in independent careers
+  injuryReturnOn?: string; // calendar-based rehabilitation deadline
   /** Fitness 0–100: drops in matches, recovers between them. */
   condition?: number;
   /** Accumulated training fatigue, separate from match condition (0–100). */

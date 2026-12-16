@@ -1,3 +1,4 @@
+import { rehabilitateDaily } from './daily-injury';
 import { applyDailyRecovery, recoveryOf } from './daily-recovery';
 import { applyDailyTraining } from './daily-training';
 import { runScoutingEvent } from './scouting-event-transaction';
@@ -598,7 +599,7 @@ function playSlot(state: GameState, live?: { fixtureId: string; lm: LiveMatch })
   const late: Record<string, number> = {}; // clubs whose game was moved to Sunday or Monday by TV
   for (const f of state.fixtures) if (f.matchday === md && f.tv?.shift) { late[f.homeId] = f.tv.shift; late[f.awayId] = f.tv.shift; }
   forEachPlayer(state, (p) => {
-    if (p.injuredFor > 0) { p.injuredFor--; if (!p.injuredFor && p.injury && !p.injury.rushed) delete p.injury; }
+    if (!hasIndependentLiveCalendar(state) && p.injuredFor > 0) { p.injuredFor--; if (!p.injuredFor && p.injury && !p.injury.rushed) delete p.injury; }
     if (p.suspendedFor > 0) p.suspendedFor--;
     if (!hasIndependentLiveCalendar(state) && p.condition !== undefined && p.condition < 100) p.condition = Math.min(100, Math.round(p.condition + Math.max(0, days - (late[p.clubId] ?? 0)) * recoveryOf(p, p.clubId === state.userClubId ? myExtra : 0)));
   });
@@ -788,6 +789,7 @@ function newDay(state: GameState) {
         const extras: Record<string, number> = {};
         forEachHuman(state, () => { extras[state.userClubId] = recoveryExtra(state); });
         applyDailyRecovery(state, today(state), extras);
+        rehabilitateDaily(state, today(state));
       }
       forEachHuman(state, () => newDayFor(state));
     },

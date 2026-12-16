@@ -1,3 +1,4 @@
+import { setInjuryDeadline } from './daily-injury';
 /* The medical centre for your club: what each injury is and when he should be back, an injury-risk read on
    every first-teamer with the physio's advice, rushing a player back early (with a risk of breaking down again),
    and the season's injury log. Injuries themselves still happen in matches and training; this names and tracks
@@ -22,6 +23,7 @@ const roll = (key: string) => (hash(key) % 10_000) / 10_000;
 
 /** Names and logs an injury just given to one of your players (p.injuredFor already set). */
 export function recordInjury(s: GameState, p: Player, cause: InjuryLogLine['cause']) {
+  setInjuryDeadline(s, p, dateOf(s));
   if (p.clubId !== s.userClubId || p.injuredFor <= 0) return;
   const date = dateOf(s);
   const list = TYPES.find(([max]) => p.injuredFor <= max)![1];
@@ -33,6 +35,7 @@ export function recordInjury(s: GameState, p: Player, cause: InjuryLogLine['caus
 
 /** The date he should be fit again: injuredFor counts matchdays still to pass. */
 export function returnDate(s: GameState, p: Player) {
+  if (s.experimentalIndependentRollover && p.injuredFor > 0 && p.injuryReturnOn) return p.injuryReturnOn;
   return p.injuredFor > 0 ? s.calendar[Math.min(s.calendar.length, s.matchday + p.injuredFor) - 1]?.date : undefined;
 }
 
@@ -43,6 +46,11 @@ export function rushBack(s: GameState, playerId: string) {
   const p = s.players[playerId];
   if (!p || !canRush(p)) return;
   p.injuredFor = Math.ceil(p.injuredFor / 2);
+  if (s.experimentalIndependentRollover && p.injuryReturnOn) {
+    const now = Date.parse(dateOf(s));
+    const remaining = Math.max(1, Math.ceil((Date.parse(p.injuryReturnOn) - now) / 86_400_000));
+    p.injuryReturnOn = new Date(now + Math.ceil(remaining / 2) * 86_400_000).toISOString().slice(0, 10);
+  } else setInjuryDeadline(s, p, dateOf(s));
   p.injury = { ...(p.injury ?? { type: 'Injury', out: p.injuredFor, date: dateOf(s) }), rushed: true, since: 0 };
 }
 export const RELAPSE_CHANCE = 0.22;

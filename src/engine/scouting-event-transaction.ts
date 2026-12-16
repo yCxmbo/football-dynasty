@@ -7,7 +7,7 @@ import { asClub } from './humans';
 export function runScoutingEvent(s: GameState, clubId: string, deliver: () => void): boolean {
   return asClub(s, clubId, () => {
     const snapshot = structuredClone({
-      network: s.network, knowledge: s.knowledge, inbox: s.inbox, simStop: s.simStop,
+      network: s.network, knowledge: s.knowledge, inbox: s.inbox, simStop: s.simStop, nextId: s.nextId,
     });
     try {
       deliver();
@@ -17,6 +17,7 @@ export function runScoutingEvent(s: GameState, clubId: string, deliver: () => vo
       s.knowledge = snapshot.knowledge;
       s.inbox = snapshot.inbox;
       if (snapshot.simStop === undefined) delete s.simStop; else s.simStop = snapshot.simStop;
+      s.nextId = snapshot.nextId;
       throw error;
     }
   });

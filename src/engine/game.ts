@@ -257,6 +257,10 @@ export function todaysFixture(state: GameState) { return fixturesToday(state) ? 
 /** Moves the game on by one day: today's fixtures (yours included, simulated) are played first. */
 export function advanceDay(state: GameState) {
   if (state.career?.sacked) return;
+  if (hasIndependentLiveCalendar(state) && state.independentDailyProgress) {
+    withSquadIndex(state, () => newDay(state));
+    return;
+  }
   if (hasIndependentLiveCalendar(state) && seasonOver(state)) installIndependentRollovers(state);
   if (seasonOver(state)) return;
   forEachHuman(state, () => { if (state.deadline && !state.deadline.done && state.deadline.date === today(state)) finishDeadline(state); }); // moving on shuts the window
@@ -495,6 +499,10 @@ function slim(f: Fixture) {
 /** Plays every fixture in the current calendar slot. Pass the user's live match to use its result (with their substitutions). */
 export function playMatchday(state: GameState, live?: { fixtureId: string; lm: LiveMatch }): Fixture | undefined {
   if (state.career?.sacked) return undefined;
+  if (hasIndependentLiveCalendar(state) && state.independentDailyProgress) {
+    withSquadIndex(state, () => newDay(state));
+    return undefined;
+  }
   if (!live && hasIndependentLiveCalendar(state) && seasonOver(state)) installIndependentRollovers(state);
   if (seasonOver(state)) return undefined;
   // Direct matchday simulation must not skip intervening daily events in
@@ -767,13 +775,13 @@ function deliverScoutingReports(state: GameState) {
 
 function newDay(state: GameState) {
   if (seasonOver(state)) return;
-  let winter = new Map<string, string[]>();
-  if (hasIndependentLiveCalendar(state)) forEachHuman(state, () => {
+  let winter = new Map<string, string[]>(state.independentDailyProgress?.winterDeals ?? []);
+  if (hasIndependentLiveCalendar(state) && !state.independentDailyProgress) forEachHuman(state, () => {
     if (state.network?.assignments.length) scheduleDailyEvent(state, { id: 'scouting:' + state.userClubId + ':' + today(state), kind: 'scouting', subjectId: state.userClubId, date: today(state), minute: 660 });
   });
   runDailyEvents(state, today(state), hasIndependentLiveCalendar(state), {
-    manager: () => {
-      forEachHuman(state, () => newDayFor(state));
+    manager: () => forEachHuman(state, () => newDayFor(state)),
+    scheduled: () => {
       if (hasIndependentLiveCalendar(state)) advanceIntraday(state, today(state), 1439, minute => {
         executeDueDailyEvents(state, today(state), {
           scouting: event => {
@@ -791,7 +799,10 @@ function newDay(state: GameState) {
   } });
     },
     market: () => {
-  winter = winterBusiness(state);
+  if (!state.independentDailyProgress?.winterDeals) {
+    winter = winterBusiness(state);
+    if (state.independentDailyProgress) state.independentDailyProgress.winterDeals = [...winter];
+  }
   for (const event of independentMarketEvents(state)) {
     (state.windowLog ??= {})[event.key] = true;
     let h = 0; for (const ch of event.key) h = (h * 31 + ch.charCodeAt(0)) >>> 0;

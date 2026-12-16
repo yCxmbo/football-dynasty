@@ -28,9 +28,11 @@ Build on existing advanceDay/newDay rather than replacing them blindly.
   - [x] Persisted intraday checkpoints at 08:00, 12:00, 18:00 and 23:59 (PR #218; CI passed).
   - [x] Exact-minute event processing and arbitrary intraday targets (PR #219; CI passed).
   - [x] Scoped scouting event rollback (PR #220; CI passed).
-  - [ ] Resumable daily phase cursor and persisted market notification context (submitted in this update).
+  - [x] Resumable daily phase cursor and persisted market notification context (PR #221; CI passed).
   - [ ] Additional live event consumers, transactional recovery for all phases and player-facing time controls.
 - [ ] Daily training, recovery, injury rehabilitation, morale and player relationships.
+  - [ ] Scheduled daily training workload for human clubs, actual fixture/rest-day adjustments and duplicate weekly fatigue prevention (submitted in this update).
+  - [ ] Daily match-condition recovery, injury rehabilitation, AI training and development migration.
 - [ ] Daily transfer negotiations, AI recruitment, scouting and reports.
 - [ ] Daily financial obligations, sponsorship, wages and installments; prevent duplicate weekly charges.
 - [ ] Kickoff times, international breaks and call-ups, deadline-day events.

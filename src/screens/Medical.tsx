@@ -1,6 +1,6 @@
 import { FD } from '../ds';
 import { formatDate } from '../engine/fixtures';
-import { canRush, medicalReport, RELAPSE_CHANCE, returnDate, riskWord, rushBack } from '../engine/medical';
+import { canRush, injuryDuration, medicalReport, RELAPSE_CHANCE, returnDate, riskWord, rushBack } from '../engine/medical';
 import { staffRating } from '../engine/staff';
 import type { GameState } from '../engine/types';
 import type { Screen } from './shared';
@@ -25,13 +25,14 @@ export default function Medical({ g, go, update }: { g: GameState; go: (s: Scree
             <thead><tr><th scope="col"><span className="fd-th">{tr("Player")}</span></th><th scope="col"><span className="fd-th">{tr("Injury")}</span></th><th scope="col" className="fd-num"><span className="fd-th">{tr("Out")}</span></th><th scope="col"><span className="fd-th">{tr("Back around")}</span></th><th scope="col"><span className="fd-th">{tr("Rush back")}</span></th></tr></thead>
             <tbody>{r.injured.map((p) => {
               const back = returnDate(g, p);
+              const duration = injuryDuration(g, p);
               return (
                 <tr key={p.id}>
                   <td>{name(p.id, p.name)} <span className="fd-pos">{p.pos}</span></td>
                   <td>{p.injury?.type ?? tr("Injury")}{p.injury?.rushed ? <span className="fd-tag fd-tag--warn" style={{ marginLeft: 6 }}>{tr("Rushed")}</span> : null}</td>
-                  <td className="fd-num">{p.injuredFor} {p.injuredFor === 1 ? 'match' : 'matches'}</td>
+                  <td className="fd-num">{duration.amount} {tr(duration.amount === 1 ? duration.unit : duration.unit + 's')}</td>
                   <td>{back ? formatDate(back) : '—'}</td>
-                  <td>{canRush(p) ? <FD.Button size="sm" variant="secondary" onClick={() => { if (window.confirm(tr("Rush {0} back? He'll be out {1} instead of {2}, but has about a {3}% chance in each of his first two games of breaking down again, for longer.", { 0: p.name, 1: Math.ceil(p.injuredFor / 2), 2: p.injuredFor, 3: Math.round(RELAPSE_CHANCE * 100) }))) update((d) => rushBack(d, p.id)); }}>{tr("Rush back")}</FD.Button> : <span className="fd-muted">{p.injury?.rushed ? tr("Already rushed") : tr("Back soon")}</span>}</td>
+                  <td>{canRush(p) ? <FD.Button size="sm" variant="secondary" onClick={() => { if (window.confirm(tr("Rush {0} back? He'll be out {1} instead of {2}, but has about a {3}% chance in each of his first two games of breaking down again, for longer.", { 0: p.name, 1: Math.ceil(duration.amount / 2) + ' ' + tr(duration.unit + 's'), 2: duration.amount + ' ' + tr(duration.unit + 's'), 3: Math.round(RELAPSE_CHANCE * 100) }))) update((d) => rushBack(d, p.id)); }}>{tr("Rush back")}</FD.Button> : <span className="fd-muted">{p.injury?.rushed ? tr("Already rushed") : tr("Back soon")}</span>}</td>
                 </tr>
               );
             })}</tbody>
@@ -56,7 +57,7 @@ export default function Medical({ g, go, update }: { g: GameState; go: (s: Scree
       <section className="pg-card">
         <h2 className="pg-h">{tr("This season's injuries")}</h2>
         {r.log.length ? (
-          <ul className="med-log">{r.log.map((l, i) => <li key={i}><span className="fd-muted">{formatDate(l.date)}</span> {name(l.playerId, l.name)} · {l.type}{tr(" · out ")}{l.out} {l.out === 1 ? 'match' : 'matches'} <span className="fd-muted">({l.cause === 'training' ? tr("in training") : l.cause === 'relapse' ? 'relapse' : tr("in a match")})</span></li>)}</ul>
+          <ul className="med-log">{r.log.map((l, i) => <li key={i}><span className="fd-muted">{formatDate(l.date)}</span> {name(l.playerId, l.name)} · {l.type}{tr(" · out ")}{l.calendarDays ?? l.out} {tr(l.calendarDays !== undefined ? (l.calendarDays === 1 ? 'day' : 'days') : (l.out === 1 ? 'match' : 'matches'))} <span className="fd-muted">({l.cause === 'training' ? tr("in training") : l.cause === 'relapse' ? 'relapse' : tr("in a match")})</span></li>)}</ul>
         ) : <p className="hm-note">{tr("No injuries yet this season.")}</p>}
       </section>
     </div>

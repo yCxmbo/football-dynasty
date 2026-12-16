@@ -25,8 +25,9 @@ Build on existing advanceDay/newDay rather than replacing them blindly.
   - [x] Fixed-order daily manager, broadcast, market and notification phases (PR #215; CI passed).
   - [x] Persistent dated event queue with minute-level ordering and acknowledgement (PR #216; CI passed).
   - [x] First live event consumer: scheduled scouting reports and bounded due-event execution (PR #217; CI passed).
-  - [ ] Persisted intraday checkpoints at 08:00, 12:00, 18:00 and 23:59 (submitted in this update).
-  - [ ] Additional live event consumers, transactional recovery, exact-minute processing and player-facing time controls.
+  - [x] Persisted intraday checkpoints at 08:00, 12:00, 18:00 and 23:59 (PR #218; CI passed).
+  - [ ] Exact-minute event processing and arbitrary intraday targets (submitted in this update).
+  - [ ] Additional live event consumers, transactional recovery and player-facing time controls.
 - [ ] Daily training, recovery, injury rehabilitation, morale and player relationships.
 - [ ] Daily transfer negotiations, AI recruitment, scouting and reports.
 - [ ] Daily financial obligations, sponsorship, wages and installments; prevent duplicate weekly charges.

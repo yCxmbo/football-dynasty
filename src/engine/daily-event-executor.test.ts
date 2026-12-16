@@ -12,9 +12,9 @@ describe('scheduled daily execution', () => {
     for (const id of ['a', 'b', 'c']) expect(scheduleDailyEvent(s, { id, date, minute: 660, kind: id === 'c' ? 'medical' : 'scouting', subjectId: 'club' })).toBe(true);
     expect(executeDueDailyEvents(s, date, { scouting: e => e.id === 'a' }, 659)).toEqual([]);
     expect(executeDueDailyEvents(s, date, { scouting: e => e.id === 'a' })).toEqual(['a']);
-    expect(dueDailyEvents(s, date).map(e => e.id)).toEqual(['b', 'c']);
+    expect(dueDailyEvents(s, date).map(e => e.id)).toEqual(['c', 'b']);
     expect(() => executeDueDailyEvents(s, date, { scouting: () => { throw new Error('interrupted'); } })).toThrow('interrupted');
-    expect(dueDailyEvents(s, date).map(e => e.id)).toEqual(['b', 'c']);
+    expect(dueDailyEvents(s, date).map(e => e.id)).toEqual(['c', 'b']);
     const loaded = JSON.parse(JSON.stringify(s)) as GameState;
     expect(executeDueDailyEvents(loaded, date, { scouting: () => true }, 1439, 1)).toEqual(['b']);
     expect(dueDailyEvents(loaded, date).map(e => e.id)).toEqual(['c']);

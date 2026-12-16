@@ -274,6 +274,7 @@ export interface GameState {
   experimentalIndependentRollover?: boolean;
   /** Last date whose daily events were processed in an experimental career. */
   independentDailyProcessedOn?: string;
+  independentTrainingDates?: Record<string, string>;
   /** In-progress day and number of successfully completed processing phases. */
   independentDailyProgress?: { date: string; nextPhase: number; winterDeals?: Array<[string, string[]]> };
   /** Last completed intraday checkpoint in the rolling world. */

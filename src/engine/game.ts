@@ -1,3 +1,4 @@
+import { applyDailyTraining } from './daily-training';
 import { runScoutingEvent } from './scouting-event-transaction';
 import { advanceIntraday } from './intraday-clock';
 import { scheduleDailyEvent } from './daily-event-queue';
@@ -620,7 +621,7 @@ function playSlot(state: GameState, live?: { fixtureId: string; lm: LiveMatch })
     }
     { const news = weeklyDynamics(state, slot.week); if (news.length) addMessage(state, { category: 'media', from: 'Assistant manager', role: 'Dressing room', subject: news.length > 1 ? 'Dressing-room news' : news[0].split(':')[0].replace(/\.$/, '').slice(0, 120), body: [...news, 'See the Dynamics tab on the Squad screen.'] }); }
     { const learned = positionTrainingWeek(state); if (learned.length) addMessage(state, { category: 'training', from: 'Head coach', role: 'Training ground', subject: learned[0].replace(/\.$/, ''), body: learned }); }
-    for (const msg of trainingWeek(rng, state, squadOf(state, state.userClubId))) addMessage(state, { category: 'training', from: 'Head coach', role: 'Training ground', subject: 'Training update', body: [msg] });
+    for (const msg of trainingWeek(rng, state, squadOf(state, state.userClubId), hasIndependentLiveCalendar(state))) addMessage(state, { category: 'training', from: 'Head coach', role: 'Training ground', subject: 'Training update', body: [msg] });
     // each manager's training, staff and facilities, by age, for the development step below
     { const ue = effects(state.training); devTable[state.userClubId] = Array.from({ length: 50 }, (_, age) => ue.development * developmentBoost(state) * trainingFacilityBoost(state) * youthDevelopmentBoost(state, age) * youthCoaching(state, age)); }
     });
@@ -777,6 +778,7 @@ function newDay(state: GameState) {
   if (seasonOver(state)) return;
   let winter = new Map<string, string[]>(state.independentDailyProgress?.winterDeals ?? []);
   if (hasIndependentLiveCalendar(state) && !state.independentDailyProgress) forEachHuman(state, () => {
+    scheduleDailyEvent(state, { id: 'training:' + state.userClubId + ':' + today(state), kind: 'training', subjectId: state.userClubId, date: today(state), minute: 540 });
     if (state.network?.assignments.length) scheduleDailyEvent(state, { id: 'scouting:' + state.userClubId + ':' + today(state), kind: 'scouting', subjectId: state.userClubId, date: today(state), minute: 660 });
   });
   runDailyEvents(state, today(state), hasIndependentLiveCalendar(state), {
@@ -784,6 +786,11 @@ function newDay(state: GameState) {
     scheduled: () => {
       if (hasIndependentLiveCalendar(state)) advanceIntraday(state, today(state), 1439, minute => {
         executeDueDailyEvents(state, today(state), {
+          training: event => {
+            if (!isHuman(state, event.subjectId)) return true;
+            asClub(state, event.subjectId, () => applyDailyTraining(state, event.subjectId, today(state), squadOf(state, event.subjectId)));
+            return true;
+          },
           scouting: event => {
             if (!isHuman(state, event.subjectId)) return true; // obsolete assignment owner
             return runScoutingEvent(state, event.subjectId, () => deliverScoutingReports(state));

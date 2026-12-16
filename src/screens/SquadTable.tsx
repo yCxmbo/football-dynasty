@@ -1,3 +1,4 @@
+import { injuryDuration } from '../engine/medical';
 import { pName } from '../engine/namesakes';
 import { useMemo, useState } from 'react';
 import { FD } from '../ds';
@@ -52,7 +53,7 @@ export default function SquadTable({ g, players, scale, youth, onSelect }: { g: 
         <strong>{pName(p)}</strong>
         {p.captain ? <span className="sq-c" title={tr("Captain")}>C</span> : null}
         {!youth && xi.has(p.id) ? <span className="sq-xi" title={tr("In your starting eleven")}>{tr("XI")}</span> : null}
-        {p.injuredFor > 0 ? <span className="fd-tag fd-tag--loss" title={tr("Out for {0} matches", { 0: p.injuredFor })}>{tr("Inj ")}{p.injuredFor}</span> : null}
+        {p.injuredFor > 0 ? <span className="fd-tag fd-tag--loss" title={g.experimentalIndependentRollover ? tr("Out for {0} days", { 0: injuryDuration(g, p).amount }) : tr("Out for {0} matches", { 0: p.injuredFor })}>{tr("Inj ")}{injuryDuration(g, p).amount}{g.experimentalIndependentRollover ? "d" : ""}</span> : null}
         {p.suspendedFor > 0 ? <span className="fd-tag fd-tag--loss">{tr("Sus ")}{p.suspendedFor}</span> : null}
         {p.loan ? <span className="fd-tag" title={tr("On loan from {0} until the summer", { 0: g.clubs[p.loan.from]?.name ?? '' })}>{tr("Loan")}{g.clubs[p.loan.from] ? ` · ${g.clubs[p.loan.from].short}` : ''}</span> : null}
         {listed.has(p.id) ? <span className="fd-tag fd-tag--warn">{tr("Listed")}</span> : null}

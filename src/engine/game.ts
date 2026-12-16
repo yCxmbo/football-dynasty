@@ -34,7 +34,7 @@ import { prepFor } from './opposition';
 import { fansAfterMatch, fansNewSeason } from './fans';
 import { atmosphereLift } from './matchday';
 import { afterRivalMatch, rivalEdge, rivalsOf } from './rivals';
-import { recordInjury, relapses } from './medical';
+import { recordInjury, relapses, injuryDurationText } from './medical';
 import { payAddOns } from './deals';
 import { applyScenario, scenarioRollover, scenarioSeasonEnd } from './scenarios';
 import { totalDebt, sponsorSeasonEnd, stadiumName } from './sponsors';
@@ -551,7 +551,7 @@ function playSlot(state: GameState, live?: { fixtureId: string; lm: LiveMatch })
     learnPartnerships(state.players, uh ? result.ratings.home : result.ratings.away, state.userClubId);
     if (f.comp !== 'friendly' && state.clauses?.length) payAddOns(state, uh ? result.ratings.home : result.ratings.away);
     for (const p of relapses(state, (uh ? result.ratings.home : result.ratings.away).filter((x) => x.minutes > 0).map((x) => x.playerId)))
-      addMessage(state, { category: 'medical', from: 'Medical team', role: 'Head physio', playerId: p.id, subject: `${pName(p)} has broken down again`, body: [`${pName(p)} came back early and the injury has flared up: ${p.injury?.type.toLowerCase()}. He's out for ${p.injuredFor} matches, longer than the first time.`] });
+      addMessage(state, { category: 'medical', from: 'Medical team', role: 'Head physio', playerId: p.id, subject: `${pName(p)} has broken down again`, body: [`${pName(p)} came back early and the injury has flared up: ${p.injury?.type.toLowerCase()}. He's out for ${injuryDurationText(state, p)}, longer than the first time.`] });
     if (f.comp === 'friendly') return;
     learnMatchRoutines(state,result,uh?0:1);
     const mine = uh ? result.ratings.home : result.ratings.away;
@@ -756,7 +756,7 @@ function postMatchMessages(state: GameState, f: Fixture) {
   const mine = userHome ? r.ratings.home : r.ratings.away;
   for (const pr of mine) {
     const p = state.players[pr.playerId];
-    if (pr.injured && p.injuredFor > 0) addMessage(state, { category: 'medical', from: 'Medical team', role: 'Head physio', playerId: p.id, subject: `${pName(p)}: ${(p.injury?.type ?? 'injured').toLowerCase()}, out ${p.injuredFor} ${p.injuredFor === 1 ? 'match' : 'matches'}`, body: [`${pName(p)} was hurt against ${them.name}${p.injury ? ` (${p.injury.type.toLowerCase()})` : ''} and should miss about ${p.injuredFor} ${p.injuredFor === 1 ? 'match' : 'matches'}.`, 'See the Medical screen for when he should be back, and whether to rush him.'] });
+    if (pr.injured && p.injuredFor > 0) addMessage(state, { category: 'medical', from: 'Medical team', role: 'Head physio', playerId: p.id, subject: `${pName(p)}: ${(p.injury?.type ?? 'injured').toLowerCase()}, out ${injuryDurationText(state, p)}`, body: [`${pName(p)} was hurt against ${them.name}${p.injury ? ` (${p.injury.type.toLowerCase()})` : ''} and should be out for about ${injuryDurationText(state, p)}.`, 'See the Medical screen for when he should be back, and whether to rush him.'] });
     if (p.suspendedFor > 0 && (pr.card === 'red' || p.yellowCards % 5 === 0)) addMessage(state, { category: 'match', from: 'League office', subject: `${pName(p)} suspended for the next match`, body: [pr.card === 'red' ? `${pName(p)} was sent off and is banned for one match.` : `${pName(p)} has reached ${p.yellowCards} yellow cards and is banned for one match.`] });
   }
 }

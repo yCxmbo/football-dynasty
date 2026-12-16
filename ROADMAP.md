@@ -1,0 +1,68 @@
+# Football Dynasty development roadmap
+
+This is a living roadmap. Merged foundations are not equivalent to public feature availability. Each implementation should have focused regression tests, CI validation, save compatibility review and performance checks where relevant.
+
+## 1. Independent competition seasons (in progress)
+
+- [x] Country-specific calendar foundations and independent domestic/continental lifecycle.
+- [x] Sporting outcomes, fixture replacement, historical competition archives and qualification.
+- [x] Independent transfer windows, AI market, contracts and loans.
+- [x] Player statistics, finances, aging, squad renewal, retirement and free-agent lifecycle.
+- [x] Experimental live rollover, career initialization and deferred rollover retries.
+- [x] Strict three-season built-in world regression (PR #212; 234 matchday advances, all seven domestic leagues and two continental competitions reached 2029).
+- [ ] Mixed cross-year/calendar-year/split-season simulation validation.
+- [ ] Fix deferred qualification, calendar overlap and remaining shared-year dependencies identified by tests.
+- [ ] Daily progression validation and 5–10 season stability regression.
+- [ ] Player-facing experimental opt-in after validation; standard career remains default.
+
+## 2. Daily world simulation
+
+Build on existing advanceDay/newDay rather than replacing them blindly.
+
+- [ ] Absolute-date event scheduler with deterministic ordering, exactly-once processing and save/reload safety.
+- [ ] Daily training, recovery, injury rehabilitation, morale and player relationships.
+- [ ] Daily transfer negotiations, AI recruitment, scouting and reports.
+- [ ] Daily financial obligations, sponsorship, wages and installments; prevent duplicate weekly charges.
+- [ ] Kickoff times, international breaks and call-ups, deadline-day events.
+- [ ] Morning/afternoon/evening event phases and actionable inbox.
+- [ ] Calendar, weekly training planner, Continue to next event, holiday mode and simulation interruption settings.
+- [ ] Daily multi-season regression and performance benchmarks.
+
+## 3. Advanced match engine 2.0
+
+- [ ] Renderer-independent deterministic spatial match state and replay/event timeline.
+- [ ] Continuous player movement, acceleration, orientation, collision avoidance and fatigue.
+- [ ] Attribute-based decisions, anticipation, positioning, off-ball runs and goalkeeper AI.
+- [ ] Ball velocity, trajectories, aerial passes, first touch, spin, deflections and rebounds.
+- [ ] Passing, shooting, tackling, interception and save mechanics.
+- [ ] In/out-of-possession shapes, roles/duties, pressing, counter-pressing, transitions and overlaps.
+- [ ] Set pieces, tactical substitutions and opposition adjustments.
+- [ ] xG/xA, heatmaps, pass networks, progressive actions and territorial analysis.
+- [ ] Statistical calibration across large seeded match samples; fast engine calibrated against detailed engine.
+
+## 4. Browser-native 3D match presentation
+
+Football Manager-inspired presentation, using original or appropriately licensed assets. Evaluate Three.js/WebGL or equivalent before selecting the implementation.
+
+- [ ] Lazy-loaded renderer consuming the same match state as 2D.
+- [ ] Pitch, goals, ball, 22 players, officials, kits and shirt numbers.
+- [ ] Interpolated movement, animation state machines and locomotion.
+- [ ] Passing, shooting, dribbling, tackles, headers, goalkeeper saves and celebrations.
+- [ ] Stadiums, crowds, benches, advertising, weather, day/night lighting and shadows.
+- [ ] Broadcast, sideline, behind-goal and tactical cameras.
+- [ ] Replays, key/extended/comprehensive highlights, full match and speed controls.
+- [ ] 2D and instant modes retained; changing detailed viewing mode cannot change the simulation result.
+- [ ] Graphics presets, instancing, LOD, mobile fallback and browser/GPU benchmarks.
+
+## 5. Long-term engine optimization
+
+- [ ] Worker-based simulation and responsive UI; deterministic RNG and resumable saves.
+- [ ] Database indexing, bounded caches, historical archive compression and save migration.
+- [ ] Fast AI match processing, memory profiling and cross-browser/mobile benchmarks.
+- [ ] 10, 25, 50 and 100-season regression milestones.
+
+## 6. Remaining gameplay roadmap
+
+Continue the original feature program: transfer negotiations and agents, player personalities/ambitions, dynamic development and youth academy, advanced tactics and roles, dressing room, manager contracts/job market, scouting uncertainty, AI squad-building, reputation, stadium/facility upgrades, media/press, analytics, international management, historical records/Hall of Fame, Create a Club and custom database editor. Audit existing implementations before declaring any feature complete.
+
+Release gate: tested daily and mixed-calendar progression, stable saves, calibrated match outcomes, accessible and performant 2D/3D presentation, and no regression in standard careers.

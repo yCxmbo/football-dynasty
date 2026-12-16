@@ -274,6 +274,8 @@ export interface GameState {
   experimentalIndependentRollover?: boolean;
   /** Last date whose daily events were processed in an experimental career. */
   independentDailyProcessedOn?: string;
+  /** Scheduled world events, retained across save/reload until acknowledged. */
+  independentDailyQueue?: import('./daily-event-queue').ScheduledDailyEvent[];
   /** Last shared season/week in which global weekly work ran. */
   weeklySimulation?: { year: number; week: number };
   /** Optional lifecycle metadata; legacy saves initialize lazily. */

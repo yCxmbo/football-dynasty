@@ -21,7 +21,9 @@ This is a living roadmap. Merged foundations are not equivalent to public featur
 Build on existing advanceDay/newDay rather than replacing them blindly.
 
 - [ ] Absolute-date event scheduler with deterministic ordering, exactly-once processing and save/reload safety.
-  - Initial daily checkpoint and intervening-day progression implementation submitted for CI in this update.
+  - [x] Daily checkpoint and intervening-day progression (PR #214; three-season and mixed-calendar regressions passed).
+  - [ ] Fixed-order daily manager, broadcast, market and notification phases (submitted in this update).
+  - [ ] Persistent event queue, phase-level recovery and time-of-day scheduling.
 - [ ] Daily training, recovery, injury rehabilitation, morale and player relationships.
 - [ ] Daily transfer negotiations, AI recruitment, scouting and reports.
 - [ ] Daily financial obligations, sponsorship, wages and installments; prevent duplicate weekly charges.

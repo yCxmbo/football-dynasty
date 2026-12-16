@@ -1,4 +1,4 @@
-import { claimIndependentDay } from './daily-clock';
+import { runDailyEvents } from './daily-events';
 import { primaryRegistrationWindow } from './season-profiles';
 import { hasIndependentLiveCalendar, installIndependentRollovers } from './live-independent-rollover';
 import { develop } from './player-development';
@@ -759,14 +759,18 @@ function standingOf(state: GameState) {
 
 function newDay(state: GameState) {
   if (seasonOver(state)) return;
-  if (hasIndependentLiveCalendar(state) && !claimIndependentDay(state, today(state))) return;
-  forEachHuman(state, () => newDayFor(state));
+  let winter = new Map<string, string[]>();
+  runDailyEvents(state, today(state), hasIndependentLiveCalendar(state), {
+    manager: () => forEachHuman(state, () => newDayFor(state)),
+    broadcast: () => {
   const picks = pickTv(state);
   if (picks.length) forEachHuman(state, () => { for (const f of picks) if (f.homeId === state.userClubId || f.awayId === state.userClubId) {
     const opp = state.clubs[f.homeId === state.userClubId ? f.awayId : f.homeId];
     addMessage(state, { category: 'media', from: 'Commercial director', subject: `Picked for TV: ${opp.name}`, body: [`Our game against ${opp.name} will be shown live: kick-off moves to ${f.tv!.day} ${f.tv!.time}.`, `Each club earns a TV fee of ${Math.round(tvFee(state, f) / 1e4) / 100}M.`, ...(f.tv!.shift ? [`That is ${f.tv!.shift === 1 ? 'a day' : 'two days'} less rest before our next match.`] : [])] });
   } });
-  const winter = winterBusiness(state);
+    },
+    market: () => {
+  winter = winterBusiness(state);
   for (const event of independentMarketEvents(state)) {
     (state.windowLog ??= {})[event.key] = true;
     let h = 0; for (const ch of event.key) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
@@ -775,7 +779,9 @@ function newDay(state: GameState) {
       if (state.clubs[state.userClubId]?.country === event.country) marketNews(state, event.window, deals.map(p => p.id));
     });
   }
-  forEachHuman(state, () => windowNews(state, winter));
+    },
+    notifications: () => forEachHuman(state, () => windowNews(state, winter)),
+  });
 }
 /** A new day for the manager swapped in: youth candidates, promises, scouting, the pre-match press, badges. */
 function newDayFor(state: GameState) {

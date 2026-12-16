@@ -31,8 +31,9 @@ Build on existing advanceDay/newDay rather than replacing them blindly.
   - [x] Resumable daily phase cursor and persisted market notification context (PR #221; CI passed).
   - [ ] Additional live event consumers, transactional recovery for all phases and player-facing time controls.
 - [ ] Daily training, recovery, injury rehabilitation, morale and player relationships.
-  - [ ] Scheduled daily training workload for human clubs, actual fixture/rest-day adjustments and duplicate weekly fatigue prevention (submitted in this update).
-  - [ ] Daily match-condition recovery, injury rehabilitation, AI training and development migration.
+  - [x] Scheduled daily training workload for human clubs, actual fixture/rest-day adjustments and duplicate weekly fatigue prevention (PR #222; CI passed).
+  - [ ] Daily match-condition recovery for all clubs, including TV-shift adjustments (submitted in this update).
+  - [ ] Injury rehabilitation, AI training and development migration.
 - [ ] Daily transfer negotiations, AI recruitment, scouting and reports.
 - [ ] Daily financial obligations, sponsorship, wages and installments; prevent duplicate weekly charges.
 - [ ] Kickoff times, international breaks and call-ups, deadline-day events.

@@ -20,6 +20,7 @@ export function runDailyEvents(s: GameState, date: string, independent: boolean,
   const pending = s.independentDailyProgress;
   if (pending && pending.date !== date) return false;
   const progress = pending ?? (s.independentDailyProgress = { date, nextPhase: 0 });
+  if (!Number.isInteger(progress.nextPhase) || progress.nextPhase < 0 || progress.nextPhase > DAILY_EVENT_ORDER.length) return false;
   for (let i = progress.nextPhase; i < DAILY_EVENT_ORDER.length; i++) {
     handlers[DAILY_EVENT_ORDER[i]]?.();
     progress.nextPhase = i + 1;

@@ -1,3 +1,5 @@
+import { scheduleDailyEvent } from './daily-event-queue';
+import { executeDueDailyEvents } from './daily-event-executor';
 import { runDailyEvents } from './daily-events';
 import { primaryRegistrationWindow } from './season-profiles';
 import { hasIndependentLiveCalendar, installIndependentRollovers } from './live-independent-rollover';
@@ -757,11 +759,27 @@ function standingOf(state: GameState) {
   return pos ? { pos, target: boardTarget(state, state.userClubId).pos } : undefined;
 }
 
+function deliverScoutingReports(state: GameState) {
+  { const found = scoutingNetworkDay(state); if (found.length) addMessage(state, { category: 'scouting', from: 'Chief scout', subject: `Scouting reports: ${found.length === 1 ? 'new recommendations' : `${found.length} assignments report`}`, body: [...found, 'They are on the Scouting screen, graded against our squad.'], link: { screen: 'scouting', label: 'See recommendations' } }); }
+}
+
 function newDay(state: GameState) {
   if (seasonOver(state)) return;
   let winter = new Map<string, string[]>();
+  if (hasIndependentLiveCalendar(state)) forEachHuman(state, () => {
+    if (state.network?.assignments.length) scheduleDailyEvent(state, { id: 'scouting:' + state.userClubId + ':' + today(state), kind: 'scouting', subjectId: state.userClubId, date: today(state), minute: 660 });
+  });
   runDailyEvents(state, today(state), hasIndependentLiveCalendar(state), {
-    manager: () => forEachHuman(state, () => newDayFor(state)),
+    manager: () => {
+      forEachHuman(state, () => newDayFor(state));
+      if (hasIndependentLiveCalendar(state)) executeDueDailyEvents(state, today(state), {
+        scouting: event => {
+          if (!isHuman(state, event.subjectId)) return true; // obsolete assignment owner
+          asClub(state, event.subjectId, () => deliverScoutingReports(state));
+          return true;
+        },
+      });
+    },
     broadcast: () => {
   const picks = pickTv(state);
   if (picks.length) forEachHuman(state, () => { for (const f of picks) if (f.homeId === state.userClubId || f.awayId === state.userClubId) {
@@ -796,7 +814,7 @@ function newDayFor(state: GameState) {
   }
   for (const { p, kept } of checkContractPromises(state)) addMessage(state, { category: 'media', from: p.name, role: 'Player', playerId: p.id, subject: kept ? `${pName(p)}: “You kept your word”` : `${pName(p)}: “You promised me a signing”`,
     body: [kept ? `${pName(p)} is pleased: you promised a quality signing when he signed his contract, and one has arrived.` : `When ${pName(p)} signed his contract you promised a quality signing this window. None arrived. He is unhappy and will remember it the next time you talk contracts.`] });
-  { const found = scoutingNetworkDay(state); if (found.length) addMessage(state, { category: 'scouting', from: 'Chief scout', subject: `Scouting reports: ${found.length === 1 ? 'new recommendations' : `${found.length} assignments report`}`, body: [...found, 'They are on the Scouting screen, graded against our squad.'], link: { screen: 'scouting', label: 'See recommendations' } }); }
+  if (!hasIndependentLiveCalendar(state)) deliverScoutingReports(state);
   { // the day before your match (or on the day): the pre-match press conference
     const nf = nextUserFixture(state);
     const nd = nf ? state.calendar[nf.matchday - 1]?.date : undefined;

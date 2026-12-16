@@ -1,0 +1,23 @@
+import type { GameState } from './types';
+import { asClub } from './humans';
+
+/** Scouting delivery changes only the manager's network, knowledge and inbox.
+ * Restore those fields if delivery fails, without replacing world/player
+ * objects or invalidating the active squad index. */
+export function runScoutingEvent(s: GameState, clubId: string, deliver: () => void): boolean {
+  return asClub(s, clubId, () => {
+    const snapshot = structuredClone({
+      network: s.network, knowledge: s.knowledge, inbox: s.inbox, simStop: s.simStop,
+    });
+    try {
+      deliver();
+      return true;
+    } catch (error) {
+      if (snapshot.network === undefined) delete s.network; else s.network = snapshot.network;
+      s.knowledge = snapshot.knowledge;
+      s.inbox = snapshot.inbox;
+      if (snapshot.simStop === undefined) delete s.simStop; else s.simStop = snapshot.simStop;
+      throw error;
+    }
+  });
+}

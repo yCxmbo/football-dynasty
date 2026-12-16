@@ -10,7 +10,8 @@ This is a living roadmap. Merged foundations are not equivalent to public featur
 - [x] Player statistics, finances, aging, squad renewal, retirement and free-agent lifecycle.
 - [x] Experimental live rollover, career initialization and deferred rollover retries.
 - [x] Strict three-season built-in world regression (PR #212; 234 matchday advances, all seven domestic leagues and two continental competitions reached 2029).
-- [ ] Mixed cross-year/calendar-year/split-season simulation validation.
+- [x] Initial mixed Brazilian/European calendar diagnostic (PR #213: 89 matchdays, both seasons advanced, no deferred candidates).
+- [ ] Strict multi-season mixed-calendar validation including split seasons, cups and continental qualification.
 - [ ] Fix deferred qualification, calendar overlap and remaining shared-year dependencies identified by tests.
 - [ ] Daily progression validation and 5–10 season stability regression.
 - [ ] Player-facing experimental opt-in after validation; standard career remains default.
@@ -20,6 +21,7 @@ This is a living roadmap. Merged foundations are not equivalent to public featur
 Build on existing advanceDay/newDay rather than replacing them blindly.
 
 - [ ] Absolute-date event scheduler with deterministic ordering, exactly-once processing and save/reload safety.
+  - Initial daily checkpoint and intervening-day progression implementation submitted for CI in this update.
 - [ ] Daily training, recovery, injury rehabilitation, morale and player relationships.
 - [ ] Daily transfer negotiations, AI recruitment, scouting and reports.
 - [ ] Daily financial obligations, sponsorship, wages and installments; prevent duplicate weekly charges.

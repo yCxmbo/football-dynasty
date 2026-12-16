@@ -10,7 +10,7 @@ import { dateOf } from './windows';
 import type { GameState, Player } from './types';
 
 export interface Injury { type: string; out: number; date: string; rushed?: boolean; /** Matches played since a rushed return, while relapse is possible. */ since?: number }
-export interface InjuryLogLine { playerId: string; name: string; type: string; date: string; out: number; cause: 'match' | 'training' | 'relapse' }
+export interface InjuryLogLine { playerId: string; name: string; type: string; date: string; out: number; calendarDays?: number; cause: 'match' | 'training' | 'relapse' }
 
 const TYPES: Array<[number, string[]]> = [
   [2, ['Knock', 'Bruised ankle', 'Tight hamstring', 'Dead leg', 'Minor back spasm']],
@@ -29,7 +29,7 @@ export function recordInjury(s: GameState, p: Player, cause: InjuryLogLine['caus
   const list = TYPES.find(([max]) => p.injuredFor <= max)![1];
   const type = list[hash(p.id + date + cause) % list.length];
   p.injury = { type, out: p.injuredFor, date };
-  (s.injuryLog ??= []).unshift({ playerId: p.id, name: p.name, type, date, out: p.injuredFor, cause });
+  (s.injuryLog ??= []).unshift({ playerId: p.id, name: p.name, type, date, out: p.injuredFor, ...(s.experimentalIndependentRollover && p.injuryReturnOn ? { calendarDays: injuryDuration(s, p).amount } : {}), cause });
   if (s.injuryLog.length > 40) s.injuryLog.length = 40;
 }
 
@@ -37,6 +37,18 @@ export function recordInjury(s: GameState, p: Player, cause: InjuryLogLine['caus
 export function returnDate(s: GameState, p: Player) {
   if (s.experimentalIndependentRollover && p.injuredFor > 0 && p.injuryReturnOn) return p.injuryReturnOn;
   return p.injuredFor > 0 ? s.calendar[Math.min(s.calendar.length, s.matchday + p.injuredFor) - 1]?.date : undefined;
+}
+
+/** Display duration in the career's actual injury unit, without mutating saves. */
+export function injuryDuration(s: GameState, p: Player): { amount: number; unit: 'day' | 'match' } {
+  if (!s.experimentalIndependentRollover) return { amount: Math.max(0, p.injuredFor), unit: 'match' };
+  const remaining = p.injuryReturnOn ? Math.ceil((Date.parse(p.injuryReturnOn) - Date.parse(dateOf(s))) / 86_400_000) : NaN;
+  return { amount: p.injuredFor <= 0 ? 0 : Number.isFinite(remaining) ? Math.max(0, remaining) : p.injuredFor * 3, unit: 'day' };
+}
+
+export function injuryDurationText(s: GameState, p: Player): string {
+  const { amount, unit } = injuryDuration(s, p);
+  return amount + ' ' + unit + (amount === 1 ? '' : 's');
 }
 
 /** Can he be rushed back? Only from a lay-off of two matchdays or more, and only once per injury. */

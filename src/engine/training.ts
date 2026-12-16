@@ -6,7 +6,7 @@ import { roleTrainingWeek } from './role-familiarity';
 import { transitionTrainingWeek } from './transition-training';
 import { movementTrainingWeek } from './movement-training';
 import { pName } from './namesakes';
-import { recordInjury } from './medical';
+import { recordInjury, injuryDurationText } from './medical';
 import { ROLE_BY_ID } from './roles';
 import { ATTRIBUTE_GROUPS, POS_GROUP, POSITION_WEIGHTS, abilityTracker, clamp } from './ratings';
 import type { Rng } from './rng';
@@ -105,7 +105,7 @@ export function trainingWeek(rng: Rng, s: GameState, squad: Player[], dailyWorkl
     const p = rng.weighted(fit, individualInjuryWeight);
     p.injuredFor = rng.int(1, 3);
     recordInjury(s, p, 'training');
-    out.push(`${pName(p)} picked up a knock in training and will miss ${p.injuredFor} ${p.injuredFor === 1 ? 'match' : 'matches'}.`);
+    out.push(`${pName(p)} picked up a knock in training and will be out for ${injuryDurationText(s, p)}.`);
   }
   if (e.restDays === 0 && rng.chance(0.4) && fit.length) {
     const p = rng.pick(fit);

@@ -274,6 +274,8 @@ export interface GameState {
   experimentalIndependentRollover?: boolean;
   /** Last date whose daily events were processed in an experimental career. */
   independentDailyProcessedOn?: string;
+  /** Last completed intraday checkpoint in the rolling world. */
+  independentIntradayClock?: { date: string; minute: number };
   /** Scheduled world events, retained across save/reload until acknowledged. */
   independentDailyQueue?: import('./daily-event-queue').ScheduledDailyEvent[];
   /** Last shared season/week in which global weekly work ran. */

@@ -22,8 +22,9 @@ Build on existing advanceDay/newDay rather than replacing them blindly.
 
 - [ ] Absolute-date event scheduler with deterministic ordering, exactly-once processing and save/reload safety.
   - [x] Daily checkpoint and intervening-day progression (PR #214; three-season and mixed-calendar regressions passed).
-  - [ ] Fixed-order daily manager, broadcast, market and notification phases (submitted in this update).
-  - [ ] Persistent event queue, phase-level recovery and time-of-day scheduling.
+  - [x] Fixed-order daily manager, broadcast, market and notification phases (PR #215; CI passed).
+  - [ ] Persistent dated event queue with minute-level ordering and acknowledgement (submitted in this update).
+  - [ ] Live event consumers, phase-level recovery and time-of-day progression.
 - [ ] Daily training, recovery, injury rehabilitation, morale and player relationships.
 - [ ] Daily transfer negotiations, AI recruitment, scouting and reports.
 - [ ] Daily financial obligations, sponsorship, wages and installments; prevent duplicate weekly charges.

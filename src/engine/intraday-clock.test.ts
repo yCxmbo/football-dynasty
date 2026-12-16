@@ -38,7 +38,22 @@ describe('intraday simulation clock', () => {
     advanceIntraday(s, date, 1439, minute => {
       executeDueDailyEvents(s, date, { scouting: () => { delivered.push(minute); return true; } }, minute);
     });
-    expect(delivered).toEqual([720]);
+    expect(delivered).toEqual([660]);
+  });
+  it('supports arbitrary minute targets, midnight events and reload without replay', () => {
+    const s = state();
+    const date = '2027-01-01';
+    expect(scheduleDailyEvent(s, { id: 'midnight', date, minute: 0, kind: 'training', subjectId: 'ash' })).toBe(true);
+    expect(scheduleDailyEvent(s, { id: 'report', date, minute: 665, kind: 'scouting', subjectId: 'ash' })).toBe(true);
+    const seen: number[] = [];
+    expect(advanceIntraday(s, date, 650, m => seen.push(m))).toBe(true);
+    expect(seen).toEqual([0, 480, 650]);
+    const loaded = JSON.parse(JSON.stringify(s)) as GameState;
+    expect(advanceIntraday(loaded, date, 665, m => seen.push(m))).toBe(true);
+    expect(advanceIntraday(loaded, date, 665, m => seen.push(m))).toBe(false);
+    expect(advanceIntraday(loaded, date, 1440, m => seen.push(m))).toBe(false);
+    expect(advanceIntraday(loaded, date, 700.5, m => seen.push(m))).toBe(false);
+    expect(seen).toEqual([0, 480, 650, 665]);
   });
   it('persists the completed daily cursor during live progression only in experimental careers', () => {
     const opts = { seed: 73, userClubId: 'ash', managerName: 'Clock', currency: 'EUR' as const };

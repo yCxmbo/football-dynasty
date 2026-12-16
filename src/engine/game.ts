@@ -1,3 +1,4 @@
+import { advanceIntraday } from './intraday-clock';
 import { scheduleDailyEvent } from './daily-event-queue';
 import { executeDueDailyEvents } from './daily-event-executor';
 import { runDailyEvents } from './daily-events';
@@ -772,12 +773,14 @@ function newDay(state: GameState) {
   runDailyEvents(state, today(state), hasIndependentLiveCalendar(state), {
     manager: () => {
       forEachHuman(state, () => newDayFor(state));
-      if (hasIndependentLiveCalendar(state)) executeDueDailyEvents(state, today(state), {
-        scouting: event => {
-          if (!isHuman(state, event.subjectId)) return true; // obsolete assignment owner
-          asClub(state, event.subjectId, () => deliverScoutingReports(state));
-          return true;
-        },
+      if (hasIndependentLiveCalendar(state)) advanceIntraday(state, today(state), 1439, minute => {
+        executeDueDailyEvents(state, today(state), {
+          scouting: event => {
+            if (!isHuman(state, event.subjectId)) return true; // obsolete assignment owner
+            asClub(state, event.subjectId, () => deliverScoutingReports(state));
+            return true;
+          },
+        }, minute);
       });
     },
     broadcast: () => {

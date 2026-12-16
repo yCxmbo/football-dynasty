@@ -1,3 +1,4 @@
+import { applyDailyRecovery, recoveryOf } from './daily-recovery';
 import { applyDailyTraining } from './daily-training';
 import { runScoutingEvent } from './scouting-event-transaction';
 import { advanceIntraday } from './intraday-clock';
@@ -487,7 +488,7 @@ export function recoveryPerDay(state: GameState, p: Player) {
 }
 /** Your club's training intensity and fitness coach, in condition points per day. */
 const recoveryExtra = (state: GameState) => (state.training.intensity === 'high' ? -1.2 : state.training.intensity === 'low' ? 1.2 : 0) + recoveryBonus(state);
-const recoveryOf = (p: Player, extra: number) => Math.max(2.5, 5.5 + (p.attributes['Natural Fitness'] - 10) * 0.35 - Math.max(0, p.age - 30) * 0.3 + extra);
+
 
 /** Keeps full match detail only for the user's games so saves stay small. */
 function slim(f: Fixture) {
@@ -599,7 +600,7 @@ function playSlot(state: GameState, live?: { fixtureId: string; lm: LiveMatch })
   forEachPlayer(state, (p) => {
     if (p.injuredFor > 0) { p.injuredFor--; if (!p.injuredFor && p.injury && !p.injury.rushed) delete p.injury; }
     if (p.suspendedFor > 0) p.suspendedFor--;
-    if (p.condition !== undefined && p.condition < 100) p.condition = Math.min(100, Math.round(p.condition + Math.max(0, days - (late[p.clubId] ?? 0)) * recoveryOf(p, p.clubId === state.userClubId ? myExtra : 0)));
+    if (!hasIndependentLiveCalendar(state) && p.condition !== undefined && p.condition < 100) p.condition = Math.min(100, Math.round(p.condition + Math.max(0, days - (late[p.clubId] ?? 0)) * recoveryOf(p, p.clubId === state.userClubId ? myExtra : 0)));
   });
   const fixtureCountBeforeDraws = state.fixtures.length;
   const cupNews = advanceCups(state, rng, slot);
@@ -782,7 +783,14 @@ function newDay(state: GameState) {
     if (state.network?.assignments.length) scheduleDailyEvent(state, { id: 'scouting:' + state.userClubId + ':' + today(state), kind: 'scouting', subjectId: state.userClubId, date: today(state), minute: 660 });
   });
   runDailyEvents(state, today(state), hasIndependentLiveCalendar(state), {
-    manager: () => forEachHuman(state, () => newDayFor(state)),
+    manager: () => {
+      if (hasIndependentLiveCalendar(state)) {
+        const extras: Record<string, number> = {};
+        forEachHuman(state, () => { extras[state.userClubId] = recoveryExtra(state); });
+        applyDailyRecovery(state, today(state), extras);
+      }
+      forEachHuman(state, () => newDayFor(state));
+    },
     scheduled: () => {
       if (hasIndependentLiveCalendar(state)) advanceIntraday(state, today(state), 1439, minute => {
         executeDueDailyEvents(state, today(state), {

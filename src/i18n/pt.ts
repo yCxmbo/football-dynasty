@@ -787,6 +787,7 @@ export const pt: Record<string, string> = {
   "Our internationals": "Nossos jogadores de seleção",
   "Our recent results": "Nossos resultados recentes",
   "Out": "Fora",
+  "Out for {0} days": "Fora por {0} dias",
   "Out for {0} matches": "Fora por {0} jogos",
   "Out in the {0}": "Eliminado na {0}",
   "Out of work": "Desempregado",

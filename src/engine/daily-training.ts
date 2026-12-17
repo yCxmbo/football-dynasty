@@ -1,3 +1,4 @@
+import { recordTrainingSessions } from './session-development';
 import type { Day, GameState, Player, Training } from './types';
 import { individualLoad } from './training-load';
 
@@ -33,6 +34,7 @@ export function applyDailyTraining(s: GameState, clubId: string, date: string, s
   const day = DAYS[new Date(time).getUTCDay()];
   const updates = squad.filter(p => p.clubId === clubId && p.squad === 'First team').map(p => ({ p, fatigue: dailyTrainingLoad(s.training, p, day, matchDay, recoveryDay) }));
   for (const { p, fatigue } of updates) p.trainingFatigue = fatigue;
+  (s.independentTrainingSessions ??= {})[clubId] = recordTrainingSessions(s.training.week[day] ?? [], date, s.training.intensity, matchDay, recoveryDay);
   (s.independentTrainingDates ??= {})[clubId] = date;
   return true;
 }

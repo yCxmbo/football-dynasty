@@ -1,3 +1,4 @@
+import { recordTrainingSessions } from './session-development';
 import type { GameState, Player, Training, SessionType, Day } from './types';
 import { isHuman } from './humans';
 import { dailyTrainingLoad } from './daily-training';
@@ -60,6 +61,7 @@ export function applyDailyAITraining(s: GameState, date: string): number {
     const plan = aiTrainingPlan(squad, ctx);
     const updates = squad.map(p => ({ p, fatigue: dailyTrainingLoad(plan, p, day, ctx.matchDay, ctx.recoveryDay) }));
     for (const { p, fatigue } of updates) p.trainingFatigue = fatigue;
+    (s.independentTrainingSessions ??= {})[clubId] = recordTrainingSessions(plan.week[day], date, plan.intensity, ctx.matchDay, ctx.recoveryDay);
     (s.independentTrainingDates ??= {})[clubId] = date;
     processed++;
   }

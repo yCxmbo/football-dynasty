@@ -278,6 +278,7 @@ export interface GameState {
   /** Last date whose daily events were processed in an experimental career. */
   independentDailyProcessedOn?: string;
   independentTrainingDates?: Record<string, string>;
+  independentTrainingSessions?: Record<string, import('./session-development').DailySessionRecord>;
   independentDevelopmentDate?: string;
   /** Last elapsed day credited with physical condition recovery. */
   independentRecoveryDate?: string;

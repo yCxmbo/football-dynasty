@@ -44,7 +44,8 @@ Build on existing advanceDay/newDay rather than replacing them blindly.
   - [x] Readiness-aware AI substitute benches with positional coverage (PR #232; CI passed).
   - [x] Physio and training-facility rehabilitation modifiers for new injuries (PR #233; CI passed).
   - [x] Gradual daily morale pressure and recovery for human and AI squads (PR #234; CI passed).
-  - [ ] Calendar-based playing-time promises and agent relationship consequences (submitted in this update).
+  - [x] Calendar-based playing-time promises and agent relationship consequences (PR #235; CI passed).
+  - [ ] Individual manager trust and conversation consequences (submitted in this update).
   - [ ] Long-term development and rotation calibration.
 - [ ] Daily transfer negotiations, AI recruitment, scouting and reports.
 - [ ] Daily financial obligations, sponsorship, wages and installments; prevent duplicate weekly charges.

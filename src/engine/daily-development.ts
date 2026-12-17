@@ -1,3 +1,4 @@
+import { pruneDevelopmentAppearances } from './playing-time-development';
 import { sessionAttributePool, sessionGrowthFactor, type DailySessionRecord } from './session-development';
 import type { GameState, Player } from './types';
 import { abilityTracker, POSITION_WEIGHTS, POS_GROUP } from './ratings';
@@ -58,6 +59,7 @@ export function applyDailyDevelopment(s: GameState, date: string, input: (p: Pla
   let processed = 0;
   for (const p of Object.values(s.players)) {
     if (!s.clubs[p.clubId] || (p.dailyDevelopmentOn ?? '') >= date) continue;
+    pruneDevelopmentAppearances(p, date);
     developDailyPlayer(p, date, input(p));
     p.dailyDevelopmentOn = date;
     processed++;

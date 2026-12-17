@@ -40,7 +40,8 @@ Build on existing advanceDay/newDay rather than replacing them blindly.
   - [x] Fractional daily player development with persisted credit (PR #228; CI passed).
   - [x] Fatigue-aware AI selection and congestion weighting (PR #229; CI passed).
   - [x] Session-specific development and persisted daily training records (PR #230; CI passed).
-  - [ ] Recent playing-time development weighting (submitted in this update).
+  - [x] Recent playing-time development weighting (PR #231; CI passed).
+  - [ ] Readiness-aware AI substitute benches with positional coverage (submitted in this update).
   - [ ] Long-term development and rotation calibration.
 - [ ] Daily transfer negotiations, AI recruitment, scouting and reports.
 - [ ] Daily financial obligations, sponsorship, wages and installments; prevent duplicate weekly charges.

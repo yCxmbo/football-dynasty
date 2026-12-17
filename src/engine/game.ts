@@ -1,3 +1,4 @@
+import { pickAIBench } from './ai-bench';
 import { recordDevelopmentAppearances, playingTimeDevelopmentFactor } from './playing-time-development';
 import { aiRotationPressure, aiSelectionFactor } from './ai-selection';
 import { applyDailyDevelopment } from './daily-development';
@@ -379,7 +380,11 @@ export function sideShape(state: GameState, clubId: string) {
   return { formation: aiFormation(state, clubId), roles: undefined as SlotRole[] | undefined };
 }
 
-function benchFor(state: GameState, clubId: string, xi: Player[]) {
+function benchFor(state: GameState, clubId: string, xi: Player[], fixture?: Fixture, formation: Formation = '4-3-3') {
+  if (fixture && hasIndependentLiveCalendar(state) && !isHuman(state, clubId)) {
+    const ids = xi.map(p => p.id);
+    return pickAIBench(firstTeam(state, clubId), xi, formation, aiRotationPressure(state, clubId, fixture), 9, bench => eligibleBench(state, clubId, fixture.comp, ids, bench).length === bench.length);
+  }
   const ids = new Set(xi.map((p) => p.id));
   return firstTeam(state, clubId).filter((p) => !ids.has(p.id) && available(p)).sort((a, b) => b.ability - a.ability).slice(0, clubId === state.userClubId ? 12 : 9);
 }
@@ -477,8 +482,8 @@ function setupCore(state: GameState, f: Fixture) {
   const conditions = forecast(state, f);
   const mods: MatchMods = { conditions, derby, homeBoost: uh ? te.matchBoost * sharp * plan * fam : managerBoost(state, f.homeId) * aiFam * rivalEdge(state, f, f.homeId), awayBoost: ua ? te.matchBoost * sharp * plan * fam : managerBoost(state, f.awayId) * aiFam * rivalEdge(state, f, f.awayId), homeInjury: uh ? te.injury : 1, awayInjury: ua ? te.injury : 1, neutral: f.neutral, knockout: f.ko, referee: refereeFor(state, f) };
   return {
-    home: { xi: hx, bench: eligibleBench(state, f.homeId, f.comp, hx.map((p) => p.id), benchFor(state, f.homeId, hx)), formation: hs.formation, roles: hr, name: H.name, user: uh, ...(!uh && !isHuman(state, f.homeId) ? { managerKey: managerOf(state, f.homeId)?.id ?? f.homeId } : {}), ...(uh && neverGiveUp(state) ? { resolve: RESOLVE } : {}), captain: armbandFor(state, f.homeId, hx.map((p) => p.id)), ...(ua && prep.marked ? { marked: prep.marked } : {}), ...(uh ? { pressingPlan, tilt, takers: takersOf(state), instr: withDefaults(state.instructions), defFormation: state.defFormation, attFormation: state.attFormation, ...(state.routines ? { routines: { ...state.routines, familiarity: state.routines.familiarity?.clubId === state.userClubId ? state.routines.familiarity : undefined } } : {}) } : {}) },
-    away: { xi: ax, bench: eligibleBench(state, f.awayId, f.comp, ax.map((p) => p.id), benchFor(state, f.awayId, ax)), formation: aw.formation, roles: ar, name: A.name, user: ua, ...(!ua && !isHuman(state, f.awayId) ? { managerKey: managerOf(state, f.awayId)?.id ?? f.awayId } : {}), ...(ua && neverGiveUp(state) ? { resolve: RESOLVE } : {}), captain: armbandFor(state, f.awayId, ax.map((p) => p.id)), ...(uh && prep.marked ? { marked: prep.marked } : {}), ...(ua ? { pressingPlan, tilt, takers: takersOf(state), instr: withDefaults(state.instructions), defFormation: state.defFormation, attFormation: state.attFormation, ...(state.routines ? { routines: { ...state.routines, familiarity: state.routines.familiarity?.clubId === state.userClubId ? state.routines.familiarity : undefined } } : {}) } : {}) },
+    home: { xi: hx, bench: eligibleBench(state, f.homeId, f.comp, hx.map((p) => p.id), benchFor(state, f.homeId, hx, f, hs.formation)), formation: hs.formation, roles: hr, name: H.name, user: uh, ...(!uh && !isHuman(state, f.homeId) ? { managerKey: managerOf(state, f.homeId)?.id ?? f.homeId } : {}), ...(uh && neverGiveUp(state) ? { resolve: RESOLVE } : {}), captain: armbandFor(state, f.homeId, hx.map((p) => p.id)), ...(ua && prep.marked ? { marked: prep.marked } : {}), ...(uh ? { pressingPlan, tilt, takers: takersOf(state), instr: withDefaults(state.instructions), defFormation: state.defFormation, attFormation: state.attFormation, ...(state.routines ? { routines: { ...state.routines, familiarity: state.routines.familiarity?.clubId === state.userClubId ? state.routines.familiarity : undefined } } : {}) } : {}) },
+    away: { xi: ax, bench: eligibleBench(state, f.awayId, f.comp, ax.map((p) => p.id), benchFor(state, f.awayId, ax, f, aw.formation)), formation: aw.formation, roles: ar, name: A.name, user: ua, ...(!ua && !isHuman(state, f.awayId) ? { managerKey: managerOf(state, f.awayId)?.id ?? f.awayId } : {}), ...(ua && neverGiveUp(state) ? { resolve: RESOLVE } : {}), captain: armbandFor(state, f.awayId, ax.map((p) => p.id)), ...(uh && prep.marked ? { marked: prep.marked } : {}), ...(ua ? { pressingPlan, tilt, takers: takersOf(state), instr: withDefaults(state.instructions), defFormation: state.defFormation, attFormation: state.attFormation, ...(state.routines ? { routines: { ...state.routines, familiarity: state.routines.familiarity?.clubId === state.userClubId ? state.routines.familiarity : undefined } } : {}) } : {}) },
     venue: (uh && stadiumName(state)) || H.stadium, mods,
   };
 }
@@ -577,7 +582,7 @@ function playSlot(state: GameState, live?: { fixtureId: string; lm: LiveMatch })
     let result: MatchResult, conditions: Record<string, number>;
     if (!people.length && quickFor(state, compInfo(state, f.comp))) {
       // a match in a league you don't follow: the quick model (no live match to set up)
-      const side = (id: string) => { const sh = sideShape(state, id), xi = eligibleEleven(state, id, f.comp, xiFor(state, id, sh.formation, f).map((p) => p.id), sh.formation).map((x) => state.players[x]); return { id, xi, bench: eligibleBench(state, id, f.comp, xi.map((p) => p.id), benchFor(state, id, xi)), formation: sh.formation, boost: managerBoost(state, id) }; };
+      const side = (id: string) => { const sh = sideShape(state, id), xi = eligibleEleven(state, id, f.comp, xiFor(state, id, sh.formation, f).map((p) => p.id), sh.formation).map((x) => state.players[x]); return { id, xi, bench: eligibleBench(state, id, f.comp, xi.map((p) => p.id), benchFor(state, id, xi, f, sh.formation)), formation: sh.formation, boost: managerBoost(state, id) }; };
       ({ result, conditions } = quickResult(createRng(rng.int(0, 2 ** 31 - 1)), side(f.homeId), side(f.awayId), { neutral: f.neutral, knockout: f.ko, derby: !!derbyName(state, f.homeId, f.awayId), weather: effectOf(forecast(state, f)), strict: refereeFor(state, f)?.strictness }));
     } else {
       let lm: LiveMatch;

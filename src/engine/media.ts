@@ -103,7 +103,7 @@ export function weeklyMood(s: GameState, rng: Rng, week: number) {
   const ft = firstTeam(s);
   const games = Math.max(...ft.map((p) => p.current.apps), 0);
   settlePlayingPromises(s, rng, week);
-  if (games < 6) return;
+  if (s.experimentalIndependentRollover || games < 6) return;
   const asked = new Set((s.inbox ?? []).filter((m) => m.choice?.kind === 'request' && m.choice.question === 'leave').map((m) => m.choice!.playerId));
   const ranked = ft.slice().sort((a, b) => b.ability - a.ability);
   const unhappy = ranked.slice(0, 16).filter((p) => p.morale === 'low' && p.current.apps < games * 0.35 && !p.loan && !asked.has(p.id) && !s.transferListed.includes(p.id) && !(s.promises ?? []).some((x) => x.playerId === p.id));
@@ -157,3 +157,14 @@ export function answer(s: GameState, messageId: string, option: number): string 
 }
 
 export function currentLeagueWeek(s: GameState) { return s.calendar[Math.min(s.matchday, s.calendar.length) - 1]?.week ?? 0; }
+
+/** Independent careers use persistent dissatisfaction instead of weekly random requests. */
+export function dailyTransferRequest(s: GameState, p: Player, date: string): boolean {
+  if (!s.experimentalIndependentRollover || p.clubId !== s.userClubId || p.squad !== 'First team' || p.loan || (p.dailyDissatisfaction?.score ?? 0) < 90 || s.transferListed.includes(p.id) || (s.promises ?? []).some(x => x.playerId === p.id)) return false;
+  if (p.dailyLeaveRequest?.clubId === p.clubId || s.inbox.some(m => m.choice?.kind === 'request' && m.choice.question === 'leave' && m.choice.playerId === p.id && m.choice.answered === undefined)) return false;
+  p.dailyLeaveRequest = { clubId: p.clubId, date };
+  ask(s, { category: 'transfers', from: p.name, subject: `${pName(p)} asks to leave`, playerId: p.id, date,
+    body: [`${pName(p)} has become deeply dissatisfied and wants to discuss his future at the club.`],
+    choice: { kind: 'request', question: 'leave', playerId: p.id, options: ['Promise him more games', 'Agree and put him on the transfer list', 'Tell him to fight for his place'] } });
+  return true;
+}

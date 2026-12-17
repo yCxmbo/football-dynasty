@@ -40,6 +40,8 @@ export interface Player {
   condition?: number;
   /** Accumulated training fatigue, separate from match condition (0–100). */
   trainingFatigue?: number;
+  dailyDevelopmentCredit?: number;
+  dailyDevelopmentOn?: string;
   /** Personal tactical knowledge at the last club trained with. */
   /** Club-specific role and duty knowledge, independent of attribute suitability. */
   /** Shared match experience with teammates at the current club. */
@@ -276,6 +278,7 @@ export interface GameState {
   /** Last date whose daily events were processed in an experimental career. */
   independentDailyProcessedOn?: string;
   independentTrainingDates?: Record<string, string>;
+  independentDevelopmentDate?: string;
   /** Last elapsed day credited with physical condition recovery. */
   independentRecoveryDate?: string;
   /** In-progress day and number of successfully completed processing phases. */

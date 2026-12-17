@@ -1,3 +1,4 @@
+import { progressPlayerTrust } from './player-trust';
 import { applyDailyMorale } from './daily-morale';
 import { pickAIBench } from './ai-bench';
 import { recordDevelopmentAppearances, playingTimeDevelopmentFactor } from './playing-time-development';
@@ -834,6 +835,7 @@ function newDay(state: GameState) {
           const extras: Record<string, { atmosphere: number; support: number }> = {};
           forEachHuman(state, () => { extras[state.userClubId] = { atmosphere: atmosphere(state), support: moraleRecoveryChance(state) + moraleBonus(state) }; });
           applyDailyMorale(state, today(state), extras);
+          forEachHuman(state, () => progressPlayerTrust(state, today(state)));
         }
         if (minute >= 1080 && state.independentDevelopmentDate !== today(state)) {
           const plans: Record<string, { factors: number[]; training: GameState['training'] }> = {};

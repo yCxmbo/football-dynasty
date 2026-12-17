@@ -96,11 +96,11 @@ export function available(p: Player) { return p.injuredFor === 0 && p.suspendedF
 
 /** Best XI for a formation from available first-team players (tired players drop down the order): a greedy
     pick by unit (keeper, defence, midfield, attack), then swaps that fix anyone stranded out of position. */
-export function pickLineup(squad: Player[], formation: Formation = '4-3-3'): string[] {
+export function pickLineup(squad: Player[], formation: Formation = '4-3-3', modifier?: (p: Player) => number): string[] {
   const slots = slotsOf(formation);
   const pool = squad.filter((p) => p.squad === 'First team' && available(p));
   // each candidate's value in each slot, worked out once
-  const V = pool.map((p) => slots.map((s) => slotValue(p, s)));
+  const V = pool.map((p) => { const factor = modifier?.(p) ?? 1; return slots.map((s) => slotValue(p, s) * factor); });
   const used = new Set<number>();
   const order = slots.map((s, i) => ({ s, i })).sort((a, b) => ['gk', 'def', 'mid', 'att'].indexOf(ROLE[a.s]) - ['gk', 'def', 'mid', 'att'].indexOf(ROLE[b.s])).map((x) => x.i);
   const pick: number[] = new Array(slots.length).fill(-1);
@@ -110,7 +110,7 @@ export function pickLineup(squad: Player[], formation: Formation = '4-3-3'): str
     if (best >= 0) { used.add(best); pick[i] = best; }
   }
   // usually everyone is already in a natural position: nothing to improve
-  const natural = pick.every((k, i) => k >= 0 && fitFor(pool[k], slots[i]) === 1 && (pool[k].condition ?? 100) >= 85);
+  const natural = !modifier && pick.every((k, i) => k >= 0 && fitFor(pool[k], slots[i]) === 1 && (pool[k].condition ?? 100) >= 85);
   const xi = natural ? pick : improveIndices(pick, V, pool.length);
   return xi.map((k) => (k >= 0 ? pool[k].id : ''));
 }

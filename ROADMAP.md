@@ -36,8 +36,9 @@ Build on existing advanceDay/newDay rather than replacing them blindly.
   - [x] Calendar injury deadlines and daily rehabilitation (PR #224; CI passed).
   - [x] Calendar-aware medical centre, squad badges and injury notifications (PR #225; CI passed).
   - [x] Deterministic injury-type duration ranges (PR #226; CI passed); long-term incidence and balance validation pending.
-  - [ ] Fixture-aware daily AI club training workload (submitted in this update).
-  - [ ] Daily player development migration and fatigue-aware AI selection.
+  - [x] Fixture-aware daily AI club training workload (PR #227; CI passed).
+  - [ ] Fractional daily player development with persisted credit (submitted in this update).
+  - [ ] Fatigue-aware AI selection and long-term development calibration.
 - [ ] Daily transfer negotiations, AI recruitment, scouting and reports.
 - [ ] Daily financial obligations, sponsorship, wages and installments; prevent duplicate weekly charges.
 - [ ] Kickoff times, international breaks and call-ups, deadline-day events.

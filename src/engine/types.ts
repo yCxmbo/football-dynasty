@@ -35,6 +35,8 @@ export interface Player {
   contractEnd: number; // season year the contract ends
   morale: Morale;
   dailyMorale?: { observed: Morale; credit: number };
+  /** Persistent daily dissatisfaction pressure (0–100). */
+  dailyDissatisfaction?: { score: number; date: string };
   injuredFor: number; // legacy matchdays; approximate remaining severity in independent careers
   injuryReturnOn?: string; // calendar-based rehabilitation deadline
   /** Fitness 0–100: drops in matches, recovers between them. */

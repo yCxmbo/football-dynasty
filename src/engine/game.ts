@@ -735,7 +735,7 @@ function applyResult(state: GameState, f: Fixture, rng: ReturnType<typeof create
     p.current.apps++; p.current.goals += pr.goals; p.current.assists += pr.assists; p.current.ratingSum += pr.rating;
     if (pr.card === 'yellow') { p.yellowCards++; if (p.yellowCards % 5 === 0) p.suspendedFor = 2; }
     if (pr.card === 'red') p.suspendedFor = 2; // counts down once after this slot → misses 1
-    if (pr.injured) { p.injuredFor = Math.max(1, Math.round((1 + rng.int(1, 4) + Math.round(p.hidden.injuryProneness / 8)) * (p.clubId === state.userClubId ? injuryLengthFactor(state) : 1))); recordInjury(state, p, 'match'); }
+    if (pr.injured) { p.injuredFor = Math.max(1, Math.round((1 + rng.int(1, 4) + Math.round(p.hidden.injuryProneness / 8)) * (!hasIndependentLiveCalendar(state) && p.clubId === state.userClubId ? injuryLengthFactor(state) : 1))); recordInjury(state, p, 'match'); }
     if (pr.rating >= 7.5) p.morale = 'high'; else if (pr.rating < 6) p.morale = p.morale === 'high' ? 'ok' : 'low';
   }
   if (friendly) return;

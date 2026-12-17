@@ -1,3 +1,4 @@
+import { adjustPlayerTrust } from './player-trust';
 import { dateOf } from './windows';
 /* Press conferences after some matches, and players asking to leave when they're unhappy and not playing.
    Both arrive in the inbox as a question with answers; each answer has a consequence. */
@@ -82,10 +83,12 @@ export function settlePlayingPromises(s: GameState, rng: Rng, week?: number) {
     s.promises = s.promises!.filter((x) => x !== pr);
     if ((pr.dueOn ? (pr.appearances ?? []).filter(a => a.date <= pr.dueOn!).length : p.current.apps - pr.apps) >= 3) {
       nudge(p, true);
+      adjustPlayerTrust(s, p, 8, date);
       adjustRelationship(s, agentOf(s, p).id, 3);
       ask(s, { category: 'media', from: p.name, subject: `${pName(p)} is happy again`, body: [`You kept your promise: ${pName(p)} has been playing and is settled.`], playerId: p.id, ...(pr.dueOn ? { date } : {}) });
     } else {
       p.morale = 'low';
+      adjustPlayerTrust(s, p, -15, date);
       if (pr.dueOn) p.brokenPromises = (p.brokenPromises ?? 0) + 1;
       adjustRelationship(s, agentOf(s, p).id, -8); // his agent remembers
       if (!s.transferListed.includes(p.id)) s.transferListed.push(p.id);
@@ -123,11 +126,11 @@ export function answer(s: GameState, messageId: string, option: number): string 
   if (c.kind === 'press') {
     if (c.question === 'pressure') {
       if (option === 0) { career(s).trust = Math.min(100, career(s).trust + 3); outcome = 'The board appreciates you taking responsibility.'; }
-      if (option === 1) { for (const p of ft) if (rng.next() < 0.5) nudge(p, false); outcome = 'Some of the players took that personally. Morale has dipped.'; }
+      if (option === 1) { for (const p of ft) if (rng.next() < 0.5) { nudge(p, false); adjustPlayerTrust(s, p, -3, dateOf(s)); } outcome = 'Some of the players took that personally. Morale has dipped.'; }
       if (option === 2) { for (const p of ft) if (p.morale === 'low') nudge(p, true); outcome = 'The squad appreciates your backing.'; }
     } else if (c.question === 'win') {
       const star = c.playerId ? s.players[c.playerId] : undefined;
-      if (option === 0 && star) { star.morale = 'high'; outcome = `${star.name} is delighted with the praise.`; }
+      if (option === 0 && star) { star.morale = 'high'; adjustPlayerTrust(s, star, 4, dateOf(s)); outcome = `${star.name} is delighted with the praise.`; }
       if (option === 1) { for (const p of ft.slice(0, 11)) if (p.morale === 'low') nudge(p, true); outcome = 'The players enjoy the shared credit.'; }
       if (option === 2) { for (const p of ft) if (p.morale === 'high' && rng.next() < 0.4) nudge(p, false); career(s).trust = Math.min(100, career(s).trust + 1); outcome = 'Your standards impress the board; a few players feel undervalued.'; }
     } else {

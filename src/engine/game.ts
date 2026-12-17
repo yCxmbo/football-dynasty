@@ -1,3 +1,4 @@
+import { applyDailyMorale } from './daily-morale';
 import { pickAIBench } from './ai-bench';
 import { recordDevelopmentAppearances, playingTimeDevelopmentFactor } from './playing-time-development';
 import { aiRotationPressure, aiSelectionFactor } from './ai-selection';
@@ -625,7 +626,7 @@ function playSlot(state: GameState, live?: { fixtureId: string; lm: LiveMatch })
     const devTable: Record<string, number[]> = {};
     forEachHuman(state, () => {
     if (leagueIds.has(state.clubs[state.userClubId]?.league ?? '')) noteCourse(state);
-    for (const p of squadOf(state, state.userClubId)) if (p.morale === 'low' && rng.chance(moraleRecoveryChance(state) + moraleBonus(state))) p.morale = 'ok';
+    if (!hasIndependentLiveCalendar(state)) for (const p of squadOf(state, state.userClubId)) if (p.morale === 'low' && rng.chance(moraleRecoveryChance(state) + moraleBonus(state))) p.morale = 'ok';
     weeklyMood(state, rng, slot.week);
     for (const m of goalsWeek(state, slot.week)) addMessage(state, { category: 'training', from: 'Assistant manager', role: 'Players\' goals', ...m });
     if (slot.week === Math.round(state.leagueWeeks / 2) && state.clubs[state.userClubId]?.league) {
@@ -821,6 +822,11 @@ function newDay(state: GameState) {
             return runScoutingEvent(state, event.subjectId, () => deliverScoutingReports(state));
           },
         }, minute);
+        if (minute >= 1080 && state.independentMoraleDate !== today(state)) {
+          const extras: Record<string, { atmosphere: number; support: number }> = {};
+          forEachHuman(state, () => { extras[state.userClubId] = { atmosphere: atmosphere(state), support: moraleRecoveryChance(state) + moraleBonus(state) }; });
+          applyDailyMorale(state, today(state), extras);
+        }
         if (minute >= 1080 && state.independentDevelopmentDate !== today(state)) {
           const plans: Record<string, { factors: number[]; training: GameState['training'] }> = {};
           forEachHuman(state, () => {

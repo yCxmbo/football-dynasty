@@ -1,0 +1,83 @@
+import type { GameState, Player } from './types';
+import { ROLE_SHARE } from './negotiation';
+import { recentDevelopmentMinutes } from './playing-time-development';
+
+const DAY = 86_400_000;
+export interface MoraleContext {
+  games: number;
+  form: number;
+  expectedShare: number;
+  atmosphere: number;
+  support: number;
+}
+
+export function dailyMoralePressure(p: Player, date: string, ctx: MoraleContext): number {
+  let pressure = 0.12 + Math.max(-1, Math.min(1, ctx.form)) * 0.24;
+  pressure += (Math.max(0, Math.min(100, ctx.atmosphere)) - 50) / 250;
+  pressure += Math.max(0, Math.min(1, ctx.support)) * 0.15;
+  if (p.injuredFor > 0) pressure -= 0.2;
+  else if (ctx.games >= 4) {
+    const share = recentDevelopmentMinutes(p, date) / (ctx.games * 90);
+    if (share < ctx.expectedShare - 0.2) pressure -= 0.5;
+    else if (share >= ctx.expectedShare && share >= 0.3) pressure += 0.12;
+  }
+  pressure -= Math.max(0, (p.trainingFatigue ?? 0) - 25) * 0.008;
+  if (p.brokenPromises) pressure -= 0.15;
+  return Math.max(-0.8, Math.min(0.8, pressure));
+}
+
+/** Store gradual pressure separately from the public three-state morale.
+ * Direct match and conversation changes remain authoritative. */
+export function progressDailyMorale(p: Player, date: string, ctx: MoraleContext): void {
+  const prior = p.dailyMorale;
+  let credit = prior?.observed === p.morale ? prior.credit : 0;
+  credit = Math.max(-5, Math.min(5, credit + dailyMoralePressure(p, date, ctx)));
+  if (credit >= 3) {
+    if (p.morale === 'low') p.morale = 'ok';
+    else if (p.morale === 'ok') p.morale = 'high';
+    credit = 0;
+  } else if (credit <= -3) {
+    if (p.morale === 'high') p.morale = 'ok';
+    else if (p.morale === 'ok') p.morale = 'low';
+    credit = 0;
+  }
+  p.dailyMorale = { observed: p.morale, credit };
+}
+
+/** One world receipt per date. Build form and squad rankings in batches,
+ * use only results before the effective fixture date, and preserve RNG. */
+export function applyDailyMorale(s: GameState, date: string, extras: Readonly<Record<string, { atmosphere: number; support: number }>> = {}): number {
+  const now = Date.parse(date);
+  if (!s.experimentalIndependentRollover || !Number.isFinite(now) || new Date(now).toISOString().slice(0,10) !== date || (s.independentMoraleDate ?? '') >= date) return 0;
+  const results = new Map<string, { games: number; form: number }>();
+  for (const f of s.fixtures) {
+    if (!f.result || f.comp === 'friendly') continue;
+    const age = (now - Date.parse(f.date)) / DAY - (f.tv?.shift ?? 0);
+    if (age < 1 || age > 28) continue;
+    for (const [id, side] of [[f.homeId,0],[f.awayId,1]] as const) {
+      const row = results.get(id) ?? { games: 0, form: 0 };
+      row.games++;
+      row.form += f.result.winnerId ? (f.result.winnerId === id ? 1 : -1) : Math.sign(f.result.score[side] - f.result.score[1-side]);
+      results.set(id,row);
+    }
+  }
+  const squads = new Map<string, Player[]>();
+  for (const p of Object.values(s.players)) {
+    if (!s.clubs[p.clubId] || p.squad !== 'First team') continue;
+    const list = squads.get(p.clubId) ?? [];
+    list.push(p); squads.set(p.clubId,list);
+  }
+  let count = 0;
+  for (const [id, squad] of squads) {
+    squad.sort((a,b) => b.ability-a.ability || a.id.localeCompare(b.id));
+    const recent = results.get(id) ?? { games: 0, form: 0 };
+    const atmosphere = extras[id]?.atmosphere ?? (50 + 40 * squad.reduce((sum,p) => sum + (p.morale === 'high' ? 1 : p.morale === 'low' ? -1 : 0),0) / squad.length);
+    const support = extras[id]?.support ?? 0.25;
+    squad.forEach((p,i) => {
+      progressDailyMorale(p,date,{ games:recent.games, form:recent.games ? recent.form/recent.games : 0, atmosphere,support,expectedShare:p.terms?.role ? ROLE_SHARE[p.terms.role] : i<11 ? 0.6 : i<16 ? 0.3 : 0.1 });
+      count++;
+    });
+  }
+  s.independentMoraleDate = date;
+  return count;
+}

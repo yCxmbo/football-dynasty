@@ -34,6 +34,7 @@ export interface Player {
   value: number; // base currency
   contractEnd: number; // season year the contract ends
   morale: Morale;
+  dailyMorale?: { observed: Morale; credit: number };
   injuredFor: number; // legacy matchdays; approximate remaining severity in independent careers
   injuryReturnOn?: string; // calendar-based rehabilitation deadline
   /** Fitness 0–100: drops in matches, recovers between them. */
@@ -281,6 +282,7 @@ export interface GameState {
   independentTrainingDates?: Record<string, string>;
   independentTrainingSessions?: Record<string, import('./session-development').DailySessionRecord>;
   independentDevelopmentDate?: string;
+  independentMoraleDate?: string;
   /** Last elapsed day credited with physical condition recovery. */
   independentRecoveryDate?: string;
   /** In-progress day and number of successfully completed processing phases. */

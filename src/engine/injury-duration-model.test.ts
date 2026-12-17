@@ -1,3 +1,4 @@
+import { rehabilitationDays } from './rehabilitation-quality';
 import { describe, expect, it } from 'vitest';
 import { calibratedInjuryDays, INJURY_DURATION_RANGES } from './injury-duration-model';
 import { newGame, today, addDays } from './game';
@@ -34,8 +35,8 @@ describe('injury duration calibration', () => {
     const rng = s.rngState;
     recordInjury(s, p, 'match');
     const [min, max] = INJURY_DURATION_RANGES[p.injury!.type];
-    expect(injuryDuration(s, p).amount).toBeGreaterThanOrEqual(min);
-    expect(injuryDuration(s, p).amount).toBeLessThanOrEqual(max);
+    expect(injuryDuration(s, p).amount).toBeGreaterThanOrEqual(rehabilitationDays(s, p.clubId, min));
+    expect(injuryDuration(s, p).amount).toBeLessThanOrEqual(rehabilitationDays(s, p.clubId, max));
     expect(s.rngState).toBe(rng);
   });
 });

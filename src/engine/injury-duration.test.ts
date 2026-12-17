@@ -1,3 +1,4 @@
+import { rehabilitationDays } from './rehabilitation-quality';
 import { describe, expect, it } from 'vitest';
 import { newGame, today, addDays } from './game';
 import { injuryDuration, injuryDurationText, recordInjury, rushBack } from './medical';
@@ -11,7 +12,7 @@ describe('injury duration presentation', () => {
     p.injuredFor = 3;
     recordInjury(s, p, 'training');
     const days = injuryDuration(s, p).amount;
-    expect(days).toBeGreaterThanOrEqual(10);
+    expect(days).toBeGreaterThanOrEqual(rehabilitationDays(s, p.clubId, 10));
     expect(injuryDurationText(s, p)).toBe(days + ' days');
     expect(s.injuryLog?.[0].calendarDays).toBe(days);
     s.today = addDays(today(s), 2);

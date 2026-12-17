@@ -1,3 +1,4 @@
+import { rehabilitationDays } from './rehabilitation-quality';
 import { calibratedInjuryDays } from './injury-duration-model';
 import { setInjuryDeadline } from './daily-injury';
 /* The medical centre for your club: what each injury is and when he should be back, an injury-risk read on
@@ -30,7 +31,7 @@ export function recordInjury(s: GameState, p: Player, cause: InjuryLogLine['caus
   const list = (TYPES.find(([max]) => p.injuredFor <= max) ?? TYPES[TYPES.length - 1])[1];
   const type = list[hash(p.id + date + cause) % list.length];
   const days = calibratedInjuryDays(type, p.injuredFor, p.id + date + cause + ':duration');
-  setInjuryDeadline(s, p, date, days);
+  setInjuryDeadline(s, p, date, rehabilitationDays(s, p.clubId, days));
   if (p.clubId !== s.userClubId) return;
   p.injury = { type, out: p.injuredFor, date };
   (s.injuryLog ??= []).unshift({ playerId: p.id, name: p.name, type, date, out: p.injuredFor, ...(s.experimentalIndependentRollover && p.injuryReturnOn ? { calendarDays: injuryDuration(s, p).amount } : {}), cause });

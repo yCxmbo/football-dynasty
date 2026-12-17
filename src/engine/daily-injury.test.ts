@@ -1,3 +1,4 @@
+import { rehabilitationDays } from './rehabilitation-quality';
 import { describe, expect, it } from 'vitest';
 import { newGame, advanceDay, today, addDays } from './game';
 import { recordInjury, returnDate, rushBack } from './medical';
@@ -30,7 +31,7 @@ describe('calendar injury rehabilitation', () => {
     const p = Object.values(s.players).find(p => p.clubId !== 'ash' && s.clubs[p.clubId])!;
     p.injuredFor = 3;
     recordInjury(s, p, 'match');
-    expect(p.injuryReturnOn! >= addDays(today(s), 10)).toBe(true);
+    expect(p.injuryReturnOn! >= addDays(today(s), rehabilitationDays(s, p.clubId, 10))).toBe(true);
     delete p.injuryReturnOn;
     rehabilitateDaily(s, today(s));
     expect(p.injuryReturnOn).toBe(addDays(today(s), 9));

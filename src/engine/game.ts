@@ -89,7 +89,7 @@ import { moraleBonus, styleTilt, talkMultiplier, youthDevelopmentBoost, youthInt
 import { recordSeason } from './records';
 import { afterMatch, afterSeason, afterTournament } from './achievements';
 import { facilitiesOf, finishBuilding, trainingFacilityBoost, youthFacilityBonus } from './facilities';
-import { weeklyMood } from './media';
+import { weeklyMood, settlePlayingPromises, recordPlayingPromiseAppearances } from './media';
 import { atmosphere, atmosphereFactor, weeklyDynamics } from './dynamics';
 import { judgeVision, maybeTakeover, takeoverClub, renewVisionIfDone, visionOf } from './vision';
 import { developmentBoost, initStaff, injuryLengthFactor, moraleRecoveryChance, recoveryBonus, refreshPool, youthPotentialBonus } from './staff';
@@ -726,6 +726,7 @@ function playSlot(state: GameState, live?: { fixtureId: string; lm: LiveMatch })
 function applyResult(state: GameState, f: Fixture, rng: ReturnType<typeof createRng>) {
   recordIndependentPlayerStats(state, f);
   recordDevelopmentAppearances(state, f);
+  if (hasIndependentLiveCalendar(state)) forEachHuman(state, () => recordPlayingPromiseAppearances(state, f));
   const r = f.result!;
   const friendly = f.comp === 'friendly';
   for (const pr of [...r.ratings.home, ...r.ratings.away]) {
@@ -806,7 +807,14 @@ function newDay(state: GameState) {
         applyDailyRecovery(state, today(state), extras);
         rehabilitateDaily(state, today(state));
       }
-      forEachHuman(state, () => newDayFor(state));
+      forEachHuman(state, () => {
+        if (hasIndependentLiveCalendar(state)) {
+          let seed = 2166136261;
+          for (const ch of today(state) + state.userClubId) seed = Math.imul(seed ^ ch.charCodeAt(0), 16777619);
+          settlePlayingPromises(state, createRng(seed));
+        }
+        newDayFor(state);
+      });
     },
     scheduled: () => {
       if (hasIndependentLiveCalendar(state)) advanceIntraday(state, today(state), 1439, minute => {

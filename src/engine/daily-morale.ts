@@ -51,7 +51,7 @@ export function progressDailyMorale(p: Player, date: string, ctx: MoraleContext)
 
 /** One world receipt per date. Build form and squad rankings in batches,
  * use only results before the effective fixture date, and preserve RNG. */
-export function applyDailyMorale(s: GameState, date: string, extras: Readonly<Record<string, { atmosphere: number; support: number }>> = {}): number {
+export function applyDailyMorale(s: GameState, date: string, extras: Readonly<Record<string, { atmosphere: number; support: number }>> = {}, onEscalation?: (p: Player, stage: ReturnType<typeof dissatisfactionStage>) => void): number {
   const now = Date.parse(date);
   if (!s.experimentalIndependentRollover || !Number.isFinite(now) || new Date(now).toISOString().slice(0,10) !== date || (s.independentMoraleDate ?? '') >= date) return 0;
   const results = new Map<string, { games: number; form: number }>();
@@ -79,7 +79,10 @@ export function applyDailyMorale(s: GameState, date: string, extras: Readonly<Re
     const atmosphere = extras[id]?.atmosphere ?? (50 + 40 * squad.reduce((sum,p) => sum + (p.morale === 'high' ? 1 : p.morale === 'low' ? -1 : 0),0) / squad.length);
     const support = extras[id]?.support ?? 0.25;
     squad.forEach((p,i) => {
+      const previousScore = p.dailyDissatisfaction?.score ?? 0;
       progressDailyMorale(p,date,{ games:recent.games, form:recent.games ? recent.form/recent.games : 0, atmosphere,support,trust:id === s.userClubId ? playerTrust(s,p.id) : otherCtx(s,id)?.playerTrust?.[p.id]?.score,expectedShare:p.terms?.role ? ROLE_SHARE[p.terms.role] : i<11 ? 0.6 : i<16 ? 0.3 : 0.1 });
+      const stage = dissatisfactionEscalation(previousScore, p.dailyDissatisfaction?.score ?? 0);
+      if (stage) onEscalation?.(p, stage);
       count++;
     });
   }
@@ -103,4 +106,10 @@ export function progressDailyDissatisfaction(p: Player, date: string, ctx: Moral
 
 export function dissatisfactionStage(score: number): 'satisfied' | 'concerned' | 'unhappy' | 'complaint' | 'transfer-request-risk' {
   return score >= 90 ? 'transfer-request-risk' : score >= 75 ? 'complaint' : score >= 50 ? 'unhappy' : score >= 25 ? 'concerned' : 'satisfied';
+}
+
+/** Only notify on upward crossings of actionable thresholds. */
+export function dissatisfactionEscalation(previous: number, current: number): ReturnType<typeof dissatisfactionStage> | undefined {
+  if (current < 50 || current <= previous || dissatisfactionStage(previous) === dissatisfactionStage(current)) return undefined;
+  return dissatisfactionStage(current);
 }

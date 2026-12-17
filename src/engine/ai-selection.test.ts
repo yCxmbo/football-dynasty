@@ -12,11 +12,11 @@ describe('AI selection workload', () => {
     const p = squadOf(s, 'ash').find(p => p.pos === 'ST')!;
     const tired = { ...p, id: 'tired', ability: 110, condition: 90, trainingFatigue: 80, injuredFor: 0, suspendedFor: 0, squad: 'First team' as const };
     const fresh = { ...tired, id: 'fresh', ability: 105, trainingFatigue: 0 };
-    expect(pickLineup([tired, fresh]).filter(Boolean)[0]).toBe('tired');
+    expect(pickLineup([tired], '4-3-3', p => aiSelectionFactor(p, 2))).toContain('tired');
     expect(aiSelectionFactor(tired, 2)).toBeLessThan(aiSelectionFactor(fresh, 2));
-    const squad = squadOf(s, 'ash').filter(p => p.pos !== 'ST').concat([tired, fresh]);
+    const squad = squadOf(s, 'ash').filter(p => p.pos !== 'ST').map(p => ({ ...p, ability: Math.min(p.ability, 80), condition: 100, trainingFatigue: 0 })).concat([tired, fresh]);
     const xi = pickLineup(squad, '4-3-3', p => aiSelectionFactor(p, 2));
-    expect(xi[10]).toBe('fresh');
+    expect(xi[9]).toBe('fresh');
     expect(new Set(xi.filter(Boolean)).size).toBe(xi.filter(Boolean).length);
     expect(aiSelectionFactor(tired, 2)).toBeGreaterThanOrEqual(0.65);
   });

@@ -834,7 +834,14 @@ function newDay(state: GameState) {
         if (minute >= 1080 && state.independentMoraleDate !== today(state)) {
           const extras: Record<string, { atmosphere: number; support: number }> = {};
           forEachHuman(state, () => { extras[state.userClubId] = { atmosphere: atmosphere(state), support: moraleRecoveryChance(state) + moraleBonus(state) }; });
-          applyDailyMorale(state, today(state), extras);
+          applyDailyMorale(state, today(state), extras, (p, stage) => {
+            if (!isHuman(state, p.clubId)) return;
+            asClub(state, p.clubId, () => addMessage(state, {
+              category: 'training', from: p.name, playerId: p.id,
+              subject: stage === 'transfer-request-risk' ? 'Player considering a transfer' : stage === 'complaint' ? 'Serious player concerns' : 'Player unhappy',
+              body: [stage === 'transfer-request-risk' ? `${p.name} is considering leaving if their situation does not improve.` : `${p.name} is unhappy with their current situation and wants to see improvements.`],
+            }));
+          });
           forEachHuman(state, () => progressPlayerTrust(state, today(state)));
         }
         if (minute >= 1080 && state.independentDevelopmentDate !== today(state)) {

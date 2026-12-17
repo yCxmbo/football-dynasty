@@ -1,6 +1,7 @@
 import { rehabilitateDaily } from './daily-injury';
 import { applyDailyRecovery, recoveryOf } from './daily-recovery';
 import { applyDailyTraining } from './daily-training';
+import { applyDailyAITraining } from './daily-ai-training';
 import { runScoutingEvent } from './scouting-event-transaction';
 import { advanceIntraday } from './intraday-clock';
 import { scheduleDailyEvent } from './daily-event-queue';
@@ -795,6 +796,7 @@ function newDay(state: GameState) {
     },
     scheduled: () => {
       if (hasIndependentLiveCalendar(state)) advanceIntraday(state, today(state), 1439, minute => {
+        if (minute >= 540) applyDailyAITraining(state, today(state));
         executeDueDailyEvents(state, today(state), {
           training: event => {
             if (!isHuman(state, event.subjectId)) return true;

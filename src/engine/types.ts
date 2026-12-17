@@ -26,7 +26,7 @@ export interface Player {
   /** Hidden Potential Ability 1–200. */
   potential: number;
   /** Hidden attributes 1–20 (never shown as numbers). */
-  hidden: { professionalism: number; injuryProneness: number; consistency: number; bigMatches: number };
+  hidden: { ambition?: number; loyalty?: number; professionalism: number; injuryProneness: number; consistency: number; bigMatches: number };
   squad: Squad;
   contractType: ContractType;
   number: number;

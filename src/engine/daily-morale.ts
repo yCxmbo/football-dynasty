@@ -1,3 +1,4 @@
+import { careerPersonality, ambitionPlayingTimePressure, loyaltyPressure } from './career-personality';
 import { playerTrust } from './player-trust';
 import { otherCtx } from './humans';
 import type { GameState, Player } from './types';
@@ -94,14 +95,15 @@ export function applyDailyMorale(s: GameState, date: string, extras: Readonly<Re
 export function progressDailyDissatisfaction(p: Player, date: string, ctx: MoraleContext): void {
   const prior = p.dailyDissatisfaction;
   if (prior && prior.date >= date) return;
+  const personality = careerPersonality(p);
   let delta = p.morale === 'low' ? 1 : p.morale === 'high' ? -1.5 : -0.5;
   if (p.injuredFor <= 0 && ctx.games >= 4) {
     const share = recentDevelopmentMinutes(p, date) / (ctx.games * 90);
-    delta += share < ctx.expectedShare - 0.2 ? 2 : share >= ctx.expectedShare ? -1 : 0;
+    delta += share < ctx.expectedShare - 0.2 ? ambitionPlayingTimePressure(personality.ambition) : share >= ctx.expectedShare ? -1 : 0;
   }
   delta += (50 - (ctx.trust ?? 50)) / 50;
   if (p.brokenPromises) delta += 0.5;
-  delta = personalityDissatisfactionDelta(delta, p.hidden?.professionalism);
+  delta = loyaltyPressure(personalityDissatisfactionDelta(delta, p.hidden?.professionalism), personality.loyalty);
   p.dailyDissatisfaction = { score: Math.max(0, Math.min(100, (prior?.score ?? 0) + delta)), date };
 }
 

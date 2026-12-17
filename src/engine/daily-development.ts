@@ -1,9 +1,10 @@
+import { sessionAttributePool, sessionGrowthFactor, type DailySessionRecord } from './session-development';
 import type { GameState, Player } from './types';
 import { abilityTracker, POSITION_WEIGHTS, POS_GROUP } from './ratings';
 import { ROLE_BY_ID } from './roles';
 import { createRng } from './rng';
 
-export interface DailyDevelopmentInput { factor: number; focus?: string }
+export interface DailyDevelopmentInput { factor: number; focus?: string; session?: DailySessionRecord }
 
 /** Approximate the old 0.6 annual in-season growth share over 365 days.
  * Fractional credit survives rest days, transfers and save reloads. */
@@ -20,15 +21,19 @@ export function dailyDevelopmentCredit(p: Player, factor: number): number {
  * charge at least one credit and never exceed potential. */
 export function developDailyPlayer(p: Player, date: string, input: DailyDevelopmentInput): void {
   if (p.age > 28 || p.ability >= p.potential) { delete p.dailyDevelopmentCredit; return; }
-  if (p.injuredFor > 0 || input.factor <= 0) return;
-  let credit = Math.min(10, (p.dailyDevelopmentCredit ?? 0) + dailyDevelopmentCredit(p, input.factor));
+  const session = input.session?.date === date ? input.session : undefined;
+  const factor = input.factor * (session ? sessionGrowthFactor(session) : 1);
+  if (p.injuredFor > 0 || factor <= 0) return;
+  let credit = Math.min(10, (p.dailyDevelopmentCredit ?? 0) + dailyDevelopmentCredit(p, factor));
   if (credit >= 1) {
     let hash = 2166136261;
     for (const ch of p.id + ':' + date) hash = Math.imul(hash ^ ch.charCodeAt(0), 16777619);
     const rng = createRng(hash);
     const g = POSITION_WEIGHTS[POS_GROUP[p.pos]];
     const focus = input.focus?.startsWith('role:') ? ROLE_BY_ID[input.focus.slice(5)]?.keys ?? [] : input.focus ? [input.focus] : [];
-    const pool = [...focus, ...focus, ...g.key, ...g.key, ...g.imp, 'Decisions', 'Composure', 'Anticipation'];
+    const relevant = session ? sessionAttributePool(p, session.sessions) : [];
+    const preferred = relevant.length ? focus.filter(a => relevant.includes(a)) : focus;
+    const pool = relevant.length ? [...preferred, ...preferred, ...relevant, ...relevant.filter(a => g.key.includes(a))] : [...focus, ...focus, ...g.key, ...g.key, ...g.imp, 'Decisions', 'Composure', 'Anticipation'];
     const ab = abilityTracker(p.attributes, p.pos);
     for (let attempts = 0; credit >= 1 && attempts < 30 && p.ability < p.potential; attempts++) {
       const attr = rng.pick(pool);

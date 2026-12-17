@@ -55,6 +55,21 @@ export function pressAfterMatch(s: GameState, rng: Rng, f: Fixture) {
   }
 }
 
+/** Only competitive appearances for the promising club count, once per fixture. */
+export function recordPlayingPromiseAppearances(s: GameState, f: Fixture): void {
+  if (!s.experimentalIndependentRollover || !f.result || f.comp === 'friendly' || (f.homeId !== s.userClubId && f.awayId !== s.userClubId)) return;
+  const time = Date.parse(f.date);
+  if (!Number.isFinite(time)) return;
+  const date = new Date(time + (f.tv?.shift ?? 0) * 86_400_000).toISOString().slice(0,10);
+  const ratings = f.homeId === s.userClubId ? f.result.ratings.home : f.result.ratings.away;
+  for (const pr of s.promises ?? []) {
+    if (!pr.createdOn || !pr.dueOn || date < pr.createdOn || date > pr.dueOn) continue;
+    if (!ratings.some(r => r.playerId === pr.playerId && r.minutes > 0)) continue;
+    const appearances = pr.appearances ??= [];
+    if (!appearances.some(a => a.fixtureId === f.id)) appearances.push({ fixtureId: f.id, date });
+  }
+}
+
 /** Dated promises are settled daily; old weekly promises retain their original semantics. */
 export function settlePlayingPromises(s: GameState, rng: Rng, week?: number) {
   const ft = firstTeam(s);
@@ -63,7 +78,7 @@ export function settlePlayingPromises(s: GameState, rng: Rng, week?: number) {
   for (const pr of [...(s.promises ?? [])]) {
     const p = s.players[pr.playerId];
     if (!p || p.clubId !== s.userClubId) { s.promises = s.promises!.filter((x) => x !== pr); continue; }
-    if (pr.dueOn ? week !== undefined || date < pr.dueOn : week === undefined || week < pr.byWeek) continue;
+    if (pr.dueOn ? week !== undefined || date <= pr.dueOn : week === undefined || week < pr.byWeek) continue;
     s.promises = s.promises!.filter((x) => x !== pr);
     if ((pr.dueOn ? (pr.appearances ?? []).filter(a => a.date <= pr.dueOn!).length : p.current.apps - pr.apps) >= 3) {
       nudge(p, true);

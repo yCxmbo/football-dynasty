@@ -1,3 +1,4 @@
+import { recordDevelopmentAppearances, playingTimeDevelopmentFactor } from './playing-time-development';
 import { aiRotationPressure, aiSelectionFactor } from './ai-selection';
 import { applyDailyDevelopment } from './daily-development';
 import { trainingLearningFactor } from './training-load';
@@ -718,6 +719,7 @@ function playSlot(state: GameState, live?: { fixtureId: string; lm: LiveMatch })
 
 function applyResult(state: GameState, f: Fixture, rng: ReturnType<typeof createRng>) {
   recordIndependentPlayerStats(state, f);
+  recordDevelopmentAppearances(state, f);
   const r = f.result!;
   const friendly = f.comp === 'friendly';
   for (const pr of [...r.ratings.home, ...r.ratings.away]) {
@@ -823,7 +825,7 @@ function newDay(state: GameState) {
           applyDailyDevelopment(state, today(state), p => {
             const plan = plans[p.clubId];
             return {
-              factor: (plan ? plan.factors[Math.min(49, p.age)] * trainingLearningFactor(plan.training, p) : feederDevelopment(state, p)) * youthPlayFactor(state, p),
+              factor: (plan ? plan.factors[Math.min(49, p.age)] * trainingLearningFactor(plan.training, p) : feederDevelopment(state, p)) * youthPlayFactor(state, p) * playingTimeDevelopmentFactor(p, today(state)),
               focus: plan?.training.focus[p.id],
               session: state.independentTrainingSessions?.[p.clubId],
             };

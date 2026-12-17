@@ -101,6 +101,7 @@ export function progressDailyDissatisfaction(p: Player, date: string, ctx: Moral
   }
   delta += (50 - (ctx.trust ?? 50)) / 50;
   if (p.brokenPromises) delta += 0.5;
+  delta = personalityDissatisfactionDelta(delta, p.hidden?.professionalism);
   p.dailyDissatisfaction = { score: Math.max(0, Math.min(100, (prior?.score ?? 0) + delta)), date };
 }
 
@@ -112,4 +113,11 @@ export function dissatisfactionStage(score: number): 'satisfied' | 'concerned' |
 export function dissatisfactionEscalation(previous: number, current: number): ReturnType<typeof dissatisfactionStage> | undefined {
   if (current < 50 || current <= previous || dissatisfactionStage(previous) === dissatisfactionStage(current)) return undefined;
   return dissatisfactionStage(current);
+}
+
+/** Professionalism moderates reactions without changing promised playing time. */
+export function personalityDissatisfactionDelta(delta: number, professionalism?: number): number {
+  const trait = typeof professionalism === 'number' && Number.isFinite(professionalism) ? Math.max(1, Math.min(20, professionalism)) : 10.5;
+  const patience = (trait - 10.5) / 9.5;
+  return delta * (delta > 0 ? 1 - 0.25 * patience : 1 + 0.25 * patience);
 }

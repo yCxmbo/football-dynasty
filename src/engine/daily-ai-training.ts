@@ -31,10 +31,11 @@ export function applyDailyAITraining(s: GameState, date: string): number {
   if (!Number.isFinite(time) || new Date(time).toISOString().slice(0, 10) !== date) return 0;
   const squads = new Map<string, Player[]>();
   for (const p of Object.values(s.players)) {
-    if (!s.clubs[p.clubId] || isHuman(s, p.clubId) || p.squad !== 'First team') continue;
+    if (!s.clubs[p.clubId] || isHuman(s, p.clubId) || p.squad !== 'First team' || (s.independentTrainingDates?.[p.clubId] ?? '') >= date) continue;
     const list = squads.get(p.clubId) ?? [];
     list.push(p); squads.set(p.clubId, list);
   }
+  if (!squads.size) return 0;
   const contexts = new Map<string, Context>();
   const counts = new Map<string, number>();
   for (const f of s.fixtures) {

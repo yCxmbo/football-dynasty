@@ -41,6 +41,7 @@ export interface Player {
   /** Accumulated training fatigue, separate from match condition (0–100). */
   trainingFatigue?: number;
   dailyDevelopmentCredit?: number;
+  developmentAppearances?: import('./playing-time-development').DevelopmentAppearance[];
   dailyDevelopmentOn?: string;
   /** Personal tactical knowledge at the last club trained with. */
   /** Club-specific role and duty knowledge, independent of attribute suitability. */

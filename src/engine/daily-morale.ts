@@ -1,3 +1,5 @@
+import { playerTrust } from './player-trust';
+import { otherCtx } from './humans';
 import type { GameState, Player } from './types';
 import { ROLE_SHARE } from './negotiation';
 import { recentDevelopmentMinutes } from './playing-time-development';
@@ -9,12 +11,14 @@ export interface MoraleContext {
   expectedShare: number;
   atmosphere: number;
   support: number;
+  trust?: number;
 }
 
 export function dailyMoralePressure(p: Player, date: string, ctx: MoraleContext): number {
   let pressure = 0.12 + Math.max(-1, Math.min(1, ctx.form)) * 0.24;
   pressure += (Math.max(0, Math.min(100, ctx.atmosphere)) - 50) / 250;
   pressure += Math.max(0, Math.min(1, ctx.support)) * 0.15;
+  pressure += ((ctx.trust ?? 50) - 50) * 0.003;
   if (p.injuredFor > 0) pressure -= 0.2;
   else if (ctx.games >= 4) {
     const share = recentDevelopmentMinutes(p, date) / (ctx.games * 90);
@@ -74,7 +78,7 @@ export function applyDailyMorale(s: GameState, date: string, extras: Readonly<Re
     const atmosphere = extras[id]?.atmosphere ?? (50 + 40 * squad.reduce((sum,p) => sum + (p.morale === 'high' ? 1 : p.morale === 'low' ? -1 : 0),0) / squad.length);
     const support = extras[id]?.support ?? 0.25;
     squad.forEach((p,i) => {
-      progressDailyMorale(p,date,{ games:recent.games, form:recent.games ? recent.form/recent.games : 0, atmosphere,support,expectedShare:p.terms?.role ? ROLE_SHARE[p.terms.role] : i<11 ? 0.6 : i<16 ? 0.3 : 0.1 });
+      progressDailyMorale(p,date,{ games:recent.games, form:recent.games ? recent.form/recent.games : 0, atmosphere,support,trust:id === s.userClubId ? playerTrust(s,p.id) : otherCtx(s,id)?.playerTrust?.[p.id]?.score,expectedShare:p.terms?.role ? ROLE_SHARE[p.terms.role] : i<11 ? 0.6 : i<16 ? 0.3 : 0.1 });
       count++;
     });
   }

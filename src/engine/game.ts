@@ -1,3 +1,4 @@
+import { aiRotationPressure, aiSelectionFactor } from './ai-selection';
 import { applyDailyDevelopment } from './daily-development';
 import { trainingLearningFactor } from './training-load';
 import { rehabilitateDaily } from './daily-injury';
@@ -337,29 +338,32 @@ const aiPicks = new WeakMap<GameState, Map<string, { key: number; ids: string[];
 /** A number for each player id (the same id always gets the same number). */
 const idNumbers = new Map<string, number>();
 const idNumber = (id: string) => { let n = idNumbers.get(id); if (n === undefined) { n = 0; for (let i = 0; i < id.length; i++) n = Math.imul(n ^ id.charCodeAt(i), 16777619); idNumbers.set(id, n); } return n; };
-function aiPickKey(state: GameState, clubId: string, formation: Formation) {
+function aiPickKey(state: GameState, clubId: string, formation: Formation, pressure?: number) {
   // a 32-bit hash of the same facts (building a long string for every club before every match was costly)
   let h = 2166136261;
   const mix = (n: number) => { h = Math.imul(h ^ n, 16777619); };
   for (let i = 0; i < formation.length; i++) mix(formation.charCodeAt(i));
+  if (pressure !== undefined) mix(pressure + 100);
   for (const p of squadOf(state, clubId)) if (p.squad === 'First team' && available(p)) {
     mix(idNumber(p.id));
     const c = p.condition ?? 100;
     mix(p.ability); mix(c >= 85 ? -1 : c); mix(-7);
+    if (pressure !== undefined) { mix(Math.round(p.trainingFatigue ?? 0)); mix(Math.round(c)); }
   }
   return h >>> 0;
 }
-function aiPick(state: GameState, clubId: string, formation: Formation) {
+function aiPick(state: GameState, clubId: string, formation: Formation, fixture?: Fixture) {
   let m = aiPicks.get(state);
   if (!m) { m = new Map(); aiPicks.set(state, m); }
-  const key = aiPickKey(state, clubId, formation);
+  const pressure = fixture && hasIndependentLiveCalendar(state) && !isHuman(state, clubId) ? aiRotationPressure(state, clubId, fixture) : undefined;
+  const key = aiPickKey(state, clubId, formation, pressure);
   let v = m.get(clubId);
-  if (!v || v.key !== key) { v = { key, ids: pickLineup(squadOf(state, clubId), formation) }; m.set(clubId, v); }
+  if (!v || v.key !== key) { v = { key, ids: pickLineup(squadOf(state, clubId), formation, pressure === undefined ? undefined : p => aiSelectionFactor(p, pressure)) }; m.set(clubId, v); }
   return v;
 }
-function xiFor(state: GameState, clubId: string, formation: Formation = '4-3-3'): Player[] {
+function xiFor(state: GameState, clubId: string, formation: Formation = '4-3-3', fixture?: Fixture): Player[] {
   if (clubId === state.userClubId) return userLineup(state).map((id) => state.players[id]);
-  return aiPick(state, clubId, formation).ids.map((id) => state.players[id]);
+  return aiPick(state, clubId, formation, fixture).ids.map((id) => state.players[id]);
 }
 /** Roles for the eleven xiFor just picked (its cache entry is fresh, so no need to check the key again). */
 function aiRoles(state: GameState, clubId: string, formation: Formation, xi: Player[]) {
@@ -457,7 +461,7 @@ function setupCore(state: GameState, f: Fixture) {
   const hs = sideShape(state, f.homeId), aw = sideShape(state, f.awayId);
   // only players registered for this competition (and within any limit on foreign players on the pitch)
   const reg = (id: string, xi: Player[], formation: Formation) => eligibleEleven(state, id, f.comp, xi.map((p) => p.id), formation).map((x) => state.players[x]);
-  const hx = reg(f.homeId, xiFor(state, f.homeId, hs.formation), hs.formation), ax = reg(f.awayId, xiFor(state, f.awayId, aw.formation), aw.formation);
+  const hx = reg(f.homeId, xiFor(state, f.homeId, hs.formation, f), hs.formation), ax = reg(f.awayId, xiFor(state, f.awayId, aw.formation, f), aw.formation);
   const hr = hs.roles ?? aiRoles(state, f.homeId, hs.formation, hx), ar = aw.roles ?? aiRoles(state, f.awayId, aw.formation, ax);
   const H = state.clubs[f.homeId], A = state.clubs[f.awayId];
   const tilt = { ...styleTilt(state), talk: talkMultiplier(state) * motivationFactor(state) };
@@ -572,7 +576,7 @@ function playSlot(state: GameState, live?: { fixtureId: string; lm: LiveMatch })
     let result: MatchResult, conditions: Record<string, number>;
     if (!people.length && quickFor(state, compInfo(state, f.comp))) {
       // a match in a league you don't follow: the quick model (no live match to set up)
-      const side = (id: string) => { const sh = sideShape(state, id), xi = eligibleEleven(state, id, f.comp, xiFor(state, id, sh.formation).map((p) => p.id), sh.formation).map((x) => state.players[x]); return { id, xi, bench: eligibleBench(state, id, f.comp, xi.map((p) => p.id), benchFor(state, id, xi)), formation: sh.formation, boost: managerBoost(state, id) }; };
+      const side = (id: string) => { const sh = sideShape(state, id), xi = eligibleEleven(state, id, f.comp, xiFor(state, id, sh.formation, f).map((p) => p.id), sh.formation).map((x) => state.players[x]); return { id, xi, bench: eligibleBench(state, id, f.comp, xi.map((p) => p.id), benchFor(state, id, xi)), formation: sh.formation, boost: managerBoost(state, id) }; };
       ({ result, conditions } = quickResult(createRng(rng.int(0, 2 ** 31 - 1)), side(f.homeId), side(f.awayId), { neutral: f.neutral, knockout: f.ko, derby: !!derbyName(state, f.homeId, f.awayId), weather: effectOf(forecast(state, f)), strict: refereeFor(state, f)?.strictness }));
     } else {
       let lm: LiveMatch;

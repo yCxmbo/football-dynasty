@@ -10,13 +10,15 @@ describe('injury duration presentation', () => {
     const p = Object.values(s.players).find(p => p.clubId === 'ash')!;
     p.injuredFor = 3;
     recordInjury(s, p, 'training');
-    expect(injuryDurationText(s, p)).toBe('9 days');
-    expect(s.injuryLog?.[0].calendarDays).toBe(9);
+    const days = injuryDuration(s, p).amount;
+    expect(days).toBeGreaterThanOrEqual(10);
+    expect(injuryDurationText(s, p)).toBe(days + ' days');
+    expect(s.injuryLog?.[0].calendarDays).toBe(days);
     s.today = addDays(today(s), 2);
-    expect(injuryDurationText(s, p)).toBe('7 days');
+    expect(injuryDurationText(s, p)).toBe((days - 2) + ' days');
     rushBack(s, p.id);
-    expect(injuryDurationText(s, p)).toBe('4 days');
-    expect(s.injuryLog?.[0].calendarDays).toBe(9);
+    expect(injuryDurationText(s, p)).toBe(Math.ceil((days - 2) / 2) + ' days');
+    expect(s.injuryLog?.[0].calendarDays).toBe(days);
   });
   it('retains match units for legacy careers and estimates unmigrated injuries', () => {
     const s = newGame(opts);

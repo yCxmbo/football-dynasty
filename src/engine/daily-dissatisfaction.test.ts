@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dissatisfactionStage, progressDailyDissatisfaction } from './daily-morale';
+import { dissatisfactionEscalation, dissatisfactionStage, progressDailyDissatisfaction } from './daily-morale';
 import type { Player } from './types';
 const ctx = { games: 0, form: 0, expectedShare: 0.6, atmosphere: 50, support: 0, trust: 50 };
 describe('daily dissatisfaction', () => {
@@ -18,4 +18,13 @@ describe('daily dissatisfaction', () => {
     expect(p.dailyDissatisfaction?.score).toBe(100);
     expect([0,25,50,75,90].map(dissatisfactionStage)).toEqual(['satisfied','concerned','unhappy','complaint','transfer-request-risk']);
   });
+});
+
+it('only reports upward actionable stage crossings', () => {
+  expect(dissatisfactionEscalation(24, 25)).toBeUndefined();
+  expect(dissatisfactionEscalation(49, 50)).toBe('unhappy');
+  expect(dissatisfactionEscalation(50, 51)).toBeUndefined();
+  expect(dissatisfactionEscalation(74, 75)).toBe('complaint');
+  expect(dissatisfactionEscalation(89, 90)).toBe('transfer-request-risk');
+  expect(dissatisfactionEscalation(90, 75)).toBeUndefined();
 });

@@ -5,8 +5,8 @@ import {INSTRUCTION_OPTIONS,withDefaults} from '../engine/instructions';
 import {applyPreset,squadOf} from '../engine/game';
 import {saveActive} from '../engine/tactics';
 import type {GameState} from '../engine/types';
-export default function OppRecommendations({g,report,update}:{g:GameState;report:OppReport;update?:(fn:(d:GameState)=>void)=>void}){
-  const [open,setOpen]=useState(false);
+export default function OppRecommendations({g,report,update,defaultOpen=false}:{defaultOpen?:boolean;g:GameState;report:OppReport;update?:(fn:(d:GameState)=>void)=>void}){
+  const [open,setOpen]=useState(defaultOpen);
   const items=recommendAdjustments(report,g.instructions);
   const combined=combinedAdjustments(items);
   const current=withDefaults(g.instructions);

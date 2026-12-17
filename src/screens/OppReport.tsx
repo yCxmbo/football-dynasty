@@ -1,3 +1,4 @@
+import { useId, useState } from 'react';
 import { oppositionConfidence, confidenceLabel, estimateRange } from '../engine/opposition-confidence';
 import OppHistory from './OppHistory';
 import { DEFAULT_PRESSING_PLAN, type PressingPlan } from '../engine/pressing-traps';
@@ -14,8 +15,20 @@ import { badgeUrl } from './badge';
 import type { Screen } from './shared';
 import { tr, trMsg } from '../i18n';
 
+const REPORT_TABS = [
+  {id:'overview',label:'Overview'},
+  {id:'identity',label:'Tactical identity'},
+  {id:'capabilities',label:'Strengths & weaknesses'},
+  {id:'players',label:'Individual threats'},
+  {id:'history',label:'Match history'},
+  {id:'prep',label:'Match preparation'},
+] as const;
+type ReportTab=typeof REPORT_TABS[number]['id'];
+
 /** The assistant's report on the next opponent. `compact` shows the essentials only (Home). */
 export default function OppReport({ g, f, go, compact, update }: { g: GameState; f: Fixture; go: (s: Screen, id?: string) => void; compact?: boolean; update?: (fn: (d: GameState) => void) => void }) {
+  const [tab,setTab]=useState<ReportTab>('overview');
+  const uid=useId();
   const r = oppositionReport(g, f);
   const ref = refereeFor(g, f);
   if (!r) return null;
@@ -44,29 +57,14 @@ export default function OppReport({ g, f, go, compact, update }: { g: GameState;
       </p>
       {!compact ? (
         <>
+          <div className="fd-seg" role="tablist" aria-label="Opposition report sections" style={{flexWrap:'wrap',marginTop:12}}
+            onKeyDown={e=>{const i=REPORT_TABS.findIndex(t=>t.id===tab);const next=e.key==='ArrowRight'?(i+1)%REPORT_TABS.length:e.key==='ArrowLeft'?(i+REPORT_TABS.length-1)%REPORT_TABS.length:e.key==='Home'?0:e.key==='End'?REPORT_TABS.length-1:-1;if(next<0)return;e.preventDefault();setTab(REPORT_TABS[next].id);const buttons=e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]');buttons[next]?.focus();}}>
+            {REPORT_TABS.map(t=><button key={t.id} id={uid+'-'+t.id} type="button" role="tab" aria-selected={tab===t.id} aria-controls={uid+'-panel-'+t.id} tabIndex={tab===t.id?0:-1} className={'fd-seg__opt'+(tab===t.id?' is-on':'')} onClick={()=>setTab(t.id)}>{t.label}</button>)}
+          </div>
+          <p className="hm-note" style={{margin:'6px 0'}}>Predicted XI: {r.formation} · Lineup confidence: {confidenceLabel(confidence.lineup)} · {prep?.focus?'Match focus selected':'No match focus'} · {prep?.pressingPlan?.targets.length??0} pressing targets</p>
+          <div role="tabpanel" id={uid+'-panel-overview'} aria-labelledby={uid+'-overview'} tabIndex={0} hidden={tab!=='overview'}>{tab==='overview'?<>
           <div className="opp__prep"><h3 className="pg-h">Scouting confidence</h3><p className="hm-note">Evidence-based estimates, not calibrated probabilities. Recorded match results remain exact.</p><div className="training-readiness__grid">{(['lineup','attributes','tactics'] as const).map(k=><div key={k}><span className="fd-label">{k}</span><strong>{confidenceLabel(confidence[k])} · {confidence[k]}/100</strong><progress max={100} value={confidence[k]} aria-label={k+' scouting confidence'}/></div>)}</div><p className="hm-note">Assistant {confidence.assistant}/20 · Chief scout {confidence.scout}/20 · Player knowledge {confidence.knowledge}% · Recent matches {confidence.matches} · Formation records {confidence.formationRecords} · Instruction records {confidence.instructionRecords}. Existing player scouting assignments improve knowledge; new recorded matches expand the evidence.</p></div>
           {r.danger.length ? <p className="hm-note" style={{ margin: '8px 0 0' }}>{tr("Danger men: ")}{r.danger.map((d, i) => <span key={d.id}>{i ? ', ' : ''}<button type="button" className="pg-link club-name" onClick={() => go('player', d.id)}><strong>{d.name}</strong></button> ({trMsg(d.why)})</span>)}</p> : null}
-          {r.tacticalIdentity && confidence.tactics>=50 ? <div className="opp__prep">
-            <h3 className="pg-h">Tactical identity forecast</h3>
-            <p className="hm-note">Preferred formations: {r.tacticalIdentity.preferred.join(' / ')} · Base: {r.tacticalIdentity.baseFormation} · Expected: {r.tacticalIdentity.formation}</p>
-            <p className="hm-note">Estimated pressing capacity: {Math.round(r.tacticalIdentity.capacity*100)}% of neutral. Forecasts reflect the expected squad and your current instructions; actual decisions may differ.</p>
-            <div style={{overflowX:'auto'}}><table className="fd-mini"><thead><tr><th>Instruction</th><th>Opening</th><th>Leading at 75′</th><th>Trailing at 75′</th></tr></thead><tbody>
-              {(['mentality','passing','tempo','width','approach','press','block','line','onLoss','onWin'] as const).map(k=><tr key={k}><td>{k}</td>{(['opening','leading','trailing'] as const).map(p=><td key={p}>{r.tacticalIdentity![p][k]}</td>)}</tr>)}
-            </tbody></table></div>
-          </div>:<p className="hm-note">{r.tacticalIdentity?'Detailed instruction forecast withheld: limited scouting evidence.':'Human opponent: no AI identity forecast is available.'}</p>}
-          <div className="opp__prep">
-            <h3 className="pg-h">Strengths and weaknesses</h3>
-            <p className="hm-note">Estimated attributes of the likely starting elevens, rated out of 20. Opposition ranges widen when scouting confidence is limited. Positive differences favour your team. Scores use different positional groups for each capability; fitness affects endurance and transition threat.</p>
-            <div style={{overflowX:'auto'}}><table className="fd-mini"><thead><tr><th>Capability</th><th>Our XI</th><th>Their XI</th><th>Our edge</th></tr></thead><tbody>
-              {r.capabilities.map(c=><tr key={c.id}><td>{c.label}</td><td>{c.ours?.toFixed(1)??'—'} <small className="fd-muted">({c.ourSample})</small></td><td>{confidence.attributes>=75?(c.theirs?.toFixed(1)??'—'):estimateRange(c.theirs,confidence.attributes)} <small className="fd-muted">({c.theirSample})</small></td><td className={c.edge===null?'fd-muted':c.edge>=1?'pred-up':c.edge<=-1?'pred-down':'fd-muted'}>{c.edge===null?'—':confidence.attributes<75?'Estimated':(c.edge>0?'+':'')+c.edge.toFixed(1)}</td></tr>)}
-            </tbody></table></div>
-            <p className="hm-note">Numbers in parentheses indicate players included in each assessment. Set-piece delivery uses the two highest-rated available specialists; this is an attribute estimate, not recorded conversion.</p>
-            {r.tacticalExposure.length>0?<><h4>Likely tactical exposures</h4><ul className="opp__advice">{r.tacticalExposure.map(note=><li key={note}>{note}</li>)}</ul></>:null}
-          </div>
-          <OppHistory g={g} f={f} oppId={r.oppId} />
-          <OppRecommendations g={g} report={r} update={update} />
-          <OppPlayerThreats confidence={confidence.attributes} profiles={r.playerThreats} g={g} f={f} go={go} update={update} />
-          {update ? <><Prep g={g} f={f} r={r} update={update} /><PressingPrep g={g} f={f} r={r} update={update} /></> : null}
           <div className="opp__xi">
             <span className="fd-label">{tr("Their likely eleven · ")}{r.formation}</span>
             <div className="opp__pitch" role="img" aria-label={tr('Likely eleven: {0}', { 0: r.xi.map((x) => `${x.name} (${x.slot})`).join(', ') })}>
@@ -77,7 +75,40 @@ export default function OppReport({ g, f, go, compact, update }: { g: GameState;
               })}
             </div>
           </div>
+          </>:null}</div>
+          <div role="tabpanel" id={uid+'-panel-identity'} aria-labelledby={uid+'-identity'} tabIndex={0} hidden={tab!=='identity'}>{tab==='identity'?<>
+          {r.tacticalIdentity && confidence.tactics>=50 ? <div className="opp__prep">
+            <h3 className="pg-h">Tactical identity forecast</h3>
+            <p className="hm-note">Preferred formations: {r.tacticalIdentity.preferred.join(' / ')} · Base: {r.tacticalIdentity.baseFormation} · Expected: {r.tacticalIdentity.formation}</p>
+            <p className="hm-note">Estimated pressing capacity: {Math.round(r.tacticalIdentity.capacity*100)}% of neutral. Forecasts reflect the expected squad and your current instructions; actual decisions may differ.</p>
+            <div style={{overflowX:'auto'}}><table className="fd-mini"><thead><tr><th>Instruction</th><th>Opening</th><th>Leading at 75′</th><th>Trailing at 75′</th></tr></thead><tbody>
+              {(['mentality','passing','tempo','width','approach','press','block','line','onLoss','onWin'] as const).map(k=><tr key={k}><td>{k}</td>{(['opening','leading','trailing'] as const).map(p=><td key={p}>{r.tacticalIdentity![p][k]}</td>)}</tr>)}
+            </tbody></table></div>
+          </div>:<p className="hm-note">{r.tacticalIdentity?'Detailed instruction forecast withheld: limited scouting evidence.':'Human opponent: no AI identity forecast is available.'}</p>}
+          </>:null}</div>
+          <div role="tabpanel" id={uid+'-panel-capabilities'} aria-labelledby={uid+'-capabilities'} tabIndex={0} hidden={tab!=='capabilities'}>{tab==='capabilities'?<>
+          <div className="opp__prep">
+            <h3 className="pg-h">Strengths and weaknesses</h3>
+            <p className="hm-note">Estimated attributes of the likely starting elevens, rated out of 20. Opposition ranges widen when scouting confidence is limited. Positive differences favour your team. Scores use different positional groups for each capability; fitness affects endurance and transition threat.</p>
+            <div style={{overflowX:'auto'}}><table className="fd-mini"><thead><tr><th>Capability</th><th>Our XI</th><th>Their XI</th><th>Our edge</th></tr></thead><tbody>
+              {r.capabilities.map(c=><tr key={c.id}><td>{c.label}</td><td>{c.ours?.toFixed(1)??'—'} <small className="fd-muted">({c.ourSample})</small></td><td>{confidence.attributes>=75?(c.theirs?.toFixed(1)??'—'):estimateRange(c.theirs,confidence.attributes)} <small className="fd-muted">({c.theirSample})</small></td><td className={c.edge===null?'fd-muted':c.edge>=1?'pred-up':c.edge<=-1?'pred-down':'fd-muted'}>{c.edge===null?'—':confidence.attributes<75?'Estimated':(c.edge>0?'+':'')+c.edge.toFixed(1)}</td></tr>)}
+            </tbody></table></div>
+            <p className="hm-note">Numbers in parentheses indicate players included in each assessment. Set-piece delivery uses the two highest-rated available specialists; this is an attribute estimate, not recorded conversion.</p>
+            {r.tacticalExposure.length>0?<><h4>Likely tactical exposures</h4><ul className="opp__advice">{r.tacticalExposure.map(note=><li key={note}>{note}</li>)}</ul></>:null}
+          </div>
+          </>:null}</div>
+          <div role="tabpanel" id={uid+'-panel-players'} aria-labelledby={uid+'-players'} tabIndex={0} hidden={tab!=='players'}>{tab==='players'?<>
+          <OppPlayerThreats confidence={confidence.attributes} profiles={r.playerThreats} g={g} f={f} go={go} update={update} />
+          </>:null}</div>
+          <div role="tabpanel" id={uid+'-panel-history'} aria-labelledby={uid+'-history'} tabIndex={0} hidden={tab!=='history'}>{tab==='history'?<>
+          <OppHistory g={g} f={f} oppId={r.oppId} defaultOpen />
           {r.meetings.length ? <p className="hm-note" style={{ margin: '8px 0 0' }}>{tr("This season: ")}{r.meetings.join(' · ')}</p> : null}
+          </>:null}</div>
+          <div role="tabpanel" id={uid+'-panel-prep'} aria-labelledby={uid+'-prep'} tabIndex={0} hidden={tab!=='prep'}>{tab==='prep'?<>
+          <OppRecommendations g={g} report={r} update={update} defaultOpen />
+          {!update?<p className="hm-note">Match preparation controls are available on the Tactics screen.</p>:null}
+          {update ? <><Prep g={g} f={f} r={r} update={update} /><PressingPrep g={g} f={f} r={r} update={update} /></> : null}
+          </>:null}</div>
         </>
       ) : null}
     </section>

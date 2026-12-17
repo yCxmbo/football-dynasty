@@ -1,3 +1,4 @@
+import { dateOf } from './windows';
 /* Press conferences after some matches, and players asking to leave when they're unhappy and not playing.
    Both arrive in the inbox as a question with answers; each answer has a consequence. */
 import { answerOption } from './loans';
@@ -17,7 +18,7 @@ export interface Choice {
   playerId?: string;
   answered?: number;
 }
-export interface PlayerPromise { playerId: string; apps: number; byWeek: number }
+export interface PlayerPromise { playerId: string; apps: number; byWeek: number; createdOn?: string; dueOn?: string; appearances?: Array<{ fixtureId: string; date: string }> }
 
 function ask(s: GameState, m: Pick<InboxMessage, 'category' | 'from' | 'subject' | 'body'> & { playerId?: string; choice?: Choice; date?: string }) {
   s.inbox.unshift({ id: `m${s.nextId++}`, date: m.date ?? s.calendar[Math.min(s.matchday, s.calendar.length) - 1]?.date ?? '', unread: true, ...m });
@@ -54,28 +55,51 @@ export function pressAfterMatch(s: GameState, rng: Rng, f: Fixture) {
   }
 }
 
-/** Weekly: an unhappy regular who isn't playing asks to leave (once a season). Also checks promises. */
-export function weeklyMood(s: GameState, rng: Rng, week: number) {
+/** Only competitive appearances for the promising club count, once per fixture. */
+export function recordPlayingPromiseAppearances(s: GameState, f: Fixture): void {
+  if (!s.experimentalIndependentRollover || !f.result || f.comp === 'friendly' || (f.homeId !== s.userClubId && f.awayId !== s.userClubId)) return;
+  const time = Date.parse(f.date);
+  if (!Number.isFinite(time)) return;
+  const date = new Date(time + (f.tv?.shift ?? 0) * 86_400_000).toISOString().slice(0,10);
+  const ratings = f.homeId === s.userClubId ? f.result.ratings.home : f.result.ratings.away;
+  for (const pr of s.promises ?? []) {
+    if (!pr.createdOn || !pr.dueOn || date < pr.createdOn || date > pr.dueOn) continue;
+    if (!ratings.some(r => r.playerId === pr.playerId && r.minutes > 0)) continue;
+    const appearances = pr.appearances ??= [];
+    if (!appearances.some(a => a.fixtureId === f.id)) appearances.push({ fixtureId: f.id, date });
+  }
+}
+
+/** Dated promises are settled daily; old weekly promises retain their original semantics. */
+export function settlePlayingPromises(s: GameState, rng: Rng, week?: number) {
   const ft = firstTeam(s);
-  const games = Math.max(...ft.map((p) => p.current.apps), 0);
+  const date = dateOf(s);
   // promises of more games: kept or broken
   for (const pr of [...(s.promises ?? [])]) {
     const p = s.players[pr.playerId];
     if (!p || p.clubId !== s.userClubId) { s.promises = s.promises!.filter((x) => x !== pr); continue; }
-    if (week < pr.byWeek) continue;
+    if (pr.dueOn ? week !== undefined || date <= pr.dueOn : week === undefined || week < pr.byWeek) continue;
     s.promises = s.promises!.filter((x) => x !== pr);
-    if (p.current.apps - pr.apps >= 3) {
+    if ((pr.dueOn ? (pr.appearances ?? []).filter(a => a.date <= pr.dueOn!).length : p.current.apps - pr.apps) >= 3) {
       nudge(p, true);
       adjustRelationship(s, agentOf(s, p).id, 3);
-      ask(s, { category: 'media', from: p.name, subject: `${pName(p)} is happy again`, body: [`You kept your promise: ${pName(p)} has been playing and is settled.`], playerId: p.id });
+      ask(s, { category: 'media', from: p.name, subject: `${pName(p)} is happy again`, body: [`You kept your promise: ${pName(p)} has been playing and is settled.`], playerId: p.id, ...(pr.dueOn ? { date } : {}) });
     } else {
       p.morale = 'low';
+      if (pr.dueOn) p.brokenPromises = (p.brokenPromises ?? 0) + 1;
       adjustRelationship(s, agentOf(s, p).id, -8); // his agent remembers
       if (!s.transferListed.includes(p.id)) s.transferListed.push(p.id);
       for (const q of ft.filter((x) => x.id !== p.id && rng.chance(0.15))) nudge(q, false);
-      ask(s, { category: 'media', from: p.name, subject: `${pName(p)}: “You broke your promise”`, body: [`${pName(p)} hasn't played as promised. He has gone public, and the club has put him on the transfer list. Some of his team-mates side with him.`], playerId: p.id });
+      ask(s, { category: 'media', from: p.name, subject: `${pName(p)}: “You broke your promise”`, body: [`${pName(p)} hasn't played as promised. He has gone public, and the club has put him on the transfer list. Some of his team-mates side with him.`], playerId: p.id, ...(pr.dueOn ? { date } : {}) });
     }
   }
+}
+
+/** Weekly: an unhappy regular who isn't playing asks to leave (once a season). Also checks promises. */
+export function weeklyMood(s: GameState, rng: Rng, week: number) {
+  const ft = firstTeam(s);
+  const games = Math.max(...ft.map((p) => p.current.apps), 0);
+  settlePlayingPromises(s, rng, week);
   if (games < 6) return;
   const asked = new Set((s.inbox ?? []).filter((m) => m.choice?.kind === 'request' && m.choice.question === 'leave').map((m) => m.choice!.playerId));
   const ranked = ft.slice().sort((a, b) => b.ability - a.ability);
@@ -120,7 +144,7 @@ export function answer(s: GameState, messageId: string, option: number): string 
   } else if (c.question === 'leave' && c.playerId) {
     const p = s.players[c.playerId];
     if (p) {
-      if (option === 0) { p.morale = 'ok'; (s.promises ??= []).push({ playerId: p.id, apps: p.current.apps, byWeek: currentLeagueWeek(s) + 6 }); outcome = `${pName(p)} accepts. He expects at least three games in the next six weeks.`; }
+      if (option === 0) { p.morale = 'ok'; (s.promises ??= []).push({ playerId: p.id, apps: p.current.apps, byWeek: currentLeagueWeek(s) + 6, ...(s.experimentalIndependentRollover ? { createdOn: dateOf(s), dueOn: new Date(Date.parse(dateOf(s)) + 42 * 86_400_000).toISOString().slice(0,10), appearances: [] } : {}) }); outcome = `${pName(p)} accepts. He expects at least three games in the next six weeks.`; }
       if (option === 1) { p.morale = 'ok'; if (!s.transferListed.includes(p.id)) s.transferListed.push(p.id); outcome = `${pName(p)} is on the transfer list and grateful to you.`; }
       if (option === 2) { p.morale = 'low'; for (const q of ft.filter((x) => x.id !== p.id && rng.next() < 0.1)) nudge(q, false); outcome = `${pName(p)} is unhappy, and some team-mates have noticed.`; }
     }

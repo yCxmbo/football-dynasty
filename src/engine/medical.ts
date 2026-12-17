@@ -1,3 +1,4 @@
+import { calibratedInjuryDays } from './injury-duration-model';
 import { setInjuryDeadline } from './daily-injury';
 /* The medical centre for your club: what each injury is and when he should be back, an injury-risk read on
    every first-teamer with the physio's advice, rushing a player back early (with a risk of breaking down again),
@@ -23,11 +24,14 @@ const roll = (key: string) => (hash(key) % 10_000) / 10_000;
 
 /** Names and logs an injury just given to one of your players (p.injuredFor already set). */
 export function recordInjury(s: GameState, p: Player, cause: InjuryLogLine['cause']) {
-  setInjuryDeadline(s, p, dateOf(s));
-  if (p.clubId !== s.userClubId || p.injuredFor <= 0) return;
+  if (p.injuredFor <= 0) return;
+  if (!s.experimentalIndependentRollover && p.clubId !== s.userClubId) return;
   const date = dateOf(s);
-  const list = TYPES.find(([max]) => p.injuredFor <= max)![1];
+  const list = (TYPES.find(([max]) => p.injuredFor <= max) ?? TYPES[TYPES.length - 1])[1];
   const type = list[hash(p.id + date + cause) % list.length];
+  const days = calibratedInjuryDays(type, p.injuredFor, p.id + date + cause + ':duration');
+  setInjuryDeadline(s, p, date, days);
+  if (p.clubId !== s.userClubId) return;
   p.injury = { type, out: p.injuredFor, date };
   (s.injuryLog ??= []).unshift({ playerId: p.id, name: p.name, type, date, out: p.injuredFor, ...(s.experimentalIndependentRollover && p.injuryReturnOn ? { calendarDays: injuryDuration(s, p).amount } : {}), cause });
   if (s.injuryLog.length > 40) s.injuryLog.length = 40;
@@ -57,13 +61,14 @@ export const canRush = (p: Player) => p.injuredFor >= 2 && !p.injury?.rushed;
 export function rushBack(s: GameState, playerId: string) {
   const p = s.players[playerId];
   if (!p || !canRush(p)) return;
+  const originalSeverity = p.injuredFor;
   p.injuredFor = Math.ceil(p.injuredFor / 2);
   if (s.experimentalIndependentRollover && p.injuryReturnOn) {
     const now = Date.parse(dateOf(s));
     const remaining = Math.max(1, Math.ceil((Date.parse(p.injuryReturnOn) - now) / 86_400_000));
     p.injuryReturnOn = new Date(now + Math.ceil(remaining / 2) * 86_400_000).toISOString().slice(0, 10);
   } else setInjuryDeadline(s, p, dateOf(s));
-  p.injury = { ...(p.injury ?? { type: 'Injury', out: p.injuredFor, date: dateOf(s) }), rushed: true, since: 0 };
+  p.injury = { ...(p.injury ?? { type: 'Injury', out: originalSeverity, date: dateOf(s) }), rushed: true, since: 0 };
 }
 export const RELAPSE_CHANCE = 0.22;
 

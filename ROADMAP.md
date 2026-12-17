@@ -41,7 +41,8 @@ Build on existing advanceDay/newDay rather than replacing them blindly.
   - [x] Fatigue-aware AI selection and congestion weighting (PR #229; CI passed).
   - [x] Session-specific development and persisted daily training records (PR #230; CI passed).
   - [x] Recent playing-time development weighting (PR #231; CI passed).
-  - [ ] Readiness-aware AI substitute benches with positional coverage (submitted in this update).
+  - [x] Readiness-aware AI substitute benches with positional coverage (PR #232; CI passed).
+  - [ ] Physio and training-facility rehabilitation modifiers for new injuries (submitted in this update).
   - [ ] Long-term development and rotation calibration.
 - [ ] Daily transfer negotiations, AI recruitment, scouting and reports.
 - [ ] Daily financial obligations, sponsorship, wages and installments; prevent duplicate weekly charges.

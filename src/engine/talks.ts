@@ -1,3 +1,4 @@
+import { adjustPlayerTrust, playerTrust } from './player-trust';
 /* Talking to players: one-to-one chats (praise, criticism, a warning, his playing time, how he's feeling) and team
    meetings. How a player takes it depends on whether it's fair (his form), his character (determination,
    professionalism, temperament) and his standing; the squad's response to a meeting depends on recent results and
@@ -91,7 +92,7 @@ export function talkTo(s: GameState, playerId: string, topic: TalkTopic): { reac
     }
     case 'reassure': {
       const unsettled = !!mood && mood.score < 0;
-      const c = (unsettled ? (mood!.reasons.includes('Not playing enough') ? 0.45 : 0.65) : 0.5) + talkSkill(s);
+      const c = (s.experimentalIndependentRollover ? (playerTrust(s, p.id)-50)*0.004 : 0) + (unsettled ? (mood!.reasons.includes('Not playing enough') ? 0.45 : 0.65) : 0.5) + talkSkill(s);
       reaction = rng.chance(c) ? 'good' : unsettled && rng.chance(0.3) ? 'bad' : 'neutral';
       text = reaction === 'good' ? `${he} feels better: "Good to know where I stand."` : reaction === 'bad' ? `${he} isn't convinced: he wants actions, not words.` : `${he} thanks you, but nothing much changes.`;
       break;
@@ -99,7 +100,7 @@ export function talkTo(s: GameState, playerId: string, topic: TalkTopic): { reac
     case 'promise':
       reaction = 'good';
       text = `${he} is pleased and will hold you to it: he expects at least three games in the next six weeks.`;
-      (s.promises ??= []).push({ playerId, apps: p.current.apps, byWeek: currentLeagueWeek(s) + 6 });
+      (s.promises ??= []).push({ playerId, apps: p.current.apps, byWeek: currentLeagueWeek(s) + 6, ...(s.experimentalIndependentRollover ? { createdOn: today, dueOn: new Date(Date.parse(today) + 42 * DAY).toISOString().slice(0,10), appearances: [] } : {}) });
       break;
     case 'mood':
       text = mood ? `${he} is ${mood.label.toLowerCase()}${mood.reasons.length ? ': ' + mood.reasons.join('; ').toLowerCase() : ''}.` : `${he} says he's fine.`;
@@ -107,6 +108,7 @@ export function talkTo(s: GameState, playerId: string, topic: TalkTopic): { reac
   }
   if (reaction === 'good') p.morale = up(p.morale);
   if (reaction === 'bad') p.morale = down(p.morale);
+  if (topic !== 'promise') adjustPlayerTrust(s, p, reaction === 'good' ? 4 : reaction === 'bad' ? -5 : 0, today);
   (s.talks ??= {})[playerId] = { date: today, topic, reaction };
   talkExperience(s);
   return { reaction, text };

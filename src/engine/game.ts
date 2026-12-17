@@ -1,3 +1,5 @@
+import { applyDailyDevelopment } from './daily-development';
+import { trainingLearningFactor } from './training-load';
 import { rehabilitateDaily } from './daily-injury';
 import { applyDailyRecovery, recoveryOf } from './daily-recovery';
 import { applyDailyTraining } from './daily-training';
@@ -630,7 +632,7 @@ function playSlot(state: GameState, live?: { fixtureId: string; lm: LiveMatch })
     });
     // about five development steps a season, whatever the league length (small steps would round away)
     const every = Math.max(4, Math.round(state.leagueWeeks / 5.5));
-    if (slot.week % every === 0) {
+    if (!hasIndependentLiveCalendar(state) && slot.week % every === 0) {
       for (const p of Object.values(state.players)) {
         if (p.clubId === FREE_AGENT) continue;
         const mine = devTable[p.clubId];
@@ -808,6 +810,20 @@ function newDay(state: GameState) {
             return runScoutingEvent(state, event.subjectId, () => deliverScoutingReports(state));
           },
         }, minute);
+        if (minute >= 1080 && state.independentDevelopmentDate !== today(state)) {
+          const plans: Record<string, { factors: number[]; training: GameState['training'] }> = {};
+          forEachHuman(state, () => {
+            const ue = effects(state.training);
+            plans[state.userClubId] = { training: state.training, factors: Array.from({ length: 50 }, (_, age) => ue.development * developmentBoost(state) * trainingFacilityBoost(state) * youthDevelopmentBoost(state, age) * youthCoaching(state, age)) };
+          });
+          applyDailyDevelopment(state, today(state), p => {
+            const plan = plans[p.clubId];
+            return {
+              factor: (plan ? plan.factors[Math.min(49, p.age)] * trainingLearningFactor(plan.training, p) : feederDevelopment(state, p)) * youthPlayFactor(state, p),
+              focus: plan?.training.focus[p.id],
+            };
+          });
+        }
       });
     },
     broadcast: () => {

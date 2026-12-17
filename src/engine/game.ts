@@ -1,3 +1,4 @@
+import { applyAITransferRequests } from './ai-dissatisfaction';
 import { progressPlayerTrust } from './player-trust';
 import { applyDailyMorale } from './daily-morale';
 import { pickAIBench } from './ai-bench';
@@ -842,6 +843,7 @@ function newDay(state: GameState) {
               body: [stage === 'transfer-request-risk' ? `${p.name} is considering leaving if their situation does not improve.` : `${p.name} is unhappy with their current situation and wants to see improvements.`],
             }));
           });
+          applyAITransferRequests(state, today(state));
           forEachHuman(state, () => {
             for (const p of squadOf(state, state.userClubId)) dailyTransferRequest(state, p, today(state));
             progressPlayerTrust(state, today(state));

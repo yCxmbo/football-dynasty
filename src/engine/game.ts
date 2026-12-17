@@ -825,6 +825,7 @@ function newDay(state: GameState) {
             return {
               factor: (plan ? plan.factors[Math.min(49, p.age)] * trainingLearningFactor(plan.training, p) : feederDevelopment(state, p)) * youthPlayFactor(state, p),
               focus: plan?.training.focus[p.id],
+              session: state.independentTrainingSessions?.[p.clubId],
             };
           });
         }

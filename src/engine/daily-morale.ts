@@ -46,6 +46,7 @@ export function progressDailyMorale(p: Player, date: string, ctx: MoraleContext)
     credit = 0;
   }
   p.dailyMorale = { observed: p.morale, credit };
+  progressDailyDissatisfaction(p, date, ctx);
 }
 
 /** One world receipt per date. Build form and squad rankings in batches,
@@ -84,4 +85,22 @@ export function applyDailyMorale(s: GameState, date: string, extras: Readonly<Re
   }
   s.independentMoraleDate = date;
   return count;
+}
+
+/** Daily pressure is independent of direct morale changes and legacy requests. */
+export function progressDailyDissatisfaction(p: Player, date: string, ctx: MoraleContext): void {
+  const prior = p.dailyDissatisfaction;
+  if (prior && prior.date >= date) return;
+  let delta = p.morale === 'low' ? 1 : p.morale === 'high' ? -1.5 : -0.5;
+  if (p.injuredFor <= 0 && ctx.games >= 4) {
+    const share = recentDevelopmentMinutes(p, date) / (ctx.games * 90);
+    delta += share < ctx.expectedShare - 0.2 ? 2 : share >= ctx.expectedShare ? -1 : 0;
+  }
+  delta += (50 - (ctx.trust ?? 50)) / 50;
+  if (p.brokenPromises) delta += 0.5;
+  p.dailyDissatisfaction = { score: Math.max(0, Math.min(100, (prior?.score ?? 0) + delta)), date };
+}
+
+export function dissatisfactionStage(score: number): 'satisfied' | 'concerned' | 'unhappy' | 'complaint' | 'transfer-request-risk' {
+  return score >= 90 ? 'transfer-request-risk' : score >= 75 ? 'complaint' : score >= 50 ? 'unhappy' : score >= 25 ? 'concerned' : 'satisfied';
 }

@@ -3262,4 +3262,13 @@ export const de: Record<string, string> = {
   "ambition": "Ehrgeiz",
   "earnings": "Einkommen",
   "balanced": "ausgewogen",
+  "Not assessed yet": "Noch nicht bewertet",
+  "Dissatisfaction": "Unzufriedenheit",
+  "Manager trust": "Vertrauen zum Trainer",
+  "Player happiness": "Spielerzufriedenheit",
+  "Higher dissatisfaction means greater concern. Higher manager trust means a stronger relationship. Playing time, morale and promises influence these values.": "Höhere Unzufriedenheit bedeutet größere Sorgen. Höheres Vertrauen zum Trainer bedeutet eine stärkere Beziehung. Spielzeit, Moral und Versprechen beeinflussen diese Werte.",
+  "Transfer request awaiting your response in the inbox.": "Transferanfrage wartet auf deine Antwort im Posteingang.",
+  "Unhappy": "Unzufrieden",
+  "Serious concerns": "Ernste Bedenken",
+  "Transfer risk": "Transferrisiko",
 };

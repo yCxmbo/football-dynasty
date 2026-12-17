@@ -1,3 +1,4 @@
+import { HappinessStatus } from './PlayerHappiness';
 import { pName } from '../engine/namesakes';
 import { LeadersCard } from './Leaders';
 import { neverGiveUp } from '../engine/game';
@@ -43,13 +44,14 @@ export default function SquadDynamics({ g, go, update }: { g: GameState; go: (s:
 
       <section className="pg-card">
         <h2 className="pg-h">{tr("Hierarchy and moods")}</h2>
-        <div className="mg-scroll"><table className="fd-mini"><thead><tr><th>{tr("Player")}</th><th>{tr("Standing")}</th><th>{tr("Mood")}</th><th>{tr("Why")}</th></tr></thead><tbody>
+        <div className="mg-scroll"><table className="fd-mini"><thead><tr><th>{tr("Player")}</th><th>{tr("Standing")}</th><th>{tr("Mood")}</th><th>{tr("Why")}</th>{g.experimentalIndependentRollover ? <th>{tr('Player happiness')}</th> : null}</tr></thead><tbody>
           {TIERS.flatMap((tier) => moods.filter((m) => m.tier === tier).map((m) => (
             <tr key={m.id}>
               <td>{link(m.id)}{g.players[m.id]?.captain ? <span className="derby-tag">{tr("Captain")}</span> : null}</td>
               <td className="fd-muted">{tier}</td>
               <td className={moodClass(m.score)}><strong>{m.label}</strong></td>
               <td className="fd-muted">{m.reasons.join(' · ') || '—'}</td>
+              {g.experimentalIndependentRollover ? <td>{g.players[m.id] ? <HappinessStatus g={g} p={g.players[m.id]} /> : null}</td> : null}
             </tr>
           )))}
         </tbody></table></div>

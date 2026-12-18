@@ -1,4 +1,4 @@
-import { dressingRoomInfluence } from './dressing-room-influence';
+import { dressingRoomInfluence, progressTeammateBonds } from './dressing-room-influence';
 import { careerPersonality, ambitionPlayingTimePressure, loyaltyPressure } from './career-personality';
 import { playerTrust } from './player-trust';
 import { otherCtx } from './humans';
@@ -82,6 +82,7 @@ export function applyDailyMorale(s: GameState, date: string, extras: Readonly<Re
     const recent = results.get(id) ?? { games: 0, form: 0 };
     const atmosphere = extras[id]?.atmosphere ?? (50 + 40 * squad.reduce((sum,p) => sum + (p.morale === 'high' ? 1 : p.morale === 'low' ? -1 : 0),0) / squad.length);
     const support = extras[id]?.support ?? 0.25;
+    progressTeammateBonds(squad, date, s.year);
     const influence = dressingRoomInfluence(squad, s.year);
     squad.forEach((p,i) => {
       const previousScore = p.dailyDissatisfaction?.score ?? 0;

@@ -386,6 +386,8 @@ export interface GameState {
   vision?: import('./vision').ClubVision;
   /** Mentoring pairs at your club (experienced player and youngster). */
   mentoring?: import('./dynamics').Mentoring[];
+  /** Last manager-led teammate mediation; optional for old saves. */
+  lastMediation?: import('./teammate-mediation').MediationRecord;
   /** Your last one-to-one with each player, and the last team meeting. */
   talks?: Record<string, import('./talks').TalkRecord>;
   /** Preparation for your next match: a focus and a player to man-mark. */

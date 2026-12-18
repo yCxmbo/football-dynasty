@@ -1,3 +1,4 @@
+import { settleContractRequest } from './contract-requests';
 import { newContractEnd } from './contract-years';
 /* Contract talks with your own players, beyond wage and length: the squad role you promise him (his playing-time
    expectation), yearly wage rises, relegation and promotion wage clauses, a minimum-fee release clause, and
@@ -66,6 +67,7 @@ export function negotiate(s: GameState, playerId: string, o: Offer): string | nu
   p.terms = { ...(o.terms.role ? { role: o.terms.role } : {}), ...(o.terms.rise ? { rise: o.terms.rise } : {}), ...(o.terms.relegationCut ? { relegationCut: o.terms.relegationCut } : {}), ...(o.terms.promotionRise ? { promotionRise: o.terms.promotionRise } : {}) };
   if (o.terms.minFee) p.releaseClause = o.terms.minFee; else delete p.releaseClause;
   const today = dateOf(s);
+  settleContractRequest(s,p,today);
   for (const k of o.promises) {
     if (k === 'captain') { for (const q of squadOf(s, s.userClubId)) q.captain = q.id === p.id; continue; }
     const w = openWindow(s, club.country) ?? nextWindow(s, club.country);

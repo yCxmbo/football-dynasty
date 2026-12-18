@@ -1,3 +1,4 @@
+import { settleContractRequest } from './contract-requests';
 import { contractSeasonYear, newContractEnd } from './contract-years';
 import { derbyName } from './rivalries';
 import { aiRenewalYears } from './ai-wages';
@@ -470,6 +471,7 @@ export function renewContract(s: GameState, playerId: string, wage: number, year
   if (wage - p.wage > club.wageBudget - wageBill(s)) return 'The board refuses: the raise would take you over the wage budget.';
   if (wage < want * 0.95) return `${pName(p)} turns it down. He wants about ${Math.round(want / 1000)}k a week.`;
   p.wage = wage; p.contractEnd = newContractEnd(s, p.clubId, years);
+  settleContractRequest(s,p,dateOf(s));
   if (p.contractType === 'youth' && p.squad === 'First team') p.contractType = 'full-time';
   if (p.morale === 'low') p.morale = 'ok';
   inbox(s, { category: 'transfers', from: 'Director of football', subject: `${pName(p)} signs a new contract`, body: [`${pName(p)} has agreed a new deal until June ${p.contractEnd + 1} at ${Math.round(wage / 1000)}k a week.`] });

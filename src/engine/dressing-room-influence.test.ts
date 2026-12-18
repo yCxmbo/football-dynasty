@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { dressingRoomInfluence, teammateAffinity, teammateBond, progressTeammateBonds, socialGroups } from './dressing-room-influence';
+import { dressingRoomInfluence, teammateAffinity, teammateBond, progressTeammateBonds, socialGroups, teammateConflict } from './dressing-room-influence';
 import { dailyMoralePressure } from './daily-morale';
 import type { Player } from './types';
 function player(id: string, morale: Player['morale'], leadership = 10): Player {
@@ -59,4 +59,20 @@ it('forms deterministic core and secondary groups without chaining weak bonds', 
   expect(socialGroups([...squad].reverse())).toEqual(socialGroups(squad));
   c.clubId='other';
   expect(socialGroups(squad).some(g=>g.members.includes('a') && g.members.includes('c'))).toBe(false);
+});
+
+it('models rivalry only for eligible competing teammates and weakens bonds', () => {
+  const make = (id:string): Player => ({...player(id,'ok'),clubId:'club',ability:70,pos:'ST' as Player['pos'],hidden:{ambition:18,professionalism:10,injuryProneness:10,consistency:10,bigMatches:10},dailyDissatisfaction:{score:80,date:'2026-08-01'}});
+  const a=make('a'), b=make('b');
+  expect(teammateConflict(a,b)).toBeCloseTo(0.6);
+  expect(teammateConflict(b,a)).toBe(teammateConflict(a,b));
+  expect(teammateConflict(a,{...b,injuredFor:3})).toBe(0);
+  expect(teammateConflict(a,{...b,clubId:'other'})).toBe(0);
+  const baseline=dressingRoomInfluence([a,{...b,ability:90}],2026).get('a')!;
+  expect(dressingRoomInfluence([a,b],2026).get('a')).toBeLessThan(baseline);
+  a.teammateBonds={clubId:'club',date:'2026-08-01',scores:{b:20}};
+  b.teammateBonds={clubId:'club',date:'2026-08-01',scores:{a:20}};
+  a.age=20; b.age=35;
+  progressTeammateBonds([a,b],'2026-08-02',2026);
+  expect(teammateBond(a,b)).toBeLessThan(0.2);
 });

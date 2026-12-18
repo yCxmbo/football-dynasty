@@ -1,3 +1,4 @@
+import CollectiveComplaint from './CollectiveComplaint';
 import { managerSupport, type ManagerStance } from '../engine/manager-support';
 import { socialGroups, teammateBond, teammateConflict } from '../engine/dressing-room-influence';
 import { mediateTeammates, mediationBlocked, mediationCooldown, MEDIATION_THRESHOLD } from '../engine/teammate-mediation';
@@ -66,6 +67,7 @@ export default function SquadDynamics({ g, go, update }: { g: GameState; go: (s:
         <span className="fd-meter fd-meter--wide" style={{ marginTop: 8 }}><span className={`fd-meter__bar fd-meter__bar--${support.level === 'stable' ? 'low' : support.level === 'strained' ? 'medium' : 'high'}`} style={{ width: support.oppositionShare * 100 + '%' }} /></span>
         <p className="hm-note">{tr("Captains and influential senior players carry more weight. Persistent opposition triggers an inbox warning.")}</p>
       </section> : null}
+      {support ? <CollectiveComplaint g={g} go={go} update={update} /> : null}
       <section className="pg-card">
         <h2 className="pg-h">{tr("Hierarchy and moods")}</h2>
         <div className="mg-scroll"><table className="fd-mini"><thead><tr><th>{tr("Player")}</th><th>{tr("Standing")}</th><th>{tr("Mood")}</th><th>{tr("Why")}</th>{support ? <><th>{tr('Player happiness')}</th><th>{tr('Manager stance')}</th></> : null}</tr></thead><tbody>

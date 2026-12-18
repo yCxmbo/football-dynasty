@@ -1,7 +1,8 @@
+import { progressCareerAmbition } from './career-ambitions';
 import { dressingRoomInfluence, progressTeammateBonds } from './dressing-room-influence';
 import { careerPersonality, ambitionPlayingTimePressure, loyaltyPressure } from './career-personality';
 import { playerTrust } from './player-trust';
-import { otherCtx } from './humans';
+import { isHuman, otherCtx } from './humans';
 import type { GameState, Player } from './types';
 import { ROLE_SHARE } from './negotiation';
 import { recentDevelopmentMinutes } from './playing-time-development';
@@ -16,6 +17,7 @@ export interface MoraleContext {
   trust?: number;
   teammateInfluence?: number;
   crisisPressure?: number;
+  ambitionPressure?: number;
 }
 
 export function dailyMoralePressure(p: Player, date: string, ctx: MoraleContext): number {
@@ -60,14 +62,15 @@ export function progressDailyMorale(p: Player, date: string, ctx: MoraleContext)
 export function applyDailyMorale(s: GameState, date: string, extras: Readonly<Record<string, { atmosphere: number; support: number; crisisPressure?: number }>> = {}, onEscalation?: (p: Player, stage: ReturnType<typeof dissatisfactionStage>) => void): number {
   const now = Date.parse(date);
   if (!s.experimentalIndependentRollover || !Number.isFinite(now) || new Date(now).toISOString().slice(0,10) !== date || (s.independentMoraleDate ?? '') >= date) return 0;
-  const results = new Map<string, { games: number; form: number }>();
+  const results = new Map<string, { games: number; form: number; fixtureIds: Set<string> }>();
   for (const f of s.fixtures) {
     if (!f.result || f.comp === 'friendly') continue;
     const age = (now - Date.parse(f.date)) / DAY - (f.tv?.shift ?? 0);
     if (age < 1 || age > 28) continue;
     for (const [id, side] of [[f.homeId,0],[f.awayId,1]] as const) {
-      const row = results.get(id) ?? { games: 0, form: 0 };
+      const row = results.get(id) ?? { games: 0, form: 0, fixtureIds: new Set<string>() };
       row.games++;
+      row.fixtureIds.add(f.id);
       row.form += f.result.winnerId ? (f.result.winnerId === id ? 1 : -1) : Math.sign(f.result.score[side] - f.result.score[1-side]);
       results.set(id,row);
     }
@@ -81,14 +84,17 @@ export function applyDailyMorale(s: GameState, date: string, extras: Readonly<Re
   let count = 0;
   for (const [id, squad] of squads) {
     squad.sort((a,b) => b.ability-a.ability || a.id.localeCompare(b.id));
-    const recent = results.get(id) ?? { games: 0, form: 0 };
+    const recent = results.get(id) ?? { games: 0, form: 0, fixtureIds: new Set<string>() };
     const atmosphere = extras[id]?.atmosphere ?? (50 + 40 * squad.reduce((sum,p) => sum + (p.morale === 'high' ? 1 : p.morale === 'low' ? -1 : 0),0) / squad.length);
     const support = extras[id]?.support ?? 0.25;
     progressTeammateBonds(squad, date, s.year);
     const influence = dressingRoomInfluence(squad, s.year);
+    const human = isHuman(s,id);
     squad.forEach((p,i) => {
       const previousScore = p.dailyDissatisfaction?.score ?? 0;
-      progressDailyMorale(p,date,{ games:recent.games, form:recent.games ? recent.form/recent.games : 0, atmosphere,support,crisisPressure:extras[id]?.crisisPressure,teammateInfluence:influence.get(p.id),trust:id === s.userClubId ? playerTrust(s,p.id) : otherCtx(s,id)?.playerTrust?.[p.id]?.score,expectedShare:p.terms?.role ? ROLE_SHARE[p.terms.role] : i<11 ? 0.6 : i<16 ? 0.3 : 0.1 });
+      const context = { games:recent.games, form:recent.games ? recent.form/recent.games : 0, expectedShare:p.terms?.role ? ROLE_SHARE[p.terms.role] : i<11 ? 0.6 : i<16 ? 0.3 : 0.1 };
+      const ambitionPressure = human ? progressCareerAmbition(s,p,date,{ ...context, competitiveFixtureIds:recent.fixtureIds }) : 0;
+      progressDailyMorale(p,date,{ ...context, atmosphere,support,ambitionPressure,crisisPressure:extras[id]?.crisisPressure,teammateInfluence:influence.get(p.id),trust:id === s.userClubId ? playerTrust(s,p.id) : otherCtx(s,id)?.playerTrust?.[p.id]?.score });
       const stage = dissatisfactionEscalation(previousScore, p.dailyDissatisfaction?.score ?? 0);
       if (stage) onEscalation?.(p, stage);
       count++;
@@ -109,6 +115,7 @@ export function progressDailyDissatisfaction(p: Player, date: string, ctx: Moral
     delta += share < ctx.expectedShare - 0.2 ? ambitionPlayingTimePressure(personality.ambition) : share >= ctx.expectedShare ? -1 : 0;
   }
   delta += (50 - (ctx.trust ?? 50)) / 50;
+  delta += Math.max(-0.08, Math.min(0.15, ctx.ambitionPressure ?? 0));
   if (p.brokenPromises) delta += 0.5;
   delta = loyaltyPressure(personalityDissatisfactionDelta(delta, p.hidden?.professionalism), personality.loyalty);
   p.dailyDissatisfaction = { score: Math.max(0, Math.min(100, (prior?.score ?? 0) + delta)), date };

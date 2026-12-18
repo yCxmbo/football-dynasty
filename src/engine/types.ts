@@ -37,6 +37,8 @@ export interface Player {
   dailyMorale?: { observed: Morale; credit: number };
   /** Persistent daily dissatisfaction pressure (0–100). */
   dailyDissatisfaction?: { score: number; date: string };
+  /** Current long-term ambition, reviewed on the independent career calendar. */
+  careerAmbition?: import('./career-ambitions').CareerAmbition;
   teammateBonds?: { clubId: string; date: string; scores: Record<string, number> };
   dailyLeaveRequest?: { clubId: string; date: string };
   injuredFor: number; // legacy matchdays; approximate remaining severity in independent careers

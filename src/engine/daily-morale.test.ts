@@ -43,6 +43,8 @@ describe('daily morale', () => {
   it('processes once per date across reload and leaves world RNG unchanged', () => {
     const s = newGame(opts), date = today(s), rng = s.rngState;
     expect(applyDailyMorale(s,date)).toBeGreaterThan(0);
+    expect(Object.values(s.players).filter(p=>p.clubId===s.userClubId && p.squad==='First team').every(p=>p.careerAmbition?.assessedOn===date)).toBe(true);
+    expect(Object.values(s.players).some(p=>p.clubId!==s.userClubId && p.careerAmbition)).toBe(false);
     const loaded = JSON.parse(JSON.stringify(s)) as typeof s;
     expect(applyDailyMorale(loaded,date)).toBe(0);
     expect(loaded.players).toEqual(s.players);

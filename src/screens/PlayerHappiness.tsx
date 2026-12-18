@@ -1,3 +1,4 @@
+import type { CareerAmbitionKind, AmbitionStatus } from '../engine/career-ambitions';
 import { dissatisfactionStage } from '../engine/daily-morale';
 import { playerTrust } from '../engine/player-trust';
 import type { GameState, Player } from '../engine/types';
@@ -15,10 +16,26 @@ export function HappinessStatus({ g, p }: { g: GameState; p: Player }) {
   </div>;
 }
 
+const AMBITION: Record<CareerAmbitionKind, string> = {
+  'playing-time': 'Regular competitive football', 'higher-level': 'Play at a higher level',
+  'contract-security': 'Secure a longer contract', 'winning-form': 'Consistent positive results',
+};
+const STATUS: Record<AmbitionStatus, string> = { pending: 'Not assessed yet', 'on-track': 'On track', unmet: 'Unmet ambition' };
+
 export default function PlayerHappiness({ g, p }: { g: GameState; p: Player }) {
   if (!g.experimentalIndependentRollover || p.clubId !== g.userClubId || p.squad !== 'First team') return null;
+  const ambition = p.careerAmbition?.clubId === p.clubId ? p.careerAmbition : undefined;
   return <section className="pg-card"><h2 className="pg-h">{tr('Player happiness')}</h2><HappinessStatus g={g} p={p} />
     <p className="hm-note">{tr('Higher dissatisfaction means greater concern. Higher manager trust means a stronger relationship. Playing time, morale and promises influence these values.')}</p>
+    <h3 className="pg-h" style={{ marginTop: 12 }}>{tr('Career ambition')}</h3>
+    {ambition ? <div>
+      <strong>{tr(AMBITION[ambition.kind])}</strong> · <span className={ambition.status === 'unmet' ? 'pred-down' : ambition.status === 'on-track' ? 'pred-up' : 'fd-muted'}>{tr(STATUS[ambition.status])}</span>
+      <p className="hm-note">{ambition.kind === 'playing-time' ? tr('Aim: {0}% of available competitive minutes.', { 0: Math.round(ambition.target*100) })
+        : ambition.kind === 'higher-level' ? tr('Aim: club reputation of {0}/100 or higher.', { 0: ambition.target })
+        : ambition.kind === 'contract-security' ? tr('Aim: contract through at least the {0} season.', { 0: ambition.target })
+        : tr('Aim: sustained positive competitive results.')}</p>
+      <p className="hm-note">{tr('Ambitions are reviewed every 28 game days. Unmet ambitions gradually influence dissatisfaction.')}</p>
+    </div> : <p className="hm-note">{tr('Career ambition will be assessed during daily simulation.')}</p>}
     {g.inbox.some(m => m.choice?.kind === 'request' && m.choice.question === 'leave' && m.choice.playerId === p.id && m.choice.answered === undefined) ? <p className="fd-warn">{tr('Transfer request awaiting your response in the inbox.')}</p> : null}
   </section>;
 }

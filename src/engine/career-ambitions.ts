@@ -2,7 +2,7 @@ import { careerPersonality } from './career-personality';
 import { contractSeasonYear } from './contract-years';
 import type { GameState, Player } from './types';
 
-export type CareerAmbitionKind = 'playing-time' | 'higher-level' | 'contract-security' | 'winning-form';
+export type CareerAmbitionKind = 'playing-time' | 'higher-level' | 'contract-security' | 'winning-form' | 'league-title' | 'continental-qualification';
 export type AmbitionStatus = 'pending' | 'on-track' | 'unmet';
 export interface CareerAmbition {
   clubId: string;
@@ -12,6 +12,7 @@ export interface CareerAmbition {
   reviewedOn: string;
   assessedOn: string;
   status: AmbitionStatus;
+  seasonGoal?: { country: string; leagueId: string; year: number; competitionIds: string[]; settledOn?: string };
 }
 export interface AmbitionContext { games: number; form: number; expectedShare: number; competitiveFixtureIds?: ReadonlySet<string> }
 const DAY = 86_400_000;
@@ -19,7 +20,7 @@ const REVIEW_DAYS = 28;
 const GRACE_DAYS = 14;
 const daysBetween = (a: string, b: string) => (Date.parse(b) - Date.parse(a)) / DAY;
 
-function choose(s: GameState, p: Player, ctx: AmbitionContext): Pick<CareerAmbition, 'kind' | 'target'> {
+function choose(s: GameState, p: Player, ctx: AmbitionContext): Pick<CareerAmbition, 'kind' | 'target' | 'seasonGoal'> {
   const { ambition, loyalty } = careerPersonality(p);
   const season = contractSeasonYear(s,p.clubId);
   const reputation = s.clubs[p.clubId].reputation;
@@ -32,6 +33,16 @@ function choose(s: GameState, p: Player, ctx: AmbitionContext): Pick<CareerAmbit
   if (p.age <= 23 || (ctx.expectedShare <= 0.3 && ambition >= 13)) {
     return { kind:'playing-time', target:Math.max(0.35,ctx.expectedShare) };
   }
+  const club = s.clubs[p.clubId];
+  const league = s.world?.leagues?.find(l => l.id === club.league && l.tier === 1);
+  const record = league && s.independentDomesticSeasons?.[league.id];
+  if (league && record && record.finalizedYear !== record.year &&
+      !s.domesticCompetitionArchive?.[league.country]?.[record.year]) {
+    const competitionIds = (s.world?.continental ?? []).filter(def => (def.places[league.country] ?? 0) > 0).map(def => def.id);
+    const seasonGoal = { country:league.country, leagueId:league.id, year:record.year, competitionIds };
+    if (ambition >= 18 && reputation >= 88) return { kind:'league-title', target:record.year, seasonGoal };
+    if (ambition >= 16 && reputation >= 72 && competitionIds.length) return { kind:'continental-qualification', target:record.year, seasonGoal };
+  }
   if (ambition >= 13) return { kind:'winning-form', target:0.35 };
   return { kind:'playing-time', target:Math.max(0.2,ctx.expectedShare) };
 }
@@ -40,6 +51,7 @@ function choose(s: GameState, p: Player, ctx: AmbitionContext): Pick<CareerAmbit
  * cannot satisfy a competitive playing-time ambition. Injured players are not penalized. */
 function assess(s: GameState, p: Player, date: string, goal: CareerAmbition, ctx: AmbitionContext): AmbitionStatus {
   switch (goal.kind) {
+    case 'league-title': case 'continental-qualification': return goal.status;
     case 'contract-security': return p.contractEnd >= goal.target ? 'on-track' : 'unmet';
     case 'higher-level': return s.clubs[p.clubId].reputation >= goal.target ? 'on-track' : 'unmet';
     case 'winning-form': return ctx.games < 4 ? 'pending' : ctx.form >= goal.target ? 'on-track' : 'unmet';
@@ -54,6 +66,39 @@ function assess(s: GameState, p: Player, date: string, goal: CareerAmbition, ctx
   }
 }
 
+/** Season outcomes are tied to the original domestic year, not a live table or
+ * a continental competition's (potentially different) opening year. */
+function seasonOutcome(s: GameState, p: Player, goal: CareerAmbition): AmbitionStatus | undefined {
+  const season = goal.seasonGoal;
+  if (!season) return undefined;
+  const { country, leagueId, year, competitionIds } = season;
+  const archive = s.domesticCompetitionArchive?.[country]?.[year];
+  if (goal.kind === 'league-title') {
+    const champion = archive?.champions[leagueId];
+    const rows = archive?.standings[leagueId];
+    if (archive?.year === year && champion && rows?.some(r => r.clubId === p.clubId) && rows.some(r => r.clubId === champion)) {
+      return champion === p.clubId ? 'on-track' : 'unmet';
+    }
+  } else if (goal.kind === 'continental-qualification') {
+    let exact = 0, newer = 0;
+    for (const id of competitionIds) {
+      const qualifications = [
+        s.independentContinentalSeasons?.[id]?.qualification,
+        ...Object.values(s.continentalCompetitionArchive?.[id] ?? {}).map(a => a.qualification),
+      ].filter(q => q !== undefined);
+      const matching = qualifications.filter(q => q.sourceYears[country] === year);
+      if (matching.some(q => q.entrants.includes(p.clubId))) return 'on-track';
+      if (matching.length) exact++;
+      else if (qualifications.some(q => q.sourceYears[country] > year)) newer++;
+    }
+    if (competitionIds.length && exact === competitionIds.length) return 'unmet';
+    if (competitionIds.length && exact + newer === competitionIds.length) return 'pending';
+  }
+  // Missing or skipped historical data must never create a failure.
+  if (contractSeasonYear(s,p.clubId) >= year + 2) return 'pending';
+  return undefined;
+}
+
 /** Monthly review, daily assessment. Unmet goals retain their target and start date
  * when the chosen ambition is unchanged, so the grace period cannot reset indefinitely. */
 export function progressCareerAmbition(s: GameState, p: Player, date: string, ctx: AmbitionContext): number {
@@ -61,16 +106,26 @@ export function progressCareerAmbition(s: GameState, p: Player, date: string, ct
       !Number.isFinite(Date.parse(date))) return 0;
   let goal = p.careerAmbition?.clubId === p.clubId ? p.careerAmbition : undefined;
   if (goal && goal.assessedOn >= date) return ambitionPressure(goal,date);
-  if (!goal || daysBetween(goal.reviewedOn,date) >= REVIEW_DAYS) {
+  if (goal?.seasonGoal && (!goal.seasonGoal.settledOn || daysBetween(goal.seasonGoal.settledOn,date) < REVIEW_DAYS)) {
+    const outcome = goal.seasonGoal.settledOn ? undefined : seasonOutcome(s,p,goal);
+    const status = outcome ?? goal.status;
+    p.careerAmbition = { ...goal, status, assessedOn:date,
+      reviewedOn:daysBetween(goal.reviewedOn,date) >= REVIEW_DAYS ? date : goal.reviewedOn,
+      seasonGoal:{ ...goal.seasonGoal, ...(outcome !== undefined ? {settledOn:date} : {}) } };
+    return ambitionPressure(p.careerAmbition,date);
+  }
+  if (!goal || goal.seasonGoal || daysBetween(goal.reviewedOn,date) >= REVIEW_DAYS) {
     const next = choose(s,p,ctx);
-    const unchanged = !!goal && goal.kind === next.kind && goal.status !== 'on-track';
+    const unchanged = !!goal && !goal.seasonGoal && !next.seasonGoal && goal.kind === next.kind && goal.status !== 'on-track';
     goal = {
       ...next, ...(unchanged && goal ? { target:goal.target, startedOn:goal.startedOn } : { startedOn:date }),
       clubId:p.clubId, reviewedOn:date, assessedOn:date, status:'pending',
     };
   }
-  const status = assess(s,p,date,goal,ctx);
-  p.careerAmbition = { ...goal, status, assessedOn:date };
+  const outcome = goal.seasonGoal ? seasonOutcome(s,p,goal) : undefined;
+  const status = goal.seasonGoal ? outcome ?? 'pending' : assess(s,p,date,goal,ctx);
+  p.careerAmbition = { ...goal, status, assessedOn:date,
+    ...(goal.seasonGoal && outcome !== undefined ? { seasonGoal:{...goal.seasonGoal, settledOn:date} } : {}) };
   return ambitionPressure(p.careerAmbition,date);
 }
 

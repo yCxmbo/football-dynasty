@@ -16,7 +16,7 @@ export function dressingRoomInfluence(squad: readonly Player[], year?: number): 
     let total = 0, mood = 0;
     rows.forEach((q,j) => {
       if (i === j) return;
-      const w = q.weight * (1 + teammateAffinity(squad[i], squad[j], year));
+      const w = q.weight * (1 + teammateAffinity(squad[i], squad[j], year) + 0.5 * teammateBond(squad[i], squad[j]));
       total += w; mood += w * q.signal;
     });
     return [r.id, total ? 0.12 * mood / total : 0];
@@ -30,4 +30,28 @@ export function teammateAffinity(a: Player, b: Player, year: number): number {
   const age = Math.abs(a.age - b.age) <= 3 ? 0.25 : 0;
   const tenure = a.joined !== undefined && b.joined !== undefined ? Math.max(0, Math.min(3, year - Math.max(a.joined,b.joined))) / 3 * 0.35 : 0;
   return nationality + age + tenure;
+}
+
+/** Current-club bonds only; departed teammates are pruned on the next daily update. */
+export function teammateBond(a: Player, b: Player): number {
+  if (a.id === b.id || a.clubId !== b.clubId || a.teammateBonds?.clubId !== a.clubId || b.teammateBonds?.clubId !== b.clubId) return 0;
+  return Math.max(0, Math.min(1, Math.min(a.teammateBonds.scores[b.id] ?? 0, b.teammateBonds.scores[a.id] ?? 0) / 100));
+}
+export function progressTeammateBonds(squad: readonly Player[], date: string, year: number): void {
+  const next = new Map<string, Record<string, number>>();
+  for (const p of squad) next.set(p.id, {});
+  for (let i=0;i<squad.length;i++) for (let j=i+1;j<squad.length;j++) {
+    const a=squad[i], b=squad[j];
+    if (a.clubId !== b.clubId) continue;
+    const prior=teammateBond(a,b)*100;
+    const affinity=teammateAffinity(a,b,year);
+    const delta=0.1+0.5*affinity-(a.morale==='low' && b.morale==='low' ? 0.4 : 0);
+    const already=(a.teammateBonds?.clubId===a.clubId && a.teammateBonds.date>=date)||(b.teammateBonds?.clubId===b.clubId && b.teammateBonds.date>=date);
+    const score=Math.max(0,Math.min(100,prior+(already?0:delta)));
+    next.get(a.id)![b.id]=score; next.get(b.id)![a.id]=score;
+  }
+  for (const p of squad) {
+    if (p.teammateBonds?.clubId===p.clubId && p.teammateBonds.date>=date) continue;
+    p.teammateBonds={clubId:p.clubId,date,scores:next.get(p.id)!};
+  }
 }

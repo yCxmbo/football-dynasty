@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { dressingRoomInfluence, teammateAffinity } from './dressing-room-influence';
+import { dressingRoomInfluence, teammateAffinity, teammateBond, progressTeammateBonds } from './dressing-room-influence';
 import { dailyMoralePressure } from './daily-morale';
 import type { Player } from './types';
 function player(id: string, morale: Player['morale'], leadership = 10): Player {
@@ -32,4 +32,21 @@ it('weights familiar teammates and drops affinity when clubs change', () => {
   expect(teammateAffinity(a,{...b,joined:2026},2026)).toBeCloseTo(0.65);
   expect(dressingRoomInfluence([a,b,c],2026).get('a')).toBeCloseTo(-0.04);
   expect(dressingRoomInfluence([a,b,c],2026).get('a')).toBeCloseTo(dressingRoomInfluence([c,b,a],2026).get('a')!);
+});
+
+it('develops symmetric bonds once per day and prunes departed teammates', () => {
+  const a = { ...player('a','ok'), clubId:'club', nationality:'ENG', joined:2020 };
+  const b = { ...player('b','ok'), clubId:'club', nationality:'ENG', joined:2020 };
+  progressTeammateBonds([a,b],'2026-08-01',2026);
+  const first=teammateBond(a,b);
+  expect(first).toBeGreaterThan(0);
+  expect(teammateBond(b,a)).toBe(first);
+  progressTeammateBonds([a,b],'2026-08-01',2026);
+  expect(teammateBond(a,b)).toBe(first);
+  progressTeammateBonds([a,b],'2026-08-02',2026);
+  expect(teammateBond(a,b)).toBeGreaterThan(first);
+  b.clubId='other';
+  expect(teammateBond(a,b)).toBe(0);
+  progressTeammateBonds([a],'2026-08-03',2026);
+  expect(a.teammateBonds?.scores).toEqual({});
 });

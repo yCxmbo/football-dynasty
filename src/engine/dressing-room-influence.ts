@@ -12,11 +12,13 @@ export function dressingRoomInfluence(squad: readonly Player[], year?: number): 
   const weight = rows.reduce((sum, r) => sum + r.weight, 0);
   const signal = rows.reduce((sum, r) => sum + r.weight * r.signal, 0);
   if (year === undefined) return new Map(rows.map(r => [r.id, weight > r.weight ? 0.12 * (signal - r.weight * r.signal) / (weight - r.weight) : 0]));
+  const groups = new Map<string, string>();
+  for (const group of socialGroups(squad)) if (group.kind !== 'isolated') for (const id of group.members) groups.set(id, group.leaderId);
   return new Map(rows.map((r,i) => {
     let total = 0, mood = 0;
     rows.forEach((q,j) => {
       if (i === j) return;
-      const w = q.weight * (1 + teammateAffinity(squad[i], squad[j], year) + 0.5 * teammateBond(squad[i], squad[j]));
+      const w = q.weight * (1 + teammateAffinity(squad[i], squad[j], year) + 0.5 * teammateBond(squad[i], squad[j]) + (groups.has(r.id) && groups.get(r.id) === groups.get(q.id) ? 0.25 : 0));
       total += w; mood += w * q.signal;
     });
     return [r.id, total ? 0.12 * mood / total : 0];
@@ -54,4 +56,24 @@ export function progressTeammateBonds(squad: readonly Player[], date: string, ye
     if (p.teammateBonds?.clubId===p.clubId && p.teammateBonds.date>=date) continue;
     p.teammateBonds={clubId:p.clubId,date,scores:next.get(p.id)!};
   }
+}
+
+export interface SocialGroup { kind: 'core' | 'secondary' | 'isolated'; leaderId: string; members: string[] }
+/** Deterministic complete-link groups: every member has a strong bond with every other member. */
+export function socialGroups(squad: readonly Player[]): SocialGroup[] {
+  const remaining = [...squad].sort((a,b) => (b.attributes?.Leadership ?? 10)-(a.attributes?.Leadership ?? 10) || b.age-a.age || a.id.localeCompare(b.id));
+  const groups: SocialGroup[] = [];
+  while (remaining.length) {
+    const leader = remaining.shift()!;
+    const members = [leader];
+    for (let i=0;i<remaining.length;) {
+      const candidate=remaining[i];
+      if (members.every(p => teammateBond(p,candidate)>=0.6)) { members.push(candidate); remaining.splice(i,1); }
+      else i++;
+    }
+    groups.push({kind:members.length===1?'isolated':'secondary',leaderId:leader.id,members:members.map(p=>p.id)});
+  }
+  groups.sort((a,b)=>b.members.length-a.members.length || a.leaderId.localeCompare(b.leaderId));
+  if (groups[0]?.members.length>=3) groups[0].kind='core';
+  return groups;
 }

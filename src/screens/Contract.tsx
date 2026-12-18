@@ -1,3 +1,4 @@
+import { currentContractRequest, declineContractRequest } from '../engine/contract-requests';
 import { pName } from '../engine/namesakes';
 import { useState } from 'react';
 import { FD } from '../ds';
@@ -8,6 +9,7 @@ import { fromCur, toCur } from '../store';
 import type { Screen } from './shared';
 import { tr } from '../i18n';
 
+const REQUEST_STATUS = { fulfilled:'Request fulfilled', declined:'Request declined', expired:'Request expired', withdrawn:'Request withdrawn' };
 const PCT = (n: number) => (n ? `${n}%` : tr("None"));
 
 /** Contract talks with one of your players: wage and length, plus the role, wage clauses, a release clause and
@@ -25,6 +27,7 @@ export default function Contract({ g, id, go, update }: { g: GameState; id?: str
   const [wage, setWage] = useState<number | null>(null);
   const [result, setResult] = useState<string | null | undefined>(undefined);
   if (!p || p.clubId !== g.userClubId) return <div className="pg-empty">{tr("Not your player. ")}<button className="pg-link" onClick={() => go('squad')}>{tr("Squad")}</button></div>;
+  const request = currentContractRequest(g,p);
   const club = g.clubs[g.userClubId];
   const exp = expectedRole(g, p);
   const terms: ContractTerms = { ...(role ? { role } : {}), rise, relegationCut: relCut, promotionRise: proRise, minFee: minFee === 'none' ? 0 : Math.round((p.value * (minFee === 'low' ? 1.5 : 2.5)) / 100_000) * 100_000 };
@@ -52,6 +55,14 @@ export default function Contract({ g, id, go, update }: { g: GameState; id?: str
     <div className="pg-stack" style={{ maxWidth: 760 }}>
       <div><h1 className="pg-title">{tr("New contract: ")}{pName(p)}</h1>
         <p className="pg-sub">{tr("Current deal: ")}<FD.Money amount={toCur(p.wage, cur)} currency={cur} perWeek />{tr(" until June ")}{p.contractEnd + 1}{tr(". Wage budget room: ")}<FD.Money amount={room} currency={cur} perWeek />.{p.brokenPromises ? tr(" He remembers {0} broken {1}: he'll want more.", { 0: p.brokenPromises, 1: p.brokenPromises === 1 ? 'promise' : 'promises' }) : ''}</p></div>
+      {request?.status === 'pending' ? <section className="pg-card">
+        <h2 className="pg-h">{tr("Pending contract request")}</h2>
+        <p>{request.kind === 'security' ? tr("Requested contract through the {0} season.", {0:request.target}) :
+          <>{tr("Requested weekly wage")}: <FD.Money amount={toCur(request.target,cur)} currency={cur} perWeek /></>}</p>
+        <p className="hm-note">{tr("Respond by {0}. An accepted offer must meet the requested target to resolve it.", {0:request.dueOn})}</p>
+        <FD.Button size="sm" variant="secondary" onClick={() => update(d => { declineContractRequest(d,p.id,request.askedOn); })}>{tr("Decline contract request")}</FD.Button>
+      </section> : null}
+      {request && request.status !== 'pending' ? <p className="hm-note" role="status">{tr("Contract request status")}: {tr(REQUEST_STATUS[request.status])}</p> : null}
       <div className="pg-card pg-stack" style={{ gap: 16 }}>
         <div className="fd-grid2">
           <FD.Field label={tr("Squad role")} hint={tr("He sees himself as a {0} (about {1}% of games). A bigger role means a lower wage, and he'll expect the games.", { 0: exp.toLowerCase(), 1: Math.round(ROLE_SHARE[exp] * 100) })}>

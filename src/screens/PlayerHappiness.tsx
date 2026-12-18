@@ -1,3 +1,4 @@
+import { currentContractRequest } from '../engine/contract-requests';
 import type { CareerAmbitionKind, AmbitionStatus } from '../engine/career-ambitions';
 import { dissatisfactionStage } from '../engine/daily-morale';
 import { playerTrust } from '../engine/player-trust';
@@ -24,6 +25,7 @@ const STATUS: Record<AmbitionStatus, string> = { pending: 'Not assessed yet', 'o
 
 export default function PlayerHappiness({ g, p }: { g: GameState; p: Player }) {
   if (!g.experimentalIndependentRollover || p.clubId !== g.userClubId || p.squad !== 'First team') return null;
+  const request = currentContractRequest(g,p);
   const ambition = p.careerAmbition?.clubId === p.clubId ? p.careerAmbition : undefined;
   return <section className="pg-card"><h2 className="pg-h">{tr('Player happiness')}</h2><HappinessStatus g={g} p={p} />
     <p className="hm-note">{tr('Higher dissatisfaction means greater concern. Higher manager trust means a stronger relationship. Playing time, morale and promises influence these values.')}</p>
@@ -36,6 +38,7 @@ export default function PlayerHappiness({ g, p }: { g: GameState; p: Player }) {
         : tr('Aim: sustained positive competitive results.')}</p>
       <p className="hm-note">{tr('Ambitions are reviewed every 28 game days. Unmet ambitions gradually influence dissatisfaction.')}</p>
     </div> : <p className="hm-note">{tr('Career ambition will be assessed during daily simulation.')}</p>}
+    {request?.status === 'pending' ? <p className="fd-warn">{tr("Pending contract request")}: {tr(request.kind === 'security' ? 'Longer contract' : 'Higher wage')} · {tr("Deadline: {0}", {0:request.dueOn})}</p> : null}
     {g.inbox.some(m => m.choice?.kind === 'request' && m.choice.question === 'leave' && m.choice.playerId === p.id && m.choice.answered === undefined) ? <p className="fd-warn">{tr('Transfer request awaiting your response in the inbox.')}</p> : null}
   </section>;
 }

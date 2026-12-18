@@ -1,3 +1,5 @@
+import { contractSeasonYear } from './contract-years';
+import { playerTrust } from './player-trust';
 import { describe, expect, it } from 'vitest';
 import { advanceDay, newGame, squadOf, today } from './game';
 import { askingWage, checkContractPromises, negotiate, summerWages } from './negotiation';
@@ -48,4 +50,19 @@ describe('contract talks', () => {
     expect(p.brokenPromises).toBe(1);
     expect(p.morale).toBe('low');
   });
+});
+
+it('settles an independent contract request only after a successful qualifying renewal', () => {
+  const s = newGame({ seed:51, userClubId:'ash', managerName:'T', currency:'EUR', experimentalIndependentRollover:true });
+  const p = fringe(s), date = today(s), season = contractSeasonYear(s,p.clubId);
+  p.contractEnd = season+1;
+  p.contractRequest = {clubId:p.clubId,kind:'security',target:season+2,askedOn:date,dueOn:date,status:'pending'};
+  s.clubs[s.userClubId].wageBudget += 1_000_000;
+  const o = {years:3,terms:{},promises:[]};
+  expect(negotiate(s,p.id,{...o,wage:0})).not.toBeNull();
+  expect(p.contractRequest.status).toBe('pending');
+  expect(negotiate(s,p.id,{...o,wage:askingWage(s,p,o)})).toBeNull();
+  expect(p.contractEnd).toBeGreaterThanOrEqual(season+2);
+  expect(p.contractRequest.status).toBe('fulfilled');
+  expect(playerTrust(s,p.id)).toBe(55);
 });

@@ -39,6 +39,7 @@ export interface Player {
   dailyDissatisfaction?: { score: number; date: string };
   /** Current long-term ambition, reviewed on the independent career calendar. */
   careerAmbition?: import('./career-ambitions').CareerAmbition;
+  contractRequest?: import('./contract-requests').ContractRequest;
   teammateBonds?: { clubId: string; date: string; scores: Record<string, number> };
   dailyLeaveRequest?: { clubId: string; date: string };
   injuredFor: number; // legacy matchdays; approximate remaining severity in independent careers

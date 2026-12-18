@@ -1,3 +1,5 @@
+import { progressContractRequest } from './contract-requests';
+import { wantsOut } from './contracts';
 import { applyAITransferRequests } from './ai-dissatisfaction';
 import { boardCrisisEscalated, crisisEffects, progressManagerUnrest } from './manager-support';
 import { progressPlayerTrust } from './player-trust';
@@ -103,7 +105,7 @@ import { createRng } from './rng';
 import { makePlayer, valueFor, wageFor, SQUAD_TEMPLATE } from './world';
 import type { Club, CompId, Currency, Fixture, GameState, InboxMessage, MatchResult, Player, SeasonRecord, Trophy } from './types';
 import { FREE_AGENT, seasonLabel } from './types';
-import { aiBids, expireContracts, payInstallments, scoutingTick } from './transfers';
+import { aiBids, expireContracts, payInstallments, scoutingTick, wageDemand } from './transfers';
 import { defaultTraining, developStep, effects, trainingWeek, groupAverages, positionTrainingWeek } from './training';
 import { cupGate, emptyLedger, financeWeek, seasonFinances } from './finance';
 import {
@@ -846,7 +848,20 @@ function newDay(state: GameState) {
           });
           applyAITransferRequests(state, today(state));
           forEachHuman(state, () => {
-            for (const p of squadOf(state, state.userClubId)) dailyTransferRequest(state, p, today(state));
+            for (const p of squadOf(state, state.userClubId)) {
+              dailyTransferRequest(state, p, today(state));
+              const event = progressContractRequest(state,p,today(state),() => wageDemand(state,p,true),!wantsOut(state,p));
+              if (event === 'opened') addMessage(state, {
+                category:'transfers', from:p.name, playerId:p.id, subject:'Player requests a new contract',
+                body:[p.contractRequest?.kind === 'security' ? 'The player wants a longer contract to secure their future.' : 'The player believes their current wage is below their market value.', 'Review the request and deadline in contract negotiations.'],
+                link:{screen:'contract',id:p.id,label:'Review contract request'},
+              });
+              if (event === 'expired') addMessage(state, {
+                category:'transfers', from:p.name, playerId:p.id, subject:'Contract request expired',
+                body:['The contract request was not met by the deadline. The player has lost some trust in your management.'],
+                link:{screen:'player',id:p.id,label:'Player happiness'},
+              });
+            }
             progressPlayerTrust(state, today(state));
             const previousUnrest = state.managerUnrest;
             const unrest = progressManagerUnrest(state, today(state));

@@ -84,3 +84,65 @@ it('uses independent contract years and resets aspirations after a transfer', ()
   expect(progressCareerAmbition(s,p,'2026-09-01',ctx)).toBe(0);
   expect(JSON.stringify(p.careerAmbition)).toBe(snapshot);
 });
+
+function seasonSample(title=false) {
+  const {s,p}=sample();
+  p.age=26; p.hidden.ambition=title ? 19 : 17;
+  s.clubs.club.reputation=title ? 91 : 78;
+  s.world={leagues:[{id:'l',country:'eng',tier:1}],continental:[
+    {id:'cl',places:{eng:4}}, {id:'el',places:{eng:2}},
+  ]} as unknown as GameState['world'];
+  return {s,p};
+}
+
+it('holds a title goal through monthly reviews and uses the archived champion, not table position', () => {
+  const {s,p}=seasonSample(true);
+  expect(progressCareerAmbition(s,p,DATE,ctx)).toBe(0);
+  expect(p.careerAmbition?.kind).toBe('league-title');
+  expect(progressCareerAmbition(s,p,'2026-09-15',{...ctx,form:-1})).toBe(0);
+  expect(p.careerAmbition?.startedOn).toBe(DATE);
+  s.domesticCompetitionArchive={eng:{2026:{year:2026,champions:{l:'club'},standings:{l:[{clubId:'away',pos:1},{clubId:'club',pos:2}]}}}} as unknown as GameState['domesticCompetitionArchive'];
+  s.independentDomesticSeasons!.l.year=2027;
+  expect(progressCareerAmbition(s,p,'2027-06-01',ctx)).toBe(-0.08);
+  expect(p.careerAmbition?.seasonGoal?.settledOn).toBe('2027-06-01');
+  expect(p.careerAmbition?.status).toBe('on-track');
+  expect(progressCareerAmbition(s,p,'2027-06-29',ctx)).toBe(0);
+  expect(p.careerAmbition?.target).toBe(2027);
+});
+
+it('does not fail a qualification ambition before all relevant qualification records exist', () => {
+  const {s,p}=seasonSample();
+  progressCareerAmbition(s,p,DATE,ctx);
+  expect(p.careerAmbition?.kind).toBe('continental-qualification');
+  s.independentContinentalSeasons={cl:{year:2027,qualification:{sourceYears:{eng:2026},entrants:['away']}},
+    el:{year:2027,qualification:{sourceYears:{eng:2025},entrants:['club']}}};
+  expect(progressCareerAmbition(s,p,'2027-06-01',ctx)).toBe(0);
+  expect(p.careerAmbition?.status).toBe('pending');
+  s.independentContinentalSeasons.el.qualification={sourceYears:{eng:2026},entrants:['away']};
+  expect(progressCareerAmbition(s,p,'2027-06-02',ctx)).toBe(0.15);
+  expect(p.careerAmbition?.status).toBe('unmet');
+  expect(p.careerAmbition?.seasonGoal?.settledOn).toBe('2027-06-02');
+});
+
+it('recognizes qualification from an archive with the matching domestic source year', () => {
+  const {s,p}=seasonSample();
+  progressCareerAmbition(s,p,DATE,ctx);
+  const restored=JSON.parse(JSON.stringify(p)) as Player;
+  s.continentalCompetitionArchive={el:{2028:{qualification:{sourceYears:{eng:2026},entrants:['club']}}}} as unknown as GameState['continentalCompetitionArchive'];
+  expect(progressCareerAmbition(s,restored,'2027-08-01',ctx)).toBe(-0.08);
+  expect(restored.careerAmbition?.status).toBe('on-track');
+});
+
+it('does not penalize skipped qualification source years and resets on a transfer', () => {
+  const {s,p}=seasonSample();
+  progressCareerAmbition(s,p,DATE,ctx);
+  s.independentContinentalSeasons={cl:{year:2028,qualification:{sourceYears:{eng:2027},entrants:['away']}},
+    el:{year:2028,qualification:{sourceYears:{eng:2027},entrants:['away']}}};
+  expect(progressCareerAmbition(s,p,'2028-01-01',ctx)).toBe(0);
+  expect(p.careerAmbition?.status).toBe('pending');
+  expect(p.careerAmbition?.seasonGoal?.settledOn).toBe('2028-01-01');
+  p.clubId='away';
+  progressCareerAmbition(s,p,'2028-01-02',ctx);
+  expect(p.careerAmbition?.clubId).toBe('away');
+  expect(p.careerAmbition?.startedOn).toBe('2028-01-02');
+});

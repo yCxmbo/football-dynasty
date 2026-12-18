@@ -3363,4 +3363,11 @@ export const de: Record<string, string> = {
   "The player is disappointed that the offer was rejected. Manager trust has fallen slightly.": "Der Spieler ist über die Ablehnung des Angebots enttäuscht. Sein Vertrauen in den Trainer ist leicht gesunken.",
   "Disappointed by rejected offer from {0}": "Enttäuscht über das abgelehnte Angebot von {0}",
   "Interested in a move to {0}": "An einem Wechsel zu {0} interessiert",
+  "Win the domestic league title": "Den nationalen Meistertitel gewinnen",
+  "Qualify for continental football": "Für einen kontinentalen Wettbewerb qualifizieren",
+  "Aim: official results from the {0} season.": "Ziel: offizielle Ergebnisse der Saison {0}.",
+  "Season ambitions remain pending until official results or qualification are confirmed.": "Saisonziele bleiben offen, bis die offiziellen Ergebnisse oder die Qualifikation feststehen.",
+  "Ambition achieved": "Ambition erfüllt",
+  "Season outcome unavailable": "Saisonergebnis nicht verfügbar",
+  "Awaiting official season outcome": "Offizielles Saisonergebnis steht aus",
 };

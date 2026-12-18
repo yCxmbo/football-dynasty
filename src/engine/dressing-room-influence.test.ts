@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { dressingRoomInfluence, teammateAffinity, teammateBond, progressTeammateBonds } from './dressing-room-influence';
+import { dressingRoomInfluence, teammateAffinity, teammateBond, progressTeammateBonds, socialGroups } from './dressing-room-influence';
 import { dailyMoralePressure } from './daily-morale';
 import type { Player } from './types';
 function player(id: string, morale: Player['morale'], leadership = 10): Player {
@@ -49,4 +49,14 @@ it('develops symmetric bonds once per day and prunes departed teammates', () => 
   expect(teammateBond(a,b)).toBe(0);
   progressTeammateBonds([a],'2026-08-03',2026);
   expect(a.teammateBonds?.scores).toEqual({});
+});
+
+it('forms deterministic core and secondary groups without chaining weak bonds', () => {
+  const make = (id:string, scores:Record<string,number>, leadership=10): Player => ({...player(id,'ok',leadership),clubId:'club',teammateBonds:{clubId:'club',date:'2026-08-01',scores}});
+  const a=make('a',{b:80,c:80},18), b=make('b',{a:80,c:80}), c=make('c',{a:80,b:80,d:80}), d=make('d',{c:80,e:80}), e=make('e',{d:80}), f=make('f',{});
+  const squad=[a,b,c,d,e,f];
+  expect(socialGroups(squad)).toEqual([{kind:'core',leaderId:'a',members:['a','b','c']},{kind:'secondary',leaderId:'d',members:['d','e']},{kind:'isolated',leaderId:'f',members:['f']}]);
+  expect(socialGroups([...squad].reverse())).toEqual(socialGroups(squad));
+  c.clubId='other';
+  expect(socialGroups(squad).some(g=>g.members.includes('a') && g.members.includes('c'))).toBe(false);
 });

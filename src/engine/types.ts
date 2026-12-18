@@ -289,6 +289,8 @@ export interface GameState {
   independentMoraleDate?: string;
   playerTrust?: Record<string, import('./player-trust').PlayerTrust>;
   playerTrustDate?: string;
+  /** Dated manager-specific dressing-room unrest tracking. */
+  managerUnrest?: import('./manager-support').ManagerUnrestState;
   /** Last elapsed day credited with physical condition recovery. */
   independentRecoveryDate?: string;
   /** In-progress day and number of successfully completed processing phases. */

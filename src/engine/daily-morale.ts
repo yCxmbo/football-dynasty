@@ -82,7 +82,7 @@ export function applyDailyMorale(s: GameState, date: string, extras: Readonly<Re
     const recent = results.get(id) ?? { games: 0, form: 0 };
     const atmosphere = extras[id]?.atmosphere ?? (50 + 40 * squad.reduce((sum,p) => sum + (p.morale === 'high' ? 1 : p.morale === 'low' ? -1 : 0),0) / squad.length);
     const support = extras[id]?.support ?? 0.25;
-    const influence = dressingRoomInfluence(squad);
+    const influence = dressingRoomInfluence(squad, s.year);
     squad.forEach((p,i) => {
       const previousScore = p.dailyDissatisfaction?.score ?? 0;
       progressDailyMorale(p,date,{ games:recent.games, form:recent.games ? recent.form/recent.games : 0, atmosphere,support,teammateInfluence:influence.get(p.id),trust:id === s.userClubId ? playerTrust(s,p.id) : otherCtx(s,id)?.playerTrust?.[p.id]?.score,expectedShare:p.terms?.role ? ROLE_SHARE[p.terms.role] : i<11 ? 0.6 : i<16 ? 0.3 : 0.1 });

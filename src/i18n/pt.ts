@@ -3289,4 +3289,6 @@ export const pt: Record<string, string> = {
   "Next mediation in {0} days": "Próxima mediação em {0} dias",
   "Last mediation: {0} and {1}, conflict {2}% to {3}%.": "Última mediação: {0} e {1}, conflito de {2}% para {3}%.",
   "Mediate conflict": "Mediar conflito",
+  "Squad manager trust": "Confiança do plantel no treinador",
+  "Meeting reactions depend on individual trust and personality. Close teammates gradually influence each other's trust.": "As reações às reuniões dependem da confiança individual e da personalidade. Os colegas próximos influenciam gradualmente a confiança uns dos outros.",
 };

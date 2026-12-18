@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { squadManagerTrust } from '../engine/player-trust';
 import { boardTarget } from '../engine/game';
 import { MEETING_TOPICS, meetingCooldown, TALK_TOPICS, talkBlocked, talkTo, teamMeeting, type MeetingTopic, type Reaction, type TalkTopic } from '../engine/talks';
 import type { GameState, Player } from '../engine/types';
@@ -43,6 +44,7 @@ export function PlayerTalk({ g, p, update }: { g: GameState; p: Player; update: 
 export function TeamMeeting({ g, update }: { g: GameState; update: (fn: (d: GameState) => void) => void }) {
   const [reply, setReply] = useState<{ reaction: Reaction; text: string } | null>(null);
   const cd = meetingCooldown(g);
+  const trust = g.experimentalIndependentRollover ? squadManagerTrust(g) : undefined;
   const target = boardTarget(g, g.userClubId).pos;
   const hold = (topic: MeetingTopic) => {
     setReply(teamMeeting(structuredClone(g), topic, target));
@@ -55,6 +57,7 @@ export function TeamMeeting({ g, update }: { g: GameState; update: (fn: (d: Game
         <span className="fd-muted talk__meta">{cd ? tr("Next meeting in {0} {1}", { 0: cd, 1: cd === 1 ? 'day' : 'days' }) : tr("The squad is ready to listen")}{g.meeting ? tr(" · last held {0} ({1})", { 0: fmt(g.meeting.date), 1: WORD[g.meeting.reaction].toLowerCase() }) : ''}</span>
       </div>
       <p className="hm-note" style={{ marginTop: 0 }}>{tr("How the squad takes it depends on recent results, your leaders and whether the message fits the moment.")}</p>
+      {trust !== undefined ? <p className="hm-note" style={{ marginTop: 0 }}><strong>{tr("Squad manager trust")}: {Math.round(trust)}/100</strong> · {tr("Meeting reactions depend on individual trust and personality. Close teammates gradually influence each other's trust.")}</p> : null}
       <div className="talk__opts">
         {MEETING_TOPICS.map((t) => (
           <button key={t.id} type="button" className="talk__opt" disabled={cd > 0} onClick={() => hold(t.id)} title={t.desc}>

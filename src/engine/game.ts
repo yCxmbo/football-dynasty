@@ -852,7 +852,7 @@ function newDay(state: GameState) {
             if (unrest) addMessage(state, {
               category: 'training', from: 'Assistant manager', role: 'Dressing room',
               subject: unrest === 'crisis' ? 'Dressing-room opposition crisis' : 'Growing dressing-room opposition',
-              body: [unrest === 'crisis' ? 'A large share of influential first-team players have lost confidence in your management.' : 'A group of first-team players has persistently lost confidence in your management.', 'Review player trust and concerns in Squad Dynamics.'],
+              body: [unrest === 'crisis' ? 'A large share of influential first-team players have lost confidence in your management.' : 'A group of first-team players has persistently lost confidence in your management.', 'Player representatives are asking to discuss their concerns in Squad Dynamics.'],
               link: { screen: 'squad', id: 'Dynamics', label: 'Squad dynamics' },
             });
           });

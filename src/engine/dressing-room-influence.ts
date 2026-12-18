@@ -1,3 +1,4 @@
+import { careerPersonality } from './career-personality';
 import type { Player } from './types';
 
 /** Snapshot teammate influence before any player is updated, avoiding order-dependent morale. */
@@ -19,7 +20,7 @@ export function dressingRoomInfluence(squad: readonly Player[], year?: number): 
     rows.forEach((q,j) => {
       if (i === j) return;
       const w = q.weight * (1 + teammateAffinity(squad[i], squad[j], year) + 0.5 * teammateBond(squad[i], squad[j]) + (groups.has(r.id) && groups.get(r.id) === groups.get(q.id) ? 0.25 : 0));
-      total += w; mood += w * q.signal;
+      total += w; mood += w * Math.max(-1, q.signal - 0.5 * teammateConflict(squad[i], squad[j]));
     });
     return [r.id, total ? 0.12 * mood / total : 0];
   }));
@@ -47,7 +48,7 @@ export function progressTeammateBonds(squad: readonly Player[], date: string, ye
     if (a.clubId !== b.clubId) continue;
     const prior=teammateBond(a,b)*100;
     const affinity=teammateAffinity(a,b,year);
-    const delta=0.1+0.5*affinity-(a.morale==='low' && b.morale==='low' ? 0.4 : 0);
+    const delta=0.1+0.5*affinity-(a.morale==='low' && b.morale==='low' ? 0.4 : 0)-0.6*teammateConflict(a,b);
     const already=(a.teammateBonds?.clubId===a.clubId && a.teammateBonds.date>=date)||(b.teammateBonds?.clubId===b.clubId && b.teammateBonds.date>=date);
     const score=Math.max(0,Math.min(100,prior+(already?0:delta)));
     next.get(a.id)![b.id]=score; next.get(b.id)![a.id]=score;
@@ -76,4 +77,15 @@ export function socialGroups(squad: readonly Player[]): SocialGroup[] {
   groups.sort((a,b)=>b.members.length-a.members.length || a.leaderId.localeCompare(b.leaderId));
   if (groups[0]?.members.length>=3) groups[0].kind='core';
   return groups;
+}
+
+/** Rivalry pressure is derived from current circumstances; no random incidents. */
+export function teammateConflict(a: Player, b: Player): number {
+  if (a.id===b.id || a.clubId!==b.clubId || a.injuredFor>0 || b.injuredFor>0) return 0;
+  const ambitionA=careerPersonality(a).ambition, ambitionB=careerPersonality(b).ambition;
+  const concern=Math.max(a.dailyDissatisfaction?.score ?? 0,b.dailyDissatisfaction?.score ?? 0);
+  const rivalry=a.pos===b.pos && Math.abs(a.ability-b.ability)<=10 && Math.min(ambitionA,ambitionB)>=14 && concern>=50 ? 0.6 : 0;
+  const professionalismGap=Math.abs((a.hidden?.professionalism ?? 10.5)-(b.hidden?.professionalism ?? 10.5));
+  const clash=professionalismGap>=10 && (a.morale==='low' || b.morale==='low') ? 0.4 : 0;
+  return (rivalry+clash)*(1-0.5*teammateBond(a,b));
 }

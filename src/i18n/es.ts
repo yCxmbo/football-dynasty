@@ -3271,4 +3271,12 @@ export const es: Record<string, string> = {
   "Unhappy": "Descontento",
   "Serious concerns": "Preocupaciones graves",
   "Transfer risk": "Riesgo de traspaso",
+  "Social hierarchy": "Jerarquía social",
+  "Groups develop from mutual friendships during daily simulation.": "Los grupos se desarrollan a partir de amistades mutuas durante la simulación diaria.",
+  "Friendship strength": "Fuerza de la amistad",
+  "Core social group": "Grupo social principal",
+  "Secondary social group": "Grupo social secundario",
+  "Isolated player": "Jugador aislado",
+  "Active teammate conflicts": "Conflictos activos entre compañeros",
+  "No significant teammate conflicts.": "No hay conflictos importantes entre compañeros.",
 };

@@ -17,17 +17,22 @@ it('chooses age, ability, contract security and ambition-specific goals', () => 
   progressCareerAmbition(s,p,DATE,ctx);
   expect(p.careerAmbition?.kind).toBe('winning-form');
   expect(p.careerAmbition?.status).toBe('on-track');
-  delete p.careerAmbition; p.age=21;
-  progressCareerAmbition(s,p,DATE,ctx);
-  expect(p.careerAmbition?.kind).toBe('playing-time');
-  delete p.careerAmbition; p.age=30; p.contractEnd=2026;
-  progressCareerAmbition(s,p,DATE,ctx);
-  expect(p.careerAmbition?.kind).toBe('contract-security');
-  expect(p.careerAmbition?.target).toBe(2027);
-  delete p.careerAmbition; p.contractEnd=2029; p.age=25; p.ability=160; p.hidden.ambition=18;
-  progressCareerAmbition(s,p,DATE,ctx);
-  expect(p.careerAmbition?.kind).toBe('higher-level');
-  expect(p.careerAmbition?.target).toBe(70);
+  const young = sample().p;
+  young.age=21;
+  progressCareerAmbition(s,young,DATE,ctx);
+  expect(young.careerAmbition?.kind).toBe('playing-time');
+
+  const veteran = sample().p;
+  veteran.age=30; veteran.contractEnd=2026;
+  progressCareerAmbition(s,veteran,DATE,ctx);
+  expect(veteran.careerAmbition?.kind).toBe('contract-security');
+  expect(veteran.careerAmbition?.target).toBe(2027);
+
+  const ambitious = sample().p;
+  ambitious.ability=160; ambitious.hidden.ambition=18;
+  progressCareerAmbition(s,ambitious,DATE,ctx);
+  expect(ambitious.careerAmbition?.kind).toBe('higher-level');
+  expect(ambitious.careerAmbition?.target).toBe(70);
 });
 
 it('assesses competitive minutes without friendlies, same-day matches or former-club matches', () => {

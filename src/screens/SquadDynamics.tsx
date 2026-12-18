@@ -1,3 +1,4 @@
+import { socialGroups, teammateBond, teammateConflict } from '../engine/dressing-room-influence';
 import { HappinessStatus } from './PlayerHappiness';
 import { pName } from '../engine/namesakes';
 import { LeadersCard } from './Leaders';
@@ -22,6 +23,9 @@ export default function SquadDynamics({ g, go, update }: { g: GameState; go: (s:
   const name = (id: string) => g.players[id]?.name ?? '?';
   const link = (id: string) => <button type="button" className="pg-link club-name" onClick={() => go('player', id)}>{name(id)}</button>;
   const ft = squadOf(g, g.userClubId);
+  const firstTeam = ft.filter(p => p.squad === 'First team');
+  const social = g.experimentalIndependentRollover ? socialGroups(firstTeam) : [];
+  const conflicts = g.experimentalIndependentRollover ? firstTeam.flatMap((a,i) => firstTeam.slice(i+1).map(b => ({ a,b,score:teammateConflict(a,b) })).filter(x => x.score >= 0.3)).sort((a,b)=>b.score-a.score) : [];
   const mentors = ft.filter((p) => p.squad === 'First team' && p.age >= 26).sort((a, b) => (b.attributes.Leadership ?? 0) - (a.attributes.Leadership ?? 0));
   const pupils = ft.filter((p) => p.age <= 21).sort((a, b) => b.potential - a.potential);
   const [mentor, setMentor] = useState('');
@@ -56,6 +60,20 @@ export default function SquadDynamics({ g, go, update }: { g: GameState; go: (s:
           )))}
         </tbody></table></div>
       </section>
+
+      {g.experimentalIndependentRollover ? <section className="pg-card">
+        <h2 className="pg-h">{tr("Social hierarchy")}</h2>
+        <p className="hm-note">{tr("Groups develop from mutual friendships during daily simulation.")}</p>
+        <div className="mg-scroll"><table className="fd-mini"><thead><tr><th>{tr("Groups")}</th><th>{tr("Player")}</th><th>{tr("Friendship strength")}</th></tr></thead><tbody>
+          {social.map(group => <tr key={group.leaderId}>
+            <td>{group.kind === 'core' ? tr("Core social group") : group.kind === 'secondary' ? tr("Secondary social group") : tr("Isolated player")}</td>
+            <td>{group.members.map(id => <div key={id}>{link(id)} {id === group.leaderId && group.kind !== 'isolated' ? <span className="derby-tag">{tr("Team leader")}</span> : null}</div>)}</td>
+            <td>{group.members.length > 1 ? Math.round(100 * group.members.filter(id=>id!==group.leaderId).reduce((sum,id)=>sum+teammateBond(g.players[group.leaderId],g.players[id]),0)/(group.members.length-1))+'%' : '—'}</td>
+          </tr>)}
+        </tbody></table></div>
+        <h3 className="pg-h" style={{marginTop:16}}>{tr("Active teammate conflicts")}</h3>
+        {conflicts.length ? <div className="mg-scroll"><table className="fd-mini"><tbody>{conflicts.map(({a,b,score})=><tr key={a.id+':'+b.id}><td>{link(a.id)} · {link(b.id)}</td><td className="pred-down">{Math.round(score*100)}%</td></tr>)}</tbody></table></div> : <p className="hm-note">{tr("No significant teammate conflicts.")}</p>}
+      </section> : null}
 
       <div className="pg-grid2 rec-grid">
         <section className="pg-card">

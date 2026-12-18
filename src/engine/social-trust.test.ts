@@ -8,7 +8,8 @@ function sample(): GameState {
     id, clubId, age: 27, squad: 'First team', morale: 'ok', attributes: { Leadership: 10 },
     hidden: { loyalty: 10, professionalism: 10 },
     teammateBonds: { clubId, date: DATE, scores },
-  } as Player);
+  // Only fields consumed by the social-trust engine are needed in this fixture.
+  } as unknown as Player);
   const players = { a: make('a','club',{b:80}), b: make('b','club',{a:80}), c: make('c'), d: make('d','away',{a:100}) };
   return { players, userClubId: 'club', experimentalIndependentRollover: true } as unknown as GameState;
 }

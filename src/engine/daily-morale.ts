@@ -15,6 +15,7 @@ export interface MoraleContext {
   support: number;
   trust?: number;
   teammateInfluence?: number;
+  crisisPressure?: number;
 }
 
 export function dailyMoralePressure(p: Player, date: string, ctx: MoraleContext): number {
@@ -29,6 +30,7 @@ export function dailyMoralePressure(p: Player, date: string, ctx: MoraleContext)
     else if (share >= ctx.expectedShare && share >= 0.3) pressure += 0.12;
   }
   pressure += Math.max(-0.12, Math.min(0.12, ctx.teammateInfluence ?? 0));
+  pressure += Math.max(-0.10, Math.min(0, ctx.crisisPressure ?? 0));
   pressure -= Math.max(0, (p.trainingFatigue ?? 0) - 25) * 0.008;
   if (p.brokenPromises) pressure -= 0.15;
   return Math.max(-0.8, Math.min(0.8, pressure));
@@ -55,7 +57,7 @@ export function progressDailyMorale(p: Player, date: string, ctx: MoraleContext)
 
 /** One world receipt per date. Build form and squad rankings in batches,
  * use only results before the effective fixture date, and preserve RNG. */
-export function applyDailyMorale(s: GameState, date: string, extras: Readonly<Record<string, { atmosphere: number; support: number }>> = {}, onEscalation?: (p: Player, stage: ReturnType<typeof dissatisfactionStage>) => void): number {
+export function applyDailyMorale(s: GameState, date: string, extras: Readonly<Record<string, { atmosphere: number; support: number; crisisPressure?: number }>> = {}, onEscalation?: (p: Player, stage: ReturnType<typeof dissatisfactionStage>) => void): number {
   const now = Date.parse(date);
   if (!s.experimentalIndependentRollover || !Number.isFinite(now) || new Date(now).toISOString().slice(0,10) !== date || (s.independentMoraleDate ?? '') >= date) return 0;
   const results = new Map<string, { games: number; form: number }>();
@@ -86,7 +88,7 @@ export function applyDailyMorale(s: GameState, date: string, extras: Readonly<Re
     const influence = dressingRoomInfluence(squad, s.year);
     squad.forEach((p,i) => {
       const previousScore = p.dailyDissatisfaction?.score ?? 0;
-      progressDailyMorale(p,date,{ games:recent.games, form:recent.games ? recent.form/recent.games : 0, atmosphere,support,teammateInfluence:influence.get(p.id),trust:id === s.userClubId ? playerTrust(s,p.id) : otherCtx(s,id)?.playerTrust?.[p.id]?.score,expectedShare:p.terms?.role ? ROLE_SHARE[p.terms.role] : i<11 ? 0.6 : i<16 ? 0.3 : 0.1 });
+      progressDailyMorale(p,date,{ games:recent.games, form:recent.games ? recent.form/recent.games : 0, atmosphere,support,crisisPressure:extras[id]?.crisisPressure,teammateInfluence:influence.get(p.id),trust:id === s.userClubId ? playerTrust(s,p.id) : otherCtx(s,id)?.playerTrust?.[p.id]?.score,expectedShare:p.terms?.role ? ROLE_SHARE[p.terms.role] : i<11 ? 0.6 : i<16 ? 0.3 : 0.1 });
       const stage = dissatisfactionEscalation(previousScore, p.dailyDissatisfaction?.score ?? 0);
       if (stage) onEscalation?.(p, stage);
       count++;

@@ -1,3 +1,4 @@
+import { crisisEffects } from './manager-support';
 import { licencePenalty } from './manager';
 /* A manager's career across clubs: board confidence carried between seasons, the sack, offers from other
    clubs, applying for vacancies, and moving to a new club (in any country). */
@@ -126,12 +127,13 @@ export function boardConfidence(s: GameState, target: Target) {
   if (!club.league) return c.trust;
   const t = leagueTableOf(s, club.league);
   const row = t.findIndex((r) => r.clubId === club.id);
+  const crisisPenalty = crisisEffects(s).boardPenalty;
   const played = t[row]?.p ?? 0;
-  if (!played) return c.trust;
+  if (!played) return Math.max(0, c.trust - crisisPenalty);
   const pos = row + 1;
   const now = clamp(100 - (pos - target.pos) * 12 - (pos > target.pos ? 10 : 0), 5, 98);
   const weight = Math.min(0.85, (played / roundsOf(s, club.league)) * 1.3);
-  return Math.round(c.trust * (1 - weight) + now * weight);
+  return Math.max(0, Math.round(c.trust * (1 - weight) + now * weight) - crisisPenalty);
 }
 
 export const confidenceWord = (c: number) => (c >= 80 ? 'Very pleased' : c >= 60 ? 'Satisfied' : c >= 40 ? 'Concerned' : c >= 20 ? 'Losing patience' : 'Your job is at risk');

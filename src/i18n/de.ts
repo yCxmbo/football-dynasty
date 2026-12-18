@@ -3318,4 +3318,11 @@ export const de: Record<string, string> = {
   "Requires a captain who supports the manager.": "Erfordert einen Kapitän, der den Trainer unterstützt.",
   "Last response: {0}. Trust improved for {1}, worsened for {2}. Average group trust: {3}/100 to {4}/100.": "Letzte Antwort: {0}. Das Vertrauen stieg bei {1} Spielern und sank bei {2}. Durchschnittliches Gruppenvertrauen: von {3}/100 auf {4}/100.",
   "Player representatives are asking to discuss their concerns in Squad Dynamics.": "Die Spielervertreter möchten ihre Sorgen in der Kaderdynamik besprechen.",
+  "Manager authority": "Autorität des Trainers",
+  "Consecutive crisis days": "Aufeinanderfolgende Krisentage",
+  "Prolonged crisis: match performance modifier −{0}%, with reduced daily morale.": "Anhaltende Krise: Spielleistungsmodifikator −{0} %, mit verringerter täglicher Moral.",
+  "Board confidence −{0} points until recovery.": "Vertrauen des Vorstands −{0} Punkte bis zur Erholung.",
+  "Board concerned by prolonged dressing-room crisis": "Vorstand besorgt über anhaltende Kabinenkrise",
+  "The dressing room has been in crisis for two weeks. Your board confidence is reduced until the situation improves.": "Die Kabine befindet sich seit zwei Wochen in einer Krise. Das Vertrauen des Vorstands ist reduziert, bis sich die Lage verbessert.",
+  "Restore player trust and address the underlying concerns.": "Stelle das Vertrauen der Spieler wieder her und gehe auf ihre Sorgen ein.",
 };

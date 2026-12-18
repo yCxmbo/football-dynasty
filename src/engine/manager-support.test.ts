@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { managerStance, managerSupport, progressManagerUnrest } from './manager-support';
+import { boardCrisisEscalated, crisisEffects, managerStance, managerSupport, progressManagerUnrest } from './manager-support';
 import { swapTo } from './humans';
 import type { GameState, Player } from './types';
 
@@ -82,4 +82,48 @@ it('keeps unrest tracking isolated across hot-seat managers', () => {
   swapTo(s,0);
   expect(s.managerUnrest?.clubId).toBe('club');
   expect(s.managerUnrest?.streak).toBe(1);
+});
+
+it('weights authority by leadership and starts crisis penalties only after seven days', () => {
+  const s = sample();
+  expect(managerSupport(s).authority).toBe(50);
+  trust(s,['0','1','2','3'],20);
+  const expected = (7*20 + 6*50)/13;
+  expect(managerSupport(s).authority).toBeCloseTo(expected);
+  for (let day = 1; day <= 6; day++) progressManagerUnrest(s,`2026-08-0${day}`);
+  expect(crisisEffects(s)).toEqual({ days:6, matchFactor:1, moralePressure:0, boardPenalty:0 });
+  progressManagerUnrest(s,'2026-08-07');
+  expect(crisisEffects(s)).toEqual({ days:7, matchFactor:0.99, moralePressure:-0.05, boardPenalty:0 });
+});
+
+it('escalates the board once after fourteen days and immediately removes penalties on recovery', () => {
+  let s = sample();
+  trust(s,['0','1','2','3'],20);
+  for (let day = 1; day <= 13; day++) progressManagerUnrest(s,`2026-08-${String(day).padStart(2,'0')}`);
+  s = JSON.parse(JSON.stringify(s)) as GameState;
+  const previous = s.managerUnrest;
+  progressManagerUnrest(s,'2026-08-14');
+  expect(boardCrisisEscalated(previous,s.managerUnrest)).toBe(true);
+  expect(crisisEffects(s)).toEqual({ days:14, matchFactor:0.98, moralePressure:-0.10, boardPenalty:8 });
+  const same = s.managerUnrest;
+  progressManagerUnrest(s,'2026-08-14');
+  expect(boardCrisisEscalated(same,s.managerUnrest)).toBe(false);
+  progressManagerUnrest(s,'2026-08-15');
+  expect(boardCrisisEscalated(same,s.managerUnrest)).toBe(false);
+  trust(s,['0','1','2','3'],50);
+  expect(crisisEffects(s)).toEqual({ days:0, matchFactor:1, moralePressure:0, boardPenalty:0 });
+});
+
+it('does not penalize stale unrest, other clubs, or standard careers', () => {
+  const s = sample();
+  trust(s,['0','1','2','3'],20);
+  s.managerUnrest = { clubId:'away', date:'2026-08-14', level:'crisis', streak:14, notifiedLevel:'crisis' };
+  expect(crisisEffects(s).matchFactor).toBe(1);
+  s.managerUnrest.clubId = 'club';
+  s.experimentalIndependentRollover = false;
+  expect(crisisEffects(s).boardPenalty).toBe(0);
+  s.experimentalIndependentRollover = true;
+  progressManagerUnrest(s,'2026-08-16');
+  expect(crisisEffects(s).days).toBe(1);
+  expect(crisisEffects(s).boardPenalty).toBe(0);
 });

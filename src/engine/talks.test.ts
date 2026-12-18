@@ -59,3 +59,15 @@ describe('team meetings', () => {
     expect(s.meeting?.date).toBe(today(s));
   });
 });
+
+it('changes trust in independent team meetings, while cooldown prevents repeat changes', () => {
+  const s = newGame({ seed: 12, userClubId: 'ash', managerName: 'T', currency: 'EUR', experimentalIndependentRollover: true });
+  teamMeeting(s, 'calm');
+  expect(Object.values(s.playerTrust ?? {}).some(entry => entry.score !== 50)).toBe(true);
+  const before = JSON.stringify(s.playerTrust);
+  teamMeeting(s, 'praise');
+  expect(JSON.stringify(s.playerTrust)).toBe(before);
+  const standard = game();
+  teamMeeting(standard, 'calm');
+  expect(Object.keys(standard.playerTrust ?? {})).toHaveLength(0);
+});

@@ -1,4 +1,4 @@
-import { adjustPlayerTrust, playerTrust } from './player-trust';
+import { adjustPlayerTrust, meetingTrustEffects, playerTrust } from './player-trust';
 /* Talking to players: one-to-one chats (praise, criticism, a warning, his playing time, how he's feeling) and team
    meetings. How a player takes it depends on whether it's fair (his form), his character (determination,
    professionalism, temperament) and his standing; the squad's response to a meeting depends on recent results and
@@ -157,8 +157,16 @@ export function teamMeeting(s: GameState, topic: MeetingTopic, target?: number):
   good = Math.min(0.9, good + talkSkill(s) / 2 + (topic === 'demand' ? disciplineSkill(s) / 2 : 0));
   let lifted = 0, upset = 0;
   for (const p of ft) {
-    if (rng.chance(good)) { if (p.morale !== 'high') lifted++; p.morale = up(p.morale); }
-    else if (rng.chance(bad)) { if (p.morale !== 'low') upset++; p.morale = down(p.morale); }
+    const effects = s.experimentalIndependentRollover ? meetingTrustEffects(p, playerTrust(s,p.id), good, bad, topic === 'demand') : undefined;
+    if (rng.chance(effects?.good ?? good)) {
+      if (p.morale !== 'high') lifted++;
+      p.morale = up(p.morale);
+      if (effects) adjustPlayerTrust(s,p,effects.reward,today);
+    } else if (rng.chance(effects?.bad ?? bad)) {
+      if (p.morale !== 'low') upset++;
+      p.morale = down(p.morale);
+      if (effects) adjustPlayerTrust(s,p,effects.penalty,today);
+    }
   }
   const reaction: Reaction = lifted >= upset * 2 + 2 ? 'good' : upset > lifted ? 'bad' : 'neutral';
   s.meeting = { date: today, topic, reaction };

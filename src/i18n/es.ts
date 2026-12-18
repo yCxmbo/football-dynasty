@@ -3357,4 +3357,10 @@ export const es: Record<string, string> = {
   "Longer contract": "Contrato más largo",
   "Higher wage": "Salario más alto",
   "Deadline: {0}": "Plazo: {0}",
+  "Player interested in a move": "Jugador interesado en un traspaso",
+  "Rejecting the offer may disappoint the player.": "Rechazar la oferta puede decepcionar al jugador.",
+  "Player disappointed by rejected offer": "Jugador decepcionado por la oferta rechazada",
+  "The player is disappointed that the offer was rejected. Manager trust has fallen slightly.": "El jugador está decepcionado por el rechazo de la oferta. Su confianza en el entrenador ha disminuido ligeramente.",
+  "Disappointed by rejected offer from {0}": "Decepcionado por la oferta rechazada de {0}",
+  "Interested in a move to {0}": "Interesado en fichar por {0}",
 };

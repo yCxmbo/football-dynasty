@@ -40,6 +40,7 @@ export interface Player {
   /** Current long-term ambition, reviewed on the independent career calendar. */
   careerAmbition?: import('./career-ambitions').CareerAmbition;
   contractRequest?: import('./contract-requests').ContractRequest;
+  transferInterest?: import('./transfer-interest').TransferInterest;
   teammateBonds?: { clubId: string; date: string; scores: Record<string, number> };
   dailyLeaveRequest?: { clubId: string; date: string };
   injuredFor: number; // legacy matchdays; approximate remaining severity in independent careers

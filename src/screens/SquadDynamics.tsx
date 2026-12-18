@@ -1,3 +1,4 @@
+import { managerSupport, type ManagerStance } from '../engine/manager-support';
 import { socialGroups, teammateBond, teammateConflict } from '../engine/dressing-room-influence';
 import { mediateTeammates, mediationBlocked, mediationCooldown, MEDIATION_THRESHOLD } from '../engine/teammate-mediation';
 import { HappinessStatus } from './PlayerHappiness';
@@ -14,6 +15,7 @@ import { TeamMeeting } from './Talks';
 import { tr } from '../i18n';
 
 const TIERS: Tier[] = ['Team leader', 'Highly influential', 'Influential', 'Other'];
+const STANCE: Record<ManagerStance, string> = { supportive: 'Supports manager', neutral: 'Neutral', opposed: 'Opposes manager' };
 const moodClass = (score: number) => (score >= 1 ? 'pred-up' : score <= -1 ? 'pred-down' : 'fd-muted');
 
 /** The dressing room: atmosphere, hierarchy and moods, groups, mentoring. */
@@ -25,6 +27,7 @@ export default function SquadDynamics({ g, go, update }: { g: GameState; go: (s:
   const link = (id: string) => <button type="button" className="pg-link club-name" onClick={() => go('player', id)}>{name(id)}</button>;
   const ft = squadOf(g, g.userClubId);
   const firstTeam = ft.filter(p => p.squad === 'First team');
+  const support = g.experimentalIndependentRollover ? managerSupport(g) : undefined;
   const social = g.experimentalIndependentRollover ? socialGroups(firstTeam) : [];
   const conflicts = g.experimentalIndependentRollover ? firstTeam.flatMap((a,i) => firstTeam.slice(i+1).map(b => ({ a,b,score:teammateConflict(a,b) })).filter(x => x.score >= MEDIATION_THRESHOLD)).sort((a,b)=>b.score-a.score) : [];
   const mediationDays = g.experimentalIndependentRollover ? mediationCooldown(g) : 0;
@@ -49,16 +52,30 @@ export default function SquadDynamics({ g, go, update }: { g: GameState; go: (s:
         <p className="hm-note" style={{ marginBottom: 0 }}>{tr("Happiness weighted by influence: team leaders count most. A good atmosphere lifts performances a little, a toxic one costs you. Unhappy leaders and unsettled groups spread their mood.")}</p>
       </section>
 
+      {support ? <section className="pg-card">
+        <div className="aw-head">
+          <h2 className="pg-h" style={{ margin: 0 }}>{tr("Manager support")}</h2>
+          <strong className={support.level === 'stable' ? 'fd-muted' : 'pred-down'}>{tr(support.level === 'crisis' ? 'Opposition crisis' : support.level === 'strained' ? 'Growing opposition' : 'Stable dressing room')}</strong>
+        </div>
+        <div className="pg-grid2" style={{ gap: 8, marginTop: 12 }}>
+          <div><span className="fd-muted">{tr("Supports manager")}</span> <strong className="pred-up">{support.counts.supportive}</strong></div>
+          <div><span className="fd-muted">{tr("Neutral")}</span> <strong>{support.counts.neutral}</strong></div>
+          <div><span className="fd-muted">{tr("Opposes manager")}</span> <strong className="pred-down">{support.counts.opposed}</strong></div>
+          <div><span className="fd-muted">{tr("Weighted opposition")}</span> <strong>{Math.round(support.oppositionShare * 100)}%</strong></div>
+        </div>
+        <span className="fd-meter fd-meter--wide" style={{ marginTop: 8 }}><span className={`fd-meter__bar fd-meter__bar--${support.level === 'stable' ? 'low' : support.level === 'strained' ? 'medium' : 'high'}`} style={{ width: support.oppositionShare * 100 + '%' }} /></span>
+        <p className="hm-note">{tr("Captains and influential senior players carry more weight. Persistent opposition triggers an inbox warning.")}</p>
+      </section> : null}
       <section className="pg-card">
         <h2 className="pg-h">{tr("Hierarchy and moods")}</h2>
-        <div className="mg-scroll"><table className="fd-mini"><thead><tr><th>{tr("Player")}</th><th>{tr("Standing")}</th><th>{tr("Mood")}</th><th>{tr("Why")}</th>{g.experimentalIndependentRollover ? <th>{tr('Player happiness')}</th> : null}</tr></thead><tbody>
+        <div className="mg-scroll"><table className="fd-mini"><thead><tr><th>{tr("Player")}</th><th>{tr("Standing")}</th><th>{tr("Mood")}</th><th>{tr("Why")}</th>{support ? <><th>{tr('Player happiness')}</th><th>{tr('Manager stance')}</th></> : null}</tr></thead><tbody>
           {TIERS.flatMap((tier) => moods.filter((m) => m.tier === tier).map((m) => (
             <tr key={m.id}>
               <td>{link(m.id)}{g.players[m.id]?.captain ? <span className="derby-tag">{tr("Captain")}</span> : null}</td>
               <td className="fd-muted">{tier}</td>
               <td className={moodClass(m.score)}><strong>{m.label}</strong></td>
               <td className="fd-muted">{m.reasons.join(' · ') || '—'}</td>
-              {g.experimentalIndependentRollover ? <td>{g.players[m.id] ? <HappinessStatus g={g} p={g.players[m.id]} /> : null}</td> : null}
+              {support ? <><td>{g.players[m.id] ? <HappinessStatus g={g} p={g.players[m.id]} /> : null}</td><td className={support.stances.get(m.id) === 'opposed' ? 'pred-down' : support.stances.get(m.id) === 'supportive' ? 'pred-up' : 'fd-muted'}>{tr(STANCE[support.stances.get(m.id) ?? 'neutral'])}</td></> : null}
             </tr>
           )))}
         </tbody></table></div>

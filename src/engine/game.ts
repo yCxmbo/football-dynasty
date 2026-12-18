@@ -1,5 +1,5 @@
 import { applyAITransferRequests } from './ai-dissatisfaction';
-import { progressManagerUnrest } from './manager-support';
+import { boardCrisisEscalated, crisisEffects, progressManagerUnrest } from './manager-support';
 import { progressPlayerTrust } from './player-trust';
 import { applyDailyMorale } from './daily-morale';
 import { pickAIBench } from './ai-bench';
@@ -482,7 +482,7 @@ function setupCore(state: GameState, f: Fixture) {
   const pressingPlan = f.comp !== 'friendly' && state.matchPrep?.fixtureId === f.id ? state.matchPrep.pressingPlan : undefined;
   const plan = prep.boost * (uh ? atmosphereLift(state, f) : 1);
   // how well the squad knows the tactic (computer-run sides play theirs every week)
-  const fam = uh || ua ? familiarityFactor(familiarity(state)) * lineupKnowledgeFactor(uh ? hx : ax, activeShapes(state)) * atmosphereFactor(atmosphere(state)) : 1, aiFam = familiarityFactor(90);
+  const fam = uh || ua ? familiarityFactor(familiarity(state)) * lineupKnowledgeFactor(uh ? hx : ax, activeShapes(state)) * atmosphereFactor(atmosphere(state)) * crisisEffects(state).matchFactor : 1, aiFam = familiarityFactor(90);
   const conditions = forecast(state, f);
   const mods: MatchMods = { conditions, derby, homeBoost: uh ? te.matchBoost * sharp * plan * fam : managerBoost(state, f.homeId) * aiFam * rivalEdge(state, f, f.homeId), awayBoost: ua ? te.matchBoost * sharp * plan * fam : managerBoost(state, f.awayId) * aiFam * rivalEdge(state, f, f.awayId), homeInjury: uh ? te.injury : 1, awayInjury: ua ? te.injury : 1, neutral: f.neutral, knockout: f.ko, referee: refereeFor(state, f) };
   return {
@@ -834,8 +834,8 @@ function newDay(state: GameState) {
           },
         }, minute);
         if (minute >= 1080 && state.independentMoraleDate !== today(state)) {
-          const extras: Record<string, { atmosphere: number; support: number }> = {};
-          forEachHuman(state, () => { extras[state.userClubId] = { atmosphere: atmosphere(state), support: moraleRecoveryChance(state) + moraleBonus(state) }; });
+          const extras: Record<string, { atmosphere: number; support: number; crisisPressure?: number }> = {};
+          forEachHuman(state, () => { extras[state.userClubId] = { atmosphere: atmosphere(state), support: moraleRecoveryChance(state) + moraleBonus(state), crisisPressure: crisisEffects(state).moralePressure }; });
           applyDailyMorale(state, today(state), extras, (p, stage) => {
             if (!isHuman(state, p.clubId)) return;
             asClub(state, p.clubId, () => addMessage(state, {
@@ -848,11 +848,17 @@ function newDay(state: GameState) {
           forEachHuman(state, () => {
             for (const p of squadOf(state, state.userClubId)) dailyTransferRequest(state, p, today(state));
             progressPlayerTrust(state, today(state));
+            const previousUnrest = state.managerUnrest;
             const unrest = progressManagerUnrest(state, today(state));
             if (unrest) addMessage(state, {
               category: 'training', from: 'Assistant manager', role: 'Dressing room',
               subject: unrest === 'crisis' ? 'Dressing-room opposition crisis' : 'Growing dressing-room opposition',
               body: [unrest === 'crisis' ? 'A large share of influential first-team players have lost confidence in your management.' : 'A group of first-team players has persistently lost confidence in your management.', 'Player representatives are asking to discuss their concerns in Squad Dynamics.'],
+              link: { screen: 'squad', id: 'Dynamics', label: 'Squad dynamics' },
+            });
+            if (boardCrisisEscalated(previousUnrest, state.managerUnrest)) addMessage(state, {
+              category: 'board', from: 'Board', subject: 'Board concerned by prolonged dressing-room crisis',
+              body: ['The dressing room has been in crisis for two weeks. Your board confidence is reduced until the situation improves.', 'Restore player trust and address the underlying concerns.'],
               link: { screen: 'squad', id: 'Dynamics', label: 'Squad dynamics' },
             });
           });

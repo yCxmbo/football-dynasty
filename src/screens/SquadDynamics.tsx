@@ -1,5 +1,5 @@
 import CollectiveComplaint from './CollectiveComplaint';
-import { managerSupport, type ManagerStance } from '../engine/manager-support';
+import { crisisEffects, managerSupport, type ManagerStance } from '../engine/manager-support';
 import { socialGroups, teammateBond, teammateConflict } from '../engine/dressing-room-influence';
 import { mediateTeammates, mediationBlocked, mediationCooldown, MEDIATION_THRESHOLD } from '../engine/teammate-mediation';
 import { HappinessStatus } from './PlayerHappiness';
@@ -29,6 +29,7 @@ export default function SquadDynamics({ g, go, update }: { g: GameState; go: (s:
   const ft = squadOf(g, g.userClubId);
   const firstTeam = ft.filter(p => p.squad === 'First team');
   const support = g.experimentalIndependentRollover ? managerSupport(g) : undefined;
+  const crisis = support ? crisisEffects(g, support) : undefined;
   const social = g.experimentalIndependentRollover ? socialGroups(firstTeam) : [];
   const conflicts = g.experimentalIndependentRollover ? firstTeam.flatMap((a,i) => firstTeam.slice(i+1).map(b => ({ a,b,score:teammateConflict(a,b) })).filter(x => x.score >= MEDIATION_THRESHOLD)).sort((a,b)=>b.score-a.score) : [];
   const mediationDays = g.experimentalIndependentRollover ? mediationCooldown(g) : 0;
@@ -63,9 +64,12 @@ export default function SquadDynamics({ g, go, update }: { g: GameState; go: (s:
           <div><span className="fd-muted">{tr("Neutral")}</span> <strong>{support.counts.neutral}</strong></div>
           <div><span className="fd-muted">{tr("Opposes manager")}</span> <strong className="pred-down">{support.counts.opposed}</strong></div>
           <div><span className="fd-muted">{tr("Weighted opposition")}</span> <strong>{Math.round(support.oppositionShare * 100)}%</strong></div>
+          <div><span className="fd-muted">{tr("Manager authority")}</span> <strong>{Math.round(support.authority)}/100</strong></div>
+          {crisis && crisis.days > 0 ? <div><span className="fd-muted">{tr("Consecutive crisis days")}</span> <strong className="pred-down">{crisis.days}</strong></div> : null}
         </div>
         <span className="fd-meter fd-meter--wide" style={{ marginTop: 8 }}><span className={`fd-meter__bar fd-meter__bar--${support.level === 'stable' ? 'low' : support.level === 'strained' ? 'medium' : 'high'}`} style={{ width: support.oppositionShare * 100 + '%' }} /></span>
         <p className="hm-note">{tr("Captains and influential senior players carry more weight. Persistent opposition triggers an inbox warning.")}</p>
+        {crisis && crisis.matchFactor < 1 ? <p className="fd-warn">{tr("Prolonged crisis: match performance modifier −{0}%, with reduced daily morale.", { 0: Math.round((1 - crisis.matchFactor) * 100) })}{crisis.boardPenalty > 0 ? ' ' + tr("Board confidence −{0} points until recovery.", { 0: crisis.boardPenalty }) : ''}</p> : null}
       </section> : null}
       {support ? <CollectiveComplaint g={g} go={go} update={update} /> : null}
       <section className="pg-card">

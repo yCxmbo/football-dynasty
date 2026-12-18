@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { dressingRoomInfluence } from './dressing-room-influence';
+import { dressingRoomInfluence, teammateAffinity } from './dressing-room-influence';
 import { dailyMoralePressure } from './daily-morale';
 import type { Player } from './types';
 function player(id: string, morale: Player['morale'], leadership = 10): Player {
@@ -20,4 +20,16 @@ it('allows serious concerns to influence otherwise neutral teammates', () => {
   expect(influence).toBeCloseTo(-0.06);
   const ctx = { games:0, form:0, expectedShare:0.6, atmosphere:50, support:0 };
   expect(dailyMoralePressure(b,'2026-08-02',{...ctx,teammateInfluence:influence})).toBeLessThan(dailyMoralePressure(b,'2026-08-02',ctx));
+});
+
+it('weights familiar teammates and drops affinity when clubs change', () => {
+  const a = { ...player('a','ok'), clubId:'club', nationality:'ENG', joined:2020 };
+  const b = { ...player('b','low'), clubId:'club', nationality:'ENG', joined:2020 };
+  const c = { ...player('c','high'), clubId:'club', nationality:'ESP', age:35, joined:2026 };
+  expect(teammateAffinity(a,b,2026)).toBeCloseTo(1);
+  expect(teammateAffinity(a,c,2026)).toBe(0);
+  expect(teammateAffinity(a,{...b,clubId:'other'},2026)).toBe(0);
+  expect(teammateAffinity(a,{...b,joined:2026},2026)).toBeCloseTo(0.65);
+  expect(dressingRoomInfluence([a,b,c],2026).get('a')).toBeCloseTo(-0.04);
+  expect(dressingRoomInfluence([a,b,c],2026).get('a')).toBeCloseTo(dressingRoomInfluence([c,b,a],2026).get('a')!);
 });

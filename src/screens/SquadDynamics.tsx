@@ -1,4 +1,5 @@
 import { socialGroups, teammateBond, teammateConflict } from '../engine/dressing-room-influence';
+import { mediateTeammates, mediationBlocked, mediationCooldown, MEDIATION_THRESHOLD } from '../engine/teammate-mediation';
 import { HappinessStatus } from './PlayerHappiness';
 import { pName } from '../engine/namesakes';
 import { LeadersCard } from './Leaders';
@@ -25,7 +26,9 @@ export default function SquadDynamics({ g, go, update }: { g: GameState; go: (s:
   const ft = squadOf(g, g.userClubId);
   const firstTeam = ft.filter(p => p.squad === 'First team');
   const social = g.experimentalIndependentRollover ? socialGroups(firstTeam) : [];
-  const conflicts = g.experimentalIndependentRollover ? firstTeam.flatMap((a,i) => firstTeam.slice(i+1).map(b => ({ a,b,score:teammateConflict(a,b) })).filter(x => x.score >= 0.3)).sort((a,b)=>b.score-a.score) : [];
+  const conflicts = g.experimentalIndependentRollover ? firstTeam.flatMap((a,i) => firstTeam.slice(i+1).map(b => ({ a,b,score:teammateConflict(a,b) })).filter(x => x.score >= MEDIATION_THRESHOLD)).sort((a,b)=>b.score-a.score) : [];
+  const mediationDays = g.experimentalIndependentRollover ? mediationCooldown(g) : 0;
+  const lastMediation = g.lastMediation?.clubId === g.userClubId ? g.lastMediation : undefined;
   const mentors = ft.filter((p) => p.squad === 'First team' && p.age >= 26).sort((a, b) => (b.attributes.Leadership ?? 0) - (a.attributes.Leadership ?? 0));
   const pupils = ft.filter((p) => p.age <= 21).sort((a, b) => b.potential - a.potential);
   const [mentor, setMentor] = useState('');
@@ -72,7 +75,18 @@ export default function SquadDynamics({ g, go, update }: { g: GameState; go: (s:
           </tr>)}
         </tbody></table></div>
         <h3 className="pg-h" style={{marginTop:16}}>{tr("Active teammate conflicts")}</h3>
-        {conflicts.length ? <div className="mg-scroll"><table className="fd-mini"><tbody>{conflicts.map(({a,b,score})=><tr key={a.id+':'+b.id}><td>{link(a.id)} · {link(b.id)}</td><td className="pred-down">{Math.round(score*100)}%</td></tr>)}</tbody></table></div> : <p className="hm-note">{tr("No significant teammate conflicts.")}</p>}
+        <p className="hm-note">{tr("Mediate a conflict to improve the players' friendship. You can hold one mediation every seven game days.")}</p>
+        {mediationDays > 0 ? <p className="hm-note">{tr("Next mediation in {0} days", { 0: mediationDays })}</p> : null}
+        {lastMediation ? <p className="hm-note" role="status">{tr("Last mediation: {0} and {1}, conflict {2}% to {3}%.", { 0: name(lastMediation.players[0]), 1: name(lastMediation.players[1]), 2: Math.round(lastMediation.before * 100), 3: Math.round(lastMediation.after * 100) })}</p> : null}
+        {conflicts.length ? <div className="mg-scroll"><table className="fd-mini"><tbody>{conflicts.map(({a,b,score}) => {
+          const blocked = mediationBlocked(g, a.id, b.id);
+          return <tr key={a.id+':'+b.id}>
+            <td>{link(a.id)} · {link(b.id)}</td>
+            <td className="pred-down">{Math.round(score*100)}%</td>
+            <td><FD.Button size="sm" disabled={!!blocked} onClick={() => update(d => { mediateTeammates(d, a.id, b.id); })}>{tr("Mediate conflict")}</FD.Button>
+              {blocked && mediationDays === 0 ? <div className="hm-note">{tr(blocked)}</div> : null}</td>
+          </tr>;
+        })}</tbody></table></div> : <p className="hm-note">{tr("No significant teammate conflicts.")}</p>}
       </section> : null}
 
       <div className="pg-grid2 rec-grid">

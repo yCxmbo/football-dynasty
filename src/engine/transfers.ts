@@ -1,3 +1,4 @@
+import { noticeTransferInterest, rejectTransferInterest } from './transfer-interest';
 import { settleContractRequest } from './contract-requests';
 import { contractSeasonYear, newContractEnd } from './contract-years';
 import { derbyName } from './rivalries';
@@ -386,6 +387,10 @@ export function newBid(s: GameState, p: Player, clubId: string, fee: number): Bi
   const terms = bidTerms(s, id, p, fee);
   const bid: Bid = { id, playerId: p.id, fromClubId: clubId, fee, status: 'open', ...(terms.upfront < 100 ? { upfront: terms.upfront } : {}), ...(terms.sellOn ? { sellOn: terms.sellOn } : {}), ...(terms.buyBack ? { buyBack: terms.buyBack } : {}) };
   s.bids.push(bid);
+  if (s.experimentalIndependentRollover && !derbyName(s,p.clubId,clubId) && noticeTransferInterest(s,p,bid)) {
+    inbox(s, { category:'transfers', from:pName(p), playerId:p.id, subject:'Player interested in a move',
+      body:[`${pName(p)} is interested in the offer from ${clubName(s,clubId)}.`, 'Rejecting the offer may disappoint the player.'] });
+  }
   return bid;
 }
 const m1 = (v: number) => `${Math.round(v / 1e5) / 10}M`;
@@ -425,7 +430,13 @@ export function respondToBid(s: GameState, bidId: string, accept: boolean) {
   const b = s.bids.find((x) => x.id === bidId);
   if (!b || b.status !== 'open') return;
   const p = s.players[b.playerId];
-  if (!accept || !p || p.clubId !== s.userClubId) { b.status = 'rejected'; return; }
+  if (!accept || !p || p.clubId !== s.userClubId) {
+    const disappointed = !accept && !!p && rejectTransferInterest(s,p,b);
+    b.status = 'rejected';
+    if (disappointed && p) inbox(s, { category:'transfers', from:pName(p), playerId:p.id, subject:'Player disappointed by rejected offer',
+      body:['The player is disappointed that the offer was rejected. Manager trust has fallen slightly.'] });
+    return;
+  }
   const buyer = s.clubs[b.fromClubId], club = s.clubs[s.userClubId];
   if (buyer && !isHuman(s, buyer.id) && derbyName(s, p.clubId, buyer.id)) {
     b.status = 'expired';

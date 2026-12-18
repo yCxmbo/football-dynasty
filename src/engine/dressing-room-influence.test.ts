@@ -3,7 +3,7 @@ import { dressingRoomInfluence } from './dressing-room-influence';
 import { dailyMoralePressure } from './daily-morale';
 import type { Player } from './types';
 function player(id: string, morale: Player['morale'], leadership = 10): Player {
-  return { id, morale, age: 27, injuredFor: 0, attributes: { Leadership: leadership } } as Player;
+  return { id, morale, age: 27, injuredFor: 0, attributes: { Leadership: leadership } } as unknown as Player;
 }
 it('weights influential leaders more heavily and excludes self', () => {
   const leader = player('a','low',18), happy = player('b','high'), neutral = player('c','ok');

@@ -1,3 +1,5 @@
+import RetiredPlayerProfile from './RetiredPlayerProfile';
+import PlayerClubLegacy from './PlayerClubLegacy';
 import CareerMilestones from './CareerMilestones';
 import PlayerHappiness from './PlayerHappiness';
 import { pName } from '../engine/namesakes';
@@ -30,6 +32,8 @@ export default function PlayerScreen({ g, id, go, act, update }: { g: GameState;
   const [loanOpen, setLoanOpen] = useState(false);
   const [note, setNote] = useState('');
   const p = id ? g.players[id] : undefined;
+  const archived = id && g.experimentalIndependentRollover ? g.retiredPlayerArchive?.[id] : undefined;
+  if (!p && archived) return <RetiredPlayerProfile g={g} p={archived} go={go} />;
   if (!p) return <div className="pg-empty">{tr("This player has left the game. ")}<button className="pg-link" onClick={() => go('squad')}>{tr("Back to squad")}</button></div>;
   const ours = p.loan?.from === g.userClubId; // out on loan from us
   const borrowed = !!p.loan && p.clubId === g.userClubId;
@@ -72,6 +76,7 @@ export default function PlayerScreen({ g, id, go, act, update }: { g: GameState;
       <FD.PlayerProfile player={profileData(g, p, g.currency)} currency={g.currency} scale={youth ? youthScale() : leagueScale(g)} actions={actions} />
       <PlayerHappiness g={g} p={p} />
       <CareerMilestones g={g} p={p} />
+      <PlayerClubLegacy g={g} rows={[...(p.independentCareer ?? []),...Object.values(p.independentStats ?? {})]} />
       <PlayerOverview player={p} showAttributes={mine || ours || knowledgeOf(g, p) >= 100} />
       {p.loan && (
         <p className="pg-card loan-note">{ours ? tr("On loan at {0} until the summer · {1} apps, {2} goals this season", { 0: g.clubs[p.clubId].name, 1: p.current.apps, 2: p.current.goals }) : tr("On loan from {0} until the summer", { 0: g.clubs[p.loan.from]?.name ?? 'another club' })}{loanClauseText(g, p.loan) ? ` · ${loanClauseText(g, p.loan)}` : ''}</p>

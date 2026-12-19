@@ -39,7 +39,9 @@ export default function Records({ g, go }: { g: GameState; go: (s: Screen, id?: 
         <Table title={tr("Most top-flight titles")} head={['Club', 'Titles']} empty={none} rows={titleCounts(g, 'league').map((x) => [club(x.id), x.n])} />
         <Table title={tr("Most continental titles")} head={['Club', 'Titles']} empty={tr("No continental titles yet.")} rows={titleCounts(g, 'continental').map((x) => [club(x.id), x.n])} />
         <Table title={tr("All-time top scorers")} head={['Player', 'Nation', 'Last club', 'Apps', 'Goals']} empty={none}
-          rows={(r?.scorers ?? []).map((x) => [g.players[x.id] ? x.name : `${x.name} (retired)`, nationName(x.nation), x.club, x.apps, x.goals])} />
+          rows={(r?.scorers ?? []).map((x) => [g.experimentalIndependentRollover && (g.players[x.id] || g.retiredPlayerArchive?.[x.id])
+            ? <button type="button" className="pg-link" onClick={()=>go('player',x.id)}>{x.name}{!g.players[x.id] ? ' · '+tr('Retired') : ''}</button>
+            : g.players[x.id] ? x.name : `${x.name} (retired)`, nationName(x.nation), x.club, x.apps, x.goals])} />
         <Table title={tr("Most goals in a season")} head={['Player', 'Club', 'Season', 'Goals']} empty={none}
           rows={(r?.seasons ?? []).map((x) => [x.name, mine(x.club), x.season, x.goals])} />
         <Table title={tr("Most points by a champion")} head={['Club', 'League', 'Season', 'Points']} empty={none}

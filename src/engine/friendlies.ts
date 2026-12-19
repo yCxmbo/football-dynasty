@@ -41,7 +41,7 @@ export function makeFriendlyOffers(s: GameState, rng: Rng) {
   ];
 }
 
-export const friendliesArranged = (s: GameState) => s.fixtures.filter((f) => f.comp === 'friendly');
+export const friendliesArranged = (s: GameState) => s.fixtures.filter((f) => f.comp === 'friendly' && !f.testimonialFor);
 export const canArrange = (s: GameState) => s.matchday === 1 && friendliesArranged(s).length < MAX_FRIENDLIES;
 
 /** Puts a friendly on the weekend before the earliest game, shifting the calendar. */

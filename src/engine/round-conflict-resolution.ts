@@ -1,8 +1,10 @@
+import { cancelConflictingTestimonials } from './testimonials';
 import type { GameState } from './types';
 import { fixtureConflicts } from './fixture-conflict-audit';
 import { postponeLeagueRound } from './calendar-postponement';
 
 export function resolveRoundConflicts(s: GameState): number {
+  cancelConflictingTestimonials(s);
   // Only consider known future conflicts; cup and playoff dates remain fixed.
   const byId = new Map(s.fixtures.map(f => [f.id, f]));
   const conflicts = fixtureConflicts(s.fixtures);

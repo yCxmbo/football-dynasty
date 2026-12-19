@@ -1,3 +1,4 @@
+import { cancelConflictingTestimonials } from './testimonials';
 import type { GameState } from './types';
 import { prepareIndependentRollovers } from './independent-rollover-controller';
 import { dateOf } from './windows';
@@ -20,5 +21,6 @@ export function installIndependentRollovers(s: GameState): boolean {
   if (result.state === s) return false;
   Object.assign(s, result.state);
   s.today = date;
+  cancelConflictingTestimonials(s);
   return true;
 }

@@ -140,6 +140,7 @@ export interface RetiredPlayerArchive {
   independentCareer: IndependentPlayerSeasonStats[];
   careerMilestones?: import('./career-milestones').CareerMilestone[];
   tributeClubIds?: string[];
+  testimonial?: import('./testimonials').TestimonialRecord;
   postCareer?: import('./retirement-pathways').PostCareerPath;
   /** Legacy aggregate at retirement; not added to independent totals. */
   current: Player['current'];
@@ -214,6 +215,8 @@ export interface Fixture {
   awayId: string;
   comp: CompId;
   round: string;
+  /** Guest of honour for an independent-career testimonial friendly. */
+  testimonialFor?: string;
   /** Knockout: a draw goes to penalties. */
   ko?: boolean;
   neutral?: boolean;

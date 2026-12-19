@@ -33,7 +33,7 @@ export default function PlayerScreen({ g, id, go, act, update }: { g: GameState;
   const [note, setNote] = useState('');
   const p = id ? g.players[id] : undefined;
   const archived = id && g.experimentalIndependentRollover ? g.retiredPlayerArchive?.[id] : undefined;
-  if (!p && archived) return <RetiredPlayerProfile g={g} p={archived} go={go} />;
+  if (!p && archived) return <RetiredPlayerProfile g={g} p={archived} go={go} update={update} />;
   if (!p) return <div className="pg-empty">{tr("This player has left the game. ")}<button className="pg-link" onClick={() => go('squad')}>{tr("Back to squad")}</button></div>;
   const ours = p.loan?.from === g.userClubId; // out on loan from us
   const borrowed = !!p.loan && p.clubId === g.userClubId;

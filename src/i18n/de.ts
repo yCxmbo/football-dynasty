@@ -3370,4 +3370,13 @@ export const de: Record<string, string> = {
   "Ambition achieved": "Ambition erfüllt",
   "Season outcome unavailable": "Saisonergebnis nicht verfügbar",
   "Awaiting official season outcome": "Offizielles Saisonergebnis steht aus",
+  "Win the main domestic cup": "Den wichtigsten nationalen Pokal gewinnen",
+  "Contribute goals and assists": "Tore und Vorlagen beisteuern",
+  "Consistent individual performances": "Konstante Einzelleistungen",
+  "Keep clean sheets": "Zu null spielen",
+  "Aim: {0} goals + assists per 90 minutes.": "Ziel: {0} Tore + Vorlagen pro 90 Minuten.",
+  "Aim: average match rating of {0}.": "Ziel: durchschnittliche Spielnote von {0}.",
+  "Aim: clean sheets in at least {0}% of eligible matches.": "Ziel: in mindestens {0}% der berücksichtigten Spiele zu null spielen.",
+  "Current performance: {0}": "Aktuelle Leistung: {0}",
+  "Based on the last 28 days of competitive matches with at least 270 recorded minutes.": "Basierend auf den letzten 28 Tagen mit mindestens 270 erfassten Pflichtspielminuten.",
 };

@@ -2,7 +2,7 @@ import { careerPersonality } from './career-personality';
 import { contractSeasonYear } from './contract-years';
 import type { GameState, Player } from './types';
 
-export type CareerAmbitionKind = 'playing-time' | 'higher-level' | 'contract-security' | 'winning-form' | 'league-title' | 'continental-qualification';
+export type CareerAmbitionKind = 'playing-time' | 'higher-level' | 'contract-security' | 'winning-form' | 'league-title' | 'continental-qualification' | 'domestic-cup' | 'goal-contributions' | 'match-ratings' | 'clean-sheets';
 export type AmbitionStatus = 'pending' | 'on-track' | 'unmet';
 export interface CareerAmbition {
   clubId: string;
@@ -12,6 +12,7 @@ export interface CareerAmbition {
   reviewedOn: string;
   assessedOn: string;
   status: AmbitionStatus;
+  progress?: number;
   seasonGoal?: { country: string; leagueId: string; year: number; competitionIds: string[]; settledOn?: string };
 }
 export interface AmbitionContext { games: number; form: number; expectedShare: number; competitiveFixtureIds?: ReadonlySet<string> }
@@ -41,7 +42,17 @@ function choose(s: GameState, p: Player, ctx: AmbitionContext): Pick<CareerAmbit
     const competitionIds = (s.world?.continental ?? []).filter(def => (def.places[league.country] ?? 0) > 0).map(def => def.id);
     const seasonGoal = { country:league.country, leagueId:league.id, year:record.year, competitionIds };
     if (ambition >= 18 && reputation >= 88) return { kind:'league-title', target:record.year, seasonGoal };
+    const mainCup = s.world?.cups?.find(c => c.main && c.country === league.country && c.tiers.includes(league.tier));
+    if (ambition >= 17 && loyalty >= 14 && reputation >= 78 && mainCup &&
+        !s.domesticCupArchive?.[mainCup.id]?.[record.year] && !s.cups?.[mainCup.id]?.winner && !s.cups?.[mainCup.id]?.exits?.[p.clubId]) {
+      return { kind:'domestic-cup', target:record.year, seasonGoal:{...seasonGoal, competitionIds:[mainCup.id]} };
+    }
     if (ambition >= 16 && reputation >= 72 && competitionIds.length) return { kind:'continental-qualification', target:record.year, seasonGoal };
+  }
+  if (ambition >= 14 && ctx.expectedShare >= 0.5 && p.pos) {
+    if (p.pos === 'GK') return { kind:'clean-sheets', target:1/3 };
+    if (p.pos === 'ST' || p.pos === 'LW' || p.pos === 'RW' || p.pos === 'AM') return { kind:'goal-contributions', target:p.pos === 'ST' ? 0.45 : 0.30 };
+    return { kind:'match-ratings', target:6.8 };
   }
   if (ambition >= 13) return { kind:'winning-form', target:0.35 };
   return { kind:'playing-time', target:Math.max(0.2,ctx.expectedShare) };
@@ -51,7 +62,8 @@ function choose(s: GameState, p: Player, ctx: AmbitionContext): Pick<CareerAmbit
  * cannot satisfy a competitive playing-time ambition. Injured players are not penalized. */
 function assess(s: GameState, p: Player, date: string, goal: CareerAmbition, ctx: AmbitionContext): AmbitionStatus {
   switch (goal.kind) {
-    case 'league-title': case 'continental-qualification': return goal.status;
+    case 'league-title': case 'continental-qualification': case 'domestic-cup': return goal.status;
+    case 'goal-contributions': case 'match-ratings': case 'clean-sheets': return goal.status;
     case 'contract-security': return p.contractEnd >= goal.target ? 'on-track' : 'unmet';
     case 'higher-level': return s.clubs[p.clubId].reputation >= goal.target ? 'on-track' : 'unmet';
     case 'winning-form': return ctx.games < 4 ? 'pending' : ctx.form >= goal.target ? 'on-track' : 'unmet';
@@ -79,6 +91,13 @@ function seasonOutcome(s: GameState, p: Player, goal: CareerAmbition): AmbitionS
     if (archive?.year === year && champion && rows?.some(r => r.clubId === p.clubId) && rows.some(r => r.clubId === champion)) {
       return champion === p.clubId ? 'on-track' : 'unmet';
     }
+  } else if (goal.kind === 'domestic-cup') {
+    const id = competitionIds[0];
+    const cup = s.domesticCupArchive?.[id]?.[year];
+    if (cup?.year === year && cup.country === country && cup.competitionId === id && cup.state.winner &&
+        cup.matches.some(m => m.homeId === p.clubId || m.awayId === p.clubId)) {
+      return cup.state.winner === p.clubId ? 'on-track' : 'unmet';
+    }
   } else if (goal.kind === 'continental-qualification') {
     let exact = 0, newer = 0;
     for (const id of competitionIds) {
@@ -97,6 +116,27 @@ function seasonOutcome(s: GameState, p: Player, goal: CareerAmbition): AmbitionS
   // Missing or skipped historical data must never create a failure.
   if (contractSeasonYear(s,p.clubId) >= year + 2) return 'pending';
   return undefined;
+}
+
+function personalGoal(kind: CareerAmbitionKind) {
+  return kind === 'goal-contributions' || kind === 'match-ratings' || kind === 'clean-sheets';
+}
+
+/** Metrics are based only on recorded competitive appearances at the current
+ * club from the previous 28 days. Old saves lacking match metrics stay neutral. */
+function performanceValue(p: Player, goal: CareerAmbition, date: string, ctx: AmbitionContext): number | undefined {
+  if (p.injuredFor > 0 || ctx.games < 4) return undefined;
+  const eligible = (p.developmentAppearances ?? []).filter(a => {
+    const age = daysBetween(a.date,date);
+    return age >= 1 && age <= 28 && !a.friendly && a.performance?.clubId === p.clubId &&
+      (!ctx.competitiveFixtureIds || ctx.competitiveFixtureIds.has(a.fixtureId)) &&
+      (goal.kind !== 'clean-sheets' || a.minutes >= 60);
+  });
+  const minutes = eligible.reduce((sum,a) => sum+a.minutes,0);
+  if (eligible.length < 3 || minutes < 270) return undefined;
+  if (goal.kind === 'clean-sheets') return eligible.filter(a => a.performance!.cleanSheet).length / eligible.length;
+  if (goal.kind === 'goal-contributions') return eligible.reduce((sum,a) => sum+a.performance!.goals+a.performance!.assists,0)*90/minutes;
+  return eligible.reduce((sum,a) => sum+a.performance!.rating*a.minutes,0)/minutes;
 }
 
 /** Monthly review, daily assessment. Unmet goals retain their target and start date
@@ -123,9 +163,14 @@ export function progressCareerAmbition(s: GameState, p: Player, date: string, ct
     };
   }
   const outcome = goal.seasonGoal ? seasonOutcome(s,p,goal) : undefined;
-  const status = goal.seasonGoal ? outcome ?? 'pending' : assess(s,p,date,goal,ctx);
+  const progress = personalGoal(goal.kind) ? performanceValue(p,goal,date,ctx) : undefined;
+  const status = goal.seasonGoal ? outcome ?? 'pending' : personalGoal(goal.kind)
+    ? progress === undefined ? 'pending' : progress >= goal.target ? 'on-track' : 'unmet'
+    : assess(s,p,date,goal,ctx);
   p.careerAmbition = { ...goal, status, assessedOn:date,
     ...(goal.seasonGoal && outcome !== undefined ? { seasonGoal:{...goal.seasonGoal, settledOn:date} } : {}) };
+  if (progress === undefined) delete p.careerAmbition.progress;
+  else p.careerAmbition.progress = progress;
   return ambitionPressure(p.careerAmbition,date);
 }
 

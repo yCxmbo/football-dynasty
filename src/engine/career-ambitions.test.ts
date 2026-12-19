@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
+import { recordDevelopmentAppearances } from './playing-time-development';
 import { progressCareerAmbition } from './career-ambitions';
-import type { GameState, Player } from './types';
+import type { GameState, Player, Fixture } from './types';
 
 const DATE = '2026-08-01';
 const ctx = { games: 4, form: 0.5, expectedShare: 0.5 };
@@ -145,4 +146,65 @@ it('does not penalize skipped qualification source years and resets on a transfe
   progressCareerAmbition(s,p,'2028-01-02',ctx);
   expect(p.careerAmbition?.clubId).toBe('away');
   expect(p.careerAmbition?.startedOn).toBe('2028-01-02');
+});
+
+function record(s: GameState,p: Player,id:string,date:string,opts: {goals?:number;assists?:number;rating?:number;conceded?:number;minutes?:number;comp?:string;club?:string}={}) {
+  s.players={p};
+  const fixture={id,date,comp:opts.comp ?? 'league',homeId:'opponent',awayId:opts.club ?? p.clubId,result:{
+    score:[opts.conceded ?? 0,2],ratings:{home:[],away:[{playerId:p.id,minutes:opts.minutes ?? 90,goals:opts.goals ?? 0,assists:opts.assists ?? 0,rating:opts.rating ?? 7}]}
+  }} as unknown as Fixture;
+  recordDevelopmentAppearances(s,fixture);
+  return fixture;
+}
+it('tracks competitive scoring and assists per 90, ignoring duplicate, friendly, same-day and former-club appearances', () => {
+  const {s,p}=sample(); p.pos='ST';
+  const first=record(s,p,'a','2026-07-20',{goals:1});
+  recordDevelopmentAppearances(s,first);
+  record(s,p,'b','2026-07-22',{assists:1});
+  record(s,p,'c','2026-07-25');
+  record(s,p,'d','2026-07-26',{goals:9,comp:'friendly'});
+  record(s,p,'e','2026-07-27',{goals:9,club:'away'});
+  record(s,p,'f',DATE,{goals:9});
+  expect(progressCareerAmbition(s,p,DATE,ctx)).toBe(-0.08);
+  expect(p.careerAmbition?.kind).toBe('goal-contributions');
+  expect(p.careerAmbition?.progress).toBe(2/3);
+  expect(p.developmentAppearances?.length).toBe(6);
+  p.injuredFor=2;
+  expect(progressCareerAmbition(s,p,'2026-08-02',ctx)).toBe(0);
+  expect(p.careerAmbition?.progress).toBeUndefined();
+});
+it('uses recorded minutes and ratings to assess defenders, but old saves with no metrics stay pending', () => {
+  const {s,p}=sample(); p.pos='CB';
+  for (let i=0;i<3;i++) record(s,p,String(i),'2026-07-23',{rating:6});
+  expect(progressCareerAmbition(s,p,DATE,ctx)).toBe(0);
+  expect(p.careerAmbition?.kind).toBe('match-ratings');
+  expect(p.careerAmbition?.progress).toBe(6);
+  expect(p.careerAmbition?.status).toBe('unmet');
+  p.developmentAppearances=p.developmentAppearances?.map(a=>({fixtureId:a.fixtureId,date:a.date,minutes:a.minutes,friendly:a.friendly}));
+  expect(progressCareerAmbition(s,p,'2026-08-02',ctx)).toBe(0);
+  expect(p.careerAmbition?.status).toBe('pending');
+});
+it('credits goalkeepers only for eligible clean sheets and sufficient minutes', () => {
+  const {s,p}=sample(); p.pos='GK';
+  record(s,p,'a','2026-07-20',{conceded:0});
+  record(s,p,'b','2026-07-21',{conceded:3});
+  record(s,p,'c','2026-07-22',{conceded:2});
+  record(s,p,'d','2026-07-23',{conceded:0,minutes:20});
+  expect(progressCareerAmbition(s,p,DATE,ctx)).toBe(-0.08);
+  expect(p.careerAmbition?.kind).toBe('clean-sheets');
+  expect(p.careerAmbition?.progress).toBe(1/3);
+});
+it('holds a domestic cup goal until the correct archived final is available', () => {
+  const {s,p}=seasonSample(); p.hidden.loyalty=15;
+  s.world.cups=[{id:'cup',name:'Main cup',country:'eng',tiers:[1],main:true}];
+  expect(progressCareerAmbition(s,p,DATE,ctx)).toBe(0);
+  expect(p.careerAmbition?.kind).toBe('domestic-cup');
+  s.cups={cup:{round:4,alive:['away'],winner:'away',exits:{club:'Semi-final'}}};
+  expect(progressCareerAmbition(s,p,'2027-05-01',ctx)).toBe(0);
+  s.domesticCupArchive={cup:{2026:{year:2026,competitionId:'cup',country:'eng',state:{winner:'away'},matches:[{homeId:'club',awayId:'away'}]}}} as unknown as GameState['domesticCupArchive'];
+  expect(progressCareerAmbition(s,p,'2027-05-02',ctx)).toBe(0.15);
+  expect(p.careerAmbition?.status).toBe('unmet');
+  const fresh=seasonSample(); fresh.p.hidden.loyalty=15; fresh.s.world.cups=s.world.cups; fresh.s.cups=s.cups;
+  progressCareerAmbition(fresh.s,fresh.p,DATE,ctx);
+  expect(fresh.p.careerAmbition?.kind).toBe('continental-qualification');
 });

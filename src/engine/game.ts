@@ -24,6 +24,7 @@ import { develop } from './player-development';
 export { develop } from './player-development';
 import { celebrateCareerMilestones, CAREER_METRIC_LABELS } from './career-milestones';
 import { recordIndependentPlayerStats } from './independent-player-stats';
+import { cancelConflictingTestimonials, settleTestimonial } from './testimonials';
 import { resolveRoundConflicts } from './round-conflict-resolution';
 import { domesticProgress } from './domestic-progress';
 import { claimWeeklySimulation } from './weekly-simulation';
@@ -44,7 +45,7 @@ import { windowsFor, windowEventCandidates, windowEventKey, usesIndependentWindo
 import { contractSeasonYear } from './contract-years';
 import { independentMarketEvents } from './independent-market-events';
 import { prepFor } from './opposition';
-import { fansAfterMatch, fansNewSeason } from './fans';
+import { fansAfterMatch, fansNewSeason, fansOf } from './fans';
 import { atmosphereLift } from './matchday';
 import { afterRivalMatch, rivalEdge, rivalsOf } from './rivals';
 import { recordInjury, relapses, injuryDurationText } from './medical';
@@ -605,6 +606,14 @@ function playSlot(state: GameState, live?: { fixtureId: string; lm: LiveMatch })
     if (f.ko) result.winnerId = winnerOf(f);
     for (const [id, c] of Object.entries(conditions)) if (state.players[id]) state.players[id].condition = c;
     applyResult(state, f, rng);
+    const tribute=settleTestimonial(state,f);
+    if(tribute && isHuman(state,f.homeId)) asClub(state,f.homeId,()=>{
+      const fans=fansOf(state); fans.mood=Math.min(100,fans.mood+2);
+      fans.notes=[`Supporters celebrate ${tribute.name}'s testimonial.`,...fans.notes].slice(0,6);
+      addMessage(state,{category:'media',from:'Club media',playerId:tribute.playerId,subject:'Testimonial played',
+        body:[`The testimonial for ${tribute.name} finished ${result.score[0]}–${result.score[1]}.`,'Supporters celebrated the retired player. The match does not count towards competitive records.'],
+        link:{screen:'player',id:tribute.playerId,label:'Retired player profile'}});
+    });
     if (f.comp !== 'friendly') afterDerby(state, f);
     if (uh || ua) userAfter(f);
     if (people[1]) asClub(state, people[1], () => userAfter(f));
@@ -706,7 +715,8 @@ function playSlot(state: GameState, live?: { fixtureId: string; lm: LiveMatch })
   let uf: Fixture | undefined, first = true;
   forEachHuman(state, () => {
   const mf = state.fixtures.find((f) => f.matchday === md && involves(f, state.userClubId));
-  if (mf && mf.comp === 'friendly') {
+  if (mf?.testimonialFor) { /* settled with the fixture; no pre-season or gate windfall */ }
+  else if (mf && mf.comp === 'friendly') {
     const { earned, tour, fans, long, region } = afterFriendly(state, mf);
     const r = mf.result!, home = mf.homeId === state.userClubId;
     addMessage(state, { category: 'match', from: 'Club media', subject: `${mf.round}: ${state.clubs[mf.homeId].name} ${r.score[0]}–${r.score[1]} ${state.clubs[mf.awayId].name}`, body: [
@@ -910,6 +920,7 @@ function newDay(state: GameState) {
     },
     broadcast: () => {
   const picks = pickTv(state);
+  if (picks.length) cancelConflictingTestimonials(state);
   if (picks.length) forEachHuman(state, () => { for (const f of picks) if (f.homeId === state.userClubId || f.awayId === state.userClubId) {
     const opp = state.clubs[f.homeId === state.userClubId ? f.awayId : f.homeId];
     addMessage(state, { category: 'media', from: 'Commercial director', subject: `Picked for TV: ${opp.name}`, body: [`Our game against ${opp.name} will be shown live: kick-off moves to ${f.tv!.day} ${f.tv!.time}.`, `Each club earns a TV fee of ${Math.round(tvFee(state, f) / 1e4) / 100}M.`, ...(f.tv!.shift ? [`That is ${f.tv!.shift === 1 ? 'a day' : 'two days'} less rest before our next match.`] : [])] });

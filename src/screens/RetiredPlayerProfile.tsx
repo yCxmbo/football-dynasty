@@ -1,3 +1,5 @@
+import { FD } from '../ds';
+import { canHostTestimonial, planTestimonial, scheduleTestimonial } from '../engine/testimonials';
 import type { GameState, RetiredPlayerArchive } from '../engine/types';
 import type { Screen } from './shared';
 import { ROLES } from '../engine/staff';
@@ -6,9 +8,12 @@ import CareerMilestones from './CareerMilestones';
 import PlayerClubLegacy from './PlayerClubLegacy';
 import { tr } from '../i18n';
 
-export default function RetiredPlayerProfile({g,p,go}:{g:GameState;p:RetiredPlayerArchive;go:(s:Screen,id?:string)=>void}) {
+export default function RetiredPlayerProfile({g,p,go,update}:{g:GameState;p:RetiredPlayerArchive;go:(s:Screen,id?:string)=>void;update:(fn:(d:GameState)=>void)=>void}) {
   const club = g.clubs[p.clubId];
   const path = p.postCareer;
+  const testimonial=p.testimonial;
+  const eligible=canHostTestimonial(g,p);
+  const plan=eligible ? planTestimonial(g,p) : undefined;
   const mgr = path?.kind==='manager' ? g.managers?.all[path.managerId] : undefined;
   const staffRole = path?.kind === 'staff' ? ROLES.find(r=>r.role===path.role)?.title : undefined;
   const rows = [...p.independentCareer].sort((a,b)=>b.year-a.year || a.club.localeCompare(b.club) || a.clubId.localeCompare(b.clubId));
@@ -20,6 +25,19 @@ export default function RetiredPlayerProfile({g,p,go}:{g:GameState;p:RetiredPlay
     </div>
     <CareerMilestones g={g} p={{pos:p.position,independentCareer:p.independentCareer,careerMilestones:p.careerMilestones}} retired />
     <PlayerClubLegacy g={g} rows={rows} />
+    {(eligible || testimonial) && <section className="pg-card">
+      <h2 className="pg-h">{tr('Testimonial match')}</h2>
+      {testimonial && <p className="hm-note">
+        {g.clubs[testimonial.hostClubId]?.name} — {g.clubs[testimonial.opponentId]?.name} · {testimonial.date} · {tr(testimonial.status==='played'?'Played':testimonial.status==='scheduled'?'Scheduled':'Postponed')}
+        {testimonial.score ? ' · '+testimonial.score.join('–') : ''}
+      </p>}
+      {eligible && (!testimonial || testimonial.status==='cancelled') && <>
+        <p className="hm-note">{tr('A friendly in honour of the retired player, played by the clubs’ active squads.')}</p>
+        {plan ? <><p>{tr('Available date: {0} against {1}.',{0:plan.date,1:g.clubs[plan.opponentId]?.name})}</p>
+          <FD.Button size="sm" onClick={()=>update(d=>{scheduleTestimonial(d,p.playerId)})}>{tr('Arrange testimonial')}</FD.Button></>
+          : <p className="hm-note">{tr('No safe testimonial date is currently available. Try again later.')}</p>}
+      </>}
+    </section>}
     {(p.postCareer || !!p.tributeClubIds?.length) && <section className="pg-card">
       <h2 className="pg-h">{tr('Life after football')}</h2>
       {!!p.tributeClubIds?.length && <div><strong>{tr('Club tributes')}</strong><p className="hm-note">{p.tributeClubIds.map(id=>g.clubs[id]?.name ?? id).join(' · ')}</p></div>}

@@ -1,4 +1,6 @@
 import { renewIndependentSquads } from './independent-squad-renewal';
+import { plannedRetirements } from './retirement-plans';
+import { archiveRetiredPlayer } from './retired-player-archive';
 import { settleIndependentDevelopment } from './independent-player-development';
 import { closeIndependentFinancialLedgers } from './independent-financial-ledgers';
 import { seasonFinances } from './finance';
@@ -61,6 +63,15 @@ export function prepareAtomicDomesticRollover(s: GameState, country: string, opt
   if (options.settleDevelopment && !settleIndependentDevelopment(draft, country, plan.year)) return undefined;
   if (options.settleContracts) {
     returnLoans(draft, id => plan.outcomes.moves[id]?.dir === 'relegated', country);
+  }
+  // Archive announced retirees while their original season is still active,
+  // before an expiring contract can release them into the free-agent pool.
+  if (options.renewSquads) {
+    for (const p of plannedRetirements(draft, country, plan.year)) {
+      if (!archiveRetiredPlayer(draft, p.id)) return undefined;
+    }
+  }
+  if (options.settleContracts) {
     expireContracts(draft, country);
   }
   if (options.settleFinances && !closeIndependentFinancialLedgers(draft, country, plan.year)) return undefined;

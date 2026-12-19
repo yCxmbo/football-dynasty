@@ -1,0 +1,28 @@
+import type { GameState, RetiredPlayerArchive } from '../engine/types';
+import type { Screen } from './shared';
+import { nationName } from '../engine/nations';
+import CareerMilestones from './CareerMilestones';
+import PlayerClubLegacy from './PlayerClubLegacy';
+import { tr } from '../i18n';
+
+export default function RetiredPlayerProfile({g,p,go}:{g:GameState;p:RetiredPlayerArchive;go:(s:Screen,id?:string)=>void}) {
+  const club = g.clubs[p.clubId];
+  const rows = [...p.independentCareer].sort((a,b)=>b.year-a.year || a.club.localeCompare(b.club) || a.clubId.localeCompare(b.clubId));
+  return <div className="pg-stack player-page" style={{gap:16}}>
+    <div className="pg-head">
+      <div><h1 className="pg-title">{p.name}</h1><p className="pg-sub">{tr('Retired')} · {p.position} · {nationName(p.nationality)} · {tr('Retired aged {0}',{0:p.age})} · {p.retiredOn}</p>
+      {club && <button type="button" className="pg-link" onClick={()=>go('club',club.id)}>{tr('Last club')}: {club.name}</button>}</div>
+      <button type="button" className="pg-link" onClick={()=>go('history')}>{tr('Club history')}</button>
+    </div>
+    <CareerMilestones g={g} p={{pos:p.position,independentCareer:p.independentCareer,careerMilestones:p.careerMilestones}} retired />
+    <PlayerClubLegacy g={g} rows={rows} />
+    <section className="pg-card">
+      <h2 className="pg-h">{tr('Recorded career history')}</h2>
+      {rows.length ? <div style={{overflowX:'auto'}}><table className="fd-mini">
+        <thead><tr><th>{tr('Season')}</th><th>{tr('Club')}</th><th className="fd-num">{tr('Apps')}</th><th className="fd-num">{tr('Goals')}</th><th className="fd-num">{tr('Assists')}</th><th className="fd-num">{tr('Rating')}</th></tr></thead>
+        <tbody>{rows.map((r,i)=><tr key={r.country+'-'+r.year+'-'+r.clubId+'-'+i}><td>{r.year}</td><td>{g.clubs[r.clubId] ? <button type="button" className="pg-link" onClick={()=>go('club',r.clubId)}>{r.club}</button> : r.club}</td><td className="fd-num">{r.apps}</td><td className="fd-num">{r.goals}</td><td className="fd-num">{r.assists}</td><td className="fd-num">{r.apps ? (r.ratingSum/r.apps).toFixed(2) : '—'}</td></tr>)}</tbody>
+      </table></div> : <p className="hm-note">{tr('No independent competitive statistics were recorded for this player.')}</p>}
+    </section>
+    {!!p.awards?.length && <section className="pg-card"><h2 className="pg-h">{tr('Awards')}</h2>{p.awards.map((a,i)=><div key={i}>{a}</div>)}</section>}
+  </div>;
+}

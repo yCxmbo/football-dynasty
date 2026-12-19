@@ -1,3 +1,5 @@
+import ClubHallOfFame from './ClubHallOfFame';
+import { clubLegacyEntries } from '../engine/club-legacy';
 import { FD } from '../ds';
 import { leagueDef, leagueTableOf } from '../engine/competitions';
 import { squadOf } from '../engine/game';
@@ -110,6 +112,8 @@ export default function ClubScreen({ g, id, go }: { g: GameState; id?: string; g
           ) : <p className="hm-note" style={{ margin: 0 }}>{tr("Finished seasons appear here.")}</p>}
         </section>
       </div>
+
+      {g.experimentalIndependentRollover && <ClubHallOfFame key={club.id} entries={clubLegacyEntries(g,club.id)} onPlayer={id=>go('player',id)} />}
 
       <div className="pg-grid2 rec-grid">
         <section className="pg-card">

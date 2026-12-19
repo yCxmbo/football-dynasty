@@ -18,7 +18,7 @@ export const ROLES: Array<{ role: StaffRole; title: string; effect: string }> = 
   { role: 'youth', title: 'Youth coach', effect: 'Better youngsters in the yearly intake.' },
 ];
 
-export interface StaffMember { id: string; name: string; nationality: string; age: number; role: StaffRole; rating: number; wage: number; /** One of your club's legends, back on the staff. */ legend?: boolean }
+export interface StaffMember { id: string; name: string; nationality: string; age: number; role: StaffRole; rating: number; wage: number; /** One of your club's legends, back on the staff. */ legend?: boolean; formerPlayerId?: string }
 
 export const staffWage = (rating: number) => Math.round((rating * rating * 140 + 800) / 100) * 100;
 /** The best a club can attract: smaller clubs can't sign top staff. */
@@ -45,6 +45,12 @@ export function refreshPool(s: GameState, rng: Rng) {
   for (const { role } of ROLES) for (let i = 0; i < 4; i++) s.staffPool.push(person(rng, s, role, Math.max(2, Math.min(20, Math.round(rng.normal(11, 4.5)))), rng.chance(0.5) ? c.country : undefined));
   s.staffPool.sort((a, b) => b.rating - a.rating);
   s.staffPool.unshift(...legendCandidates(s, staffWage)); // club legends first
+}
+
+/** Refresh independent former-player candidates without rerolling normal staff or consuming RNG. */
+export function refreshIndependentLegendPool(s: GameState) {
+  if (!s.experimentalIndependentRollover) return;
+  s.staffPool=[...legendCandidates(s,staffWage),...(s.staffPool ?? []).filter(m=>!m.formerPlayerId)];
 }
 
 /** Effect multipliers from your staff (1 = neutral). */

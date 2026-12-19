@@ -15,6 +15,8 @@ export interface AIManager {
   id: string; name: string; nation: string; age: number;
   /** The club a former player made his name at, if he was one. */
   formerPlayer?: string;
+  /** Stable identity of a retired player in independent careers. */
+  formerPlayerId?: string;
   /** Tactical and motivational quality, 1–20: a small edge in matches. */
   rating: number;
   /** 1–100: decides which jobs he gets. */

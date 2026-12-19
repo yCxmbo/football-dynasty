@@ -1,6 +1,7 @@
 /* Retirements, remembered. Your long-serving or decorated players get a proper farewell and become club legends;
    legends can come back as staff (a coach, scout, youth coach or assistant, judged from how they played the game),
    which the fans love. Elsewhere, respected former players move into management. */
+import { dateOf } from './windows';
 import { pName } from './namesakes';
 import type { StaffMember, StaffRole } from './staff';
 import type { GameState, Player } from './types';
@@ -41,6 +42,18 @@ export function legendRole(l: Legend): { role: StaffRole; rating: number } {
 
 /** Legends in the staff market this summer (up to two, retired at least a year, not already on your staff). */
 export function legendCandidates(s: GameState, wage: (r: number) => number): StaffMember[] {
+  if (s.experimentalIndependentRollover) {
+    const date=dateOf(s), hired=new Set(Object.values(s.staff ?? {}).map(m=>m?.formerPlayerId));
+    return Object.values(s.retiredPlayerArchive ?? {}).flatMap(p=>{
+      const path=p.postCareer;
+      if (path?.kind!=='staff' || path.clubId!==s.userClubId || date<path.availableOn || hired.has(p.playerId)) return [];
+      return [{p,path}];
+    }).sort((a,b)=>b.path.clubApps-a.path.clubApps || a.p.playerId.localeCompare(b.p.playerId)).slice(0,2).map(({p,path})=>({
+      id:`legend-${p.playerId}`,name:p.name,nationality:p.nationality,
+      age:p.age+Math.max(0,Math.floor((Date.parse(date)-Date.parse(p.retiredOn))/(365*86_400_000))),
+      role:path.role,rating:path.rating,wage:wage(path.rating),legend:true,formerPlayerId:p.playerId,
+    }));
+  }
   const hired = new Set(Object.values(s.staff ?? {}).map((m) => m?.name));
   return (s.legends ?? []).filter((l) => l.retired < s.year && l.clubId === s.userClubId && !hired.has(l.name)).slice(0, 2).map((l, i) => {
     const { role, rating } = legendRole(l);

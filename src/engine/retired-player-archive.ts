@@ -17,6 +17,7 @@ export function archiveRetiredPlayer(s: GameState, playerId: string): boolean {
     career: structuredClone(p.career),
     independentCareer: structuredClone([...(p.independentCareer ?? []), ...Object.values(p.independentStats ?? {})]),
     current: structuredClone(p.current),
+    ...(p.careerMilestones ? { careerMilestones: structuredClone(p.careerMilestones) } : {}),
     ...(p.awards ? { awards: [...p.awards] } : {}),
     ...(p.intl ? { international: structuredClone(p.intl) } : {}),
   };

@@ -66,6 +66,8 @@ export interface Player {
   /** Experimental country/year/club statistics, separate from legacy totals. */
   independentStats?: Record<string, IndependentPlayerSeasonStats>;
   independentCareer?: IndependentPlayerSeasonStats[];
+  /** Recorded competitive career achievements, independent of club changes. */
+  careerMilestones?: import('./career-milestones').CareerMilestone[];
   /** Last absolute calendar year of experimental annual development. */
   independentDevelopmentYear?: number;
   /** Seasons trained aged 15–21, by club id and by country ('@' + id), for the registration rules (estimated until counted). */
@@ -136,6 +138,7 @@ export interface RetiredPlayerArchive {
   retiredOn: string;
   career: SeasonLine[];
   independentCareer: IndependentPlayerSeasonStats[];
+  careerMilestones?: import('./career-milestones').CareerMilestone[];
   /** Legacy aggregate at retirement; not added to independent totals. */
   current: Player['current'];
   awards?: string[];

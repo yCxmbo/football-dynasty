@@ -22,6 +22,7 @@ import { primaryRegistrationWindow } from './season-profiles';
 import { hasIndependentLiveCalendar, installIndependentRollovers } from './live-independent-rollover';
 import { develop } from './player-development';
 export { develop } from './player-development';
+import { celebrateCareerMilestones, CAREER_METRIC_LABELS } from './career-milestones';
 import { recordIndependentPlayerStats } from './independent-player-stats';
 import { resolveRoundConflicts } from './round-conflict-resolution';
 import { domesticProgress } from './domestic-progress';
@@ -729,7 +730,7 @@ function playSlot(state: GameState, live?: { fixtureId: string; lm: LiveMatch })
 }
 
 function applyResult(state: GameState, f: Fixture, rng: ReturnType<typeof createRng>) {
-  recordIndependentPlayerStats(state, f);
+  const milestoneEvents = recordIndependentPlayerStats(state, f);
   recordDevelopmentAppearances(state, f);
   if (hasIndependentLiveCalendar(state)) forEachHuman(state, () => recordPlayingPromiseAppearances(state, f));
   const r = f.result!;
@@ -753,6 +754,17 @@ function applyResult(state: GameState, f: Fixture, rng: ReturnType<typeof create
   }
   const best = [...r.ratings.home, ...r.ratings.away].filter((x) => x.minutes >= 30).sort((a, b) => b.rating - a.rating)[0];
   if (best && state.players[best.playerId]) { const p = state.players[best.playerId]; p.current.potm = (p.current.potm ?? 0) + 1; }
+  for (const playerId of new Set(milestoneEvents.map(m => m.playerId))) {
+    const p = state.players[playerId];
+    if (!p || !isHuman(state,p.clubId)) continue;
+    const events = milestoneEvents.filter(m => m.playerId === playerId && m.clubId === p.clubId);
+    asClub(state,p.clubId,() => {
+      if (!celebrateCareerMilestones(state,p,events)) return;
+      addMessage(state, {category:'media',from:pName(p),playerId:p.id,subject:'Career milestone reached',
+        body:[...events.map(m => `${CAREER_METRIC_LABELS[m.metric]}: ${m.target}`), 'The player is pleased to reach a career milestone.'],
+        link:{screen:'player',id:p.id,label:'Career milestones'}});
+    });
+  }
 }
 
 function postMatchMessages(state: GameState, f: Fixture) {

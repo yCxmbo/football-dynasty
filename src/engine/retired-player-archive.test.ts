@@ -12,6 +12,7 @@ describe('retired player archive', () => {
     p.age = 36;
     p.independentCareer = [row];
     p.independentStats = { ongoing: { ...row, year: 2027, apps: 3 } };
+    p.careerMilestones = [{metric:'apps',target:50,clubId:p.clubId,date:'2027-05-01',rewarded:true}];
     s.lineup = [p.id];
     expect(archiveRetiredPlayer(s, p.id)).toBe(true);
     expect(s.players[p.id]).toBeUndefined();
@@ -19,6 +20,9 @@ describe('retired player archive', () => {
     const archive = s.retiredPlayerArchive![p.id];
     expect(archive.retiredOn).toBe('2027-06-01');
     expect(archive.independentCareer.map(r => r.apps)).toEqual([30, 3]);
+    expect(archive.careerMilestones).toEqual(p.careerMilestones);
+    p.careerMilestones[0].target = 99;
+    expect(archive.careerMilestones?.[0].target).toBe(50);
     row.apps = 99;
     expect(archive.independentCareer[0].apps).toBe(30);
     const loaded = JSON.parse(JSON.stringify(s)) as GameState;

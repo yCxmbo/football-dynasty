@@ -1,5 +1,6 @@
 import type { GameState, RetiredPlayerArchive } from '../engine/types';
 import type { Screen } from './shared';
+import { ROLES } from '../engine/staff';
 import { nationName } from '../engine/nations';
 import CareerMilestones from './CareerMilestones';
 import PlayerClubLegacy from './PlayerClubLegacy';
@@ -7,6 +8,9 @@ import { tr } from '../i18n';
 
 export default function RetiredPlayerProfile({g,p,go}:{g:GameState;p:RetiredPlayerArchive;go:(s:Screen,id?:string)=>void}) {
   const club = g.clubs[p.clubId];
+  const path = p.postCareer;
+  const mgr = path?.kind==='manager' ? g.managers?.all[path.managerId] : undefined;
+  const staffRole = path?.kind === 'staff' ? ROLES.find(r=>r.role===path.role)?.title : undefined;
   const rows = [...p.independentCareer].sort((a,b)=>b.year-a.year || a.club.localeCompare(b.club) || a.clubId.localeCompare(b.clubId));
   return <div className="pg-stack player-page" style={{gap:16}}>
     <div className="pg-head">
@@ -16,6 +20,20 @@ export default function RetiredPlayerProfile({g,p,go}:{g:GameState;p:RetiredPlay
     </div>
     <CareerMilestones g={g} p={{pos:p.position,independentCareer:p.independentCareer,careerMilestones:p.careerMilestones}} retired />
     <PlayerClubLegacy g={g} rows={rows} />
+    {(p.postCareer || !!p.tributeClubIds?.length) && <section className="pg-card">
+      <h2 className="pg-h">{tr('Life after football')}</h2>
+      {!!p.tributeClubIds?.length && <div><strong>{tr('Club tributes')}</strong><p className="hm-note">{p.tributeClubIds.map(id=>g.clubs[id]?.name ?? id).join(' · ')}</p></div>}
+      {p.postCareer?.kind==='manager' && <div>
+        <strong>{tr('Entered management')}</strong>
+        <p className="hm-note">{mgr?.clubId
+          ? g.clubs[mgr.clubId]?.name ?? mgr.clubId
+          : mgr ? tr('Available for manager jobs') : tr('Former manager')}</p>
+      </div>}
+      {p.postCareer?.kind==='staff' && <div>
+        <strong>{tr(staffRole ?? 'Former player')}</strong>
+        <p className="hm-note">{tr('Eligible to return to {0} as staff from {1}.',{0:g.clubs[p.postCareer.clubId]?.name ?? p.postCareer.clubId,1:p.postCareer.availableOn})}</p>
+      </div>}
+    </section>}
     <section className="pg-card">
       <h2 className="pg-h">{tr('Recorded career history')}</h2>
       {rows.length ? <div style={{overflowX:'auto'}}><table className="fd-mini">

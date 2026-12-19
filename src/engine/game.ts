@@ -98,7 +98,7 @@ import { facilitiesOf, finishBuilding, trainingFacilityBoost, youthFacilityBonus
 import { dailyTransferRequest, weeklyMood, settlePlayingPromises, recordPlayingPromiseAppearances } from './media';
 import { atmosphere, atmosphereFactor, weeklyDynamics } from './dynamics';
 import { judgeVision, maybeTakeover, takeoverClub, renewVisionIfDone, visionOf } from './vision';
-import { developmentBoost, initStaff, injuryLengthFactor, moraleRecoveryChance, recoveryBonus, refreshPool, youthPotentialBonus } from './staff';
+import { developmentBoost, initStaff, injuryLengthFactor, moraleRecoveryChance, recoveryBonus, refreshIndependentLegendPool, refreshPool, youthPotentialBonus } from './staff';
 import { career, compensation, makeOffers, managerWage, midSeasonVerdict, seasonVerdict, vacanciesAfterSeason } from './career';
 import { NATION, nationCode, nationName } from './nations';
 import { reserveNames } from './namepools';
@@ -695,6 +695,7 @@ function playSlot(state: GameState, live?: { fixtureId: string; lm: LiveMatch })
     payInstallments(state);
     forEachHuman(state, (i) => {
     scoutingTick(state);
+    refreshIndependentLegendPool(state);
     aiBids(state, state.rngState ^ (state.matchday * 104729) ^ (i * 0x51ed27));
     { const cc = state.career; if (cc?.contract && !cc.sacked) cc.earnings = (cc.earnings ?? 0) + cc.contract.wage; }
     weeklyFamiliarity(state);

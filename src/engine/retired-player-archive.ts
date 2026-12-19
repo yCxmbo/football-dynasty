@@ -1,3 +1,4 @@
+import { registerIndependentRetirement } from './independent-retirement';
 import type { GameState, RetiredPlayerArchive } from './types';
 import { removePlayer } from './index';
 import { forEachHuman } from './humans';
@@ -22,6 +23,7 @@ export function archiveRetiredPlayer(s: GameState, playerId: string): boolean {
     ...(p.intl ? { international: structuredClone(p.intl) } : {}),
   };
   (s.retiredPlayerArchive ??= {})[playerId] = snapshot;
+  registerIndependentRetirement(s,p,snapshot);
   removePlayer(s, p);
   forEachHuman(s, () => {
     s.lineup = s.lineup.filter(id => id !== playerId);

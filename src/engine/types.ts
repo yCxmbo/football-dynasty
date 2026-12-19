@@ -139,6 +139,8 @@ export interface RetiredPlayerArchive {
   career: SeasonLine[];
   independentCareer: IndependentPlayerSeasonStats[];
   careerMilestones?: import('./career-milestones').CareerMilestone[];
+  tributeClubIds?: string[];
+  postCareer?: import('./retirement-pathways').PostCareerPath;
   /** Legacy aggregate at retirement; not added to independent totals. */
   current: Player['current'];
   awards?: string[];

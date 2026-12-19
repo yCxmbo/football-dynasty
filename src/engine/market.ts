@@ -21,6 +21,8 @@ import { POS_GROUP } from './ratings';
 import { aiFormation, managerOf } from './managers';
 import { identityFor } from './ai-identity';
 import { recruitmentStyleBonus } from './ai-recruitment';
+import { currentRetirementPlan } from './retirement-plans';
+import { academySuccessors, successionNeeds } from './ai-succession';
 import { slotsOf, fitFor, type Formation } from './match';
 
 export interface Rumour { playerId: string; name: string; fromId: string; toId: string; window: 'Summer' | 'January'; /** 1 = talk, 3 = close to a deal. */ heat: number }
@@ -72,10 +74,11 @@ export function tacticalRecruitmentBonus(p: Player, formation: Formation) {
   return 5 * (fit - 0.8);
 }
 
-function recruitmentProfile(s: GameState, clubId: string) {
+function recruitmentProfile(s: GameState, clubId: string, projectRetirements = false) {
   const squad = firstTeam(s, clubId);
   const groups = new Map<string, Player[]>();
   for (const p of squad) {
+    if (projectRetirements && currentRetirementPlan(s, p)) continue;
     const group = POS_GROUP[p.pos];
     const list = groups.get(group) ?? [];
     list.push(p);
@@ -104,10 +107,11 @@ function targetScore(p: Player, groups: Map<string, Player[]>, avg: number, targ
 export function findTarget(s: GameState, rng: Rng, buyerId: string, pool: Player[], budget: number) {
   const buyer = s.clubs[buyerId];
   const lv = level(s, buyerId);
-  const groups = recruitmentProfile(s, buyerId);
   const formation = isHuman(s, buyerId) ? undefined : aiFormation(s, buyerId);
+  const groups = recruitmentProfile(s, buyerId, !!formation);
   const targets = formation ? tacticalDepthTargets(formation) : depthTargets;
   const identity = formation ? identityFor(managerOf(s, buyerId)?.id ?? buyerId) : 'balanced';
+  const needs = formation ? successionNeeds(s, firstTeam(s, buyerId), targets) : [];
   const options: { p: Player; score: number }[] = [];
   for (const p of pool) {
     if (p.ability > lv.avg + 25 || p.ability < lv.avg - 15) continue;
@@ -115,7 +119,8 @@ export function findTarget(s: GameState, rng: Rng, buyerId: string, pool: Player
     if (!seller || p.clubId === buyerId || seller.reputation > buyer.reputation - 3 || p.loan || p.preContract || p.squad !== 'First team') continue;
     if (derbyName(s, p.clubId, buyerId) || marketFee(s, p) > budget) continue;
     const score = targetScore(p, groups, lv.avg, targets, formation);
-    if (Number.isFinite(score)) options.push({ p, score: score + recruitmentStyleBonus(identity, p) + moveAppeal(s, p, buyerId) });
+    const succession = needs.some(n => n.group === POS_GROUP[p.pos]) && p.age <= 27 ? 6 : 0;
+    if (Number.isFinite(score)) options.push({ p, score: score + succession + recruitmentStyleBonus(identity, p) + moveAppeal(s, p, buyerId) });
   }
   options.sort((a, b) => b.score - a.score);
   const shortlist = options.slice(0, 6);
@@ -123,12 +128,14 @@ export function findTarget(s: GameState, rng: Rng, buyerId: string, pool: Player
 }
 
 /** Release surplus depth first, never the only player in a position group. */
-export function surplusPlayer(squad: Player[], incomingId: string) {
+export function surplusPlayer(squad: Player[], incomingId: string, retiringIds: ReadonlySet<string> = new Set()) {
   const counts = new Map<string, number>();
   for (const p of squad) counts.set(POS_GROUP[p.pos], (counts.get(POS_GROUP[p.pos]) ?? 0) + 1);
-  return squad.filter(p => p.id !== incomingId && !p.loan && (counts.get(POS_GROUP[p.pos]) ?? 0) > 1)
+  const future = new Map(counts);
+  for (const p of squad) if (retiringIds.has(p.id)) future.set(POS_GROUP[p.pos], (future.get(POS_GROUP[p.pos]) ?? 0) - 1);
+  return squad.filter(p => p.id !== incomingId && !p.loan && !retiringIds.has(p.id) && (future.get(POS_GROUP[p.pos]) ?? 0) > 1)
     .sort((a, b) => {
-      const excess = (p: Player) => (counts.get(POS_GROUP[p.pos]) ?? 0) - (depthTargets[POS_GROUP[p.pos]] ?? 2);
+      const excess = (p: Player) => (future.get(POS_GROUP[p.pos]) ?? 0) - (depthTargets[POS_GROUP[p.pos]] ?? 2);
       return excess(b) - excess(a) || a.ability - b.ability;
     })[0];
 }
@@ -158,7 +165,8 @@ export function completeDeal(s: GameState, p: Player, buyerId: string, fee: numb
   noteJoined(s, p);
   const ft = firstTeam(s, buyerId);
   if (ft.length > 25) {
-    const out = surplusPlayer(ft, p.id);
+    const retiring = new Set(ft.filter(q => currentRetirementPlan(s, q)).map(q => q.id));
+    const out = surplusPlayer(ft, p.id, retiring);
     if (out) { Object.assign(out, { clubId: FREE_AGENT, captain: false }); noteJoined(s, out); }
   }
   s.rumours = (s.rumours ?? []).filter((r) => r.playerId !== p.id);
@@ -175,6 +183,34 @@ export const spendable = (s: GameState, clubId: string) => {
   return Math.max(0, Math.min(c.transferBudget, cashAllowance));
 };
 
+/** Give affordable, ready academy players first refusal on an announced
+ * vacancy before entering the transfer market. They remain under the normal
+ * senior roster and wage limits; no forced promotion of human squads. */
+export function promoteAcademySuccessors(s: GameState, clubId: string): Player[] {
+  if (!s.experimentalIndependentRollover || isHuman(s, clubId) || !s.clubs[clubId]?.league) return [];
+  const squad = squadOf(s, clubId);
+  const needs = successionNeeds(s, squad, tacticalDepthTargets(aiFormation(s, clubId)));
+  const average = level(s, clubId).avg;
+  const promoted: Player[] = [];
+  let size = squad.filter(p => p.squad === 'First team').length;
+  for (const need of needs) {
+    let vacancies = need.vacancies;
+    for (const p of academySuccessors(squad, need, average)) {
+      if (size >= 25 || vacancies <= 0) break;
+      const wage = wageFor(p.ability, s.clubs[clubId].reputation);
+      if (!aiCanCommitWage(s, clubId, wage, p.wage)) continue;
+      p.squad = 'First team';
+      p.contractType = 'full-time';
+      p.wage = wage;
+      p.contractEnd = contractSeasonYear(s, clubId) + 3;
+      promoted.push(p);
+      size++;
+      vacancies--;
+    }
+  }
+  return promoted;
+}
+
 /** Options for running part of a window's business (deadline day runs it an hour at a time). */
 export interface MarketOpts { /** Only these clubs buy. */ buyer?: (clubId: string) => boolean; /** Leave the window's rumours for a later call. */ keepRumours?: boolean; /** January-sized business whatever the window (late summer deals). */ light?: boolean; /** With `light`: each club's chance of trying a deal (default 0.25). */ chance?: number }
 
@@ -187,6 +223,7 @@ export function runMarket(s: GameState, rng: Rng, window: 'Summer' | 'January', 
   const light = window === 'January' || opts.light;
   const perClub = light ? 1 : 2;
   for (const c of buyers) {
+    promoteAcademySuccessors(s, c.id);
     if (light && !rng.chance(opts.chance ?? 0.25)) continue;
     for (let i = 0; i < perClub; i++) {
       const budget = spendable(s, c.id);

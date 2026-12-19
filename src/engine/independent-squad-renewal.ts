@@ -4,6 +4,7 @@ import { archiveRetiredPlayer } from './retired-player-archive';
 import { asClub, isHuman, forEachHuman } from './humans';
 import { refillSquad, youthIntakeAt } from './game';
 import { dateOf } from './windows';
+import { retirementAge } from './retirement-plans';
 
 /** Run after domestic years advance, and after old statistics are archived.
  * Preserve outstanding loans, and do not consume unrelated free agents.
@@ -19,7 +20,8 @@ export function renewIndependentSquads(s: GameState, country: string, year: numb
   const rng = createRng(s.rngState);
   for (const p of Object.values(s.players)) {
     if (!clubIds.has(p.clubId) || p.loan || p.preContract || p.independentDevelopmentYear !== calendarYear) continue;
-    if (p.age >= 36 || (p.age >= 33 && p.ability < 80)) {
+    const retiring = s.experimentalIndependentRollover ? p.age >= retirementAge(p) : (p.age >= 36 || (p.age >= 33 && p.ability < 80));
+    if (retiring) {
       if (!archiveRetiredPlayer(s, p.id)) return false;
     }
   }

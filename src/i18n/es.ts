@@ -3439,4 +3439,7 @@ export const es: Record<string, string> = {
   "The testimonial for {0} finished {1}.": "El partido homenaje a {0} terminó {1}.",
   "Supporters celebrated the retired player. The match does not count towards competitive records.": "La afición celebró al jugador retirado. El partido no cuenta para los registros oficiales.",
   "Supporters celebrate {0}'s testimonial.": "La afición celebra el homenaje a {0}.",
+  "Retirement announced · final domestic season": "Retiro anunciado · última temporada nacional",
+  "Player announces retirement": "El jugador anuncia su retiro",
+  "The player plans to finish the current domestic campaign before retiring.": "El jugador planea terminar la campaña nacional actual antes de retirarse.",
 };

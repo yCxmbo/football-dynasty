@@ -1,4 +1,5 @@
 import RetiredPlayerProfile from './RetiredPlayerProfile';
+import { currentRetirementPlan } from '../engine/retirement-plans';
 import PlayerClubLegacy from './PlayerClubLegacy';
 import CareerMilestones from './CareerMilestones';
 import PlayerHappiness from './PlayerHappiness';
@@ -74,6 +75,7 @@ export default function PlayerScreen({ g, id, go, act, update }: { g: GameState;
   return (
     <div className="pg-stack player-page" style={{ gap: 16 }}>
       <FD.PlayerProfile player={profileData(g, p, g.currency)} currency={g.currency} scale={youth ? youthScale() : leagueScale(g)} actions={actions} />
+      {currentRetirementPlan(g, p) && <p className="pg-card loan-note">{tr("Retirement announced · final domestic season")}</p>}
       <PlayerHappiness g={g} p={p} />
       <CareerMilestones g={g} p={p} />
       <PlayerClubLegacy g={g} rows={[...(p.independentCareer ?? []),...Object.values(p.independentStats ?? {})]} />

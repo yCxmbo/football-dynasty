@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { newGame, playMatchday, squadOf, startNewSeason, totalMatchdays } from './game';
 import { currentWeek } from './competitions';
-import { findTarget, marketFee, spendable, surplusPlayer, tacticalDepthTargets, tacticalRecruitmentBonus } from './market';
+import { findTarget, marketFee, promoteAcademySuccessors, spendable, surplusPlayer, tacticalDepthTargets, tacticalRecruitmentBonus } from './market';
 import { createRng } from './rng';
 import { POS_GROUP } from './ratings';
 import { realWorld } from '../data/real';
@@ -142,5 +142,46 @@ describe('derby-aware recruitment', () => {
     expect(findTarget(s, createRng(1), 'ash', [p], 10_000_000)?.id).toBe(p.id);
     s.world = { ...s.world, rivalries: [{ a: 'bla', b: 'ash', name: 'Test derby' }] };
     expect(findTarget(s, createRng(1), 'ash', [p], 10_000_000)).toBeUndefined();
+  });
+});
+
+describe('retirement-aware transfer decisions', () => {
+  it('protects an announced retiree and sole future positional cover from surplus release', () => {
+    const s = newGame({ seed: 22, userClubId: 'ash', managerName: 'T', currency: 'EUR' });
+    const squad = squadOf(s, 'ash').filter(p => p.squad === 'First team');
+    const [veteran, keeper] = squad.filter(p => p.pos === 'GK');
+    const rest = squad.filter(p => p.pos !== 'GK');
+    veteran.ability = 1; keeper.ability = 2;
+    const out = surplusPlayer([veteran, keeper, ...rest], rest[0].id, new Set([veteran.id]));
+    expect(out).toBeDefined();
+    expect([veteran.id, keeper.id]).not.toContain(out?.id);
+  });
+
+  it('promotes an affordable academy successor once without forcing human promotions', () => {
+    const s = newGame({ seed: 21, userClubId: 'ash', managerName: 'T', currency: 'EUR' });
+    s.experimentalIndependentRollover = true;
+    const club = s.clubs.bla;
+    s.independentDomesticSeasons = { [club.league!]: { year: s.year } };
+    const squad = squadOf(s, club.id);
+    const keepers = squad.filter(p => p.pos === 'GK' && p.squad === 'First team');
+    const veteran = keepers[0];
+    const prospect = keepers[1];
+    for (const p of squad.filter(p => p.pos === 'GK')) {
+      if (p !== veteran) { p.squad = 'U21'; p.age = 19; p.ability = 30; }
+    }
+    delete veteran.loan; delete veteran.preContract;
+    delete prospect.loan; delete prospect.preContract;
+    veteran.ability = 110;
+    veteran.retirementPlan = { clubId: club.id, country: club.country, season: s.year, announcedOn: '2027-01-03' };
+    prospect.ability = 145; prospect.potential = 160;
+    club.balance = 100_000_000;
+    club.wageBudget = 0;
+    expect(promoteAcademySuccessors(s, club.id)).toEqual([]);
+    club.wageBudget = 100_000_000;
+    expect(promoteAcademySuccessors(s, club.id).map(p => p.id)).toEqual([prospect.id]);
+    expect(prospect.squad).toBe('First team');
+    expect(prospect.contractEnd).toBe(s.year + 3);
+    expect(promoteAcademySuccessors(s, club.id)).toEqual([]);
+    expect(promoteAcademySuccessors(s, 'ash')).toEqual([]);
   });
 });

@@ -8,7 +8,7 @@ import { transferBanned } from './rules';
 import { derbyName } from './rivalries';
 import { aiFormation } from './managers';
 import { slotsOf } from './match';
-import { aiLoanPerformance, monitoredAILoan } from './ai-loan-monitor';
+import { aiLoanPerformance, monitoredAILoan, successfulAILoan } from './ai-loan-monitor';
 import { endLoan, moveOnLoan } from './loans';
 
 const LIMIT = 2;
@@ -134,4 +134,33 @@ export function recallAIUnderusedLoans(s: GameState, parentIds: readonly string[
     recalled.push(p);
   }
   return recalled;
+}
+
+/** Both clubs must still benefit from continued employment at the borrower.
+ * Check permanent parent coverage as if the loaned player were back in his
+ * original squad, and the borrower's natural-position starting opportunity. */
+export function canContinueAILoan(s: GameState, p: Player, year: number): boolean {
+  const l = p.loan;
+  if (!l || !monitoredAILoan(s, p) || l.until !== year || p.preContract || p.injuredFor > 0 ||
+      p.contractEnd <= year || s.transferListedAI?.includes(p.id)) return false;
+  const parent = s.clubs[l.from], borrower = s.clubs[p.clubId];
+  const source = recordOf(s, parent.id), destination = recordOf(s, borrower.id);
+  if (!source || !destination || source.year !== year || destination.year !== year ||
+      derbyName(s, parent.id, borrower.id) || transferBanned(s, borrower.id, dateOf(s))) return false;
+  const retained = seniors(s, parent.id).filter(q => !q.loan && !q.preContract && !currentRetirementPlan(s, q));
+  const owned = { ...p, clubId: parent.id, squad: l.squad, loan: undefined };
+  if (!canSpareForLoan(owned, retained, slotsOf(aiFormation(s, parent.id)))) return false;
+  return loanOpportunity(p, seniors(s, borrower.id).filter(q => q.id !== p.id), slotsOf(aiFormation(s, borrower.id))) !== undefined;
+}
+
+/** Only one extra domestic campaign, with a contract covering the full
+ * loan and time remaining afterwards. No fees or extra wages are invented. */
+export function canExtendAILoan(s: GameState, p: Player, year: number): boolean {
+  const l = p.loan;
+  if (!l || (l.extensions ?? 0) >= 1 || p.age > 22 || p.potential - p.ability < 10 ||
+      p.contractEnd <= year + 1 || !canContinueAILoan(s, p, year) ||
+      !successfulAILoan(p, dateOf(s))) return false;
+  const parent = recordOf(s, l.from), borrower = recordOf(s, p.clubId);
+  return parent?.finalizedYear === year && borrower?.finalizedYear === year &&
+    aiCanCommitWage(s, p.clubId, p.wage, p.wage);
 }

@@ -3,7 +3,8 @@ import { newGame } from './game';
 import { squadOf, wageBillOf } from './index';
 import { canSpareForLoan, loanOpportunity, recallAIUnderusedLoans, runAILoans } from './ai-loans';
 import { returnLoans } from './loans';
-import { aiLoanPerformance, recordAILoanMatch } from './ai-loan-monitor';
+import { buySuccessfulAILoans } from './market';
+import { aiLoanPerformance, recordAILoanMatch, successfulAILoan } from './ai-loan-monitor';
 import type { Fixture, Player } from './types';
 
 const player = (id: string, pos: Player['pos'] = 'CM', extra: Partial<Player> = {}) =>
@@ -140,5 +141,76 @@ describe('independent AI development loans', () => {
     expect(wageBillOf(s, parent.id)).toBe(before + p.wage);
     expect(recallAIUnderusedLoans(s, [parent.id])).toEqual([]);
     expect(runAILoans(s, [borrower.id])).toEqual([]);
+  });
+
+  function goodSpell(p: Player, dates: string[], minutes = 80, rating = 7.1) {
+    p.loan!.monitor = { matches: dates.map((date, i) => ({ fixtureId: 'successful-' + i, date, minutes, rating })) };
+  }
+  const datesIn = (month: string) => Array.from({ length: 8 }, (_, i) => month + '-' + (10 + i));
+
+  it('requires sustained recent competitive performance for a continuation', () => {
+    const { s, p, borrower } = setup();
+    expect(runAILoans(s, [borrower.id])).toEqual([p]);
+    goodSpell(p, datesIn('2028-12'));
+    expect(successfulAILoan(p, '2029-01-20', true)).toBe(true);
+    expect(successfulAILoan(p, '2029-04-20')).toBe(false);
+    goodSpell(p, datesIn('2028-12'), 40, 7.1);
+    expect(successfulAILoan(p, '2029-01-20')).toBe(false);
+    goodSpell(p, datesIn('2028-12'), 80, 6.7);
+    expect(successfulAILoan(p, '2029-01-20')).toBe(true);
+    expect(successfulAILoan(p, '2029-01-20', true)).toBe(false);
+  });
+
+  it('extends a successful affordable loan for one further campaign without fees or changing its parent contract', () => {
+    const { s, p, parent, borrower } = setup();
+    p.contractEnd = 2030;
+    expect(runAILoans(s, [borrower.id])).toEqual([p]);
+    goodSpell(p, datesIn('2029-05'));
+    s.today = '2029-06-01';
+    s.independentDomesticSeasons![parent.league!].finalizedYear = 2028;
+    s.independentDomesticSeasons![borrower.league!].finalizedYear = 2028;
+    const before = borrower.balance;
+    returnLoans(s, undefined, borrower.country);
+    expect(p.clubId).toBe(borrower.id);
+    expect(p.loan).toMatchObject({ from: parent.id, until: 2029, extensions: 1, monitor: { matches: [] } });
+    expect(p.contractEnd).toBe(2030);
+    expect(borrower.balance).toBe(before);
+    returnLoans(s, undefined, borrower.country);
+    expect(p.loan?.until).toBe(2029);
+    // The extended loan returns at its next expiry, not an indefinite renewal.
+    s.independentDomesticSeasons![parent.league!] = { year: 2029, finalizedYear: 2029 };
+    s.independentDomesticSeasons![borrower.league!] = { year: 2029, finalizedYear: 2029 };
+    s.today = '2030-06-01';
+    goodSpell(p, datesIn('2030-05'));
+    p.contractEnd = 2032;
+    returnLoans(s, undefined, borrower.country);
+    expect(p.clubId).toBe(parent.id);
+    expect(p.loan).toBeUndefined();
+  });
+
+  it('buys a successful loanee only within real financial and registration constraints', () => {
+    const { s, p, parent, borrower } = setup();
+    p.age = 22; p.potential = 125; p.value = 2_000_000;
+    expect(runAILoans(s, [borrower.id])).toEqual([p]);
+    goodSpell(p, datesIn('2028-12'));
+    s.today = '2029-01-20';
+    borrower.balance = 500_000_000;
+    borrower.transferBudget = 0;
+    borrower.wageBudget = wageBillOf(s, borrower.id) + 100_000;
+    expect(buySuccessfulAILoans(s, [borrower.id], '2028/29')).toEqual([]);
+    borrower.transferBudget = 100_000_000;
+    s.today = '2029-03-01';
+    expect(buySuccessfulAILoans(s, [borrower.id], '2028/29')).toEqual([]);
+    s.today = '2029-01-20';
+    delete p.releaseClause;
+    const buyerCash = borrower.balance, parentCash = parent.balance, budget = borrower.transferBudget;
+    expect(buySuccessfulAILoans(s, [borrower.id], '2028/29')).toEqual([p]);
+    expect(p.clubId).toBe(borrower.id);
+    expect(p.loan).toBeUndefined();
+    expect(p.contractType).toBe('full-time');
+    expect(borrower.balance).toBe(buyerCash - 2_000_000);
+    expect(borrower.transferBudget).toBe(budget - 2_000_000);
+    expect(parent.balance).toBe(parentCash + 2_000_000);
+    expect(buySuccessfulAILoans(s, [borrower.id], '2028/29')).toEqual([]);
   });
 });

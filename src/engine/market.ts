@@ -2,7 +2,10 @@ import { contractSeasonYear, newContractEnd } from './contract-years';
 import { loyaltyWageFactor, moveAppeal } from './transfer-preferences';
 import { derbyName } from './rivalries';
 import { aiOwnerPolicy } from './owner-policy';
-import { recallAIUnderusedLoans, runAILoans } from './ai-loans';
+import { successfulAILoan } from './ai-loan-monitor';
+import { endLoan } from './loans';
+import { dateOf, openWindow } from './windows';
+import { canContinueAILoan, recallAIUnderusedLoans, runAILoans } from './ai-loans';
 import { wantsOut } from './contracts';
 import { aiCanCommitWage, aiRenewalYears } from './ai-wages';
 import { inAdministration } from './distress';
@@ -271,6 +274,38 @@ export function renewAIExpiringContracts(s: GameState, clubId: string): Player[]
   return renewed;
 }
 
+/** Turn a proven development loan into a real permanent deal only during
+ * the registration window. Use the normal market fee, net wage check and
+ * settlement, including seller reinvestment and outstanding sell-on clauses. */
+export function buySuccessfulAILoans(s: GameState, buyerIds: readonly string[], season: string): Player[] {
+  if (!s.experimentalIndependentRollover || !s.independentDomesticSeasons) return [];
+  const ids = new Set(buyerIds), today = dateOf(s);
+  const bought: Player[] = [];
+  for (const p of Object.values(s.players)) {
+    const l = p.loan;
+    if (!l || !ids.has(p.clubId) || p.age < 21 || p.age > 24 || p.potential - p.ability > 20 ||
+        !successfulAILoan(p, today, true)) continue;
+    const buyer = s.clubs[p.clubId];
+    const record = buyer?.league ? s.independentDomesticSeasons[buyer.league] : undefined;
+    const parent = s.clubs[l.from];
+    const source = parent?.league ? s.independentDomesticSeasons[parent.league] : undefined;
+    if (!record || !source || record.finalizedYear === record.year || source.finalizedYear === source.year ||
+        !openWindow(s, buyer.country) || !canContinueAILoan(s, p, record.year)) continue;
+    const owned: Player = { ...p, clubId: parent.id, squad: l.squad, loan: undefined };
+    const stance = aiSaleAssessment(s, owned);
+    if (stance?.stance === 'blocked' || stance?.stance === 'reluctant') continue;
+    const fee = marketFee(s, owned, stance);
+    const wage = marketWage(s, owned, buyer.id);
+    if (!Number.isFinite(fee) || fee <= 0 || fee > spendable(s, buyer.id) ||
+        !aiCanCommitWage(s, buyer.id, wage, p.wage)) continue;
+    endLoan(s, p);
+    p.squad = 'First team'; p.contractType = 'full-time';
+    completeDeal(s, p, buyer.id, fee, season);
+    bought.push(p);
+  }
+  return bought;
+}
+
 /** Options for running part of a window's business (deadline day runs it an hour at a time). */
 export interface MarketOpts { /** Only these clubs buy. */ buyer?: (clubId: string) => boolean; /** Leave the window's rumours for a later call. */ keepRumours?: boolean; /** January-sized business whatever the window (late summer deals). */ light?: boolean; /** With `light`: each club's chance of trying a deal (default 0.25). */ chance?: number }
 
@@ -280,7 +315,10 @@ export function runMarket(s: GameState, rng: Rng, window: 'Summer' | 'January', 
   const pool = marketPool(s);
   const done: Player[] = [];
   const eligible = Object.values(s.clubs).filter((c) => !isHuman(s, c.id) && c.league && (!country || c.country === country) && (!opts.buyer || opts.buyer(c.id)));
-  if (s.experimentalIndependentRollover) recallAIUnderusedLoans(s, eligible.map(c => c.id));
+  if (s.experimentalIndependentRollover) {
+    recallAIUnderusedLoans(s, eligible.map(c => c.id));
+    done.push(...buySuccessfulAILoans(s, eligible.map(c => c.id), season));
+  }
   if (s.experimentalIndependentRollover && window === 'January') for (const c of eligible) renewAIExpiringContracts(s, c.id);
   const buyers = eligible.filter(c => c.reputation >= 45).sort((a, b) => b.reputation - a.reputation);
   const light = window === 'January' || opts.light;

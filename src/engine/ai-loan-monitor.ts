@@ -53,3 +53,19 @@ export function aiLoanPerformance(p: Player, date: string) {
     rating: rated.length ? rated.reduce((sum, m) => sum + m.rating!, 0) / rated.length : undefined,
     underused: elapsed >= 60 && matches.length >= 6 && share < 0.25 };
 }
+
+/** A sustained successful spell, rather than a brief run of appearances.
+ * The purchase decision uses a stricter performance bar than an extension. */
+export function successfulAILoan(p: Player, date: string, purchase = false): boolean {
+  const at = p.loan?.at?.date;
+  const elapsed = at ? (Date.parse(date) - Date.parse(at)) / DAY : NaN;
+  if (!Number.isFinite(elapsed) || elapsed < 90) return false;
+  const latest = (p.loan?.monitor?.matches ?? []).filter(m => m.date <= date)
+    .reduce((last, m) => m.date > last ? m.date : last, '');
+  const age = (Date.parse(date) - Date.parse(latest)) / DAY;
+  if (!Number.isFinite(age) || age > 60) return false;
+  const report = aiLoanPerformance(p, date);
+  return report.games >= 8 && report.apps >= 6 &&
+    report.share >= (purchase ? 0.65 : 0.55) &&
+    (report.rating ?? 0) >= (purchase ? 6.8 : 6.6);
+}

@@ -1,3 +1,4 @@
+import { canExtendAILoan } from './ai-loans';
 import { primaryRegistrationWindow } from './season-profiles';
 import { contractSeasonYear, newContractEnd } from './contract-years';
 import { derbyName } from './rivalries';
@@ -16,7 +17,7 @@ import { dateOf, windowsFor } from './windows';
 import { seasonLabel, type GameState, type InboxMessage, type Player, type Squad } from './types';
 import { recordTransfer } from './records';
 
-export interface Loan { /** Optional observed competitive opportunities for AI development loans. */ monitor?: import('./ai-loan-monitor').AILoanMonitor; from: string; until: number; squad: Squad; /** Where he stood when the loan began (for reports). */ at?: LoanStart;
+export interface Loan { /** Number of negotiated extra domestic campaigns. */ extensions?: number; /** Optional observed competitive opportunities for AI development loans. */ monitor?: import('./ai-loan-monitor').AILoanMonitor; from: string; until: number; squad: Squad; /** Where he stood when the loan began (for reports). */ at?: LoanStart;
   /** An obligation to buy: at the end the move becomes permanent, unconditionally (true) or if a target is met. */ obligation?: boolean | LoanTarget;
   /** An option to buy at the end, for this fee (the borrowing club decides). */ option?: { fee: number } }
 /** What turns a conditional obligation into a permanent move: appearances on loan, a share of the club's games, the club staying up. */
@@ -186,6 +187,13 @@ export function returnLoans(s: GameState, relegated: (clubId: string) => boolean
     if (country === undefined && record) continue;
     if (l.until > (record?.year ?? s.year)) continue;
     const borrower = p.clubId, from = l.from;
+    if (country !== undefined && record && canExtendAILoan(s, p, record.year)) {
+      l.until = record.year + 1;
+      l.extensions = (l.extensions ?? 0) + 1;
+      l.at = startOf(s, p);
+      l.monitor = { matches: [] };
+      continue;
+    }
     if (l.obligation === true || (l.obligation && targetMet(s, p, l.obligation, relegated))) { makePermanent(s, p, l.obligation === true ? 'obligation' : 'target', l.option?.fee); continue; }
     if (l.option && isHuman(s, borrower)) { offerOption(s, p, l.option.fee, l.obligation ? 'missed' : undefined); endLoan(s, p); continue; }
     if (l.option && !isHuman(s, borrower) && wantsOption(s, p, l.option.fee)) { makePermanent(s, p, 'option', l.option.fee); continue; }

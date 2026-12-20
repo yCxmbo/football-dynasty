@@ -23,6 +23,7 @@ import { identityFor } from './ai-identity';
 import { recruitmentStyleBonus } from './ai-recruitment';
 import { currentRetirementPlan } from './retirement-plans';
 import { academySuccessors, successionNeeds } from './ai-succession';
+import { squadStrategy, squadStrategyBonus, type SquadStrategy } from './ai-squad-strategy';
 import { slotsOf, fitFor, type Formation } from './match';
 
 export interface Rumour { playerId: string; name: string; fromId: string; toId: string; window: 'Summer' | 'January'; /** 1 = talk, 3 = close to a deal. */ heat: number }
@@ -112,18 +113,30 @@ export function findTarget(s: GameState, rng: Rng, buyerId: string, pool: Player
   const targets = formation ? tacticalDepthTargets(formation) : depthTargets;
   const identity = formation ? identityFor(managerOf(s, buyerId)?.id ?? buyerId) : 'balanced';
   const needs = formation ? successionNeeds(s, firstTeam(s, buyerId), targets) : [];
+  const strategic = !!formation && !!s.experimentalIndependentRollover;
+  const wageBill = strategic ? wageBillOf(s, buyerId) : 0;
+  const strategyBudget = strategic ? Math.min(budget, spendable(s, buyerId)) : budget;
+  const strategy = strategic ? squadStrategy(buyer, firstTeam(s, buyerId), wageBill, strategyBudget) : 'balanced';
+  const headroom = buyer.wageBudget - wageBill;
   const options: { p: Player; score: number }[] = [];
   for (const p of pool) {
     if (p.ability > lv.avg + 25 || p.ability < lv.avg - 15) continue;
     const seller = s.clubs[p.clubId];
     if (!seller || p.clubId === buyerId || seller.reputation > buyer.reputation - 3 || p.loan || p.preContract || p.squad !== 'First team') continue;
-    if (derbyName(s, p.clubId, buyerId) || marketFee(s, p) > budget) continue;
+    const fee = marketFee(s, p);
+    if (derbyName(s, p.clubId, buyerId) || fee > budget) continue;
+    const wage = strategic ? marketWage(s, p, buyerId) : 0;
+    // Do not shortlist unaffordable wages ahead of feasible alternatives.
+    if (strategic && (inAdministration(buyer) || buyer.balance < 0 || !Number.isFinite(wage) || wage < 0 || wage > headroom)) continue;
     const score = targetScore(p, groups, lv.avg, targets, formation);
     const succession = needs.some(n => n.group === POS_GROUP[p.pos]) && p.age <= 27 ? 6 : 0;
-    if (Number.isFinite(score)) options.push({ p, score: score + succession + recruitmentStyleBonus(identity, p) + moveAppeal(s, p, buyerId) });
+    const strategyBonus = strategic ? squadStrategyBonus(strategy, p, lv.avg, fee, strategyBudget, wage, headroom) : 0;
+    if (Number.isFinite(score)) options.push({ p, score: score + succession + strategyBonus + recruitmentStyleBonus(identity, p) + moveAppeal(s, p, buyerId) });
   }
   options.sort((a, b) => b.score - a.score);
-  const shortlist = options.slice(0, 6);
+  // Retain some scouting variation, without letting a poor strategic fit
+  // win simply because it happened to be the sixth-highest option.
+  const shortlist = strategic ? options.slice(0, 6).filter(o => o.score >= options[0].score - 5) : options.slice(0, 6);
   return shortlist.length ? shortlist[rng.int(0, shortlist.length - 1)].p : undefined;
 }
 
@@ -183,6 +196,13 @@ export const spendable = (s: GameState, clubId: string) => {
   return Math.max(0, Math.min(c.transferBudget, cashAllowance));
 };
 
+/** Current simulated AI direction for club profiles. Recomputed, not saved. */
+export function clubRecruitmentStrategy(s: GameState, clubId: string): SquadStrategy | undefined {
+  const c = s.clubs[clubId];
+  if (!s.experimentalIndependentRollover || !c?.league || isHuman(s, clubId)) return;
+  return squadStrategy(c, firstTeam(s, clubId), wageBillOf(s, clubId), spendable(s, clubId));
+}
+
 /** Give affordable, ready academy players first refusal on an announced
  * vacancy before entering the transfer market. They remain under the normal
  * senior roster and wage limits; no forced promotion of human squads. */
@@ -232,6 +252,7 @@ export function runMarket(s: GameState, rng: Rng, window: 'Summer' | 'January', 
       const r = (s.rumours ?? []).find((x) => x.toId === c.id && x.window === window && s.players[x.playerId]?.clubId === x.fromId && x.fromId !== s.userClubId);
       let p = r && rng.chance(0.45 + r.heat * 0.15) ? s.players[r.playerId] : undefined;
       if (p && (derbyName(s, p.clubId, c.id) || isHuman(s, p.clubId) || p.loan || p.preContract || p.squad !== 'First team' || marketFee(s, p) > budget)) p = undefined;
+      if (p && s.experimentalIndependentRollover && !aiCanCommitWage(s, c.id, marketWage(s, p, c.id))) p = undefined;
       p ??= rng.chance(light ? 0.5 : 0.7) ? findTarget(s, rng, c.id, pool, budget) : undefined;
       if (!p) break;
       const fee = marketFee(s, p);

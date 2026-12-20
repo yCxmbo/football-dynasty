@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { newGame, playMatchday, squadOf, startNewSeason, totalMatchdays } from './game';
 import { currentWeek } from './competitions';
-import { findTarget, marketFee, promoteAcademySuccessors, spendable, surplusPlayer, tacticalDepthTargets, tacticalRecruitmentBonus } from './market';
+import { aiSaleAssessment, clubRecruitmentStrategy, findTarget, marketFee, promoteAcademySuccessors, spendable, surplusPlayer, tacticalDepthTargets, tacticalRecruitmentBonus } from './market';
 import { createRng } from './rng';
 import { POS_GROUP } from './ratings';
 import { realWorld } from '../data/real';
@@ -183,5 +183,48 @@ describe('retirement-aware transfer decisions', () => {
     expect(prospect.contractEnd).toBe(s.year + 3);
     expect(promoteAcademySuccessors(s, club.id)).toEqual([]);
     expect(promoteAcademySuccessors(s, 'ash')).toEqual([]);
+  });
+});
+
+describe('strategic AI recruitment', () => {
+  it('shortlists feasible wage commitments rather than unaffordable targets', () => {
+    const s = newGame({ seed: 21, userClubId: 'ash', managerName: 'T', currency: 'EUR' });
+    s.experimentalIndependentRollover = true;
+    const buyer = s.clubs.bla, seller = s.clubs.ash;
+    buyer.reputation = 90; seller.reputation = 50;
+    buyer.balance = 500_000_000; buyer.transferBudget = 100_000_000;
+    s.world = { ...s.world, rivalries: [] };
+    const team = squadOf(s, buyer.id);
+    for (const p of team.filter(p => p.squad === 'First team')) p.ability = 100;
+    buyer.wageBudget = team.reduce((sum, p) => sum + p.wage, 0) + 1_000_000;
+    const [affordable, expensive] = squadOf(s, seller.id).filter(p => p.squad === 'First team' && p.pos === 'GK');
+    for (const p of [affordable, expensive]) {
+      p.ability = 115; p.potential = 130; p.value = 1_000_000; p.age = 24;
+      delete p.loan; delete p.preContract;
+    }
+    affordable.wage = 5_000; expensive.wage = 10_000_000;
+    expect(findTarget(s, createRng(1), buyer.id, [expensive, affordable], 10_000_000)?.id).toBe(affordable.id);
+    expect(findTarget(s, createRng(1), buyer.id, [expensive], 10_000_000)).toBeUndefined();
+    expect(clubRecruitmentStrategy(s, seller.id)).toBeUndefined();
+    expect(clubRecruitmentStrategy(s, buyer.id)).toBeDefined();
+  });
+});
+
+describe('seller-side AI market decisions', () => {
+  it('blocks routine approaches for an essential keeper even when the fee is affordable', () => {
+    const s = newGame({ seed: 21, userClubId: 'ash', managerName: 'T', currency: 'EUR' });
+    s.experimentalIndependentRollover = true;
+    s.clubs.ash.reputation = 90; s.clubs.bla.reputation = 50;
+    s.world = { ...s.world, rivalries: [] };
+    for (const p of squadOf(s, 'ash').filter(p => p.squad === 'First team')) p.ability = 100;
+    const [target, backup, ...extra] = squadOf(s, 'bla').filter(p => p.squad === 'First team' && p.pos === 'GK');
+    for (const p of extra) p.squad = 'U21';
+    target.ability = 115; target.age = 25; target.value = 1_000_000;
+    delete target.loan; delete target.preContract;
+    delete backup.loan; delete backup.preContract;
+    expect(aiSaleAssessment(s, target)?.stance).toBe('blocked');
+    expect(findTarget(s, createRng(1), 'ash', [target], 10_000_000)).toBeUndefined();
+    s.experimentalIndependentRollover = false;
+    expect(findTarget(s, createRng(1), 'ash', [target], 10_000_000)?.id).toBe(target.id);
   });
 });

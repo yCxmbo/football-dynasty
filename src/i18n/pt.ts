@@ -3442,4 +3442,8 @@ export const pt: Record<string, string> = {
   "Retirement announced · final domestic season": "Retirada anunciada · última época nacional",
   "Player announces retirement": "Jogador anuncia retirada",
   "The player plans to finish the current domestic campaign before retiring.": "O jogador pretende terminar a atual época nacional antes de se retirar.",
+  "Value-focused recruitment": "Contratações focadas no valor",
+  "Long-term squad rebuild": "Reconstrução do plantel a longo prazo",
+  "Immediate competitiveness": "Competitividade imediata",
+  "Balanced recruitment": "Contratações equilibradas",
 };

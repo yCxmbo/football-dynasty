@@ -2,7 +2,7 @@ import { contractSeasonYear, newContractEnd } from './contract-years';
 import { loyaltyWageFactor, moveAppeal } from './transfer-preferences';
 import { derbyName } from './rivalries';
 import { aiOwnerPolicy } from './owner-policy';
-import { runAILoans } from './ai-loans';
+import { recallAIUnderusedLoans, runAILoans } from './ai-loans';
 import { wantsOut } from './contracts';
 import { aiCanCommitWage, aiRenewalYears } from './ai-wages';
 import { inAdministration } from './distress';
@@ -280,6 +280,7 @@ export function runMarket(s: GameState, rng: Rng, window: 'Summer' | 'January', 
   const pool = marketPool(s);
   const done: Player[] = [];
   const eligible = Object.values(s.clubs).filter((c) => !isHuman(s, c.id) && c.league && (!country || c.country === country) && (!opts.buyer || opts.buyer(c.id)));
+  if (s.experimentalIndependentRollover) recallAIUnderusedLoans(s, eligible.map(c => c.id));
   if (s.experimentalIndependentRollover && window === 'January') for (const c of eligible) renewAIExpiringContracts(s, c.id);
   const buyers = eligible.filter(c => c.reputation >= 45).sort((a, b) => b.reputation - a.reputation);
   const light = window === 'January' || opts.light;

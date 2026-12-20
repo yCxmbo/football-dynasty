@@ -1,3 +1,4 @@
+import { recordAILoanMatch } from './ai-loan-monitor';
 import { recordCareerMilestones, type CareerMilestoneEvent } from './career-milestones';
 import type { GameState, Fixture, DomesticSeasonRecord } from './types';
 
@@ -6,6 +7,7 @@ import type { GameState, Fixture, DomesticSeasonRecord } from './types';
  * Legacy current totals remain unchanged until the UI and settlement migrate. */
 export function recordIndependentPlayerStats(s: GameState, f: Fixture): CareerMilestoneEvent[] {
   if (!f.result || f.comp === 'friendly' || !s.independentDomesticSeasons) return [];
+  recordAILoanMatch(s, f);
   const milestones: CareerMilestoneEvent[] = [];
   const effectiveTime = Date.parse(f.date) + (f.tv?.shift ?? 0)*86_400_000;
   const date = Number.isFinite(effectiveTime) ? new Date(effectiveTime).toISOString().slice(0,10) : '';

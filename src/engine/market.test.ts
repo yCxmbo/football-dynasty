@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { newGame, playMatchday, squadOf, startNewSeason, totalMatchdays } from './game';
 import { currentWeek } from './competitions';
-import { clubRecruitmentStrategy, findTarget, marketFee, promoteAcademySuccessors, spendable, surplusPlayer, tacticalDepthTargets, tacticalRecruitmentBonus } from './market';
+import { aiSaleAssessment, clubRecruitmentStrategy, findTarget, marketFee, promoteAcademySuccessors, spendable, surplusPlayer, tacticalDepthTargets, tacticalRecruitmentBonus } from './market';
 import { createRng } from './rng';
 import { POS_GROUP } from './ratings';
 import { realWorld } from '../data/real';
@@ -207,5 +207,24 @@ describe('strategic AI recruitment', () => {
     expect(findTarget(s, createRng(1), buyer.id, [expensive], 10_000_000)).toBeUndefined();
     expect(clubRecruitmentStrategy(s, seller.id)).toBeUndefined();
     expect(clubRecruitmentStrategy(s, buyer.id)).toBeDefined();
+  });
+});
+
+describe('seller-side AI market decisions', () => {
+  it('blocks routine approaches for an essential keeper even when the fee is affordable', () => {
+    const s = newGame({ seed: 21, userClubId: 'ash', managerName: 'T', currency: 'EUR' });
+    s.experimentalIndependentRollover = true;
+    s.clubs.ash.reputation = 90; s.clubs.bla.reputation = 50;
+    s.world = { ...s.world, rivalries: [] };
+    for (const p of squadOf(s, 'ash').filter(p => p.squad === 'First team')) p.ability = 100;
+    const [target, backup, ...extra] = squadOf(s, 'bla').filter(p => p.squad === 'First team' && p.pos === 'GK');
+    for (const p of extra) p.squad = 'U21';
+    target.ability = 115; target.age = 25; target.value = 1_000_000;
+    delete target.loan; delete target.preContract;
+    delete backup.loan; delete backup.preContract;
+    expect(aiSaleAssessment(s, target)?.stance).toBe('blocked');
+    expect(findTarget(s, createRng(1), 'ash', [target], 10_000_000)).toBeUndefined();
+    s.experimentalIndependentRollover = false;
+    expect(findTarget(s, createRng(1), 'ash', [target], 10_000_000)?.id).toBe(target.id);
   });
 });

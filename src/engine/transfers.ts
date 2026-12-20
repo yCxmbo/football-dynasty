@@ -3,6 +3,7 @@ import { settleContractRequest } from './contract-requests';
 import { contractSeasonYear, newContractEnd } from './contract-years';
 import { derbyName } from './rivalries';
 import { aiRenewalYears } from './ai-wages';
+import { aiOwnerPolicy } from './owner-policy';
 import { inAdministration } from './distress';
 import { pName } from './namesakes';
 import { transferPriority, preferenceWageFactor, loyaltyWageFactor } from './transfer-preferences';
@@ -10,7 +11,7 @@ import { maybeContest, raiseInContest } from './contests';
 import { goalWageFactor } from './goals';
 import { isHuman, otherCtx } from './humans';
 import { noteJoined, squadOf } from './index';
-import { marketFee, spendable } from './market';
+import { aiSaleAssessment, marketFee, spendable } from './market';
 import { scoutPerMatchday } from './staff';
 import { afterTransfer } from './achievements';
 import { fansOnTransfer } from './fans';
@@ -185,6 +186,9 @@ export function sellerStrategy(s: GameState, p: Player) {
   const debt = (s.clubs[p.clubId]?.balance ?? 0) < 0;
   const alternatives = squadOf(s, p.clubId).filter((q) => q.id !== p.id && q.squad === 'First team' &&
     !q.loan && POS_GROUP[q.pos] === POS_GROUP[p.pos] && q.ability >= p.ability * 0.8).length;
+  const sale = aiSaleAssessment(s, p);
+  if (sale?.stance === 'blocked' || sale?.stance === 'reluctant') return { stance: 'protective' as const, acceptance: 1.12, rejection: 0.80, patience: 3, alternatives };
+  if (sale?.stance === 'available') return { stance: 'open' as const, acceptance: 0.88, rejection: 0.58, patience: 6, alternatives };
   if (listed || expiring) return { stance: 'open' as const, acceptance: 0.90, rejection: 0.60, patience: 6, alternatives };
   if (p.squad === 'First team' && alternatives === 0) return { stance: 'protective' as const, acceptance: 1.08, rejection: 0.78, patience: 3, alternatives };
   if (debt) return { stance: 'open' as const, acceptance: 0.93, rejection: 0.65, patience: 5, alternatives };
@@ -291,6 +295,9 @@ export function completeTransfer(s: GameState, p: Player, o: OfferTerms) {
   const club = s.clubs[s.userClubId];
   const from = p.clubId;
   const upfront = Math.round((o.fee * o.upfront) / 100);
+  const sellingClub = s.clubs[from];
+  const reinvestment = s.experimentalIndependentRollover && sellingClub && !isHuman(s, from)
+    ? (inAdministration(sellingClub) ? 0 : aiOwnerPolicy(sellingClub).saleReinvestment) : 0.5;
   afterTransfer(s, o.fee, false);
   fansOnTransfer(s, p, true);
   dealExperience(s);
@@ -300,8 +307,8 @@ export function completeTransfer(s: GameState, p: Player, o: OfferTerms) {
   club.balance -= upfront + o.signingBonus + o.agentFee;
   if (s.ledger) s.ledger.expenses.transfers += upfront + o.signingBonus + o.agentFee;
   const rest = o.fee - upfront;
-  if (rest > 0) s.installments.push({ clubId: s.userClubId, perMatchday: Math.ceil(rest / Math.max(1, Math.round(o.months * 4.3))), remaining: rest, ...(from !== FREE_AGENT && s.clubs[from] ? { toClubId: from, budgetShare: 0.5 } : {}) });
-  if (from !== FREE_AGENT && s.clubs[from]) { s.clubs[from].balance += upfront; s.clubs[from].transferBudget += Math.round(upfront * 0.5); }
+  if (rest > 0) s.installments.push({ clubId: s.userClubId, perMatchday: Math.ceil(rest / Math.max(1, Math.round(o.months * 4.3))), remaining: rest, ...(from !== FREE_AGENT && s.clubs[from] ? { toClubId: from, budgetShare: reinvestment } : {}) });
+  if (from !== FREE_AGENT && s.clubs[from]) { s.clubs[from].balance += upfront; s.clubs[from].transferBudget += Math.round(upfront * reinvestment); }
   if (from !== FREE_AGENT && s.clubs[from]) {
     if (o.sellOn > 0) addClause(s, { kind: 'sellOn', playerId: p.id, holderId: from, pct: o.sellOn });
     if (o.appearanceFee > 0 || o.goalBonus > 0) addClause(s, { kind: 'addOn', playerId: p.id, payerId: s.userClubId, payeeId: from, appFee: o.appearanceFee, goalBonus: o.goalBonus, until: s.year + 3 });
@@ -322,6 +329,7 @@ export function completeTransfer(s: GameState, p: Player, o: OfferTerms) {
     number: freeNumber(s, s.userClubId), captain: false, releaseClause: o.releaseClause || undefined, joined: s.year,
     morale: 'high', injuredFor: p.injuredFor, suspendedFor: 0,
   } satisfies Partial<Player>);
+  if (s.experimentalIndependentRollover && s.transferListedAI) s.transferListedAI = s.transferListedAI.filter(id => id !== p.id);
   s.scouting = s.scouting.filter((id) => id !== p.id);
   s.shortlist = s.shortlist.filter((id) => id !== p.id);
   delete s.knowledge[p.id];

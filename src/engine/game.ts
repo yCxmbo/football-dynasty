@@ -4,6 +4,7 @@ import { applyAITransferRequests } from './ai-dissatisfaction';
 import { boardCrisisEscalated, crisisEffects, progressManagerUnrest } from './manager-support';
 import { progressPlayerTrust } from './player-trust';
 import { applyDailyMorale } from './daily-morale';
+import { progressRetirementPlans } from './retirement-plans';
 import { pickAIBench } from './ai-bench';
 import { recordDevelopmentAppearances, playingTimeDevelopmentFactor } from './playing-time-development';
 import { aiRotationPressure, aiSelectionFactor } from './ai-selection';
@@ -869,6 +870,14 @@ function newDay(state: GameState) {
               body: [stage === 'transfer-request-risk' ? `${p.name} is considering leaving if their situation does not improve.` : `${p.name} is unhappy with their current situation and wants to see improvements.`],
             }));
           });
+          for (const p of progressRetirementPlans(state, today(state))) {
+            if (isHuman(state, p.clubId)) asClub(state, p.clubId, () => addMessage(state, {
+              category: 'media', from: p.name, playerId: p.id,
+              subject: 'Player announces retirement',
+              body: [`${p.name} has announced that this will be their final season in professional football.`, 'The player plans to finish the current domestic campaign before retiring.'],
+              link: { screen: 'player', id: p.id, label: 'Player profile' },
+            }));
+          }
           applyAITransferRequests(state, today(state));
           forEachHuman(state, () => {
             for (const p of squadOf(state, state.userClubId)) {

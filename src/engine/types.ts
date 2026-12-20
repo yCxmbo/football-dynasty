@@ -70,6 +70,8 @@ export interface Player {
   careerMilestones?: import('./career-milestones').CareerMilestone[];
   /** Last absolute calendar year of experimental annual development. */
   independentDevelopmentYear?: number;
+  /** Announced final domestic campaign, scoped to the player's club. */
+  retirementPlan?: import('./retirement-plans').RetirementPlan;
   /** Seasons trained aged 15–21, by club id and by country ('@' + id), for the registration rules (estimated until counted). */
   trained?: Record<string, number>;
   current: { apps: number; goals: number; assists: number; ratingSum: number; /** Goalkeepers playing an hour or more without conceding. */ cleanSheets?: number; /** Player of the match awards. */ potm?: number };
@@ -136,6 +138,7 @@ export interface RetiredPlayerArchive {
   age: number;
   clubId: string;
   retiredOn: string;
+  retirementPlan?: import('./retirement-plans').RetirementPlan;
   career: SeasonLine[];
   independentCareer: IndependentPlayerSeasonStats[];
   careerMilestones?: import('./career-milestones').CareerMilestone[];

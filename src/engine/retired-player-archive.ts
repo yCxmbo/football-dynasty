@@ -3,6 +3,7 @@ import type { GameState, RetiredPlayerArchive } from './types';
 import { removePlayer } from './index';
 import { forEachHuman } from './humans';
 import { dateOf } from './windows';
+import { currentRetirementPlan } from './retirement-plans';
 
 /** Preserve both completed and still-open statistical buckets at retirement.
  * Legacy totals overlap independent totals and are deliberately stored apart.
@@ -18,6 +19,7 @@ export function archiveRetiredPlayer(s: GameState, playerId: string): boolean {
     career: structuredClone(p.career),
     independentCareer: structuredClone([...(p.independentCareer ?? []), ...Object.values(p.independentStats ?? {})]),
     current: structuredClone(p.current),
+    ...(currentRetirementPlan(s, p) ? { retirementPlan: structuredClone(p.retirementPlan!) } : {}),
     ...(p.careerMilestones ? { careerMilestones: structuredClone(p.careerMilestones) } : {}),
     ...(p.awards ? { awards: [...p.awards] } : {}),
     ...(p.intl ? { international: structuredClone(p.intl) } : {}),

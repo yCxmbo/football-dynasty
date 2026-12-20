@@ -51,7 +51,8 @@ Build on existing advanceDay/newDay rather than replacing them blindly.
   - [x] Dynamic AI recruitment strategy and seller-side squad protection (PR #268; CI passed).
   - [x] Strategic retention of essential players and prospects before expiry (PR #269; CI passed; calibration pending).
   - [x] AI development loans for natural-position starters within the same domestic calendar (PR #270; CI passed; calibration pending).
-  - [ ] Match-by-match AI loan monitoring and safe early recalls (submitted in this update; CI and calibration pending).
+  - [x] Match-by-match AI loan monitoring and safe early recalls (PR #271; CI passed; calibration pending).
+  - [ ] Performance-based domestic loan extensions and permanent purchases (submitted in this update; CI and calibration pending).
 - [ ] Daily financial obligations, sponsorship, wages and installments; prevent duplicate weekly charges.
 - [ ] Kickoff times, international breaks and call-ups, deadline-day events.
 - [ ] Morning/afternoon/evening event phases and actionable inbox.

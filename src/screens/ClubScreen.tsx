@@ -4,6 +4,8 @@ import { FD } from '../ds';
 import { leagueDef, leagueTableOf } from '../engine/competitions';
 import { squadOf } from '../engine/game';
 import { managerOf } from '../engine/managers';
+import { clubRecruitmentStrategy } from '../engine/market';
+import { SQUAD_STRATEGY_LABELS } from '../engine/ai-squad-strategy';
 import { managerReputation } from '../engine/nationaljob';
 import { nationName } from '../engine/nations';
 import { knowledgeOf } from '../engine/transfers';
@@ -25,6 +27,7 @@ export default function ClubScreen({ g, id, go }: { g: GameState; id?: string; g
   const table = league ? leagueTableOf(g, league.id) : [];
   const row = table.findIndex((r) => r.clubId === club.id);
   const mgr = managerOf(g, club.id);
+  const strategy = clubRecruitmentStrategy(g, club.id);
   const squad = squadOf(g, club.id).filter((p) => p.squad === 'First team').sort((a, b) => b.ability - a.ability);
   const cas = league ? Object.values(g.players).filter((p) => p.squad === 'First team' && g.clubs[p.clubId]?.league === league.id).map((p) => p.ability) : squad.map((p) => p.ability);
   const scale = cas.length ? { low: Math.min(...cas), high: Math.max(...cas) } : { low: 40, high: 180 };
@@ -68,6 +71,7 @@ export default function ClubScreen({ g, id, go }: { g: GameState; id?: string; g
               {mgr.trophies.length ? <p className="hm-note" style={{ margin: '6px 0 0' }}>{tr("Won: ")}{mgr.trophies.slice(0, 5).join(', ')}</p> : null}
             </>
           ) : <p className="hm-note" style={{ margin: 0 }}>{tr("No manager: the club is looking for one")}{g.career?.vacancies.includes(club.id) ? tr(". You can apply on the Career screen.") : '.'}</p>}
+          {strategy && <p className="hm-note" style={{ margin: '8px 0 0' }}>{tr(SQUAD_STRATEGY_LABELS[strategy])}</p>}
         </section>
 
         <section className="pg-card">

@@ -122,12 +122,18 @@ export function loanIn(s: GameState, playerId: string): string | null {
   return null;
 }
 
+/** Common settlement for a previously validated loan, without touching
+ * a human manager's inbox or shortlist. */
+export function moveOnLoan(s: GameState, p: Player, borrowerId: string) {
+  const from = p.clubId;
+  p.loan = { from, until: contractSeasonYear(s, borrowerId), squad: p.squad, at: startOf(s, p) };
+  p.clubId = borrowerId; p.squad = 'First team'; p.captain = false; p.morale = 'high';
+  noteJoined(s, p);
+}
+
 /** Moves a player to your club on loan, without asking his club (a deal already agreed, e.g. with the other manager). */
 export function takeOnLoan(s: GameState, p: Player) {
-  const from = p.clubId;
-  p.loan = { from, until: contractSeasonYear(s, s.userClubId), squad: p.squad, at: startOf(s, p) };
-  p.clubId = s.userClubId; p.squad = 'First team'; p.captain = false; p.morale = 'high';
-  noteJoined(s, p);
+  moveOnLoan(s, p, s.userClubId);
   s.shortlist = s.shortlist.filter((id) => id !== p.id);
 }
 

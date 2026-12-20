@@ -2,6 +2,7 @@ import { contractSeasonYear, newContractEnd } from './contract-years';
 import { loyaltyWageFactor, moveAppeal } from './transfer-preferences';
 import { derbyName } from './rivalries';
 import { aiOwnerPolicy } from './owner-policy';
+import { runAILoans } from './ai-loans';
 import { wantsOut } from './contracts';
 import { aiCanCommitWage, aiRenewalYears } from './ai-wages';
 import { inAdministration } from './distress';
@@ -304,6 +305,8 @@ export function runMarket(s: GameState, rng: Rng, window: 'Summer' | 'January', 
       done.push(p);
     }
   }
+  // Give clubs that still lack a credible starter a temporary alternative.
+  if (s.experimentalIndependentRollover) runAILoans(s, eligible.map(c => c.id));
   // rumours about your players stay: they turn into bids once the window is open (see aiBids)
   if (!opts.keepRumours) s.rumours = (s.rumours ?? []).filter((x) => x.window !== window || x.fromId === s.userClubId || (country && s.clubs[x.toId]?.country !== country));
   return done;

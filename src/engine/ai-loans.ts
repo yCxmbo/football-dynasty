@@ -1,0 +1,105 @@
+import type { GameState, Player } from './types';
+import { squadOf } from './index';
+import { isHuman } from './humans';
+import { aiCanCommitWage } from './ai-wages';
+import { currentRetirementPlan } from './retirement-plans';
+import { dateOf, openWindow } from './windows';
+import { transferBanned } from './rules';
+import { derbyName } from './rivalries';
+import { aiFormation } from './managers';
+import { slotsOf } from './match';
+import { moveOnLoan } from './loans';
+
+const LIMIT = 2;
+const seniors = (s: GameState, id: string) => squadOf(s, id).filter(p => p.squad === 'First team');
+
+/** Conservative first pass: natural positions only, and a credible path to
+ * the starting XI rather than a nominal place on a bigger bench. */
+export function loanOpportunity(p: Player, senior: readonly Player[], slots: readonly string[]): number | undefined {
+  const starters = slots.filter(pos => pos === p.pos).length;
+  if (!starters || senior.length >= 25) return;
+  const cover = senior.filter(q => q.pos === p.pos).sort((a, b) => b.ability - a.ability);
+  const incumbent = cover[starters - 1];
+  if (incumbent && p.ability < incumbent.ability + 4) return;
+  const average = senior.length ? senior.reduce((sum, q) => sum + q.ability, 0) / senior.length : 60;
+  if (p.ability < average - 12) return;
+  return (incumbent ? p.ability - incumbent.ability : 15) +
+    Math.max(0, starters * 2 - cover.length) * 5 + Math.min(35, p.potential - p.ability) * 0.2;
+}
+
+/** Do not weaken the parent club's permanent depth or lend its starters.
+ * Academy players do not occupy a senior slot, but must be behind an
+ * established player at the parent to justify a development move. */
+export function canSpareForLoan(p: Player, permanent: readonly Player[], slots: readonly string[]): boolean {
+  const retained = permanent.filter(q => q.id !== p.id);
+  const cover = retained.filter(q => q.pos === p.pos);
+  const starters = Math.max(1, slots.filter(pos => pos === p.pos).length);
+  if (p.squad === 'First team' && (retained.length < 18 || cover.length < Math.max(p.pos === 'GK' ? 2 : 1, starters + 1))) return false;
+  return cover.filter(q => q.ability >= p.ability).length >= starters;
+}
+
+function recordOf(s: GameState, id: string) {
+  const league = s.clubs[id]?.league;
+  return league ? s.independentDomesticSeasons?.[league] : undefined;
+}
+
+/** Settle at the existing window market phase, after permanent business.
+ * Loans are actual player moves with normal wages and return receipts.
+ * Same-country, same-season loans avoid cross-calendar return ambiguity. */
+export function runAILoans(s: GameState, borrowerIds: readonly string[]): Player[] {
+  if (!s.experimentalIndependentRollover || !s.independentDomesticSeasons) return [];
+  const today = dateOf(s);
+  const borrowers = [...new Set(borrowerIds)].filter(id => {
+    const c = s.clubs[id], record = recordOf(s, id);
+    return !!c && !!record && record.finalizedYear !== record.year && !isHuman(s, id) &&
+      !!openWindow(s, c.country) && !transferBanned(s, id, today);
+  });
+  if (!borrowers.length) return [];
+  const countries = new Set(borrowers.map(id => s.clubs[id].country));
+  const outgoing = new Map<string, number>();
+  const byCountry = new Map<string, Player[]>();
+  const reserved = new Set((s.loanOptions ?? []).map(o => o.playerId));
+  const listed = new Set(s.transferListedAI ?? []);
+  for (const p of Object.values(s.players)) {
+    if (p.loan) {
+      outgoing.set(p.loan.from, (outgoing.get(p.loan.from) ?? 0) + 1);
+      continue;
+    }
+    const c = s.clubs[p.clubId];
+    if (!c?.league || !countries.has(c.country) || isHuman(s, c.id) || p.age < 18 || p.age > 23 ||
+        p.potential - p.ability < 10 || p.preContract || currentRetirementPlan(s, p) ||
+        p.injuredFor > 0 || reserved.has(p.id) || listed.has(p.id)) continue;
+    const list = byCountry.get(c.country) ?? [];
+    list.push(p);
+    byCountry.set(c.country, list);
+  }
+  const moved: Player[] = [];
+  for (const id of borrowers) {
+    const c = s.clubs[id], record = recordOf(s, id)!;
+    const senior = seniors(s, id);
+    if (senior.length >= 25 || senior.filter(p => p.loan).length >= LIMIT) continue;
+    const slots = slotsOf(aiFormation(s, id));
+    let best: Player | undefined;
+    let bestScore = -Infinity;
+    for (const p of byCountry.get(c.country) ?? []) {
+      const parent = s.clubs[p.clubId], parentRecord = recordOf(s, p.clubId);
+      if (p.loan || !parent || parent.id === id || parent.reputation < c.reputation ||
+          !parentRecord || parentRecord.year !== record.year || parentRecord.finalizedYear === parentRecord.year ||
+          p.contractEnd <= parentRecord.year || (outgoing.get(parent.id) ?? 0) >= LIMIT ||
+          derbyName(s, parent.id, id)) continue;
+      const opportunity = loanOpportunity(p, senior, slots);
+      if (opportunity === undefined || !aiCanCommitWage(s, id, p.wage)) continue;
+      const permanent = seniors(s, parent.id).filter(q => !q.loan && !q.preContract && !currentRetirementPlan(s, q));
+      if (!canSpareForLoan(p, permanent, slotsOf(aiFormation(s, parent.id)))) continue;
+      if (opportunity > bestScore || (opportunity === bestScore && p.id < (best?.id ?? ''))) {
+        best = p; bestScore = opportunity;
+      }
+    }
+    if (!best) continue;
+    const from = best.clubId;
+    moveOnLoan(s, best, id);
+    outgoing.set(from, (outgoing.get(from) ?? 0) + 1);
+    moved.push(best);
+  }
+  return moved;
+}

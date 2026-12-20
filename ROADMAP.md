@@ -48,6 +48,8 @@ Build on existing advanceDay/newDay rather than replacing them blindly.
   - [ ] Individual manager trust and conversation consequences (submitted in this update).
   - [ ] Long-term development and rotation calibration.
 - [ ] Daily transfer negotiations, AI recruitment, scouting and reports.
+  - [x] Dynamic AI recruitment strategy and seller-side squad protection (PR #268; CI passed).
+  - [ ] Strategic retention of essential players and prospects before expiry (submitted in this update; CI and calibration pending).
 - [ ] Daily financial obligations, sponsorship, wages and installments; prevent duplicate weekly charges.
 - [ ] Kickoff times, international breaks and call-ups, deadline-day events.
 - [ ] Morning/afternoon/evening event phases and actionable inbox.

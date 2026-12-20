@@ -2,7 +2,8 @@ import { contractSeasonYear, newContractEnd } from './contract-years';
 import { loyaltyWageFactor, moveAppeal } from './transfer-preferences';
 import { derbyName } from './rivalries';
 import { aiOwnerPolicy } from './owner-policy';
-import { aiCanCommitWage } from './ai-wages';
+import { wantsOut } from './contracts';
+import { aiCanCommitWage, aiRenewalYears } from './ai-wages';
 import { inAdministration } from './distress';
 import { inheritedDebtWeekly } from './inherited-debt';
 /* The transfer market between computer-run clubs: big clubs sign the best players from smaller ones, in the
@@ -248,6 +249,27 @@ export function promoteAcademySuccessors(s: GameState, clubId: string): Player[]
   return promoted;
 }
 
+/** Give expiring core players a decision before the secondary window closes.
+ * Contract end itself is the receipt, so replaying a deadline cannot renew twice.
+ * Leave listed players and unsettled loans/pre-contracts to their own pathways. */
+export function renewAIExpiringContracts(s: GameState, clubId: string): Player[] {
+  const club = s.clubs[clubId];
+  const record = club?.league ? s.independentDomesticSeasons?.[club.league] : undefined;
+  if (!s.experimentalIndependentRollover || !record || record.finalizedYear === record.year || isHuman(s, clubId)) return [];
+  const squad = firstTeam(s, clubId);
+  const renewed: Player[] = [];
+  for (const p of squad) {
+    if (p.contractEnd !== record.year || p.loan || p.preContract || currentRetirementPlan(s, p) ||
+        s.transferListedAI?.includes(p.id) || wantsOut(s, p)) continue;
+    const rank = 1 + squad.filter(q => q.ability > p.ability).length;
+    const years = aiRenewalYears(s, p, rank);
+    if (years < 2) continue; // short-term/distress decisions remain at natural expiry
+    p.contractEnd = record.year + years;
+    renewed.push(p);
+  }
+  return renewed;
+}
+
 /** Options for running part of a window's business (deadline day runs it an hour at a time). */
 export interface MarketOpts { /** Only these clubs buy. */ buyer?: (clubId: string) => boolean; /** Leave the window's rumours for a later call. */ keepRumours?: boolean; /** January-sized business whatever the window (late summer deals). */ light?: boolean; /** With `light`: each club's chance of trying a deal (default 0.25). */ chance?: number }
 
@@ -256,7 +278,9 @@ export interface MarketOpts { /** Only these clubs buy. */ buyer?: (clubId: stri
 export function runMarket(s: GameState, rng: Rng, window: 'Summer' | 'January', season: string, country?: string, opts: MarketOpts = {}) {
   const pool = marketPool(s);
   const done: Player[] = [];
-  const buyers = Object.values(s.clubs).filter((c) => !isHuman(s, c.id) && c.league && c.reputation >= 45 && (!country || c.country === country) && (!opts.buyer || opts.buyer(c.id))).sort((a, b) => b.reputation - a.reputation);
+  const eligible = Object.values(s.clubs).filter((c) => !isHuman(s, c.id) && c.league && (!country || c.country === country) && (!opts.buyer || opts.buyer(c.id)));
+  if (s.experimentalIndependentRollover && window === 'January') for (const c of eligible) renewAIExpiringContracts(s, c.id);
+  const buyers = eligible.filter(c => c.reputation >= 45).sort((a, b) => b.reputation - a.reputation);
   const light = window === 'January' || opts.light;
   const perClub = light ? 1 : 2;
   for (const c of buyers) {

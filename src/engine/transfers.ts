@@ -526,7 +526,7 @@ export function expireContracts(s: GameState, country?: string) {
     if (p.contractType === 'youth' && p.squad !== 'First team') { p.contractEnd = year + 1; continue; }
     if (p.clubId !== s.userClubId) {
       const r = rankAt(s, p, p.clubId);
-      const years = aiRenewalYears(s, p, r);
+      const years = country !== undefined && s.experimentalIndependentRollover && p.squad === 'First team' && wantsOut(s, p) ? 0 : aiRenewalYears(s, p, r);
       if (years) { p.contractEnd = year + years; continue; }
     } else if (honourPreContract(s, p)) {
       inbox(s, { category: 'transfers', from: 'Director of football', subject: `${pName(p)} joins ${clubName(s, p.clubId)}`, body: [`${pName(p)}'s contract has run out and he has joined ${clubName(s, p.clubId)} on the pre-contract he signed.`] });

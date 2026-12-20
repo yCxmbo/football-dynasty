@@ -1,4 +1,5 @@
 import { inAdministration } from './distress';
+import { currentRetirementPlan } from './retirement-plans';
 import { isHuman } from './humans';
 import { squadOf, wageBillOf } from './index';
 import type { GameState, Player } from './types';
@@ -12,14 +13,36 @@ export function aiCanCommitWage(s: GameState, clubId: string, wage: number, repl
   return wageBillOf(s, clubId) + wage - replacedWage <= c.wageBudget;
 }
 
+/** Independent retention is based on usable future depth, not overall rank
+ * alone. A backup keeper or a young prospect can be more valuable than a
+ * higher-rated surplus player. The existing wage remains unchanged. */
+export function strategicRenewalYears(p: Player, senior: readonly Player[], rank: number, tight: boolean): number {
+  const cover = senior.filter(q => q.id !== p.id && q.pos === p.pos).length;
+  const essential = senior.length <= 18 || cover < (p.pos === 'GK' ? 2 : 1) || rank <= 11;
+  const prospect = p.age <= 22 && p.potential - p.ability >= 15 && rank <= 22;
+  if (p.age > 34 || (p.age > 32 && !essential)) return 0;
+  if (tight) return essential ? 1 : 0;
+  if (!essential && !prospect && rank > 16) return 0;
+  if (p.age >= 32) return 1;
+  if (p.age >= 30) return essential ? 2 : 1;
+  return prospect ? 4 : 3;
+}
+
 /** In distress, retain essential players at existing wages on short terms.
  * Release expensive surplus players at natural expiry, never mid-contract.
  */
 export function aiRenewalYears(s: GameState, p: Player, rank: number) {
   const c = s.clubs[p.clubId];
-  if (!c || isHuman(s, c.id) || p.age > 32 || rank > 16) return 0;
+  if (!c || isHuman(s, c.id)) return 0;
+  const strategic = s.experimentalIndependentRollover && p.squad === 'First team';
+  if (!strategic && (p.age > 32 || rank > 16)) return 0;
   const squad = squadOf(s, c.id).filter(q => q.squad === 'First team');
   const tight = inAdministration(c) || c.balance < 0 || wageBillOf(s, c.id) > c.wageBudget;
+  if (strategic) {
+    if (p.loan || p.preContract || currentRetirementPlan(s, p)) return 0;
+    const future = squad.filter(q => !q.loan && !q.preContract && !currentRetirementPlan(s, q));
+    return strategicRenewalYears(p, future, rank, tight);
+  }
   if (!tight) return p.age >= 30 ? 1 : 3;
   const essential = squad.length <= 18 || rank <= 11 || squad.filter(q => q.pos === p.pos).length <= (p.pos === 'GK' ? 2 : 1);
   return essential ? 1 : 0;

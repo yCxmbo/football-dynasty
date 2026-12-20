@@ -8,7 +8,8 @@ import { transferBanned } from './rules';
 import { derbyName } from './rivalries';
 import { aiFormation } from './managers';
 import { slotsOf } from './match';
-import { moveOnLoan } from './loans';
+import { aiLoanPerformance, monitoredAILoan } from './ai-loan-monitor';
+import { endLoan, moveOnLoan } from './loans';
 
 const LIMIT = 2;
 const seniors = (s: GameState, id: string) => squadOf(s, id).filter(p => p.squad === 'First team');
@@ -56,6 +57,7 @@ export function runAILoans(s: GameState, borrowerIds: readonly string[]): Player
   });
   if (!borrowers.length) return [];
   const countries = new Set(borrowers.map(id => s.clubs[id].country));
+  const windows = new Map([...countries].map(country => [country, openWindow(s, country)]));
   const outgoing = new Map<string, number>();
   const byCountry = new Map<string, Player[]>();
   const reserved = new Set((s.loanOptions ?? []).map(o => o.playerId));
@@ -69,6 +71,8 @@ export function runAILoans(s: GameState, borrowerIds: readonly string[]): Player
     if (!c?.league || !countries.has(c.country) || isHuman(s, c.id) || p.age < 18 || p.age > 23 ||
         p.potential - p.ability < 10 || p.preContract || currentRetirementPlan(s, p) ||
         p.injuredFor > 0 || reserved.has(p.id) || listed.has(p.id)) continue;
+    const window = windows.get(c.country);
+    if (window && p.aiLoanRecalledOn && p.aiLoanRecalledOn >= window.from) continue;
     const list = byCountry.get(c.country) ?? [];
     list.push(p);
     byCountry.set(c.country, list);
@@ -98,8 +102,36 @@ export function runAILoans(s: GameState, borrowerIds: readonly string[]): Player
     if (!best) continue;
     const from = best.clubId;
     moveOnLoan(s, best, id);
+    best.loan!.monitor = { matches: [] };
     outgoing.set(from, (outgoing.get(from) ?? 0) + 1);
     moved.push(best);
   }
   return moved;
+}
+
+/** Review at a registration window before new business. A recall must
+ * benefit the player without making the borrowing club unplayable or
+ * forcing the parent to take on unaffordable wages. */
+export function recallAIUnderusedLoans(s: GameState, parentIds: readonly string[]): Player[] {
+  if (!s.experimentalIndependentRollover || !s.independentDomesticSeasons) return [];
+  const parents = new Set(parentIds), today = dateOf(s);
+  const recalled: Player[] = [];
+  for (const p of Object.values(s.players)) {
+    const l = p.loan;
+    if (!l || !parents.has(l.from) || !monitoredAILoan(s, p) || !aiLoanPerformance(p, today).underused ||
+        p.injuredFor > 0 || p.suspendedFor > 0 || (p.injuryReturnOn && p.injuryReturnOn > today) || p.preContract) continue;
+    const parent = s.clubs[l.from], borrower = s.clubs[p.clubId];
+    const record = recordOf(s, parent.id), loanYear = recordOf(s, borrower.id);
+    if (!record || !loanYear || record.year !== loanYear.year || record.finalizedYear === record.year ||
+        loanYear.finalizedYear === loanYear.year || l.until !== loanYear.year || p.contractEnd <= record.year ||
+        !openWindow(s, parent.country) || !aiCanCommitWage(s, parent.id, p.wage)) continue;
+    const parentTeam = seniors(s, parent.id);
+    if (l.squad === 'First team' && loanOpportunity(p, parentTeam, slotsOf(aiFormation(s, parent.id))) === undefined) continue;
+    const retained = seniors(s, borrower.id).filter(q => q.id !== p.id && !q.loan && !q.preContract && !currentRetirementPlan(s, q));
+    if (retained.length < 18 || retained.filter(q => q.pos === p.pos).length < (p.pos === 'GK' ? 2 : 1)) continue;
+    endLoan(s, p);
+    p.aiLoanRecalledOn = today;
+    recalled.push(p);
+  }
+  return recalled;
 }

@@ -16,7 +16,7 @@ import { dateOf, windowsFor } from './windows';
 import { seasonLabel, type GameState, type InboxMessage, type Player, type Squad } from './types';
 import { recordTransfer } from './records';
 
-export interface Loan { from: string; until: number; squad: Squad; /** Where he stood when the loan began (for reports). */ at?: LoanStart;
+export interface Loan { /** Optional observed competitive opportunities for AI development loans. */ monitor?: import('./ai-loan-monitor').AILoanMonitor; from: string; until: number; squad: Squad; /** Where he stood when the loan began (for reports). */ at?: LoanStart;
   /** An obligation to buy: at the end the move becomes permanent, unconditionally (true) or if a target is met. */ obligation?: boolean | LoanTarget;
   /** An option to buy at the end, for this fee (the borrowing club decides). */ option?: { fee: number } }
 /** What turns a conditional obligation into a permanent move: appearances on loan, a share of the club's games, the club staying up. */
@@ -137,7 +137,7 @@ export function takeOnLoan(s: GameState, p: Player) {
   s.shortlist = s.shortlist.filter((id) => id !== p.id);
 }
 
-function endLoan(s: GameState, p: Player) {
+export function endLoan(s: GameState, p: Player) {
   const l = p.loan!;
   if (p.clubId === s.userClubId) s.lineup = s.lineup.filter((id) => id !== p.id);
   p.clubId = l.from; p.squad = l.squad; p.loan = undefined;

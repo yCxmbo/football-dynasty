@@ -92,6 +92,8 @@ export interface Player {
   preContract?: string;
   /** On loan: the owning club, the season it ends, and the squad he returns to. */
   loan?: import('./loans').Loan;
+  /** Last AI early recall, preventing a new loan in the same registration window. */
+  aiLoanRecalledOn?: string;
   /** Your players: contract terms beyond wage and length, open promises, and promises you broke. */
   terms?: import('./negotiation').ContractTerms;
   promises?: import('./negotiation').ContractPromise[];

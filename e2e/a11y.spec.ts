@@ -6,7 +6,19 @@ test('the main screens pass an automated accessibility check', async ({ page }, 
   await setLanguage(page);
   await startCareer(page);
   await axe(page);
-  for (const key of ['s', 't', 'n', 'i', 'l', 'r']) { await goTo(page, key); await axe(page); }
+  for (const key of ['s', 't', 'n', 'i', 'l', 'r']) {
+    await goTo(page, key);
+    if (key === 't') {
+      // The scrollable substitutes list must remain keyboard-accessible
+      // even when no pitch player has been selected and its rows are disabled.
+      const bench = page.getByRole('region', { name: 'Substitutes', exact: true });
+      await expect(bench).toHaveAttribute('tabindex', '0');
+      await expect(bench.locator('button').first()).toBeDisabled();
+      await bench.focus();
+      await expect(bench).toBeFocused();
+    }
+    await axe(page);
+  }
   if (!isPhone(info)) { await page.locator('.fd-sidebar .fd-nav', { hasText: 'Settings' }).click(); await page.waitForTimeout(400); await axe(page); }
   await w.assertClean();
 });

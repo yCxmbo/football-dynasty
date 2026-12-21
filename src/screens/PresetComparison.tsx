@@ -1,3 +1,4 @@
+import TacticalSelect from './TacticalSelect';
 import { useState } from 'react';
 import { STYLE_PRESETS } from '../engine/tactics';
 import { assessPreset } from '../engine/preset-suitability';
@@ -16,13 +17,13 @@ export default function PresetComparison({g,squad}:{g:GameState;squad:Player[]})
   const opponent=STYLE_PRESETS.find(p=>p.id===opp);
   const comparison=open?comparePresets(left,right,opponent):undefined;
   const fits=open?[assessPreset(g,squad,left),assessPreset(g,squad,right)]:[];
-  const options=STYLE_PRESETS.map(p=><option key={p.id} value={p.id}>{tr(p.name)} · {p.formation}</option>);
+  const options=STYLE_PRESETS.map(p=>({value:p.id,label:tr(p.name),detail:p.formation,formation:p.formation}));
   return <section className="pg-card">
     <div className="pg-row"><h2 className="pg-h">Compare tactical styles</h2><button type="button" className="pg-link" aria-expanded={open} onClick={()=>setOpen(v=>!v)}>{open?'Hide comparison':'Compare styles'}</button></div>
     {open&&comparison?<><div className="pg-row" style={{flexWrap:'wrap',gap:8}}>
-      <label className="tac-field"><span className="fd-label">First style</span><select className="fd-input" value={a} onChange={e=>setA(e.target.value)}>{options}</select></label>
-      <label className="tac-field"><span className="fd-label">Second style</span><select className="fd-input" value={b} onChange={e=>setB(e.target.value)}>{options}</select></label>
-      <label className="tac-field"><span className="fd-label">Opposition style</span><select className="fd-input" value={opp} onChange={e=>setOpp(e.target.value)}><option value="">Neutral instructions</option>{options}</select></label>
+      <TacticalSelect label={tr("First style")} value={a} options={options} onChange={setA}/>
+      <TacticalSelect label={tr("Second style")} value={b} options={options} onChange={setB}/>
+      <TacticalSelect label={tr("Opposition style")} value={opp} options={[{value:'',label:tr("Neutral instructions")},...options]} onChange={setOpp}/>
     </div>
     <p className="hm-note">Squad fit estimates use your available players. Engine modifiers compare instructions and role movement against the same opponent; they are not predicted results or full team strengths.</p>
     <div style={{overflowX:'auto'}}><table className="fd-mini"><thead><tr><th>Metric</th><th>{tr(left.name)}</th><th>{tr(right.name)}</th></tr></thead><tbody>

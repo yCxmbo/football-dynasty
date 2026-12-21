@@ -9,7 +9,7 @@ import { forecast } from '../engine/game';
 import { describe as describeWeather } from '../engine/weather';
 import { refereeFor, strictLabel } from '../engine/referees';
 import { FOCUS, focusValue, oppositionReport, rehearsalProgress, rehearsalBoost, setPrep } from '../engine/opposition';
-import { FORMATION_LAYOUT } from '../engine/match';
+import { layoutOf, formationLabel } from '../engine/match';
 import type { Fixture, GameState } from '../engine/types';
 import { badgeUrl } from './badge';
 import type { Screen } from './shared';
@@ -53,7 +53,7 @@ export default function OppReport({ g, f, go, compact, update }: { g: GameState;
       {r.tacticalIdentity ? <p className="hm-note" style={{margin:'6px 0'}}>{r.tacticalIdentity.managerName??'Caretaker'} · {IDENTITY_LABELS[r.tacticalIdentity.identity]} · {r.tacticalIdentity.risk} · {r.tacticalIdentity.flexible?'Adaptable':'System-oriented'}</p>:null}
       <ul className="opp__advice">{r.advice.map((a, i) => <li key={i}>{trMsg(a)}</li>)}</ul>
       <p className="hm-note" style={{ margin: '6px 0 0' }}>
-        {tr('Suggested formation: {0}', { 0: '' })}<strong>{r.suggested}</strong> {following ? <span className="pred-up">{tr("(you're using it: a small edge on the day)")}</span> : <span className="fd-muted">{tr("(you're in {0}; {1} for a small edge)", { 0: g.formation, 1: compact ? tr("switch on the Tactics screen") : tr("pick it below") })}</span>}
+        {tr('Suggested formation: {0}', { 0: '' })}<strong>{r.suggested}</strong> {following ? <span className="pred-up">{tr("(you're using it: a small edge on the day)")}</span> : <span className="fd-muted">{tr("(you're in {0}; {1} for a small edge)", { 0: formationLabel(g.formation), 1: compact ? tr("switch on the Tactics screen") : tr("pick it below") })}</span>}
       </p>
       {!compact ? (
         <>
@@ -61,7 +61,7 @@ export default function OppReport({ g, f, go, compact, update }: { g: GameState;
             onKeyDown={e=>{const i=REPORT_TABS.findIndex(t=>t.id===tab);const next=e.key==='ArrowRight'?(i+1)%REPORT_TABS.length:e.key==='ArrowLeft'?(i+REPORT_TABS.length-1)%REPORT_TABS.length:e.key==='Home'?0:e.key==='End'?REPORT_TABS.length-1:-1;if(next<0)return;e.preventDefault();setTab(REPORT_TABS[next].id);const buttons=e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]');buttons[next]?.focus();}}>
             {REPORT_TABS.map(t=><button key={t.id} id={uid+'-'+t.id} type="button" role="tab" aria-selected={tab===t.id} aria-controls={uid+'-panel-'+t.id} tabIndex={tab===t.id?0:-1} className={'fd-seg__opt'+(tab===t.id?' is-on':'')} onClick={()=>setTab(t.id)}>{t.label}</button>)}
           </div>
-          <p className="hm-note" style={{margin:'6px 0'}}>Predicted XI: {r.formation} · Lineup confidence: {confidenceLabel(confidence.lineup)} · {prep?.focus?'Match focus selected':'No match focus'} · {prep?.pressingPlan?.targets.length??0} pressing targets</p>
+          <p className="hm-note" style={{margin:'6px 0'}}>Predicted XI: {formationLabel(r.formation)} · Lineup confidence: {confidenceLabel(confidence.lineup)} · {prep?.focus?'Match focus selected':'No match focus'} · {prep?.pressingPlan?.targets.length??0} pressing targets</p>
           <div role="tabpanel" id={uid+'-panel-overview'} aria-labelledby={uid+'-overview'} tabIndex={0} hidden={tab!=='overview'}>{tab==='overview'?<>
           <div className="opp__prep"><h3 className="pg-h">Scouting confidence</h3><p className="hm-note">Evidence-based estimates, not calibrated probabilities. Recorded match results remain exact.</p><div className="training-readiness__grid">{(['lineup','attributes','tactics'] as const).map(k=><div key={k}><span className="fd-label">{k}</span><strong>{confidenceLabel(confidence[k])} · {confidence[k]}/100</strong><progress max={100} value={confidence[k]} aria-label={k+' scouting confidence'}/></div>)}</div><p className="hm-note">Assistant {confidence.assistant}/20 · Chief scout {confidence.scout}/20 · Player knowledge {confidence.knowledge}% · Recent matches {confidence.matches} · Formation records {confidence.formationRecords} · Instruction records {confidence.instructionRecords}. Existing player scouting assignments improve knowledge; new recorded matches expand the evidence.</p></div>
           {r.danger.length ? <p className="hm-note" style={{ margin: '8px 0 0' }}>{tr("Danger men: ")}{r.danger.map((d, i) => <span key={d.id}>{i ? ', ' : ''}<button type="button" className="pg-link club-name" onClick={() => go('player', d.id)}><strong>{d.name}</strong></button> ({trMsg(d.why)})</span>)}</p> : null}
@@ -69,7 +69,7 @@ export default function OppReport({ g, f, go, compact, update }: { g: GameState;
             <span className="fd-label">{tr("Their likely eleven · ")}{r.formation}</span>
             <div className="opp__pitch" role="img" aria-label={tr('Likely eleven: {0}', { 0: r.xi.map((x) => `${x.name} (${x.slot})`).join(', ') })}>
               {r.xi.map((x, i) => {
-                const [left, top] = FORMATION_LAYOUT[r.formation][i] ?? [50, 50];
+                const [left, top] = layoutOf(r.formation)[i] ?? [50, 50];
                 const marked = prep?.mark === x.id, danger = r.danger.some((d) => d.id === x.id);
                 return <span key={x.id} className={'opp__dot' + (danger ? ' is-danger' : '') + (marked ? ' is-marked' : '')} style={{ left: left + '%', top: (100 - top) + '%' }}><i />{x.name.split(' ').slice(-1)[0]}</span>;
               })}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { newGame, userLineup } from './game';
-import { FORMATIONS, FORMATION_LAYOUT, slotsOf, type Formation } from './match';
+import { FORMATIONS, layoutOf, slotsOf, type Formation } from './match';
 import { bestRolesAll, defaultRoles, ROLE_BY_ID, rolesFor } from './roles';
 import { reviewTactic } from './review';
 import { INSTRUCTION_OPTIONS } from './instructions';
@@ -8,7 +8,7 @@ import { INSTRUCTION_OPTIONS } from './instructions';
 describe('tactics content', () => {
   it('every formation has a layout and a role for every slot', () => {
     for (const f of Object.keys(FORMATIONS) as Formation[]) {
-      expect(FORMATION_LAYOUT[f]).toHaveLength(11);
+      expect(layoutOf(f)).toHaveLength(11);
       for (const s of slotsOf(f)) expect(rolesFor(s).length).toBeGreaterThan(0);
     }
     expect(Object.keys(FORMATIONS).length).toBeGreaterThanOrEqual(20);

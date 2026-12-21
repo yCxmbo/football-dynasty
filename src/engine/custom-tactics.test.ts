@@ -1,0 +1,63 @@
+import { describe, expect, it } from 'vitest';
+import { BUILTIN_FORMATIONS, createCustomFormation, formationLabel, isFormation, layoutOf, shapeMap, slotsOf } from './match';
+import { addTactic, availableFormations, deleteTactic, MAX_TACTICS, registerCustomFormation, removeCustomFormation, saveActive, tacticsOf } from './tactics';
+import { bestLineup, newGame, setTactics, startUserMatch, useTactic, userFixture, playMatchday } from './game';
+import { changePhaseShape, changeTactic, runToEnd } from './live';
+import { fixRoles } from './roles';
+
+const game=()=>newGame({seed:141,userClubId:'ash',managerName:'T',currency:'EUR'});
+const custom=()=>createCustomFormation('Asymmetric press',slotsOf('4-2-3-1'),layoutOf('4-2-3-1').map<[number,number]>(([x,y],i)=>i===5?[x-5,y-3]:[x,y]))!;
+describe('custom formations and saved tactics',()=>{
+  it('adds eight valid preset layouts and validates a self-contained custom shape',()=>{
+    expect(BUILTIN_FORMATIONS).toHaveLength(28);
+    const f=custom();
+    expect(isFormation(f)).toBe(true);
+    expect(formationLabel(f)).toBe('Asymmetric press');
+    expect(slotsOf(f)).toEqual(slotsOf('4-2-3-1'));
+    expect(layoutOf(f)[5]).not.toEqual(layoutOf('4-2-3-1')[5]);
+    expect(fixRoles(f)).toHaveLength(11);
+    expect(new Set(shapeMap('4-3-3',f)).size).toBe(11);
+    const bad=layoutOf('4-3-3').map(q=>[...q] as [number,number]);bad[1]=bad[2];
+    expect(createCustomFormation('Bad',slotsOf('4-3-3'),bad)).toBeUndefined();
+    expect(createCustomFormation('Bad',['GK','GK',...slotsOf('4-3-3').slice(2)],layoutOf('4-3-3'))).toBeUndefined();
+    expect(isFormation('custom:broken')).toBe(false);
+  });
+  it('persists custom base and phase formations, and independently duplicates and deletes tactics',()=>{
+    const s=game(),f=custom();
+    expect(registerCustomFormation(s,f)).toBe(true);
+    setTactics(s,f,bestLineup(s,f));
+    saveActive(s,{attFormation:'3-2-4-1',defFormation:'5-1-2-2'});
+    expect(addTactic(s,true)).toBe(true);
+    expect(tacticsOf(s).slots).toHaveLength(4);
+    expect(tacticsOf(s).slots[3].formation).toBe(f);
+    saveActive(s,{instr:{tempo:'fast'}});
+    expect(tacticsOf(s).slots[0].instr).not.toBe(tacticsOf(s).slots[3].instr);
+    const restored=JSON.parse(JSON.stringify(s)) as typeof s;
+    expect(availableFormations(restored)).toContain(f);
+    expect(layoutOf(restored.formation)).toEqual(layoutOf(f));
+    expect(removeCustomFormation(restored,f)).toBe(false);
+    useTactic(restored,0);
+    expect(restored.attFormation).toBe('3-2-4-1');
+    expect(deleteTactic(restored,3)).toBe(true);
+    while(tacticsOf(restored).slots.length<MAX_TACTICS) expect(addTactic(restored,false)).toBe(true);
+    expect(addTactic(restored,false)).toBe(false);
+    expect(restored.lineup).toHaveLength(11);
+  });
+  it('uses custom geometry and position assignments in a live match without losing players',()=>{
+    const s=game(),f=custom();
+    registerCustomFormation(s,f);
+    setTactics(s,f,bestLineup(s,f));
+    while (!userFixture(s)) playMatchday(s);
+    const lm=startUserMatch(s)!;
+    const side=lm.home.user?'home':'away';
+    expect(lm[side].formation).toBe(f);
+    changeTactic(lm,side,{formation:'3-2-4-1'});
+    changePhaseShape(lm,side,'attack',f);
+    expect(lm[side].attFormation).toBe(f);
+    changeTactic(lm,side,{formation:f,defFormation:'5-1-2-2'});
+    expect(lm[side].xi).toHaveLength(11);
+    expect(new Set(lm[side].xi).size).toBe(11);
+    runToEnd(lm);
+    expect(lm.done).toBe(true);
+  });
+});

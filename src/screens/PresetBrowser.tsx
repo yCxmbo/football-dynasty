@@ -1,9 +1,10 @@
+import TacticalSelect from './TacticalSelect';
 import { useMemo, useState } from 'react';
 import { browsePresets, CATEGORIES, presetCategory, presetRequirements, type PresetCategory } from '../engine/preset-browser';
 import { recommendPresets } from '../engine/preset-suitability';
 import { presetProfile } from '../engine/preset-comparison';
 import { presetTactic, type StylePreset } from '../engine/tactics';
-import { FORMATION_LAYOUT, slotsOf, type Formation } from '../engine/match';
+import { layoutOf, slotsOf, type Formation } from '../engine/match';
 import { ROLE_BY_ID } from '../engine/roles';
 import { tr, trMsg } from '../i18n';
 import type { GameState, Player } from '../engine/types';
@@ -13,7 +14,7 @@ function Shape({formation,label}:{formation:Formation;label:string}) {
     <svg viewBox="0 0 100 110" role="img" aria-label={label+' '+formation} style={{width:'100%',maxWidth:180,display:'block',margin:'6px auto'}}>
       <rect width="100" height="110" rx="5" fill="#123e34"/>
       <g stroke="#a5c7b8" strokeWidth=".5" fill="none"><rect x="4" y="4" width="92" height="102"/><path d="M4 55H96 M29 4V21H71V4 M29 106V89H71V106"/><circle cx="50" cy="55" r="13"/></g>
-      {FORMATION_LAYOUT[formation].map(([x,y],i)=><circle key={i} cx={x} cy={y*1.1} r="3.6" fill={i===0?'#eab308':'#14b8a6'} stroke="#fff" strokeWidth=".5"/>)}
+      {layoutOf(formation).map(([x,y],i)=><circle key={i} cx={x} cy={y*1.1} r="3.6" fill={i===0?'#eab308':'#14b8a6'} stroke="#fff" strokeWidth=".5"/>)}
     </svg></div>;
 }
 export default function PresetBrowser({g,squad,onApply}:{g:GameState;squad:Player[];onApply:(p:StylePreset)=>void}) {
@@ -27,8 +28,8 @@ export default function PresetBrowser({g,squad,onApply}:{g:GameState;squad:Playe
     <div className="pg-row"><h2 className="pg-h">Tactical style library</h2><button className="pg-link" type="button" aria-expanded={open} onClick={()=>setOpen(v=>!v)}>{open?'Close library':'Browse styles'}</button></div>
     {open?<><div className="pg-row" style={{flexWrap:'wrap',gap:8}}>
       <label className="tac-field"><span className="fd-label">Search styles</span><input className="fd-input" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Name or formation"/></label>
-      <label className="tac-field"><span className="fd-label">Philosophy</span><select className="fd-input" value={category} onChange={e=>setCategory(e.target.value as PresetCategory|'All')}><option>All</option>{CATEGORIES.map(c=><option key={c}>{c}</option>)}</select></label>
-      <label className="tac-field"><span className="fd-label">Sort</span><select className="fd-input" value={sort} onChange={e=>setSort(e.target.value as 'fit'|'name')}><option value="fit">Squad fit</option><option value="name">Name</option></select></label>
+      <TacticalSelect label={tr("Philosophy")} value={category} options={['All',...CATEGORIES].map(c=>({value:c,label:tr(c)}))} onChange={v=>setCategory(v as PresetCategory|'All')}/>
+      <TacticalSelect label={tr("Sort")} value={sort} options={[{value:'fit',label:tr("Squad fit")},{value:'name',label:tr("Name")}]} onChange={v=>setSort(v as 'fit'|'name')}/>
     </div>
     <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,180px),1fr))',gap:8,margin:'12px 0'}}>{results.map(a=><button type="button" key={a.preset.id} aria-pressed={p?.id===a.preset.id} className="fd-input" style={{textAlign:'left',height:'auto',padding:10,borderColor:p?.id===a.preset.id?'#14b8a6':undefined}} onClick={()=>setSelected(a.preset.id)}><strong>{tr(a.preset.name)}</strong><div className="hm-note">{presetCategory(a.preset)} · {a.preset.formation} · {a.score}% fit</div></button>)}</div>
     {!active||!p||!t?<p role="status">No styles match these filters.</p>:<div className="pg-stack">

@@ -15,7 +15,7 @@ import { adaptToMatch, aiInstructions, instructionEffects, type Instructions } f
 /* Minute-by-minute match engine. Every match runs through it: the user's match is ticked live
    (so substitutions change the outcome), every other match is ticked straight to full time.
    A LiveMatch is plain data so it can sit in React state and be cloned cheaply. */
-import { fitFor, FORMATION_LAYOUT, improveLineup, ROLE, shapeMap, slotsOf, type Formation, type MatchMods } from './match';
+import { fitFor, layoutOf, isFormation, formationLabel, improveLineup, ROLE, shapeMap, slotsOf, type Formation, type MatchMods } from './match';
 import { POS_GROUP, clamp } from './ratings';
 import { createRng, type Rng } from './rng';
 import type { ChanceSource, SetPieceOutcome, MatchAnalysis, MatchEvent, MatchResult, Player, PlayerRating } from './types';
@@ -206,7 +206,7 @@ function staticStrength(lm: LiveMatch, s: LiveSide): StaticStrength {
       const p = lm.players[id] as unknown as Player;
       ratio[i] = fitFor(p, outSlots[j]) / Math.max(0.3, fitFor(p, slots[i]));
     }
-    const depth = (f: Formation) => FORMATION_LAYOUT[f].slice(1).reduce((a, q) => a + q[1], 0) / 10;
+    const depth = (f: Formation) => layoutOf(f).slice(1).reduce((a, q) => a + q[1], 0) / 10;
     out = { ratio, depth: depth(s.defFormation) - depth(s.formation) };
   }
   let attackingFit: number | undefined;
@@ -753,7 +753,7 @@ export function runToEnd(lm: LiveMatch) { while (!lm.done) tick(lm); }
 
 /** Change phase shapes without moving the starting XI or altering roles. */
 export function changePhaseShape(lm: LiveMatch, key: SideKey, phase: 'attack' | 'defence', formation?: Formation) {
-  if (lm.done || (formation && !Object.prototype.hasOwnProperty.call(FORMATION_LAYOUT, formation))) return;
+  if (lm.done || (formation && !isFormation(formation))) return;
   const s = lm[key];
   const next = formation === s.formation ? undefined : formation;
   const field = phase === 'attack' ? 'attFormation' : 'defFormation';
@@ -766,6 +766,7 @@ export function changePhaseShape(lm: LiveMatch, key: SideKey, phase: 'attack' | 
 /** Switches a side to another tactic mid-match: the players on the pitch move into the new shape (best fit
     first; a side down to ten leaves an attacking slot empty), with its roles and instructions. */
 export function changeTactic(lm: LiveMatch, key: SideKey, tc: { formation: Formation; defFormation?: Formation; attFormation?: Formation; roles?: SlotRole[]; instr?: Instructions; name?: string }) {
+  if (lm.done || !isFormation(tc.formation)) return;
   const s = lm[key];
   const onField = onPitch(s);
   const slots = slotsOf(tc.formation);
@@ -788,7 +789,7 @@ export function changeTactic(lm: LiveMatch, key: SideKey, tc: { formation: Forma
   s.defFormation = tc.defFormation && tc.defFormation !== tc.formation ? tc.defFormation : undefined;
   strengthCache.delete(s);
   staticCache.delete(s);
-  push(lm, { minute: lm.minute, type: 'chance', side: key, text: `${s.name} change it up${tc.name ? ` (${tc.name})` : ''}: now ${tc.formation}.` });
+  push(lm, { minute: lm.minute, type: 'chance', side: key, text: `${s.name} change it up${tc.name ? ` (${tc.name})` : ''}: now ${formationLabel(tc.formation)}.` });
 }
 
 export function toResult(lm: LiveMatch, homeId: string, awayId: string): { result: MatchResult; conditions: Record<string, number> } {

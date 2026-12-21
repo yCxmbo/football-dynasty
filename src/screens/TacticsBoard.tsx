@@ -2,13 +2,12 @@ import { roleMovement } from '../engine/role-movement';
 import { pName } from '../engine/namesakes';
 import { useState } from 'react';
 import { FD } from '../ds';
-import { available, fitFor, FORMATION_LAYOUT, shapeMap, slotsOf, type Formation } from '../engine/match';
+import { available, fitFor, layoutOf, formationLabel, shapeMap, slotsOf, type Formation } from '../engine/match';
 import { DUTY_NAME, fixRoles, compatibleInstructions, playerInstructionAllowed, PLAYER_INSTR, ROLE_BY_ID, roleStars, rolesFor, type Duty, type PlayerInstr, type SlotRole } from '../engine/roles';
 import type { Player } from '../engine/types';
 import { tr } from '../i18n';
 
-export const LAYOUT = FORMATION_LAYOUT;
-export const FORMATION_LIST = Object.keys(LAYOUT) as Formation[];
+import TacticalSelect from './TacticalSelect';
 
 const fitClass = (p: Player | undefined, slot: string) => {
   if (!p) return 'awkward';
@@ -21,10 +20,11 @@ const cond = (p: Player) => Math.round(p.condition ?? 100);
 /** Pitch with your eleven, roles and duties; pick a slot to change its role, then another slot or a
     substitute to swap players. */
 export default function TacticsBoard({ formation, defFormation, attFormation, roles, xi, bench, onSwap, onRole }: {
-  formation: Formation; defFormation?: Formation; attFormation?: Formation; roles?: SlotRole[]; xi: Player[]; bench: Player[];
+  formation: Formation; defFormation?: Formation; attFormation?: Formation; roles?: SlotRole[]; xi: Array<Player | undefined>; bench: Player[];
   onSwap: (lineup: string[]) => void; onRole: (index: number, role: SlotRole) => void;
 }) {
   const [sel, setSel] = useState<number | null>(null);
+  const [swapMode,setSwapMode] = useState(false);
   const [view, setView] = useState<'base' | 'in' | 'out'>('base');
   const shownFormation = (view === 'out' ? defFormation : view === 'in' ? attFormation : formation) ?? formation;
   const outView = shownFormation !== formation;
@@ -32,37 +32,37 @@ export default function TacticsBoard({ formation, defFormation, attFormation, ro
   const outMap = outView ? shapeMap(formation, shownFormation) : null;
   const outSlots = outView ? slotsOf(shownFormation) : null;
   const rs = fixRoles(formation, roles);
-  const pos = outView ? slots.map((_, i) => LAYOUT[shownFormation][outMap![i]]) : LAYOUT[formation];
+  const pos = outView ? slots.map((_, i) => layoutOf(shownFormation)[outMap![i]]) : layoutOf(formation);
   const movement = roleMovement(rs.map((r, i) => xi[i] ? r : undefined));
-  const ids = xi.map((p) => p.id);
+  const ids = slots.map((_,i)=>xi[i]?.id??'');
   const pickSlot = (i: number) => {
-    if (sel === null) return setSel(i);
-    if (sel === i) return setSel(null);
+    if (sel === null || !swapMode) { setSel(i); return; }
+    if (sel === i) { setSwapMode(false); return; }
     const l = [...ids]; [l[sel], l[i]] = [l[i], l[sel]];
-    onSwap(l); setSel(i);
+    onSwap(l); setSel(i); setSwapMode(false);
   };
   const pickBench = (p: Player) => {
     if (sel === null) return;
     const l = [...ids]; l[sel] = p.id;
-    onSwap(l);
+    onSwap(l); setSwapMode(false);
   };
   const cur = sel !== null ? { slot: slots[sel], p: xi[sel], r: rs[sel] } : null;
   const def = cur ? ROLE_BY_ID[cur.r.role] : undefined;
   return (
     <div className="tb">
       <div className="tb__pitchcol">
-      <div className="tb__toolbar"><h2 className="pg-h">{tr("Formation")}</h2><strong>{shownFormation}</strong><span>{xi.filter(available).length}/{slots.length} · {tr("Players")}</span></div>
+      <div className="tb__toolbar"><h2 className="pg-h">{tr("Formation")}</h2><strong>{formationLabel(shownFormation)}</strong><span>{xi.filter(p=>p && available(p)).length}/{slots.length} · {tr("Players")}</span></div>
       <div className="fd-seg tb__view" role="tablist" aria-label={tr("Shape shown")}>
-        {(['base', 'in', 'out'] as const).map(phase => <button key={phase} type="button" role="tab" aria-selected={view === phase} className={'fd-seg__opt' + (view === phase ? ' is-on' : '')} onClick={() => setView(phase)}>{phase === 'base' ? 'Base · ' + formation : phase === 'in' ? tr("In possession · ") + (attFormation ?? formation) : tr("Out of possession · ") + (defFormation ?? formation)}</button>)}
+        {(['base', 'in', 'out'] as const).map(phase => <button key={phase} type="button" role="tab" aria-selected={view === phase} className={'fd-seg__opt' + (view === phase ? ' is-on' : '')} onClick={() => setView(phase)}>{phase === 'base' ? tr("Base") + ' · ' + formationLabel(formation) : phase === 'in' ? tr("In possession · ") + formationLabel(attFormation ?? formation) : tr("Out of possession · ") + formationLabel(defFormation ?? formation)}</button>)}
       </div>
-      <div className="fd-pitch tb__pitch" role="group" aria-label={tr("Starting eleven, {0}", { 0: shownFormation })}>
+      <div className="fd-pitch tb__pitch" role="group" aria-label={tr("Starting eleven, {0}", { 0: formationLabel(shownFormation) })}>
         <svg className="fd-pitch__lines" viewBox="0 0 100 140" preserveAspectRatio="none" aria-hidden="true">
           <rect x="3" y="3" width="94" height="134" /><line x1="3" y1="70" x2="97" y2="70" /><circle cx="50" cy="70" r="11" />
           <rect x="24" y="3" width="52" height="20" /><rect x="38" y="3" width="24" height="7" /><rect x="24" y="117" width="52" height="20" /><rect x="38" y="130" width="24" height="7" />
         </svg>
         {outView && <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none' }}>
           {pos.map(([x,y], i) => {
-            const [bx,by] = LAYOUT[formation][i];
+            const [bx,by] = layoutOf(formation)[i];
             const dx = x-bx, dy = y-by, len = Math.hypot(dx,dy);
             if (!xi[i] || len < 2) return null;
             const ux = dx/len, uy = dy/len;
@@ -91,12 +91,8 @@ export default function TacticsBoard({ formation, defFormation, attFormation, ro
       <div className="tb__side">
         {cur && def ? (
           <section className="pg-card tb__role">
-            <div className="aw-head"><h3 className="pg-h" style={{ margin: 0 }}>{cur.slot} · {cur.p?.name ?? tr("Empty")}</h3><button type="button" className="pg-link" onClick={() => setSel(null)}>{tr("Done")}</button></div>
-            <label className="sp-field"><span className="fd-label">{tr("Role")}</span>
-              <select className="fd-input" value={cur.r.role} aria-label={tr("Role")} onChange={(e) => { const d = ROLE_BY_ID[e.target.value]; onRole(sel!, { role: d.id, duty: d.duties.includes(cur.r.duty) ? cur.r.duty : d.duties[0], pi: compatibleInstructions(d.id, cur.r.pi) }); }}>
-                {rolesFor(cur.slot).map((r) => <option key={r.id} value={r.id}>{r.name}{cur.p ? ` · ${roleStars(cur.p, r.id)}★` : ''}</option>)}
-              </select>
-            </label>
+            <div className="aw-head"><h3 className="pg-h" style={{ margin: 0 }}>{cur.slot} · {cur.p?.name ?? tr("Empty")}</h3><button type="button" className="pg-link" onClick={() => {setSel(null);setSwapMode(false);}}>{tr("Done")}</button></div>
+            <TacticalSelect label={tr("Role")} value={cur.r.role} options={rolesFor(cur.slot).map(r=>({value:r.id,label:tr(r.name),detail:(cur.p?`${roleStars(cur.p,r.id)}★ · `:'')+tr(r.desc)}))} onChange={value=>{const d=ROLE_BY_ID[value];onRole(sel!,{role:d.id,duty:d.duties.includes(cur.r.duty)?cur.r.duty:d.duties[0],pi:compatibleInstructions(d.id,cur.r.pi)});}}/>
             <div className="fd-seg" role="radiogroup" aria-label={tr("Duty")} style={{ marginTop: 8 }}>
               {(['D', 'S', 'A'] as Duty[]).map((d) => (
                 <button key={d} type="button" role="radio" aria-checked={cur.r.duty === d} disabled={!def.duties.includes(d)} className={'fd-seg__opt' + (cur.r.duty === d ? ' is-on' : '')} onClick={() => onRole(sel!, { ...cur.r, duty: d })}>{DUTY_NAME[d]}</button>
@@ -131,10 +127,10 @@ export default function TacticsBoard({ formation, defFormation, attFormation, ro
                 );
               })}
             </details>
-            <p className="hm-note" style={{ margin: '6px 0 0' }}>{tr("Pick another slot or a substitute to swap him.")}</p>
+            <div className="tactical-role-actions"><button type="button" className={swapMode?'tactical-primary':'tactical-secondary'} aria-pressed={swapMode} onClick={()=>setSwapMode(v=>!v)}>{swapMode?tr("Cancel swap"):tr("Swap player")}</button><span className="hm-note">{swapMode?tr("Choose another pitch position or substitute."):tr("Choose a substitute to replace this player.")}</span></div>
           </section>
-        ) : <p className="hm-note" style={{ margin: '0 0 8px' }}>{tr("Pick a player on the pitch to set his role and duty, or to swap him.")}</p>}
-        <div className="fd-bench tb__bench pg-card">
+        ) : <p className="hm-note" style={{ margin: '0 0 8px' }}>{tr("Select a player to inspect roles, duties and instructions.")}</p>}
+        <div className="fd-bench tb__bench pg-card" role="region" aria-label={tr("Substitutes")} tabIndex={0}>
           <h4 className="pg-h">{tr("Substitutes")} <span className="tb__bench-count">{bench.length}</span></h4>
           {bench.map((p) => (
             <button key={p.id} type="button" className="fd-bench__row" disabled={sel === null} onClick={() => pickBench(p)}>

@@ -1,14 +1,16 @@
 import { familiarityGain } from './manager';
-/* Tactics: three saved tactics (formation, roles and duties, instructions), style presets to start from, and
+/* Tactics: a saved tactical library (formation, roles and duties, instructions), style presets to start from, and
    familiarity. A squad needs time to learn a shape and a way of playing: a new formation or a big change of
    instructions costs a little on the pitch until it has been played a few times. */
 import { DEFAULT_INSTRUCTIONS, withDefaults, type Instructions } from './instructions';
-import { slotsOf, type Formation } from './match';
+import { slotsOf, BUILTIN_FORMATIONS, isFormation, customShape, type Formation } from './match';
 import { fixRoles, type Duty, type SlotRole } from './roles';
 import type { GameState } from './types';
 
 export interface Tactic { name: string; formation: Formation; /** A different shape without the ball (none: the same). */ defFormation?: Formation; attFormation?: Formation; roles: SlotRole[]; instr: Instructions; /** How well the squad knows these instructions, 0–100. */ fam: number }
-export interface TacticsState { slots: Tactic[]; active: number }
+export interface TacticsState { slots: Tactic[]; active: number; customFormations?: Formation[] }
+export const MAX_TACTICS = 12;
+export const MAX_CUSTOM_FORMATIONS = 24;
 
 export interface StylePreset { id: string; name: string; desc: string; formation: Formation; attFormation?: Formation; defFormation?: Formation; roles: Partial<Record<string, Array<[string, Duty]>>>; instr: Partial<Instructions> }
 
@@ -73,7 +75,7 @@ export function presetTactic(p: StylePreset, name = p.name): Tactic {
 
 const PRESET = (id: string) => STYLE_PRESETS.find((p) => p.id === id)!;
 
-/** Your three tactics; the first starts as whatever you play now. */
+/** Existing saves retain their three tactics; new slots can be added. */
 export function tacticsOf(s: GameState): TacticsState {
   if (!s.tactics) {
     s.tactics = { active: 0, slots: [
@@ -133,6 +135,51 @@ export function loadPreset(s: GameState, presetId: string) {
 export function renameTactic(s: GameState, index: number, name: string) {
   const t = tacticsOf(s).slots[index];
   if (t && name.trim()) t.name = name.trim().slice(0, 24);
+}
+
+/** Available formations are scoped to the manager's saved tactic library.
+ * Include shapes referenced by tactics or the active lineup for migrated saves. */
+export function availableFormations(s: Pick<GameState,'tactics'|'formation'|'attFormation'|'defFormation'>): Formation[] {
+  return [...new Set<Formation>([...BUILTIN_FORMATIONS,...(s.tactics?.customFormations ?? []),
+    ...[s.formation,s.attFormation,s.defFormation,...(s.tactics?.slots.flatMap(t=>[t.formation,t.attFormation,t.defFormation]) ?? [])].filter((f): f is Formation=>!!f && isFormation(f))])].filter(isFormation);
+}
+export function registerCustomFormation(s: GameState, formation: Formation): boolean {
+  if (!customShape(formation)) return false;
+  const ts=tacticsOf(s), library=ts.customFormations ??= [];
+  if(library.includes(formation)) return true;
+  if(library.length>=MAX_CUSTOM_FORMATIONS) return false;
+  library.push(formation);
+  return true;
+}
+/** A referenced formation remains available to every saved tactic. */
+export function removeCustomFormation(s: GameState,formation: Formation): boolean {
+  const ts=tacticsOf(s);
+  if (activeShapes(s).includes(formation) || ts.slots.some(t=>[t.formation,t.attFormation,t.defFormation].includes(formation))) return false;
+  if (!ts.customFormations?.includes(formation)) return false;
+  ts.customFormations=ts.customFormations.filter(f=>f!==formation);
+  return true;
+}
+export function addTactic(s: GameState, duplicate: boolean): boolean {
+  const ts=tacticsOf(s);
+  if(ts.slots.length>=MAX_TACTICS) return false;
+  const active=ts.slots[ts.active];
+  let n=ts.slots.length+1;
+  while(ts.slots.some(t=>t.name===`Tactic ${n}`)) n++;
+  const next: Tactic=duplicate ? {...structuredClone(active),name:`Tactic ${n}`} :
+    {name:`Tactic ${n}`,formation:active.formation,roles:fixRoles(active.formation),instr:withDefaults(undefined),fam:30};
+  ts.slots.push(next);
+  switchTactic(s,ts.slots.length-1);
+  return true;
+}
+/** Keep at least one tactic and choose a valid active slot after deletion. */
+export function deleteTactic(s: GameState,index: number): boolean {
+  const ts=tacticsOf(s);
+  if(ts.slots.length<=1 || !Number.isInteger(index) || index<0 || index>=ts.slots.length) return false;
+  ts.slots.splice(index,1);
+  if(index<ts.active) ts.active--;
+  else if(index===ts.active) ts.active=Math.min(index,ts.slots.length-1);
+  applyActive(s);
+  return true;
 }
 
 /* ---------- familiarity ---------- */

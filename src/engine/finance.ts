@@ -1,5 +1,5 @@
 import { validFinanceDate, weeklyDue } from './calendar-obligations';
-import { applyDailyOperatingFinance } from './daily-operating-finance';
+import { applyDailyOperatingFinance, type OperatingRates } from './daily-operating-finance';
 import { applyAIOwnerBudget } from './owner-policy';
 import { annualOwnerInvestment, annualOwnerDividend } from './ownership';
 import { reviewFinancialDistress, inAdministration, acceptOwnerRescue, sanctionAdministration } from './distress';
@@ -63,20 +63,73 @@ import { abroadFactor } from './friendlies';
 /** Operating flows follow calendar dates in a rolling career, including
  * breaks between domestic seasons. Gate/TV and debt still use their existing paths. */
 export function dailyOperatingFinance(s: GameState, date: string): boolean {
-  return applyDailyOperatingFinance(s,date,(state,c) => {
-    const mine = c.id === state.userClubId;
-    return {
-      wages: wageBillOf(state,c.id),
-      staff: (mine ? staffPerWeek(c) * 0.5 + staffWageBill(state) : staffPerWeek(c)) + upkeepPerWeek(state,c.id),
-      stadium: stadiumUpkeepPerWeek(c),
-      sponsorship: mine ? sponsorshipWeek(state,sponsorshipPerWeek(c)) : sponsorshipPerWeek(c),
-      merchandise: merchandisePerWeek(c) * (mine ? abroadFactor(state) : 1),
-    };
+  return applyDailyOperatingFinance(s,date,operatingRates);
+}
+
+/** Same rates used by both actual daily posting and the finance projection. */
+function operatingRates(state: GameState, c: Club): OperatingRates {
+  const mine = c.id === state.userClubId;
+  return {
+    wages: wageBillOf(state,c.id),
+    staff: (mine ? staffPerWeek(c) * 0.5 + staffWageBill(state) : staffPerWeek(c)) + upkeepPerWeek(state,c.id),
+    stadium: stadiumUpkeepPerWeek(c),
+    sponsorship: mine ? sponsorshipWeek(state,sponsorshipPerWeek(c)) : sponsorshipPerWeek(c),
+    merchandise: merchandisePerWeek(c) * (mine ? abroadFactor(state) : 1),
+  };
+}
+
+function weeklyOperatingCosts(r: OperatingRates) {
+  return r.wages + r.staff + r.stadium;
+}
+
+/** A conservative four-week operating projection, not a fixture revenue forecast.
+ * Current rates are held constant, and scheduled outgoing payments are capped
+ * by remaining principal. No speculative revenue or borrowing is assumed. */
+export function cashFlowProjection(s: GameState, clubId: string) {
+  const c = s.clubs[clubId];
+  return asClub(s,clubId,() => {
+    const r = operatingRates(s,c);
+    const weeklyNet = Math.round(r.sponsorship + r.merchandise - weeklyOperatingCosts(r));
+    const installments = s.installments.filter(i => i.clubId === clubId)
+      .reduce((sum,i) => sum + Math.min(i.remaining, 4*i.perMatchday),0);
+    const bank = s.userClubId === clubId ? (s.loans ?? []).reduce((sum,l) => sum + Math.min(l.left,4*l.perWeek),0) : 0;
+    // Reuse the actual debt service formula without mutating the club.
+    const debt = c.inheritedDebt ? { ...c, inheritedDebt: { ...c.inheritedDebt } } : undefined;
+    let inherited = 0;
+    if (debt) for (let week = 0; week < 4; week++) inherited += serviceInheritedDebt(debt,1);
+    const obligations = Math.round(installments + bank + inherited);
+    return { weeklyNet, obligations, projectedBalance: c.balance + 4*weeklyNet - obligations };
   });
 }
 
+/** Review each rolling-calendar club once per elapsed day, even without fixtures.
+ * Existing week counters persist in saved careers; matchday reviews are disabled
+ * for rolling careers so time is not counted twice. */
+export function dailyFinancialDistress(s: GameState, date: string, onTransition?: (clubId: string, entered: boolean) => void): boolean {
+  if (!s.experimentalIndependentRollover || !s.independentDomesticSeasons || !validFinanceDate(date) ||
+      (s.independentDistressDate ?? '') >= date) return false;
+  const installments = new Map<string,number>();
+  for (const i of s.installments) installments.set(i.clubId,(installments.get(i.clubId) ?? 0) + Math.min(i.remaining,i.perMatchday));
+  for (const c of Object.values(s.clubs)) {
+    if (!c.league || !s.independentDomesticSeasons[c.league]) continue;
+    if (!c.financialDistress && c.balance >= -1_000_000) continue;
+    asClub(s,c.id,() => {
+      const bank = c.id === s.userClubId ? (s.loans ?? []).reduce((sum,l) => sum + Math.min(l.left,l.perWeek),0) : 0;
+      const costs = weeklyOperatingCosts(operatingRates(s,c)) + inheritedDebtWeekly(c) + bank + (installments.get(c.id) ?? 0);
+      const was = inAdministration(c);
+      reviewFinancialDistress(c,1/7,costs);
+      sanctionAdministration(s,c,was);
+      if (!isHuman(s,c.id)) acceptOwnerRescue(c);
+      const now = inAdministration(c);
+      if (was !== now) onTransition?.(c.id,now);
+    });
+  }
+  s.independentDistressDate = date;
+  return true;
+}
+
 /** Debt service follows persisted weekly due dates independent of fixtures.
- * Matchday distress reviews remain separate for now. */
+ * Distress is reviewed separately after the day's payments. */
 export function dailyDebtFinance(s: GameState, date: string): boolean {
   if (!s.experimentalIndependentRollover || !s.independentDomesticSeasons || !validFinanceDate(date) ||
       (s.independentDebtFinanceDate ?? '') >= date) return false;
@@ -140,10 +193,12 @@ function clubWeek(s: GameState, c: Club, homeIds: Set<string>, positions: Record
     const debtBefore = c.inheritedDebt?.remaining ?? 0;
     const debtPayment = dailyOperating ? 0 : serviceInheritedDebt(c, w);
     const principalPaid = debtBefore - (c.inheritedDebt?.remaining ?? 0);
-    const wasInAdministration = inAdministration(c);
-    reviewFinancialDistress(c, w, (wages + staff + stadium + debtPayment) / w + (dailyOperating ? inheritedDebtWeekly(c) : 0));
-    sanctionAdministration(s, c, wasInAdministration);
-    if (!isHuman(s, c.id)) acceptOwnerRescue(c);
+    if (!dailyOperating) {
+      const wasInAdministration = inAdministration(c);
+      reviewFinancialDistress(c, w, (wages + staff + stadium + debtPayment) / w);
+      sanctionAdministration(s, c, wasInAdministration);
+      if (!isHuman(s, c.id)) acceptOwnerRescue(c);
+    }
     if (c.id === s.userClubId) {
       const L = s.ledger;
       L.income.gate += income.gate; L.income.tv += income.tv;

@@ -319,6 +319,8 @@ export interface GameState {
   /** Calendar receipt for recurring operating income and expenses. */
   independentOperatingFinanceDate?: string;
   independentDebtFinanceDate?: string;
+  /** Calendar receipt for administration and recovery assessment. */
+  independentDistressDate?: string;
   /** In-progress day and number of successfully completed processing phases. */
   independentDailyProgress?: { date: string; nextPhase: number; winterDeals?: Array<[string, string[]]> };
   /** Last completed intraday checkpoint in the rolling world. */

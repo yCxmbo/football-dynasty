@@ -7,7 +7,7 @@ import { inheritedDebtWeekly, repayInheritedDebt, restructuringOffer, restructur
 import { FD } from '../ds';
 import { reportedDebtFor } from '../data/real/debt';
 import { leagueTable } from '../engine/game';
-import { prizeMoney, wageBillOf } from '../engine/finance';
+import { prizeMoney, wageBillOf, cashFlowProjection } from '../engine/finance';
 import type { GameState, Ledger } from '../engine/types';
 import { seasonLabel } from '../engine/types';
 import { fromCur, toCur } from '../store';
@@ -48,6 +48,7 @@ export default function Finances({ g, update }: { g: GameState; update: (fn: (d:
   const rescue = ownerRescueOffer(club);
   const owner = ownershipOf(club);
   const reportedOwner = reportedOwnershipFor(club.id, g.world.source);
+  const projection = g.experimentalIndependentRollover && g.independentDomesticSeasons ? cashFlowProjection(g,club.id) : undefined;
   const L = g.ledger;
   const inc = incomeExcludingOwnerFunds(L.income), exp = Object.values(L.expenses).reduce((a, b) => a + b, 0);
   const bill = wageBillOf(g, g.userClubId);
@@ -58,7 +59,7 @@ export default function Finances({ g, update }: { g: GameState; update: (fn: (d:
   const n = g.world.leagues.find((l) => l.id === club.league) ? Object.values(g.clubs).filter((c) => c.league === club.league).length : 20;
   return (
     <div className="pg-stack finance-page">
-      <div className="pg-head" style={{ marginBottom: 0 }}><div><h1 className="pg-title">{tr("Finances")}</h1><p className="pg-sub">{seasonLabel(g.year)} so far. Each matchday counts a share of the year's wages, staff costs and sponsorship; prize money arrives at season end.</p></div></div>
+      <div className="pg-head" style={{ marginBottom: 0 }}><div><h1 className="pg-title">{tr("Finances")}</h1><p className="pg-sub">{seasonLabel(g.year)} so far. {projection ? tr("Operating costs and commercial income accrue daily; match revenue is booked separately.") : tr("Each matchday counts a share of the year's wages, staff costs and sponsorship; prize money arrives at season end.")}</p></div></div>
       <div className="tg-effects finance-metrics">
         <div className="pg-card"><span className="pg-h">{tr("Balance")}</span><strong className={club.balance < 0 ? 'fd-money--neg' : ''}><FD.Money amount={toCur(club.balance, cur)} currency={cur} /></strong><span className="hm-note">{tr("Season start ")}<FD.Money amount={toCur(start, cur)} currency={cur} /></span></div>
         <div className="pg-card"><span className="pg-h">{tr("Profit this season")}</span><strong><FD.Money amount={toCur(inc - exp, cur)} currency={cur} signed /></strong><span className="hm-note">{tr("before prize money")}</span></div>
@@ -66,6 +67,14 @@ export default function Finances({ g, update }: { g: GameState; update: (fn: (d:
         <div className="pg-card"><span className="pg-h">{tr("Wage budget")}</span><strong><FD.Money amount={toCur(bill, cur)} currency={cur} perWeek />{tr(" of ")}<FD.Money amount={toCur(club.wageBudget, cur)} currency={cur} perWeek /></strong>
           <span className="fd-meter fd-meter--wide"><span className={`fd-meter__bar fd-meter__bar--${usage !== null && usage > 100 ? 'high' : usage !== null && usage > 92 ? 'medium' : 'low'}`} style={{ width: Math.max(0, Math.min(100, usage ?? 0)) + '%' }} /></span><span className="hm-note">{usage === null ? "—" : `${usage}${tr("% used")}`}</span></div>
       </div>
+      {projection && <section className="pg-card fn-list">
+        <h2 className="pg-h">{tr("Four-week cash-flow projection")}</h2>
+        <p className="hm-note">{tr("Constant operating rates and up to four scheduled repayments; excludes match receipts, incoming transfer payments and other variable income.")}</p>
+        <div className="fn-row"><span>{tr("Weekly operating net")}</span><span/><strong><FD.Money amount={toCur(projection.weeklyNet,cur)} currency={cur} signed perWeek/></strong></div>
+        <div className="fn-row"><span>{tr("Estimated outgoing repayments")}</span><span/><strong><FD.Money amount={toCur(projection.obligations,cur)} currency={cur}/></strong></div>
+        <div className="fn-row"><span>{tr("Projected balance")}</span><span/><strong><FD.Money amount={toCur(projection.projectedBalance,cur)} currency={cur} /></strong></div>
+        {projection.projectedBalance < 0 && <p className="fd-warn">{tr("Cash shortfall projected. Review wages, spending and financing.")}</p>}
+      </section>}
       <section className="pg-card fn-list">
         <h2 className="pg-h">{tr("Club ownership")}</h2>
         <p className="hm-note">{tr("Simulated ownership profile, not verified real-world ownership or personal wealth.")}</p>

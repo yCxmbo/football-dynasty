@@ -1,3 +1,5 @@
+import { weeklyDue } from './calendar-obligations';
+import { dateOf } from './windows';
 import { inAdministration } from './distress';
 /* Your club's commercial deals and borrowing. Sponsors (shirt, kit, stadium naming) offer deals each summer: a
    yearly fee, a length, and a bonus for meeting the board's league target. Bank loans let you borrow against your
@@ -8,7 +10,7 @@ import type { GameState } from './types';
 
 export type SponsorKind = 'shirt' | 'kit' | 'stadium';
 export interface SponsorDeal { id: string; kind: SponsorKind; brand: string; perYear: number; bonus: number; seasons: number; from: number }
-export interface Loan { id: string; amount: number; left: number; perWeek: number; rate: number; until: number }
+export interface Loan { id: string; amount: number; left: number; perWeek: number; rate: number; until: number; nextDueOn?: string }
 
 export const KIND_LABEL: Record<SponsorKind, string> = { shirt: 'Shirt sponsor', kit: 'Kit supplier', stadium: 'Stadium naming rights' };
 const SHARE: Record<SponsorKind, number> = { shirt: 0.55, kit: 0.3, stadium: 0.25 };
@@ -89,13 +91,19 @@ export function takeLoan(s: GameState, amount: number, seasons: number): string 
   const rate = loanRate(s), total = Math.round(amount * (1 + rate * seasons));
   const c = s.clubs[s.userClubId];
   c.balance += amount; c.transferBudget += Math.round(amount * 0.8);
-  (s.loans ??= []).push({ id: `loan${s.nextId++}`, amount, left: total, perWeek: Math.ceil(total / (seasons * 52)), rate, until: s.year + seasons });
+  (s.loans ??= []).push({ id: `loan${s.nextId++}`, amount, left: total, perWeek: Math.ceil(total / (seasons * 52)), rate, until: s.year + seasons, ...(s.experimentalIndependentRollover ? { nextDueOn: weeklyDue(undefined,dateOf(s))?.nextDueOn } : {}) });
   return null;
 }
 /** Each finance week: repayments (weeks = how many weeks this round covers). */
-export function repayLoans(s: GameState, weeks: number) {
+export function repayLoans(s: GameState, weeks: number, date?: string) {
   const c = s.clubs[s.userClubId];
   for (const l of loansOf(s)) {
+    if (date !== undefined) {
+      const schedule = weeklyDue(l.nextDueOn,date);
+      if (!schedule) continue;
+      l.nextDueOn = schedule.nextDueOn;
+      if (!schedule.due) continue;
+    }
     const pay = Math.min(l.left, Math.round(l.perWeek * weeks));
     l.left -= pay; c.balance -= pay;
     if (s.ledger) s.ledger.expenses.staff += pay;

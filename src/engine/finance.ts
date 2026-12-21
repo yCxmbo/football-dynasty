@@ -1,3 +1,4 @@
+import { validFinanceDate, weeklyDue } from './calendar-obligations';
 import { applyDailyOperatingFinance } from './daily-operating-finance';
 import { applyAIOwnerBudget } from './owner-policy';
 import { annualOwnerInvestment, annualOwnerDividend } from './ownership';
@@ -74,6 +75,35 @@ export function dailyOperatingFinance(s: GameState, date: string): boolean {
   });
 }
 
+/** Debt service follows persisted weekly due dates independent of fixtures.
+ * Matchday distress reviews remain separate for now. */
+export function dailyDebtFinance(s: GameState, date: string): boolean {
+  if (!s.experimentalIndependentRollover || !s.independentDomesticSeasons || !validFinanceDate(date) ||
+      (s.independentDebtFinanceDate ?? '') >= date) return false;
+  for (const c of Object.values(s.clubs)) {
+    if (!c.league || !s.independentDomesticSeasons[c.league]) continue;
+    asClub(s,c.id,() => {
+      const mine = c.id === s.userClubId;
+      if (mine && s.loans?.length) repayLoans(s,1,date);
+      const d = c.inheritedDebt;
+      if (!d || d.remaining <= 0) return;
+      const schedule = weeklyDue(d.nextDueOn,date);
+      if (!schedule) return;
+      d.nextDueOn = schedule.nextDueOn;
+      if (!schedule.due) return;
+      const before = d.remaining, payment = serviceInheritedDebt(c,1);
+      if (mine && s.ledger && payment) {
+        const principal = before - d.remaining;
+        s.ledger.expenses.debtPrincipal = (s.ledger.expenses.debtPrincipal ?? 0) + principal;
+        s.ledger.expenses.debtInterest = (s.ledger.expenses.debtInterest ?? 0) + payment - principal;
+        s.ledger.balanceHistory.push(c.balance);
+      }
+    });
+  }
+  s.independentDebtFinanceDate = date;
+  return true;
+}
+
 /** Legacy rounds include recurring costs; rolling careers book those daily. */
 export function financeWeek(s: GameState, leagueIds: Set<string>, homeIds: Set<string>, positions: Record<string, number>, derbyHomes: Set<string> = new Set(), dailyOperating = false) {
   // this round's TV picks: a fee to both clubs, and a Monday crowd is a little smaller
@@ -100,7 +130,7 @@ function clubWeek(s: GameState, c: Club, homeIds: Set<string>, positions: Record
     const fx = mine && homeIds.has(c.id) ? s.fixtures.find((f) => f.matchday === s.matchday && f.homeId === c.id && leagueIds.has(f.comp)) : undefined;
     if (fx) { const g = expectedGate(s, fx); gate = Math.round(g.income * monday); paidCrowd = Math.round(g.crowd * monday); fx.gate = { crowd: Math.round(g.crowd * monday), capacity: g.capacity, income: gate }; if (s.matchPricing) delete s.matchPricing[fx.id]; }
     const income = { gate, tv: l.tv + (tvGame ? tvFee(s, tvGame) : 0), sponsorship: Math.round((mine ? sponsorshipWeek(s, sponsorshipPerWeek(c)) : sponsorshipPerWeek(c)) * w), merchandise: Math.round(merchandisePerWeek(c) * w * (mine ? abroadFactor(s) : 1)) };
-    if (mine && s.loans?.length) repayLoans(s, w);
+    if (!dailyOperating && mine && s.loans?.length) repayLoans(s, w);
     // your own backroom staff are on the books by name; other clubs' staff are a cost by reputation
     const wages = Math.round(wageBillOf(s, c.id) * w), staff = Math.round((c.id === s.userClubId ? staffPerWeek(c) * 0.5 + staffWageBill(s) : staffPerWeek(c)) * w + upkeepPerWeek(s, c.id) * w);
     const stadium = Math.round(stadiumUpkeepPerWeek(c) * w) + matchdayOperatingCost(paidCrowd);
@@ -108,10 +138,10 @@ function clubWeek(s: GameState, c: Club, homeIds: Set<string>, positions: Record
     c.balance += income.gate + income.tv - eventCost;
     if (!dailyOperating) c.balance += income.sponsorship + income.merchandise - wages - staff - (stadium - eventCost);
     const debtBefore = c.inheritedDebt?.remaining ?? 0;
-    const debtPayment = serviceInheritedDebt(c, w);
+    const debtPayment = dailyOperating ? 0 : serviceInheritedDebt(c, w);
     const principalPaid = debtBefore - (c.inheritedDebt?.remaining ?? 0);
     const wasInAdministration = inAdministration(c);
-    reviewFinancialDistress(c, w, (wages + staff + stadium + debtPayment) / w);
+    reviewFinancialDistress(c, w, (wages + staff + stadium + debtPayment) / w + (dailyOperating ? inheritedDebtWeekly(c) : 0));
     sanctionAdministration(s, c, wasInAdministration);
     if (!isHuman(s, c.id)) acceptOwnerRescue(c);
     if (c.id === s.userClubId) {

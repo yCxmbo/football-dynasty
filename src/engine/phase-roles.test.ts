@@ -1,0 +1,72 @@
+import { describe, expect, it } from 'vitest';
+import { bestLineup, newGame, playMatchday, setTactics, startUserMatch, useTactic, userFixture } from './game';
+import { changePhaseShape, changeTactic, liveTacticalStrength, roleSpecials, runToEnd } from './live';
+import { shapeMap, slotsOf } from './match';
+import { phaseRoleAt, phaseRolePlan, phaseRolesInXiOrder } from './phase-roles';
+import { fixRoles, ROLE_BY_ID } from './roles';
+import { activePhaseRoles, addTactic, resetPhaseRoles, saveActive, setPhaseRole, tacticsOf } from './tactics';
+
+const game=()=>newGame({seed:243,userClubId:'ash',managerName:'Test',currency:'EUR'});
+describe('independent phase roles',()=>{
+  it('maps roles to the phase formation and preserves the base lineup slot index',()=>{
+    const base={formation:'4-3-3',attFormation:'3-4-3',roles:fixRoles('4-3-3')} as const;
+    const plan=phaseRolePlan(base,'attack');
+    expect(plan).toHaveLength(11);
+    for(let j=0;j<11;j++)expect(ROLE_BY_ID[plan[j].role].slots).toContain(slotsOf('3-4-3')[j]);
+    const source={...base,attRoles:plan};
+    const map=shapeMap(base.formation,base.attFormation);
+    const xi=phaseRolesInXiOrder(source,'attack');
+    for(let i=0;i<11;i++){expect(xi[i]).toEqual(plan[map[i]]);expect(phaseRoleAt(source,'attack',i)).toEqual(plan[map[i]]);}
+  });
+  it('keeps independent roles and instructions in saved tactics and copies, clearing only a changed phase',()=>{
+    const s=game();
+    setTactics(s,'4-3-3',bestLineup(s,'4-3-3'));
+    saveActive(s,{attFormation:'3-4-3',defFormation:'4-1-4-1'});
+    const base=JSON.stringify(s.roles);
+    const a=slotsOf('3-4-3').indexOf('ST'),d=slotsOf('4-1-4-1').indexOf('ST');
+    setPhaseRole(s,'attack',a,{role:'tf',duty:'S'});
+    setPhaseRole(s,'defence',d,{role:'pf',duty:'D',pi:{press:'more'}});
+    expect(JSON.stringify(s.roles)).toBe(base);
+    expect(activePhaseRoles(s).attRoles?.[a].role).toBe('tf');
+    expect(activePhaseRoles(s).defRoles?.[d].pi?.press).toBe('more');
+    expect(addTactic(s,true)).toBe(true);
+    const restored=JSON.parse(JSON.stringify(s)) as typeof s;
+    expect(activePhaseRoles(restored).attRoles?.[a].role).toBe('tf');
+    saveActive(restored,{attFormation:'4-4-2'});
+    expect(activePhaseRoles(restored).attRoles).toBeUndefined();
+    expect(activePhaseRoles(restored).defRoles?.[d].role).toBe('pf');
+    useTactic(restored,0);
+    expect(activePhaseRoles(restored).attRoles?.[a].role).toBe('tf');
+    resetPhaseRoles(restored,'defence');
+    expect(activePhaseRoles(restored).defRoles).toBeUndefined();
+    expect(tacticsOf(restored).slots[3].defRoles?.[d].role).toBe('pf');
+  });
+  it('uses the phase-specific ratings and specials during matches and tactic switches',()=>{
+    const s=game();
+    while(!userFixture(s))playMatchday(s);
+    setTactics(s,'4-3-3',bestLineup(s,'4-3-3'));
+    saveActive(s,{roles:fixRoles('4-3-3')});
+    const legacy=startUserMatch(s)!;
+    const key=legacy.home.user?'home':'away';
+    const before=liveTacticalStrength(legacy,key);
+    const st=slotsOf('4-3-3').indexOf('ST');
+    setPhaseRole(s,'attack',st,{role:'tf',duty:'S'});
+    setPhaseRole(s,'defence',st,{role:'pf',duty:'D',pi:{press:'more'}});
+    const lm=startUserMatch(s)!;
+    expect(lm[key].xi).toEqual(legacy[key].xi);
+    expect(roleSpecials(lm[key]).target).toBe(true);
+    expect(roleSpecials(lm[key]).presser).toBeGreaterThan(roleSpecials(legacy[key]).presser);
+    const after=liveTacticalStrength(lm,key);
+    expect(after.attack).not.toBe(before.attack);
+    expect(after.defence).not.toBe(before.defence);
+    changePhaseShape(lm,key,'attack','3-4-3');
+    expect(lm[key].attRoles).toBeUndefined();
+    expect(lm[key].defRoles?.[st].role).toBe('pf');
+    changeTactic(lm,key,tacticsOf(s).slots[0]);
+    expect(lm[key].attRoles?.[st].role).toBe('tf');
+    expect(lm[key].defRoles?.[st].role).toBe('pf');
+    runToEnd(lm);
+    expect(lm.done).toBe(true);
+    expect(Number.isFinite(lm.stats.xg[0])).toBe(true);
+  });
+});

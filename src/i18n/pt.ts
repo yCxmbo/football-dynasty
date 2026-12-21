@@ -3548,4 +3548,10 @@ export const pt: Record<string, string> = {
   "Redo": "Refazer",
   "Snap to 5% grid": "Ajustar à grade de 5%",
   "Position is too close to another player.": "A posição está muito próxima de outro jogador.",
+  "Independent phase roles": "Funções independentes por fase",
+  "Inherited role preview": "Prévia das funções herdadas",
+  "Reset phase roles": "Redefinir funções da fase",
+  "Changes in this view apply only to this phase.": "As alterações nesta vista se aplicam apenas a esta fase.",
+  "Edit a role, duty or instruction to customize this phase. Until then the match uses base roles.": "Altere uma função, tarefa ou instrução para personalizar esta fase. Até lá, a partida usa as funções base.",
+  "In possession": "Com posse",
 };

@@ -3548,4 +3548,10 @@ export const es: Record<string, string> = {
   "Redo": "Rehacer",
   "Snap to 5% grid": "Ajustar a la cuadrícula del 5 %",
   "Position is too close to another player.": "La posición está demasiado cerca de otro jugador.",
+  "Independent phase roles": "Roles de fase independientes",
+  "Inherited role preview": "Vista previa de roles heredados",
+  "Reset phase roles": "Restablecer roles de fase",
+  "Changes in this view apply only to this phase.": "Los cambios de esta vista solo se aplican a esta fase.",
+  "Edit a role, duty or instruction to customize this phase. Until then the match uses base roles.": "Modifica un rol, función o instrucción para personalizar esta fase. Hasta entonces, el partido usa los roles base.",
+  "In possession": "Con posesión",
 };

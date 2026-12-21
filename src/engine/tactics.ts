@@ -6,8 +6,9 @@ import { DEFAULT_INSTRUCTIONS, withDefaults, type Instructions } from './instruc
 import { slotsOf, BUILTIN_FORMATIONS, isFormation, customShape, type Formation } from './match';
 import { fixRoles, type Duty, type SlotRole } from './roles';
 import type { GameState } from './types';
+import { phaseFormation, phaseRoleField, phaseRolePlan, normalizedPhasePlans, type RolePhase, type PhaseRolePlan } from './phase-roles';
 
-export interface Tactic { name: string; formation: Formation; /** A different shape without the ball (none: the same). */ defFormation?: Formation; attFormation?: Formation; roles: SlotRole[]; instr: Instructions; /** How well the squad knows these instructions, 0–100. */ fam: number }
+export interface Tactic extends PhaseRolePlan { name: string; formation: Formation; /** A different shape without the ball (none: the same). */ defFormation?: Formation; attFormation?: Formation; roles: SlotRole[]; instr: Instructions; /** How well the squad knows these instructions, 0–100. */ fam: number }
 export interface TacticsState { slots: Tactic[]; active: number; customFormations?: Formation[] }
 export const MAX_TACTICS = 12;
 export const MAX_CUSTOM_FORMATIONS = 24;
@@ -101,9 +102,12 @@ function applyActive(s: GameState) {
 export function saveActive(s: GameState, change: { formation?: Formation; defFormation?: Formation | null; attFormation?: Formation | null; roles?: SlotRole[]; instr?: Partial<Instructions> }) {
   ensureFamiliarity(s);
   const ts = tacticsOf(s), t = ts.slots[ts.active];
+  const beforeAtt=phaseFormation(t,'attack'), beforeDef=phaseFormation(t,'defence');
   if (change.formation && change.formation !== t.formation) { t.formation = change.formation; t.roles = fixRoles(change.formation, t.roles); }
   if (change.attFormation !== undefined) { if (change.attFormation && change.attFormation !== t.formation) t.attFormation = change.attFormation; else delete t.attFormation; }
   if (change.defFormation !== undefined) { if (change.defFormation && change.defFormation !== t.formation) t.defFormation = change.defFormation; else delete t.defFormation; }
+  if (phaseFormation(t,'attack')!==beforeAtt) delete t.attRoles;
+  if (phaseFormation(t,'defence')!==beforeDef) delete t.defRoles;
   if (change.roles) t.roles = fixRoles(t.formation, change.roles);
   if (change.instr) {
     const next = { ...t.instr, ...change.instr };
@@ -112,6 +116,30 @@ export function saveActive(s: GameState, change: { formation?: Formation; defFor
     t.instr = next;
   }
   applyActive(s);
+}
+
+
+/** The saved plan belongs to the tactic, not the player or global manager state. */
+export function setPhaseRole(s: GameState, phase: RolePhase, index: number, role: SlotRole) {
+  const ts=tacticsOf(s), t=ts.slots[ts.active], field=phaseRoleField(phase);
+  const roles=phaseRolePlan(t,phase);
+  if (!Number.isInteger(index)||index<0||index>=roles.length) return;
+  const before=JSON.stringify(roles[index]);
+  roles[index]=role;
+  const next=fixRoles(phaseFormation(t,phase),roles);
+  if(t[field] && JSON.stringify(next[index])===before) return;
+  t[field]=next;
+  t.fam=Math.max(20,t.fam-2);
+}
+export function resetPhaseRoles(s: GameState, phase: RolePhase) {
+  const ts=tacticsOf(s), t=ts.slots[ts.active], field=phaseRoleField(phase);
+  if(t[field]) { delete t[field]; t.fam=Math.max(20,t.fam-2); }
+}
+/** Old saves and contexts without a matching tactic retain the previous match engine behaviour. */
+export function activePhaseRoles(s: GameState): PhaseRolePlan {
+  const t=s.tactics?.slots[s.tactics.active];
+  if(!t||t.formation!==s.formation||phaseFormation(t,'attack')!==phaseFormation(s,'attack')||phaseFormation(t,'defence')!==phaseFormation(s,'defence')) return {};
+  return normalizedPhasePlans(t);
 }
 
 /** Switches to another saved tactic. */

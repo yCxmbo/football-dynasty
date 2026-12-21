@@ -3548,4 +3548,10 @@ export const de: Record<string, string> = {
   "Redo": "Wiederholen",
   "Snap to 5% grid": "Am 5-%-Raster ausrichten",
   "Position is too close to another player.": "Die Position liegt zu nah an einem anderen Spieler.",
+  "Independent phase roles": "Unabhängige Phasenrollen",
+  "Inherited role preview": "Vorschau übernommener Rollen",
+  "Reset phase roles": "Phasenrollen zurücksetzen",
+  "Changes in this view apply only to this phase.": "Änderungen in dieser Ansicht gelten nur für diese Phase.",
+  "Edit a role, duty or instruction to customize this phase. Until then the match uses base roles.": "Ändere eine Rolle, Aufgabe oder Anweisung, um diese Phase anzupassen. Bis dahin nutzt das Spiel die Grundrollen.",
+  "In possession": "In Ballbesitz",
 };

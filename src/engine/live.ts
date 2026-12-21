@@ -4,6 +4,7 @@ import { pName } from './namesakes';
 import { aerial, cornerFactor, cornerRecipientWeight, cornerExecution, defensiveCornerFactor, cornerCounterRisk, counterRisk, freeKickFactor, freeKickRecipientWeight, freeKickExecution, defensiveFreeKickFactor, throwInProfile, throwReceiverWeight, orderedTakers, specialistReceiverFactor, specialistDefenceFactor, specialistCounterCover, DEFAULT_ROUTINES, routineKey, routineLearningFactor, type RoutineKind, type Routines } from './routines';
 import { partnershipMap, unitCohesion, type PartnershipMap } from './partnerships';
 import { learnedRoleFactor, roleKnowledge, type RoleKnowledge } from './role-familiarity';
+import { normalizedPhasePlans, phaseFormation, phaseRoleAt, phaseRoleField, phaseRolesInXiOrder, type PhaseRolePlan, type RolePhase } from './phase-roles';
 import { bestRoles, fixRoles, instrEffect, ROLE_BY_ID, roleFactor, roleStars, slotShape, type SlotRole } from './roles';
 import { chooseAIFormation } from './ai-formation';
 import { identityFor, identityPlan } from './ai-identity';
@@ -60,7 +61,7 @@ export function starsFor(p: Snap, role: string) {
 interface Perf { base: number; goals: number; assists: number; saves: number; card?: 'yellow' | 'red'; onAt: number; offAt?: number; injured?: boolean }
 type SideKey = 'home' | 'away';
 export interface SetPieceTakers { pen?: string; fk?: string; corner?: string }
-export interface LiveSide { pressingPlan?: PressingPlan; transitionKnowledge?: TransitionKnowledge; managerKey?: string; /** "Never give up": a little more threat from 75′ while behind (dynamics.ts). */ resolve?: number; formation: Formation; xi: Array<string | null>; bench: string[]; subsUsed: number; boost: number; injury: number; user: boolean; name: string; /** Style tilt: attack and defence multipliers. */ atk?: number; def?: number; /** Team talks count this much more. */ talk?: number; /** The captain (else the best leader on the pitch) and chosen set-piece takers. */ captain?: string; takers?: SetPieceTakers; /** Team instructions (computer-run sides change theirs with the score). */ instr?: Instructions; /** Role and duty per slot. */ roles?: SlotRole[]; /** Shape without the ball, if different. */ defFormation?: Formation; attFormation?: Formation; /** Man-marked by the opponent: gets fewer chances. */ marked?: string; /** Your set-piece routines. */ routines?: Routines; /** A touchline shout in effect, and the minute of the last one. */ shout?: { kind: ShoutKind; until: number; factor: number; fouls: number }; lastShout?: number; /** Opposition instructions the other side has put on this side's players. */ instrOn?: Record<string, OppInstr> }
+export interface LiveSide extends PhaseRolePlan { pressingPlan?: PressingPlan; transitionKnowledge?: TransitionKnowledge; managerKey?: string; /** "Never give up": a little more threat from 75′ while behind (dynamics.ts). */ resolve?: number; formation: Formation; xi: Array<string | null>; bench: string[]; subsUsed: number; boost: number; injury: number; user: boolean; name: string; /** Style tilt: attack and defence multipliers. */ atk?: number; def?: number; /** Team talks count this much more. */ talk?: number; /** The captain (else the best leader on the pitch) and chosen set-piece takers. */ captain?: string; takers?: SetPieceTakers; /** Team instructions (computer-run sides change theirs with the score). */ instr?: Instructions; /** Role and duty per slot. */ roles?: SlotRole[]; /** Shape without the ball, if different. */ defFormation?: Formation; attFormation?: Formation; /** Man-marked by the opponent: gets fewer chances. */ marked?: string; /** Your set-piece routines. */ routines?: Routines; /** A touchline shout in effect, and the minute of the last one. */ shout?: { kind: ShoutKind; until: number; factor: number; fouls: number }; lastShout?: number; /** Opposition instructions the other side has put on this side's players. */ instrOn?: Record<string, OppInstr> }
 export interface LiveMatch {
   /** Minutes added at the end of the second half (set when 90 is reached). */
   added?: number;
@@ -100,9 +101,9 @@ const surname = (n: string) => { const i = n.indexOf(' '); return i < 0 ? n : n.
 /** Tired players play worse: full strength above 85%, about −10% at 55%. */
 export const conditionFactor = (c: number) => (c >= 85 ? 1 : 0.7 + c * 0.0035);
 
-export function createLive(seed: number, home: { xi: Player[]; bench: Player[]; formation: Formation; name: string; managerKey?: string; user?: boolean; resolve?: number; tilt?: { atk: number; def: number; talk: number }; captain?: string; takers?: SetPieceTakers; instr?: Instructions; roles?: SlotRole[]; defFormation?: Formation; attFormation?: Formation; /** One of this side's players man-marked by the opponent. */ marked?: string; routines?: Routines; pressingPlan?: PressingPlan }, away: typeof home, venue: string, mods: MatchMods = {}): LiveMatch {
+export function createLive(seed: number, home: { xi: Player[]; bench: Player[]; formation: Formation; name: string; managerKey?: string; user?: boolean; resolve?: number; tilt?: { atk: number; def: number; talk: number }; captain?: string; takers?: SetPieceTakers; instr?: Instructions; roles?: SlotRole[]; attRoles?: SlotRole[]; defRoles?: SlotRole[]; defFormation?: Formation; attFormation?: Formation; /** One of this side's players man-marked by the opponent. */ marked?: string; routines?: Routines; pressingPlan?: PressingPlan }, away: typeof home, venue: string, mods: MatchMods = {}): LiveMatch {
   const prepare = (s: typeof home): typeof home => {
-    if (s.user || s.defFormation) return s;
+    if (s.user || s.defFormation || s.attRoles || s.defRoles) return s;
     const choice = chooseAIFormation(identityFor(s.managerKey ?? s.name), s.formation, s.xi);
     if (choice.formation === s.formation && choice.xi === s.xi) return s;
     return { ...s, ...choice, roles: bestRoles(choice.formation, choice.xi) };
@@ -122,7 +123,7 @@ export function createLive(seed: number, home: { xi: Player[]; bench: Player[]; 
   for (const p of all) if (p.tag && all.some((q) => q !== p && q.name === p.name)) players[p.id].name = pName(p);
   for (const p of home.xi) perf[p.id] = { base: 6.3 + rng.normal(0, 0.3), goals: 0, assists: 0, saves: 0, onAt: 0 };
   for (const p of away.xi) perf[p.id] = { base: 6.3 + rng.normal(0, 0.3), goals: 0, assists: 0, saves: 0, onAt: 0 };
-  const side = (s: typeof home, boost = 1, injury = 1): LiveSide => ({ formation: s.formation, xi: s.xi.map((p) => p.id), bench: s.bench.map((p) => p.id), subsUsed: 0, boost, injury, user: !!s.user, name: s.name, ...(s.user ? { transitionKnowledge: lineupTransitions(s.xi) } : {}), ...(s.managerKey ? { managerKey: s.managerKey } : {}), ...(s.resolve ? { resolve: s.resolve } : {}), ...(s.tilt ? { atk: s.tilt.atk, def: s.tilt.def, talk: s.tilt.talk } : {}), ...(s.captain ? { captain: s.captain } : {}), ...(s.takers ? { takers: s.takers } : {}), ...(s.instr ? { instr: { ...s.instr } } : {}), roles: fixRoles(s.formation, s.roles), ...(s.attFormation && s.attFormation !== s.formation ? { attFormation: s.attFormation } : {}), ...(s.defFormation && s.defFormation !== s.formation ? { defFormation: s.defFormation } : {}), ...(s.marked ? { marked: s.marked } : {}), ...(s.routines ? { routines: s.routines } : {}), ...(s.pressingPlan ? { pressingPlan: { ...s.pressingPlan, targets: [...s.pressingPlan.targets] } } : {}) });
+  const side = (s: typeof home, boost = 1, injury = 1): LiveSide => ({ formation: s.formation, xi: s.xi.map((p) => p.id), bench: s.bench.map((p) => p.id), subsUsed: 0, boost, injury, user: !!s.user, name: s.name, ...(s.user ? { transitionKnowledge: lineupTransitions(s.xi) } : {}), ...(s.managerKey ? { managerKey: s.managerKey } : {}), ...(s.resolve ? { resolve: s.resolve } : {}), ...(s.tilt ? { atk: s.tilt.atk, def: s.tilt.def, talk: s.tilt.talk } : {}), ...(s.captain ? { captain: s.captain } : {}), ...(s.takers ? { takers: s.takers } : {}), ...(s.instr ? { instr: { ...s.instr } } : {}), roles: fixRoles(s.formation, s.roles), ...normalizedPhasePlans(s), ...(s.attFormation && s.attFormation !== s.formation ? { attFormation: s.attFormation } : {}), ...(s.defFormation && s.defFormation !== s.formation ? { defFormation: s.defFormation } : {}), ...(s.marked ? { marked: s.marked } : {}), ...(s.routines ? { routines: s.routines } : {}), ...(s.pressingPlan ? { pressingPlan: { ...s.pressingPlan, targets: [...s.pressingPlan.targets] } } : {}) });
   return {
     rng: rng.state(), minute: 0, done: false, neutral: !!mods.neutral, knockout: !!mods.knockout, venue, ...(mods.derby ? { derby: mods.derby } : {}), ...(mods.conditions ? { cond: mods.conditions } : {}), ...(mods.referee ? { referee: mods.referee } : {}),
     home: side(home, mods.homeBoost, mods.homeInjury), away: side(away, mods.awayBoost, mods.awayInjury),
@@ -164,19 +165,23 @@ function strength(lm: LiveMatch, s: LiveSide) {
   return val;
 }
 
+/** Current phase-aware ratings, also used by the match simulation. */
+export function liveTacticalStrength(lm:LiveMatch,key:SideKey) { return strength(lm,lm[key]); }
+
 /** The parts of a side's strength that only change with its eleven, roles or formation: each slot's value before
     fatigue, its share of each unit, role bonuses, specials and the captain. */
-interface StaticStrength { cohesion: ReturnType<typeof unitCohesion>; movement: ReturnType<typeof roleMovement>; attackingFit?: number; out?: { ratio: number[]; depth: number }; base: number[]; cw: [number[], number[], number[]]; wsum: [number, number, number]; bonus: [number, number, number]; gkBase: number; leaderOn: boolean; L: number; defIdx: number[]; sp: ReturnType<typeof roleSpecials> }
+interface PhaseStrength { base: number[]; cw: [number[],number[],number[]]; wsum: [number,number,number]; bonus: [number,number,number]; movement: ReturnType<typeof roleMovement>; gkBase: number }
+interface StaticStrength { attackPhase?: PhaseStrength; defencePhase?: PhaseStrength; cohesion: ReturnType<typeof unitCohesion>; movement: ReturnType<typeof roleMovement>; attackingFit?: number; out?: { ratio: number[]; depth: number }; base: number[]; cw: [number[], number[], number[]]; wsum: [number, number, number]; bonus: [number, number, number]; gkBase: number; leaderOn: boolean; L: number; defIdx: number[]; sp: ReturnType<typeof roleSpecials> }
 const staticCache = new WeakMap<LiveSide, { xi: Array<string | null>; roles?: SlotRole[]; formation: Formation; def?: Formation; att?: Formation; val: StaticStrength }>();
 function staticStrength(lm: LiveMatch, s: LiveSide): StaticStrength {
   const c = staticCache.get(s);
   if (c && c.roles === s.roles && c.formation === s.formation && c.def === s.defFormation && c.att === s.attFormation && sameXi(c.xi, s.xi)) return c.val;
   const slots = slotsOf(s.formation);
-  const pre = (id: string | null, i: number) => {
+  const pre = (id: string | null, i: number, slot=slots[i]) => {
     if (!id) return 0;
     const p = lm.players[id];
     const big = lm.knockout || lm.derby ? 1 + ((p.bigMatches ?? 10) - 10) * 0.006 : 1;
-    return p.ability * fitFor(p as unknown as Player, slots[i]) * (p.morale === 'high' ? 1.03 : p.morale === 'low' ? 0.96 : 1) * (p.form ?? 1) * big;
+    return p.ability * fitFor(p as unknown as Player, slot) * (p.morale === 'high' ? 1.03 : p.morale === 'low' ? 0.96 : 1) * (p.form ?? 1) * big;
   };
   // each outfield slot adds to defence, midfield and attack by its role and duty, weighted by how well he suits it
   const roles = s.roles ?? fixRoles(s.formation);
@@ -223,8 +228,35 @@ function staticStrength(lm: LiveMatch, s: LiveSide): StaticStrength {
     }
     attackingFit = weight ? Math.max(0.9, Math.min(1.04, 1 + (sum / weight - 1) * 0.25)) : 1;
   }
+
+  // Opt-in phase plans use the actual target positions and roles, while a legacy tactic follows
+  // the previous shape-fit path exactly. A player remains in his original XI index throughout.
+  const phaseProfile=(phase:RolePhase):PhaseStrength|undefined=>{
+    if(!s[phaseRoleField(phase)]) return;
+    const target=phaseFormation(s,phase), targetSlots=slotsOf(target), map=shapeMap(s.formation,target);
+    const rs=phaseRolesInXiOrder(s,phase);
+    const base=new Array<number>(slots.length).fill(0);
+    const cw:PhaseStrength['cw']=[new Array(slots.length).fill(0),new Array(slots.length).fill(0),new Array(slots.length).fill(0)];
+    const wsum:PhaseStrength['wsum']=[0,0,0],bonus:PhaseStrength['bonus']=[1,1,1];
+    for(let i=1;i<slots.length;i++){
+      const r=rs[i], shape=slotShape(r), id=s.xi[i], p=id?lm.players[id]:undefined;
+      const stars=p?starsFor(p,r.role):0;
+      base[i]=pre(id,i,targetSlots[map[i]])*(p?roleFactor(stars)*learnedRoleFactor(p.roleKnowledge,r):1);
+      const pe=p&&r.pi?instrEffect(r.pi,p.fa??{}):null;
+      const per=pe?[pe.def,pe.mid,pe.att]:[1,1,1];
+      const b=ROLE_BY_ID[r.role]?.bonus,q=Math.min(1,stars/3.5);
+      for(let u=0;u<3;u++){
+        cw[u][i]=shape.w[u]*per[u];wsum[u]+=shape.w[u];
+        if(b&&p)bonus[u]*=1+([b.def??0,b.mid??0,b.att??0][u])*q;
+      }
+    }
+    const keeper=s.xi[0]?lm.players[s.xi[0]]:undefined;
+    return {base,cw,wsum,bonus,movement:roleMovement(rs.map((r,i)=>s.xi[i]?r:undefined)),gkBase:pre(s.xi[0],0)*roleFactor(keeper?starsFor(keeper,rs[0].role):2.5)*learnedRoleFactor(keeper?.roleKnowledge,rs[0])};
+  };
+  const attackPhase=phaseProfile('attack'),defencePhase=phaseProfile('defence');
   const cap = captainOnPitch(lm, s);
   const val: StaticStrength = {
+    attackPhase, defencePhase,
     cohesion: unitCohesion(s.formation, s.xi, Object.fromEntries(s.xi.filter((id): id is string => !!id).map(id => [id, lm.players[id].partnerships]))),
     movement: roleMovement(roles.map((role, i) => s.xi[i] ? role : undefined)), attackingFit, out, base, cw, wsum, bonus, gkBase: pre(s.xi[0], 0) * roleFactor(gkStars) * learnedRoleFactor(s.xi[0] ? lm.players[s.xi[0]].roleKnowledge : undefined, roles[0]),
     leaderOn: s.xi.some((id) => id && lm.players[id].leader), L: cap ? cap.attrs.Leadership : 10,
@@ -238,12 +270,12 @@ function computeStrength(lm: LiveMatch, s: LiveSide) {
   const st = staticStrength(lm, s);
   // fatigue is what moves during a match
   const cond = s.xi.map((id) => (id ? conditionFactor(lm.players[id].condition) : 0));
-  const unit = (u: 0 | 1 | 2) => {
-    if (st.wsum[u] <= 0) return 60;
+  const unit = (u: 0 | 1 | 2, profile: Pick<PhaseStrength,'wsum'|'cw'|'base'|'bonus'>=st) => {
+    if (profile.wsum[u] <= 0) return 60;
     let tot = 0;
-    const w = st.cw[u];
-    for (let i = 1; i < w.length; i++) if (w[i]) tot += w[i] * st.base[i] * cond[i];
-    return (tot / st.wsum[u]) * st.bonus[u];
+    const w = profile.cw[u];
+    for (let i = 1; i < w.length; i++) if (w[i]) tot += w[i] * profile.base[i] * cond[i];
+    return (tot / profile.wsum[u]) * profile.bonus[u];
   };
   // a leader on the pitch lifts everyone a little; so does a good captain, more so when chasing the game
   const si = s === lm.home ? 0 : 1;
@@ -265,7 +297,17 @@ function computeStrength(lm: LiveMatch, s: LiveSide) {
     defence *= 1 + o.depth * 0.004;
     attack *= 1 - Math.max(0, o.depth) * 0.002;
   }
-  return { gk: st.gkBase * cond[0] * k, defence: defence * k, mid: mid * k, attack: attack * k, defIdx: st.defIdx, sp: st.sp };
+  // Match opportunities already combine attack, midfield and defence ratings; explicitly configured
+  // phase units replace the relevant legacy unit, with midfield shared between both phases.
+  const ap=st.attackPhase,dp=st.defencePhase;
+  if(ap) attack=unit(2,ap)*ap.movement.attack*(1+st.cohesion.attack*0.01)*(1-Math.max(0,st.out?.depth??0)*0.002);
+  if(ap&&!dp) defence*=ap.movement.transitionDefence/st.movement.transitionDefence;
+  if(dp) defence=unit(0,dp)*(ap?.movement.transitionDefence??st.movement.transitionDefence)*(1+st.cohesion.defence*0.01)*(1+(st.out?.depth??0)*0.004);
+  if(ap||dp){
+    const phaseMid=(p:PhaseStrength)=>unit(1,p)*p.movement.midfield*(1+st.cohesion.midfield*0.01);
+    mid=((ap?phaseMid(ap):mid)+(dp?phaseMid(dp):mid))/2;
+  }
+  return { gk: (dp?.gkBase??st.gkBase) * cond[0] * k, defence: defence * k, mid: mid * k, attack: attack * k, defIdx: st.defIdx, sp: st.sp };
 }
 
 const onPitch = (s: LiveSide) => s.xi.filter((x): x is string => !!x);
@@ -309,11 +351,11 @@ function noteChance(lm: LiveMatch, si: 0 | 1, src: ChanceSource, goal: boolean, 
 }
 
 /** The role a player has in his current slot. */
-const roleAt = (s: LiveSide, id: string) => s.roles?.[s.xi.indexOf(id)]?.role;
+const roleAt = (s: LiveSide, id: string) => phaseRoleAt(s,'attack',s.xi.indexOf(id))?.role;
 /** How often a player gets into scoring positions: from his slot's role and duty. */
 function scorerWeight(s: LiveSide, p: Snap) {
   const i = s.xi.indexOf(p.id);
-  const sr = s.roles?.[i];
+  const sr = phaseRoleAt(s,'attack',i);
   const w = sr ? slotShape(sr).scorer : SCORER_WEIGHT[POS_GROUP[p.pos]] ?? 1;
   const oi = s.instrOn?.[p.id];
   return s.marked === p.id || oi === 'tight' ? w * 0.55 : oi === 'close' ? w * 0.75 : oi === 'foot' ? w * 0.88 : w;
@@ -330,11 +372,13 @@ export function openPlayConversion(base: number, finishing: number, composure: n
 /** Specials from roles: a sweeper keeper covers a high line, a pressing forward unsettles their midfield,
     a target forward feeds on wide play. */
 export function roleSpecials(s: LiveSide) {
-  const has = (sp: string) => (s.roles ?? []).some((r, i) => s.xi[i] && ROLE_BY_ID[r.role]?.special === sp);
-  const on = (s.roles ?? []).filter((_, i) => s.xi[i]);
+  const attack=s.attRoles?phaseRolesInXiOrder(s,'attack'):(s.roles??[]);
+  const defence=s.defRoles?phaseRolesInXiOrder(s,'defence'):(s.roles??[]);
+  const has = (rs:SlotRole[],sp: string) => rs.some((r, i) => s.xi[i] && ROLE_BY_ID[r.role]?.special === sp);
+  const on = defence.filter((_, i) => s.xi[i]);
   // pressing forwards count fully; players told to press more count half, those told to press less take half off
   const presser = on.filter((r) => ROLE_BY_ID[r.role]?.special === 'presser').length + on.filter((r) => r.pi?.press === 'more').length * 0.5 - on.filter((r) => r.pi?.press === 'less').length * 0.5;
-  return { sweeper: has('sweeper'), target: has('target'), presser: Math.max(-2, presser), tacklers: on.filter((r) => r.pi?.tackle === 'harder').length };
+  return { sweeper: has(defence,'sweeper'), target: has(attack,'target'), presser: Math.max(-2, presser), tacklers: on.filter((r) => r.pi?.tackle === 'harder').length };
 }
 
 /** The captain if he's on the pitch, else whoever leads best among those playing. */
@@ -678,7 +722,7 @@ export function tick(lm: LiveMatch) {
       const id = s.xi[i];
       if (!id) continue;
       const p = lm.players[id];
-      const pp = s.roles?.[i]?.pi?.press;
+      const pp = phaseRoleAt(s,'defence',i)?.pi?.press;
       p.condition = Math.max(20, p.condition - (0.26 + (20 - p.attrs.Stamina) * 0.012) * ef.fatigue * (si===0?trapH.fatigue:trapA.fatigue) * (pp === 'more' ? 1.2 : pp === 'less' ? 0.9 : 1) * k * we.fatigue);
     }
     // Computer sides use the three legal substitution windows (60', 70', 80').
@@ -751,7 +795,7 @@ export function ratingOf(lm: LiveMatch, id: string, key: SideKey) {
 /** Finishes the simulation if needed (no more user input) and converts to a stored result. */
 export function runToEnd(lm: LiveMatch) { while (!lm.done) tick(lm); }
 
-/** Change phase shapes without moving the starting XI or altering roles. */
+/** Change phase shape without moving the XI; a plan for the old phase slots is cleared. */
 export function changePhaseShape(lm: LiveMatch, key: SideKey, phase: 'attack' | 'defence', formation?: Formation) {
   if (lm.done || (formation && !isFormation(formation))) return;
   const s = lm[key];
@@ -759,13 +803,14 @@ export function changePhaseShape(lm: LiveMatch, key: SideKey, phase: 'attack' | 
   const field = phase === 'attack' ? 'attFormation' : 'defFormation';
   if (s[field] === next) return;
   s[field] = next;
+  delete s[phaseRoleField(phase)];
   strengthCache.delete(s);
   staticCache.delete(s);
 }
 
 /** Switches a side to another tactic mid-match: the players on the pitch move into the new shape (best fit
     first; a side down to ten leaves an attacking slot empty), with its roles and instructions. */
-export function changeTactic(lm: LiveMatch, key: SideKey, tc: { formation: Formation; defFormation?: Formation; attFormation?: Formation; roles?: SlotRole[]; instr?: Instructions; name?: string }) {
+export function changeTactic(lm: LiveMatch, key: SideKey, tc: { formation: Formation; defFormation?: Formation; attFormation?: Formation; roles?: SlotRole[]; instr?: Instructions; name?: string } & PhaseRolePlan) {
   if (lm.done || !isFormation(tc.formation)) return;
   const s = lm[key];
   const onField = onPitch(s);
@@ -787,6 +832,7 @@ export function changeTactic(lm: LiveMatch, key: SideKey, tc: { formation: Forma
   if (tc.instr) s.instr = { ...tc.instr };
   s.attFormation = tc.attFormation && tc.attFormation !== tc.formation ? tc.attFormation : undefined;
   s.defFormation = tc.defFormation && tc.defFormation !== tc.formation ? tc.defFormation : undefined;
+  const plans=normalizedPhasePlans(tc);s.attRoles=plans.attRoles;s.defRoles=plans.defRoles;
   strengthCache.delete(s);
   staticCache.delete(s);
   push(lm, { minute: lm.minute, type: 'chance', side: key, text: `${s.name} change it up${tc.name ? ` (${tc.name})` : ''}: now ${formationLabel(tc.formation)}.` });

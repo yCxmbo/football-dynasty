@@ -160,11 +160,11 @@ export default function Match({ g, id, live, setLive, go, onFinish }: {
             <span className="pg-h" style={{ margin: 0 }}>{tr("Tactic")}</span>
             <div className="fd-seg" role="radiogroup" aria-label={tr("Switch tactic")}>
               {tacticsOf(structuredClone({ tactics: g.tactics, formation: g.formation, roles: g.roles, attFormation: g.attFormation, defFormation: g.defFormation, instructions: g.instructions }) as GameState).slots.map((tc, i) => (
-                <button key={i} type="button" role="radio" aria-checked={side.formation === tc.formation && side.attFormation === tc.attFormation && side.defFormation === tc.defFormation && JSON.stringify(side.roles) === JSON.stringify(tc.roles)} className={'fd-seg__opt' + (side.formation === tc.formation && side.attFormation === tc.attFormation && side.defFormation === tc.defFormation && JSON.stringify(side.roles) === JSON.stringify(tc.roles) ? ' is-on' : '')}
+                <button key={i} type="button" role="radio" aria-checked={side.formation === tc.formation && side.attFormation === tc.attFormation && side.defFormation === tc.defFormation && JSON.stringify(side.roles) === JSON.stringify(tc.roles) && JSON.stringify(side.attRoles) === JSON.stringify(tc.attRoles) && JSON.stringify(side.defRoles) === JSON.stringify(tc.defRoles)} className={'fd-seg__opt' + (side.formation === tc.formation && side.attFormation === tc.attFormation && side.defFormation === tc.defFormation && JSON.stringify(side.roles) === JSON.stringify(tc.roles) && JSON.stringify(side.attRoles) === JSON.stringify(tc.attRoles) && JSON.stringify(side.defRoles) === JSON.stringify(tc.defRoles) ? ' is-on' : '')}
                   title={`${tc.name}: ${formationLabel(tc.formation)}`} onClick={() => setLive((prev) => {
                     if (!prev) return prev;
                     const next = structuredClone(prev.lm);
-                    changeTactic(next, view.key as 'home' | 'away', { formation: tc.formation, attFormation: tc.attFormation, defFormation: tc.defFormation, roles: tc.roles, instr: tc.instr, name: tc.name });
+                    changeTactic(next, view.key as 'home' | 'away', { formation: tc.formation, attFormation: tc.attFormation, defFormation: tc.defFormation, roles: tc.roles, attRoles:tc.attRoles, defRoles:tc.defRoles, instr: tc.instr, name: tc.name });
                     return { ...prev, lm: next };
                   })}>{trMsg(tc.name)} · {formationLabel(tc.formation)}</button>
               ))}

@@ -1,5 +1,11 @@
 /* German (Germany). Keys are the English interface text (see src/i18n/index.ts). */
 export const de: Record<string, string> = {
+  "Current operating rates, known fixtures and scheduled payments. Excludes future draws, new deals and performance bonuses.": "Aktuelle Betriebssätze, bekannte Spiele und geplante Zahlungen. Ohne zukünftige Auslosungen, neue Verträge und Leistungsprämien.",
+  "Scheduled incoming transfers": "Geplante Transfereinnahmen",
+  "Estimated net match receipts": "Geschätzte Netto-Spieleinnahmen",
+  "Lowest projected balance": "Niedrigster prognostizierter Kontostand",
+  "Cash-flow schedule": "Liquiditätszeitplan",
+  "Scheduled net receipts and payments, followed by estimated closing balance. Daily operating flows are included in closing balances.": "Geplante Netto-Einnahmen und Zahlungen, gefolgt vom geschätzten Schlussbestand. Tägliche Betriebszahlungen sind im Schlussbestand enthalten.",
   "Four-week cash-flow projection": "Vierwöchige Liquiditätsprognose",
   "Constant operating rates and up to four scheduled repayments; excludes match receipts, incoming transfer payments and other variable income.": "Konstante Betriebssätze und bis zu vier geplante Rückzahlungen; ohne Spieleinnahmen, eingehende Transferzahlungen und andere variable Einnahmen.",
   "Weekly operating net": "Wöchentliches Betriebsergebnis",

@@ -1,5 +1,5 @@
 import { validFinanceDate, weeklyDue } from './calendar-obligations';
-import { applyDailyOperatingFinance, type OperatingRates } from './daily-operating-finance';
+import { applyDailyOperatingFinance, dailyOperatingShare, type OperatingRates } from './daily-operating-finance';
 import { applyAIOwnerBudget } from './owner-policy';
 import { annualOwnerInvestment, annualOwnerDividend } from './ownership';
 import { reviewFinancialDistress, inAdministration, acceptOwnerRescue, sanctionAdministration } from './distress';
@@ -7,7 +7,7 @@ import { inheritedDebtWeekly, serviceInheritedDebt, manageAIInheritedDebt } from
 import { tvFee } from './tv';
 /* Club finances: weekly income and costs for every club; budgets and prize money at season end. */
 import { clamp } from './ratings';
-import { clubsInLeague, compInfo, cupResult, fixturesOf, leagueDef, roundsOf, type TableRow } from './competitions';
+import { clubsInLeague, compInfo, cupResult, fixturesOf, leagueDef, roundsOf, leagueTableOf, type TableRow } from './competitions';
 import type { Club, Fixture, GameState, Ledger } from './types';
 
 export function emptyLedger(): Ledger {
@@ -59,6 +59,8 @@ import { repayLoans, sponsorshipWeek } from './sponsors';
 import { expectedGate } from './matchday';
 import { asClub, isHuman } from './humans';
 import { abroadFactor } from './friendlies';
+import { dateOf } from './windows';
+import { derbyName } from './rivalries';
 
 /** Operating flows follow calendar dates in a rolling career, including
  * breaks between domestic seasons. Gate/TV and debt still use their existing paths. */
@@ -82,23 +84,109 @@ function weeklyOperatingCosts(r: OperatingRates) {
   return r.wages + r.staff + r.stadium;
 }
 
-/** A conservative four-week operating projection, not a fixture revenue forecast.
- * Current rates are held constant, and scheduled outgoing payments are capped
- * by remaining principal. No speculative revenue or borrowing is assumed. */
+/** Expected booked match receipts, net of event costs. Future results, prizes,
+ * new fixtures and TV selections are not predicted. Fixture dates are the
+ * calendar booking dates, as used by the rolling simulation. */
+function forecastFixtureCash(s: GameState, c: Club, f: Fixture, position: number, clubs: number): number {
+  if (f.comp === 'friendly') return 0;
+  const home = f.homeId === c.id;
+  const comp = compInfo(s,f.comp);
+  if (comp.kind === 'league') {
+    const l = leagueDef(s,f.comp);
+    let net = (l?.tv ?? 0) + tvFee(s,f);
+    if (home) {
+      const monday = f.tv?.day === 'Mon' ? 0.95 : 1;
+      if (c.id === s.userClubId) {
+        const g = expectedGate(s,f);
+        net += Math.round(g.income*monday) - matchdayOperatingCost(Math.round(g.crowd*monday));
+      } else {
+        const crowd = derbyName(s,f.homeId,f.awayId) ? Math.min(c.capacity,Math.round(fanBase(c)*1.25)) : attendance(c,position,clubs);
+        net += Math.round(crowd*monday*ticketPrice(c)) - matchdayOperatingCost(Math.round(crowd*monday));
+      }
+    }
+    return net;
+  }
+  let net = comp.kind === 'continental' ? Math.round(1_000_000/Math.max(1,comp.rank ?? 1)) : 0;
+  if (f.neutral) return net + 1_350_000 - matchdayOperatingCost(30_000);
+  if (home) {
+    if (c.id === s.userClubId) {
+      const g = expectedGate(s,f);
+      net += g.income - matchdayOperatingCost(g.crowd);
+    } else {
+      const crowd = Math.round(Math.min(c.capacity,fanBase(c))*0.85);
+      net += crowd*ticketPrice(c) - matchdayOperatingCost(crowd);
+    }
+  }
+  return net;
+}
+
+const forecastDate = (date: string, n: number) => new Date(Date.parse(date) + n*86_400_000).toISOString().slice(0,10);
+
+/** Four weeks after today: hold operating rates constant and simulate only
+ * already scheduled payments and known fixtures. Copies all debt records;
+ * never posts income, advances a due date, or changes a saved balance. */
 export function cashFlowProjection(s: GameState, clubId: string) {
   const c = s.clubs[clubId];
   return asClub(s,clubId,() => {
     const r = operatingRates(s,c);
-    const weeklyNet = Math.round(r.sponsorship + r.merchandise - weeklyOperatingCosts(r));
-    const installments = s.installments.filter(i => i.clubId === clubId)
-      .reduce((sum,i) => sum + Math.min(i.remaining, 4*i.perMatchday),0);
-    const bank = s.userClubId === clubId ? (s.loans ?? []).reduce((sum,l) => sum + Math.min(l.left,4*l.perWeek),0) : 0;
-    // Reuse the actual debt service formula without mutating the club.
+    const weeklyNet = Math.round(r.sponsorship)+Math.round(r.merchandise)-Math.round(r.wages)-Math.round(r.staff)-Math.round(r.stadium);
+    const start = dateOf(s);
+    if (!validFinanceDate(start)) return { weeklyNet, obligations: 0, incomingTransfers: 0, matchReceipts: 0, projectedBalance: c.balance, lowestBalance: c.balance, lowestBalanceOn: start, days: [] };
+    const installments = s.installments.filter(i => i.clubId === clubId || i.toClubId === clubId).map(i => ({...i}));
+    const bank = s.userClubId === clubId ? (s.loans ?? []).map(l => ({...l})) : [];
     const debt = c.inheritedDebt ? { ...c, inheritedDebt: { ...c.inheritedDebt } } : undefined;
-    let inherited = 0;
-    if (debt) for (let week = 0; week < 4; week++) inherited += serviceInheritedDebt(debt,1);
-    const obligations = Math.round(installments + bank + inherited);
-    return { weeklyNet, obligations, projectedBalance: c.balance + 4*weeklyNet - obligations };
+    const end = forecastDate(start,28);
+    const table = c.league ? leagueTableOf(s,c.league) : [];
+    const position = table.findIndex(row => row.clubId === clubId)+1 || table.length || 1;
+    const fixtures = new Map<string,number>();
+    for (const fx of s.fixtures) {
+      if (fx.result || fx.matchday < s.matchday || fx.date < start || fx.date > end || (fx.homeId !== clubId && fx.awayId !== clubId)) continue;
+      fixtures.set(fx.date,(fixtures.get(fx.date) ?? 0)+forecastFixtureCash(s,c,fx,position,Math.max(1,table.length)));
+    }
+    let obligations = 0, incomingTransfers = 0, matchReceipts = 0, projectedBalance = c.balance, lowestBalance = c.balance, lowestBalanceOn = start;
+    const days: Array<{ date: string; operating: number; outgoing: number; incoming: number; matches: number; balance: number }> = [];
+    const recordLow = (date: string) => { if (projectedBalance < lowestBalance) { lowestBalance = projectedBalance; lowestBalanceOn = date; } };
+    for (let n = 0; n <= 28; n++) {
+      const date = forecastDate(start,n);
+      let operating = 0, outgoing = 0, incoming = 0;
+      // Today has already received its recurring postings; unplayed matches
+      // can still settle today. Tomorrow is the first projected elapsed day.
+      if (n > 0) {
+        operating = dailyOperatingShare(r.sponsorship,date)+dailyOperatingShare(r.merchandise,date)-dailyOperatingShare(r.wages,date)-dailyOperatingShare(r.staff,date)-dailyOperatingShare(r.stadium,date);
+        for (const i of installments) {
+          if (i.remaining <= 0) continue;
+          const due = weeklyDue(i.nextDueOn,date)!;
+          i.nextDueOn = due.nextDueOn;
+          if (!due.due) continue;
+          const pay = Math.min(i.remaining,i.perMatchday);
+          i.remaining -= pay;
+          if (i.clubId === clubId) outgoing += pay;
+          if (i.toClubId === clubId) incoming += pay;
+        }
+        for (const l of bank) {
+          if (l.left <= 0) continue;
+          const due = weeklyDue(l.nextDueOn,date)!;
+          l.nextDueOn = due.nextDueOn;
+          if (!due.due) continue;
+          const pay = Math.min(l.left,Math.round(l.perWeek));
+          l.left -= pay;
+          outgoing += pay;
+        }
+        if (debt?.inheritedDebt && debt.inheritedDebt.remaining > 0) {
+          const due = weeklyDue(debt.inheritedDebt.nextDueOn,date)!;
+          debt.inheritedDebt.nextDueOn = due.nextDueOn;
+          if (due.due) outgoing += serviceInheritedDebt(debt,1);
+        }
+      }
+      const matches = fixtures.get(date) ?? 0;
+      obligations += outgoing; incomingTransfers += incoming; matchReceipts += matches;
+      projectedBalance += operating + incoming - outgoing;
+      recordLow(date);
+      projectedBalance += matches;
+      recordLow(date);
+      if (n > 0 || matches) days.push({date,operating,outgoing,incoming,matches,balance:projectedBalance});
+    }
+    return { weeklyNet, obligations, incomingTransfers, matchReceipts, projectedBalance, lowestBalance, lowestBalanceOn, days };
   });
 }
 

@@ -69,11 +69,22 @@ export default function Finances({ g, update }: { g: GameState; update: (fn: (d:
       </div>
       {projection && <section className="pg-card fn-list">
         <h2 className="pg-h">{tr("Four-week cash-flow projection")}</h2>
-        <p className="hm-note">{tr("Constant operating rates and up to four scheduled repayments; excludes match receipts, incoming transfer payments and other variable income.")}</p>
+        <p className="hm-note">{tr("Current operating rates, known fixtures and scheduled payments. Excludes future draws, new deals and performance bonuses.")}</p>
         <div className="fn-row"><span>{tr("Weekly operating net")}</span><span/><strong><FD.Money amount={toCur(projection.weeklyNet,cur)} currency={cur} signed perWeek/></strong></div>
         <div className="fn-row"><span>{tr("Estimated outgoing repayments")}</span><span/><strong><FD.Money amount={toCur(projection.obligations,cur)} currency={cur}/></strong></div>
+        <div className="fn-row"><span>{tr("Scheduled incoming transfers")}</span><span/><strong><FD.Money amount={toCur(projection.incomingTransfers,cur)} currency={cur}/></strong></div>
+        <div className="fn-row"><span>{tr("Estimated net match receipts")}</span><span/><strong><FD.Money amount={toCur(projection.matchReceipts,cur)} currency={cur}/></strong></div>
+        <div className="fn-row"><span>{tr("Lowest projected balance")} {projection.lowestBalanceOn && <span className="hm-note">· {formatDate(projection.lowestBalanceOn)}</span>}</span><span/><strong><FD.Money amount={toCur(projection.lowestBalance,cur)} currency={cur}/></strong></div>
         <div className="fn-row"><span>{tr("Projected balance")}</span><span/><strong><FD.Money amount={toCur(projection.projectedBalance,cur)} currency={cur} /></strong></div>
-        {projection.projectedBalance < 0 && <p className="fd-warn">{tr("Cash shortfall projected. Review wages, spending and financing.")}</p>}
+        {projection.lowestBalance < 0 && <p className="fd-warn">{tr("Cash shortfall projected. Review wages, spending and financing.")}</p>}
+        <details>
+          <summary>{tr("Cash-flow schedule")}</summary>
+          {projection.days.filter(d => d.outgoing || d.incoming || d.matches).map(d => <div className="fn-row" key={d.date}>
+            <span>{formatDate(d.date)}</span><span><FD.Money amount={toCur(d.incoming+d.matches-d.outgoing,cur)} currency={cur} signed/></span>
+            <strong><FD.Money amount={toCur(d.balance,cur)} currency={cur}/></strong>
+          </div>)}
+          <p className="hm-note">{tr("Scheduled net receipts and payments, followed by estimated closing balance. Daily operating flows are included in closing balances.")}</p>
+        </details>
       </section>}
       <section className="pg-card fn-list">
         <h2 className="pg-h">{tr("Club ownership")}</h2>

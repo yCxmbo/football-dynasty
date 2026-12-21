@@ -65,7 +65,8 @@ Build on existing advanceDay/newDay rather than replacing them blindly.
   - [x] Persisted calendar-based weekly installment, bank repayment and inherited debt schedules (PR #281; CI passed; calibration pending).
   - [x] Negotiable borrower wage contributions and complementary parent-club payroll (PR #282; CI passed; calibration pending).
   - [x] Daily calendar distress and recovery reviews with administration notices and conservative four-week cash-flow projections (PR #283; CI passed; calibration pending).
-  - [ ] Dated four-week cash-flow forecast with scheduled incoming and outgoing transfers, bank/inherited debt, known fixture revenue net of event costs and lowest-cash warnings (submitted in this update; CI and calibration pending).
+  - [x] Dated four-week cash-flow forecast with scheduled incoming and outgoing transfers, bank/inherited debt, known fixture revenue net of event costs and lowest-cash warnings (PR #284; CI passed; calibration pending).
+  - [ ] Proactive AI liquidity recovery during independent transfer windows, protected squad sales and temporary discretionary recruitment restrictions (submitted in this update; CI and calibration pending).
 - [ ] Kickoff times, international breaks and call-ups, deadline-day events.
 - [ ] Morning/afternoon/evening event phases and actionable inbox.
 - [ ] Calendar, weekly training planner, Continue to next event, holiday mode and simulation interruption settings.

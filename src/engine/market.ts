@@ -2,6 +2,7 @@ import { contractSeasonYear, newContractEnd } from './contract-years';
 import { loyaltyWageFactor, moveAppeal } from './transfer-preferences';
 import { derbyName } from './rivalries';
 import { aiOwnerPolicy } from './owner-policy';
+import { recoverIndependentAIClub } from './financial-recovery';
 import { successfulAILoan } from './ai-loan-monitor';
 import { endLoan } from './loans';
 import { dateOf, openWindow } from './windows';
@@ -322,15 +323,22 @@ export interface MarketOpts { /** Only these clubs buy. */ buyer?: (clubId: stri
 /** A window's business, biggest clubs first, rumoured deals tried first (`country`: only that country's clubs buy,
     when its own window closes). Returns the deals done. */
 export function runMarket(s: GameState, rng: Rng, window: 'Summer' | 'January', season: string, country?: string, opts: MarketOpts = {}) {
-  const pool = marketPool(s);
   const done: Player[] = [];
+  const restricted = new Set<string>();
   const eligible = Object.values(s.clubs).filter((c) => !isHuman(s, c.id) && c.league && (!country || c.country === country) && (!opts.buyer || opts.buyer(c.id)));
   if (s.experimentalIndependentRollover) {
     recallAIUnderusedLoans(s, eligible.map(c => c.id));
-    done.push(...buySuccessfulAILoans(s, eligible.map(c => c.id), season));
+    for (const c of eligible) {
+      const recovery = recoverIndependentAIClub(s,c.id,season);
+      if (recovery.restricted) restricted.add(c.id);
+      done.push(...recovery.sold);
+    }
+    done.push(...buySuccessfulAILoans(s, eligible.filter(c=>!restricted.has(c.id)).map(c => c.id), season));
   }
   if (s.experimentalIndependentRollover && window === 'January') for (const c of eligible) renewAIExpiringContracts(s, c.id);
-  const buyers = eligible.filter(c => c.reputation >= 45).sort((a, b) => b.reputation - a.reputation);
+  const settled = new Set(done.map(p=>p.id));
+  const pool = marketPool(s).filter(p=>!settled.has(p.id));
+  const buyers = eligible.filter(c => c.reputation >= 45 && !restricted.has(c.id)).sort((a, b) => b.reputation - a.reputation);
   const light = window === 'January' || opts.light;
   const perClub = light ? 1 : 2;
   for (const c of buyers) {
@@ -359,7 +367,7 @@ export function runMarket(s: GameState, rng: Rng, window: 'Summer' | 'January', 
     }
   }
   // Give clubs that still lack a credible starter a temporary alternative.
-  if (s.experimentalIndependentRollover) runAILoans(s, eligible.map(c => c.id));
+  if (s.experimentalIndependentRollover) runAILoans(s, eligible.filter(c=>!restricted.has(c.id)).map(c => c.id));
   // rumours about your players stay: they turn into bids once the window is open (see aiBids)
   if (!opts.keepRumours) s.rumours = (s.rumours ?? []).filter((x) => x.window !== window || x.fromId === s.userClubId || (country && s.clubs[x.toId]?.country !== country));
   return done;

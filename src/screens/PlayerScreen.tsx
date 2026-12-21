@@ -26,6 +26,7 @@ import { nationName } from '../engine/nations';
 import { tr } from '../i18n';
 import { canStartLanguageCourse, communicationScore, languageCourseDays, startLanguageCourse, stopLanguageCourse, workingLanguage } from '../engine/player-communication';
 import { integrationMentorOptions, setIntegrationMentor } from '../engine/adaptation-mentoring';
+import { holdIntegrationMeeting, integrationMeetingCooldown } from '../engine/integration-feedback';
 import { AgentLine } from './Agents';
 import { GoalLine } from './Goals';
 import { ManagerDealCard } from './ManagerDeals';
@@ -86,6 +87,7 @@ export default function PlayerScreen({ g, id, go, act, update }: { g: GameState;
   const mentorOptions = remaining > 0 ? integrationMentorOptions(g,p) : [];
   const requested = adaptation?.requestedMentor?.clubId === p.clubId ? adaptation.requestedMentor.mentorId : undefined;
   const courseDays = language ? languageCourseDays(g,p,today) : 0;
+  const meetingWait = adaptation ? integrationMeetingCooldown(p,today) : 0;
   return (
     <div className="pg-stack player-page" style={{ gap: 16 }}>
       <FD.PlayerProfile player={profileData(g, p, g.currency)} currency={g.currency} scale={youth ? youthScale() : leagueScale(g)} actions={actions} />
@@ -100,6 +102,10 @@ export default function PlayerScreen({ g, id, go, act, update }: { g: GameState;
         <progress value={settled} max={100} aria-label={tr("International adaptation")} style={{ width: '100%', accentColor: 'var(--accent)' }} />
         {remaining > 0 && <p className="hm-note">{tr("Estimated days remaining: {0}", { 0: remaining })}</p>}
         {remaining > 0 && mentor && mentor.clubId === p.clubId && adaptation.support?.clubId === p.clubId && <p className="hm-note">{tr("Mentor:")} <button className="pg-link" onClick={() => go('player', mentor.id)}>{pName(mentor)}</button></p>}
+        {remaining > 0 && !youth && <div>
+          <FD.Button size="sm" variant="secondary" disabled={meetingWait > 0} onClick={() => update(d => { holdIntegrationMeeting(d,p.id); })}>{tr("Hold settling-in meeting")}</FD.Button>
+          <p className="hm-note">{meetingWait ? tr("Next settling-in meeting in {0} days", { 0: meetingWait }) : tr("A supportive meeting helps the player settle and builds manager trust.")}</p>
+        </div>}
         {remaining > 0 && !youth && <div className="sp-field">
           <label className="fd-label" htmlFor="integration-mentor">{tr("Integration mentor")}</label>
           <select id="integration-mentor" className="fd-input" value={requested && mentorOptions.some(q => q.id === requested) ? requested : ''} onChange={e => { const id = e.target.value; update(d => { setIntegrationMentor(d,p.id,id || undefined); }); }}>

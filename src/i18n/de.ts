@@ -1,5 +1,15 @@
 /* German (Germany). Keys are the English interface text (see src/i18n/index.ts). */
 export const de: Record<string, string> = {
+  "{0} has settled in": "{0} hat sich eingewöhnt",
+  "Integration advice: {0}": "Integrationshinweise: {0}",
+  "Hold settling-in meeting": "Eingewöhnungsgespräch führen",
+  "Next settling-in meeting in {0} days": "Nächstes Eingewöhnungsgespräch in {0} Tagen",
+  "A supportive meeting helps the player settle and builds manager trust.": "Ein unterstützendes Gespräch erleichtert die Eingewöhnung und stärkt das Vertrauen in den Trainer.",
+  "The player has completed their international settling-in period.": "Der Spieler hat seine internationale Eingewöhnungsphase abgeschlossen.",
+  "Language learning can continue independently of adaptation.": "Das Sprachenlernen kann unabhängig von der Eingewöhnung fortgesetzt werden.",
+  "The player is still adapting to the club after two weeks.": "Der Spieler gewöhnt sich nach zwei Wochen noch an den Verein.",
+  "Consider assigning an experienced integration mentor.": "Erwägen Sie, einen erfahrenen Integrationsmentor zuzuweisen.",
+  "Consider enrolling the player in a language course if capacity permits.": "Erwägen Sie einen Sprachkurs für den Spieler, wenn Plätze verfügbar sind.",
   "Integration mentor": "Integrationsmentor",
   "Automatic mentor selection": "Automatische Mentorenauswahl",
   "Clear mentor request": "Mentorenwunsch löschen",

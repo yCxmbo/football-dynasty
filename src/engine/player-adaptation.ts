@@ -9,6 +9,8 @@ export interface PlayerAdaptation {
   /** Extra settling days earned from daily teammate support. */
   support?: { bonusDays: number; lastOn: string; mentorId?: string; clubId: string };
   requestedMentor?: { clubId: string; mentorId: string };
+  meeting?: { lastOn: string; bonusDays: number };
+  feedback?: { clubId: string; advisedOn?: string; settledOn?: string };
 }
 
 /** Only actual moves between known domestic systems start a settling period.
@@ -38,7 +40,8 @@ export function settlingLoad(p: Player, date: string): number {
   const start = Date.parse(a.joinedOn), end = Date.parse(a.settlesOn), now = Date.parse(date);
   if (![start, end, now].every(Number.isFinite) || end <= start || now < start || now >= end) return 0;
   const bonus = a.support && a.support.lastOn <= date && Number.isFinite(a.support.bonusDays) ? Math.max(0, a.support.bonusDays) * DAY : 0;
-  return Math.max(0, (end - now - bonus) / (end - start));
+  const meetings = a.meeting && a.meeting.lastOn <= date && Number.isFinite(a.meeting.bonusDays) ? Math.max(0,a.meeting.bonusDays) * DAY : 0;
+  return Math.max(0, (end - now - bonus - meetings) / (end - start));
 }
 
 export function settlingDaysRemaining(p: Player, date: string): number {

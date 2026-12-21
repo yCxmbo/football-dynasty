@@ -1,3 +1,4 @@
+import { borrowerWage, LOAN_WAGE_SHARES } from './loan-wages';
 import { canExtendAILoan } from './ai-loans';
 import { primaryRegistrationWindow } from './season-profiles';
 import { contractSeasonYear, newContractEnd } from './contract-years';
@@ -10,14 +11,14 @@ import { isParent } from './affiliates';
 /* Loans: send young or fringe players out to play (the borrowing club pays the wages), or borrow other
    clubs' fringe players. Loans run to the end of the season; a window must be open to start or recall one. */
 import { leagueDef } from './competitions';
-import { noteJoined, squadOf } from './index';
+import { noteJoined, squadOf, wageBillOf } from './index';
 import { ROLE } from './match';
 import { windowOpen } from './transfers';
 import { dateOf, windowsFor } from './windows';
 import { seasonLabel, type GameState, type InboxMessage, type Player, type Squad } from './types';
 import { recordTransfer } from './records';
 
-export interface Loan { /** AI international loan: parent domestic year at agreement. */ international?: { parentYear: number }; /** Number of negotiated extra domestic campaigns. */ extensions?: number; /** Optional observed competitive opportunities for AI development loans. */ monitor?: import('./ai-loan-monitor').AILoanMonitor; from: string; until: number; squad: Squad; /** Where he stood when the loan began (for reports). */ at?: LoanStart;
+export interface Loan { /** Percentage of contractual wages funded by the borrower. */ borrowerWagePercent?: number; /** AI international loan: parent domestic year at agreement. */ international?: { parentYear: number }; /** Number of negotiated extra domestic campaigns. */ extensions?: number; /** Optional observed competitive opportunities for AI development loans. */ monitor?: import('./ai-loan-monitor').AILoanMonitor; from: string; until: number; squad: Squad; /** Where he stood when the loan began (for reports). */ at?: LoanStart;
   /** An obligation to buy: at the end the move becomes permanent, unconditionally (true) or if a target is met. */ obligation?: boolean | LoanTarget;
   /** An option to buy at the end, for this fee (the borrowing club decides). */ option?: { fee: number } }
 /** What turns a conditional obligation into a permanent move: appearances on loan, a share of the club's games, the club staying up. */
@@ -67,18 +68,29 @@ export function canLoanOut(s: GameState, p: Player): string | null {
   return null;
 }
 
-export function loanOut(s: GameState, playerId: string, clubId: string): string | null {
+function contributionError(s: GameState,p: Player,borrowerId: string,share: number): string | null {
+  if (!s.experimentalIndependentRollover) return share === 100 ? null : 'Wage sharing requires an independent career.';
+  if (!LOAN_WAGE_SHARES.some(n => n === share)) return 'Choose a valid wage contribution.';
+  const borrower = s.clubs[borrowerId];
+  if (!borrower || wageBillOf(s,borrowerId) + borrowerWage(p.wage,share) > borrower.wageBudget) return 'The borrowing club cannot afford this wage contribution.';
+  return null;
+}
+
+export function loanOut(s: GameState, playerId: string, clubId: string, share = 100): string | null {
   const p = s.players[playerId];
   const err = p ? canLoanOut(s, p) : 'Player not found.';
   if (err) return err;
   if (derbyName(s, s.userClubId, clubId)) return 'The club will not agree to a loan with a rival.';
   if (!loanDestinations(s, p).some((d) => d.clubId === clubId)) return `${s.clubs[clubId]?.name ?? 'That club'} doesn't want him.`;
-  p.loan = { from: s.userClubId, until: contractSeasonYear(s, clubId), squad: p.squad, at: startOf(s, p) };
+  if (s.experimentalIndependentRollover && isHuman(s,clubId)) return 'Agree the loan with the other manager first.';
+  const wageError = contributionError(s,p,clubId,share);
+  if (wageError) return wageError;
+  p.loan = { from: s.userClubId, until: contractSeasonYear(s, clubId), squad: p.squad, at: startOf(s, p), ...(share !== 100 ? { borrowerWagePercent:share } : {}) };
   p.clubId = clubId; p.squad = 'First team'; p.captain = false;
   noteJoined(s, p, s.userClubId);
   s.lineup = s.lineup.filter((id) => id !== p.id);
   s.transferListed = s.transferListed.filter((id) => id !== p.id);
-  message(s, { subject: `${pName(p)} joins ${s.clubs[clubId].name} on loan`, body: [`${pName(p)} will spend the rest of the season at ${s.clubs[clubId].name}, who pay his wages. He returns in the summer.`], playerId: p.id });
+  message(s, { subject: `${pName(p)} joins ${s.clubs[clubId].name} on loan`, body: [share === 100 ? `${pName(p)} will spend the rest of the season at ${s.clubs[clubId].name}, who pay his wages. He returns in the summer.` : `${pName(p)} will spend the rest of the season at ${s.clubs[clubId].name}.`, ...(share !== 100 ? [`Borrowing club wage contribution: ${share}%.`] : [])], playerId: p.id });
   return null;
 }
 
@@ -93,7 +105,7 @@ export function recall(s: GameState, playerId: string): string | null {
 }
 
 /** Would the owning club lend this player to you? */
-export function loanInVerdict(s: GameState, p: Player): { ok: boolean; reason: string } {
+export function loanInVerdict(s: GameState, p: Player, share = 100): { ok: boolean; reason: string } {
   { const b = signingBlocked(s, p.age); if (b) return { ok: false, reason: b }; }
   if (p.clubId === s.userClubId) return { ok: false, reason: 'He is already your player.' };
   if (derbyName(s, p.clubId, s.userClubId)) return { ok: false, reason: 'The club will not loan players to a rival.' };
@@ -101,6 +113,11 @@ export function loanInVerdict(s: GameState, p: Player): { ok: boolean; reason: s
   if (p.loan) return { ok: false, reason: `He is already on loan at ${s.clubs[p.clubId]?.name}.` };
   if (!s.clubs[p.clubId]?.league) return { ok: false, reason: 'Free agents sign contracts, not loans.' };
   if (!windowOpen(s)) return { ok: false, reason: 'Loans can only be agreed while a transfer window is open.' };
+  const wageError = contributionError(s,p,s.userClubId,share);
+  if (wageError) return { ok:false, reason:wageError };
+  const parent = s.clubs[p.clubId];
+  const minimum = inAdministration(parent) || parent.balance < 0 ? 100 : p.age <= 21 ? 50 : 80;
+  if (share < minimum) return { ok:false, reason:'The parent club wants a higher wage contribution.' };
   if (isParent(s, p.clubId) && p.age <= 23) return { ok: true, reason: `${s.clubs[p.clubId].name}, your parent club, are happy for their prospect to play with you.` };
   const there = rankAt(s, p, p.clubId), here = rankAt(s, p, s.userClubId);
   if (there <= 11 && !(p.age <= 21 && there > 6)) return { ok: false, reason: `${s.clubs[p.clubId].name} need him in their team.` };
@@ -109,17 +126,17 @@ export function loanInVerdict(s: GameState, p: Player): { ok: boolean; reason: s
   return { ok: true, reason: `${s.clubs[p.clubId].name} are happy for him to play regularly with you.` };
 }
 
-export function loanIn(s: GameState, playerId: string): string | null {
+export function loanIn(s: GameState, playerId: string, share = 100): string | null {
   const p = s.players[playerId];
   if (!p) return 'Player not found.';
-  const v = loanInVerdict(s, p);
+  const v = loanInVerdict(s, p,share);
   if (!v.ok) return v.reason;
   const from = p.clubId;
-  p.loan = { from, until: contractSeasonYear(s, s.userClubId), squad: p.squad, at: startOf(s, p) };
+  p.loan = { from, until: contractSeasonYear(s, s.userClubId), squad: p.squad, at: startOf(s, p), ...(share !== 100 ? { borrowerWagePercent:share } : {}) };
   p.clubId = s.userClubId; p.squad = 'First team'; p.captain = false; p.morale = 'high';
   noteJoined(s, p, from);
   s.shortlist = s.shortlist.filter((id) => id !== p.id);
-  message(s, { subject: `${pName(p)} joins on loan`, body: [`${pName(p)} (${p.pos}, ${p.age}) joins on loan from ${s.clubs[from].name} until the end of the season. We pay his wages.`], playerId: p.id });
+  message(s, { subject: `${pName(p)} joins on loan`, body: [share === 100 ? `${pName(p)} (${p.pos}, ${p.age}) joins on loan from ${s.clubs[from].name} until the end of the season. We pay his wages.` : `${pName(p)} (${p.pos}, ${p.age}) joins on loan from ${s.clubs[from].name} until the end of the season.`, ...(share !== 100 ? [`Borrowing club wage contribution: ${share}%.`] : [])], playerId: p.id });
   return null;
 }
 

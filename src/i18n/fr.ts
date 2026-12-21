@@ -1,5 +1,17 @@
 /* French (France). Keys are the English interface text (see src/i18n/index.ts). */
 export const fr: Record<string, string> = {
+  "Four-week cash-flow projection": "Projection de trésorerie sur quatre semaines",
+  "Constant operating rates and up to four scheduled repayments; excludes match receipts, incoming transfer payments and other variable income.": "Taux d’exploitation constants et jusqu’à quatre remboursements programmés ; hors recettes de match, encaissements de transferts et autres recettes variables.",
+  "Weekly operating net": "Résultat d’exploitation hebdomadaire",
+  "Estimated outgoing repayments": "Remboursements sortants estimés",
+  "Projected balance": "Solde projeté",
+  "Cash shortfall projected. Review wages, spending and financing.": "Déficit de trésorerie prévu. Vérifiez les salaires, dépenses et financements.",
+  "Operating costs and commercial income accrue daily; match revenue is booked separately.": "Les coûts d’exploitation et recettes commerciales sont comptabilisés quotidiennement ; les recettes de match le sont séparément.",
+  "Each matchday counts a share of the year's wages, staff costs and sponsorship; prize money arrives at season end.": "Chaque journée comprend une part des salaires, frais de personnel et sponsoring annuels ; les primes arrivent en fin de saison.",
+  "Club enters financial administration": "Le club entre en administration financière",
+  "Club exits financial administration": "Le club sort de l’administration financière",
+  "Sustained overdrafts have triggered transfer and borrowing restrictions.": "Les découverts prolongés ont déclenché des restrictions de transferts et d’emprunts.",
+  "The club has completed the required period of nonnegative cash.": "Le club a terminé la période requise avec une trésorerie non négative.",
   "Borrowing club wage contribution: {0}%.": "Contribution salariale du club emprunteur : {0} %.",
   "Parent club wage contribution: {0}%.": "Contribution salariale du club propriétaire : {0} %.",
   "Loan wage contribution": "Contribution salariale du prêt",

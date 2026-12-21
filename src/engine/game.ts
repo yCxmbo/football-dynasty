@@ -113,7 +113,7 @@ import type { Club, CompId, Currency, Fixture, GameState, InboxMessage, MatchRes
 import { FREE_AGENT, seasonLabel } from './types';
 import { aiBids, expireContracts, payInstallments, scoutingTick, wageDemand } from './transfers';
 import { defaultTraining, developStep, effects, trainingWeek, groupAverages, positionTrainingWeek } from './training';
-import { cupGate, dailyDebtFinance, dailyOperatingFinance, emptyLedger, financeWeek, seasonFinances } from './finance';
+import { cupGate, dailyDebtFinance, dailyFinancialDistress, dailyOperatingFinance, emptyLedger, financeWeek, seasonFinances } from './finance';
 import {
   advanceCups, buildComps, clubsInLeague, compInfo, cupResult, currentSlot, leagueDef, leagueTableOf, makeCalendar,
   promotionsAndRelegations, qualifiers, resetLeagueCache, setupSplit, isLeague, APERTURA, CLAUSURA, setupPlayoffs, setupSeason, winnerOf, type TableRow, withThe } from './competitions';
@@ -845,6 +845,15 @@ function newDay(state: GameState) {
         dailyOperatingFinance(state,today(state));
         payInstallments(state,today(state));
         dailyDebtFinance(state,today(state));
+        dailyFinancialDistress(state,today(state),(clubId,entered) => {
+          if (!isHuman(state,clubId)) return;
+          asClub(state,clubId,() => addMessage(state,{
+            category: 'finance', from: 'Board',
+            subject: entered ? 'Club enters financial administration' : 'Club exits financial administration',
+            body: [entered ? 'Sustained overdrafts have triggered transfer and borrowing restrictions.' : 'The club has completed the required period of nonnegative cash.'],
+            link: { screen: 'finances', label: 'Finances' },
+          }));
+        });
         const extras: Record<string, number> = {};
         forEachHuman(state, () => { extras[state.userClubId] = recoveryExtra(state); });
         applyDailyRecovery(state, today(state), extras);

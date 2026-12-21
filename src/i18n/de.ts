@@ -1,5 +1,17 @@
 /* German (Germany). Keys are the English interface text (see src/i18n/index.ts). */
 export const de: Record<string, string> = {
+  "Four-week cash-flow projection": "Vierwöchige Liquiditätsprognose",
+  "Constant operating rates and up to four scheduled repayments; excludes match receipts, incoming transfer payments and other variable income.": "Konstante Betriebssätze und bis zu vier geplante Rückzahlungen; ohne Spieleinnahmen, eingehende Transferzahlungen und andere variable Einnahmen.",
+  "Weekly operating net": "Wöchentliches Betriebsergebnis",
+  "Estimated outgoing repayments": "Geschätzte ausgehende Rückzahlungen",
+  "Projected balance": "Prognostizierter Kontostand",
+  "Cash shortfall projected. Review wages, spending and financing.": "Liquiditätsengpass prognostiziert. Prüfe Gehälter, Ausgaben und Finanzierung.",
+  "Operating costs and commercial income accrue daily; match revenue is booked separately.": "Betriebskosten und kommerzielle Einnahmen fallen täglich an; Spieleinnahmen werden separat gebucht.",
+  "Each matchday counts a share of the year's wages, staff costs and sponsorship; prize money arrives at season end.": "Jeder Spieltag enthält einen Anteil der jährlichen Gehälter, Personalkosten und Sponsorengelder; Prämien kommen am Saisonende.",
+  "Club enters financial administration": "Verein gerät unter Finanzverwaltung",
+  "Club exits financial administration": "Verein verlässt Finanzverwaltung",
+  "Sustained overdrafts have triggered transfer and borrowing restrictions.": "Anhaltende Überziehungen haben Transfer- und Kreditbeschränkungen ausgelöst.",
+  "The club has completed the required period of nonnegative cash.": "Der Verein hat den erforderlichen Zeitraum mit nichtnegativem Kontostand abgeschlossen.",
   "Borrowing club wage contribution: {0}%.": "Gehaltsanteil des ausleihenden Vereins: {0} %.",
   "Parent club wage contribution: {0}%.": "Gehaltsanteil des Stammvereins: {0} %.",
   "Loan wage contribution": "Gehaltsanteil bei Leihe",

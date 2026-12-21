@@ -1,5 +1,17 @@
 /* Portuguese (Brazilian usage). Keys are the English interface text (see src/i18n/index.ts). */
 export const pt: Record<string, string> = {
+  "Four-week cash-flow projection": "Projeção de fluxo de caixa de quatro semanas",
+  "Constant operating rates and up to four scheduled repayments; excludes match receipts, incoming transfer payments and other variable income.": "Taxas operacionais constantes e até quatro pagamentos programados; exclui receitas de jogos, recebimentos de transferências e outras receitas variáveis.",
+  "Weekly operating net": "Resultado operacional semanal",
+  "Estimated outgoing repayments": "Pagamentos estimados",
+  "Projected balance": "Saldo projetado",
+  "Cash shortfall projected. Review wages, spending and financing.": "Défice de caixa previsto. Reveja salários, despesas e financiamento.",
+  "Operating costs and commercial income accrue daily; match revenue is booked separately.": "Os custos operacionais e receitas comerciais acumulam diariamente; as receitas de jogos são registadas separadamente.",
+  "Each matchday counts a share of the year's wages, staff costs and sponsorship; prize money arrives at season end.": "Cada jornada inclui uma parcela dos salários, custos de pessoal e patrocínios anuais; os prémios chegam no fim da época.",
+  "Club enters financial administration": "Clube entra em administração financeira",
+  "Club exits financial administration": "Clube sai da administração financeira",
+  "Sustained overdrafts have triggered transfer and borrowing restrictions.": "Descobertos prolongados ativaram restrições de transferências e empréstimos.",
+  "The club has completed the required period of nonnegative cash.": "O clube completou o período exigido com saldo não negativo.",
   "Borrowing club wage contribution: {0}%.": "Contribuição salarial do clube que recebe: {0}%.",
   "Parent club wage contribution: {0}%.": "Contribuição salarial do clube de origem: {0}%.",
   "Loan wage contribution": "Contribuição salarial do empréstimo",

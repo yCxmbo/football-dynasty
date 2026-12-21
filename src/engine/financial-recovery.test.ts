@@ -78,7 +78,7 @@ describe('independent window liquidity planning', () => {
     expect(result.sold.map(p=>p.id)).toContain(player.id);
     expect(result.sold.length).toBeLessThanOrEqual(2);
     expect(result.sold.every(p=>p.clubId===buyer.id)).toBe(true);
-    expect(firstTeam(s,seller.id).length).toBeGreaterThanOrEqual(18);
+    expect(firstTeam(s,seller.id).length).toBeGreaterThanOrEqual(Math.max(18,before-result.sold.length));
     expect(seller.balance).toBeGreaterThan(1);
     expect(seller.transferBudget).toBe(0);
     expect(buyer.balance).toBeLessThan(1_000_000_000);

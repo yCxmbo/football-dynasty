@@ -8,6 +8,7 @@ export interface PlayerAdaptation {
   settlesOn: string;
   /** Extra settling days earned from daily teammate support. */
   support?: { bonusDays: number; lastOn: string; mentorId?: string; clubId: string };
+  requestedMentor?: { clubId: string; mentorId: string };
 }
 
 /** Only actual moves between known domestic systems start a settling period.
@@ -17,7 +18,10 @@ export function recordPlayerMove(s: GameState, p: Player, fromId: string, return
   if (!s.experimentalIndependentRollover || fromId === p.clubId) return;
   const from = s.clubs[fromId]?.country, to = s.clubs[p.clubId]?.country;
   if (!from || !to) { delete p.adaptation; return; }
-  if (from === to) return;
+  if (from === to) {
+    if (p.adaptation) delete p.adaptation.requestedMentor;
+    return;
+  }
   if (returning) { delete p.adaptation; return; }
   const joinedOn = dateOf(s), time = Date.parse(joinedOn);
   if (!Number.isFinite(time)) { delete p.adaptation; return; }

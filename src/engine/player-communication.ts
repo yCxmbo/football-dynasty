@@ -1,9 +1,11 @@
 import type { Club, GameState, Player } from './types';
+import { dateOf } from './windows';
 
 export type WorkingLanguage = 'en' | 'es' | 'pt' | 'fr' | 'de' | 'it' | 'nl' | 'tr' | 'ar';
 export interface PlayerCommunication {
   scores: Partial<Record<WorkingLanguage, number>>;
   lastOn?: string;
+  course?: { clubId: string; language: WorkingLanguage; startsOn: string; endsOn: string };
 }
 
 // Gameplay defaults for supported domestic systems, not assertions about
@@ -43,6 +45,7 @@ export function recordCommunicationMove(s: GameState, p: Player, previousClubId:
   const from = workingLanguage(s.clubs[previousClubId]), to = workingLanguage(s.clubs[p.clubId]);
   if (!p.communication && (!from || !to || from === to)) return;
   const communication = p.communication ??= { scores: {} };
+  delete communication.course;
   if (from && !valid(communication.scores[from])) communication.scores[from] = 100;
   if (to && !valid(communication.scores[to])) communication.scores[to] = priorExperience(s,p,to) ? 65 : 25;
 }
@@ -51,6 +54,43 @@ export function recordCommunicationMove(s: GameState, p: Player, previousClubId:
 export function communicationScore(p: Player, language: WorkingLanguage | undefined): number {
   const n = language && p.communication?.scores[language];
   return valid(n) ? bounded(n) : 100;
+}
+
+const DAY = 86_400_000;
+export const LANGUAGE_COURSE_LIMIT = 3;
+export const LANGUAGE_COURSE_DAYS = 30;
+
+/** Courses use staff capacity at the assigning club, not player attributes or cash. */
+export function languageCourseDays(s: GameState, p: Player, date = dateOf(s)): number {
+  const course = p.communication?.course, lang = workingLanguage(s.clubs[p.clubId]);
+  if (!s.experimentalIndependentRollover || !course || course.clubId !== p.clubId ||
+      lang !== course.language || communicationScore(p,lang) >= 100 || date < course.startsOn || date >= course.endsOn) return 0;
+  const days = (Date.parse(course.endsOn) - Date.parse(date)) / DAY;
+  return Number.isFinite(days) ? Math.max(0, Math.ceil(days)) : 0;
+}
+
+export function canStartLanguageCourse(s: GameState, p: Player): boolean {
+  const today = dateOf(s), lang = workingLanguage(s.clubs[p.clubId]);
+  const n = lang && p.communication?.scores[lang];
+  return !!s.experimentalIndependentRollover && p.clubId === s.userClubId && !!lang &&
+    valid(n) && n < 100 && Number.isFinite(Date.parse(today)) && !languageCourseDays(s,p,today) &&
+    Object.values(s.players).filter(q => q.clubId === p.clubId && languageCourseDays(s,q,today) > 0).length < LANGUAGE_COURSE_LIMIT;
+}
+
+export function startLanguageCourse(s: GameState, playerId: string): boolean {
+  const p = s.players[playerId];
+  if (!p || !canStartLanguageCourse(s,p)) return false;
+  const language = workingLanguage(s.clubs[p.clubId])!, startsOn = dateOf(s);
+  p.communication!.course = { clubId: p.clubId, language, startsOn,
+    endsOn: new Date(Date.parse(startsOn) + LANGUAGE_COURSE_DAYS * DAY).toISOString().slice(0,10) };
+  return true;
+}
+
+export function stopLanguageCourse(s: GameState, playerId: string): boolean {
+  const p = s.players[playerId];
+  if (!s.experimentalIndependentRollover || !p || p.clubId !== s.userClubId || !p.communication?.course) return false;
+  delete p.communication.course;
+  return true;
 }
 
 /** Learn through daily club activity, including supported mentorship.
@@ -67,7 +107,8 @@ export function progressCommunication(s: GameState, p: Player, date: string): vo
   const mentor = support?.mentorId && s.players[support.mentorId];
   const supported = !!support && !!mentor && mentor.clubId === p.clubId && support.clubId === p.clubId &&
     mentor.morale !== 'low' && (support.lastOn === date || Date.parse(date) - Date.parse(support.lastOn) === 86_400_000);
-  data.scores[lang] = Math.min(100, Math.round((base + (supported ? 0.6 : 0.4)) * 10) / 10);
+  const courseBonus = languageCourseDays(s,p,date) ? 0.4 : 0;
+  data.scores[lang] = Math.min(100, Math.round((base + (supported ? 0.6 : 0.4) + courseBonus) * 10) / 10);
   data.lastOn = date;
 }
 

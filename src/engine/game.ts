@@ -8,6 +8,7 @@ import { progressRetirementPlans } from './retirement-plans';
 import { pickAIBench } from './ai-bench';
 import { recordDevelopmentAppearances, playingTimeDevelopmentFactor } from './playing-time-development';
 import { aiRotationPressure, aiSelectionFactor } from './ai-selection';
+import { communicationMatchFactor, workingLanguage } from './player-communication';
 import { adaptationMatchFactor } from './player-adaptation';
 import { applyDailyDevelopment } from './daily-development';
 import { trainingLearningFactor } from './training-load';
@@ -495,8 +496,8 @@ function setupCore(state: GameState, f: Fixture) {
     const date = Date.parse(f.date) + (f.tv?.shift ?? 0) * 86_400_000;
     if (Number.isFinite(date)) {
       const playedOn = new Date(date).toISOString().slice(0, 10);
-      mods.homeBoost = (mods.homeBoost ?? 1) * adaptationMatchFactor(hx, playedOn);
-      mods.awayBoost = (mods.awayBoost ?? 1) * adaptationMatchFactor(ax, playedOn);
+      mods.homeBoost = (mods.homeBoost ?? 1) * adaptationMatchFactor(hx, playedOn) * communicationMatchFactor(hx, workingLanguage(H));
+      mods.awayBoost = (mods.awayBoost ?? 1) * adaptationMatchFactor(ax, playedOn) * communicationMatchFactor(ax, workingLanguage(A));
     }
   }
   return {

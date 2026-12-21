@@ -51,6 +51,7 @@ export interface Player {
   trainingFatigue?: number;
   /** Temporary settling-in period following a cross-country club move. */
   adaptation?: import('./player-adaptation').PlayerAdaptation;
+  communication?: import('./player-communication').PlayerCommunication;
   dailyDevelopmentCredit?: number;
   developmentAppearances?: import('./playing-time-development').DevelopmentAppearance[];
   dailyDevelopmentOn?: string;
@@ -198,6 +199,8 @@ export interface Club {
   /** League id from the world definition, if the club plays in a league. */
   league?: string;
   country: string;
+  /** Optional custom-world working language for club communication. */
+  workingLanguage?: import('./player-communication').WorkingLanguage;
   /** Badge colours [primary, secondary] (hex). */
   colours?: [string, string];
 }

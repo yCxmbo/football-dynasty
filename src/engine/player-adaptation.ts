@@ -6,6 +6,8 @@ export interface PlayerAdaptation {
   country: string;
   joinedOn: string;
   settlesOn: string;
+  /** Extra settling days earned from daily teammate support. */
+  support?: { bonusDays: number; lastOn: string; mentorId?: string; clubId: string };
 }
 
 /** Only actual moves between known domestic systems start a settling period.
@@ -31,7 +33,14 @@ export function settlingLoad(p: Player, date: string): number {
   if (!a) return 0;
   const start = Date.parse(a.joinedOn), end = Date.parse(a.settlesOn), now = Date.parse(date);
   if (![start, end, now].every(Number.isFinite) || end <= start || now < start || now >= end) return 0;
-  return (end - now) / (end - start);
+  const bonus = a.support && a.support.lastOn <= date && Number.isFinite(a.support.bonusDays) ? Math.max(0, a.support.bonusDays) * DAY : 0;
+  return Math.max(0, (end - now - bonus) / (end - start));
+}
+
+export function settlingDaysRemaining(p: Player, date: string): number {
+  if (!p.adaptation) return 0;
+  const duration = (Date.parse(p.adaptation.settlesOn) - Date.parse(p.adaptation.joinedOn)) / DAY;
+  return Number.isFinite(duration) && duration > 0 ? Math.max(0, Math.ceil(settlingLoad(p, date) * duration - 1e-9)) : 0;
 }
 
 export const adaptationDevelopmentFactor = (p: Player, date: string): number => 1 - 0.10 * settlingLoad(p, date);

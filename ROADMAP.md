@@ -55,7 +55,8 @@ Build on existing advanceDay/newDay rather than replacing them blindly.
   - [x] Performance-based domestic loan extensions and permanent purchases (PR #272; CI passed; calibration pending).
   - [x] International AI recruitment footprint, projected registration eligibility and destination season-year safeguards (PR #273; CI passed; calibration pending).
   - [x] International AI development loans with borrower-year expiry and parent-contract safeguards (PR #274; CI passed; calibration pending).
-  - [ ] International player settling-in periods with prior domestic experience, temporary development and match coordination effects (submitted in this update; CI and calibration pending).
+  - [x] International player settling-in periods with prior domestic experience, temporary development and match coordination effects (PR #275; CI passed; calibration pending).
+  - [ ] Daily teammate support and translated player-profile adaptation progress (submitted in this update; CI and calibration pending).
 - [ ] Daily financial obligations, sponsorship, wages and installments; prevent duplicate weekly charges.
 - [ ] Kickoff times, international breaks and call-ups, deadline-day events.
 - [ ] Morning/afternoon/evening event phases and actionable inbox.

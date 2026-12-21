@@ -72,13 +72,44 @@ Build on existing advanceDay/newDay rather than replacing them blindly.
 - [ ] Calendar, weekly training planner, Continue to next event, holiday mode and simulation interruption settings.
 - [ ] Daily multi-season regression and performance benchmarks.
 
-## 3. Tactical workspace and customization
+## 3. Tactical workspace and customization (in progress)
 
-- [ ] Pitch-first tactics workspace, original searchable formation/role/style pickers, 28 built-in formations, twelve saved tactics with duplicate/delete actions, and validated custom shape designer with save/live-match support (submitted in this update; CI and visual verification pending).
-- [ ] Per-tactic starting XI and substitute lists, drag-to-reposition controls and share/import/export tactic files.
-- [ ] Phase-specific role and duty overrides, tactical instructions by zone, player movement preview and set-piece pitch editor.
-- [ ] Tactical analysis: spatial heatmaps, pressing triggers, opposition weaknesses, rest-defence and transition simulation.
-- [ ] Responsive and keyboard accessibility audit of remaining game-wide selectors; replace native menus where richer choices help.
+### 3.1. Tactics UI and formation tools — high priority
+
+- [ ] Pitch-first tactics workspace, searchable formation/role/style pickers, 28 built-in formations, twelve saved tactics with create/rename/duplicate/delete actions, and validated custom shape designer with save/live-match support (PR #286; engine tests passed, localization fix submitted, full CI and visual verification pending).
+- [ ] Drag-and-drop formation editor with snapping, keyboard alternatives, undo/redo and overlap validation; retain click/slider controls.
+- [ ] Edit, duplicate, rename and organize custom formations; support reusable asymmetric shapes and consistent phase transitions.
+- [ ] Independent starting XI, substitute bench and positional assignments per saved tactic; preserve lineup intent across shape changes and save migration.
+- [ ] Independent in-possession and out-of-possession roles, duties and individual instructions, including clear phase previews.
+- [ ] Responsive tactical board, player inspection, quick swaps and mobile controls; visual and accessibility regression coverage.
+- [ ] Audit game-wide generic dropdowns and replace appropriate ones with consistent, searchable, keyboard-accessible selectors; avoid replacing simple native controls unnecessarily.
+
+### 3.2. Tactical depth and match management — high priority
+
+- [ ] Expanded player roles and duties, role-specific instructions and individual mentality; validate compatibility and engine effects.
+- [ ] Role partnerships and positional rotations, overlaps/underlaps, inverted fullbacks, attacking overloads and rest-defence coverage.
+- [ ] Advanced pressing triggers, pressing traps, marking schemes, defensive block height/width, lines of engagement and counter-pressing.
+- [ ] Zone-specific build-up, passing lanes, progression, width and tempo; transition instructions for winning and losing possession.
+- [ ] Opposition-specific instructions (target weak defenders, marking, pressing, weaker foot and matchup preparation), reusable opponent plans.
+- [ ] Custom set-piece pitch designer for attacking and defensive corners, free kicks and throw-ins, with assignments, routines and engine-tested outcomes.
+- [ ] Live tactical changes and substitutions, saved match plans, automatic score/time/fatigue-based adjustments with manager opt-in and manual override.
+- [ ] Tactical training sessions for individual roles, phase shapes, team familiarity and set-piece routines; connect to daily training and workload.
+
+### 3.3. Tactical analysis and coaching — high/medium priority
+
+- [ ] Pre-match tactical strengths, weaknesses, role suitability, squad balance, coverage warnings and opposition matchup analysis.
+- [ ] Visual player movement, shape transitions, passing lanes and pressing zones; clearly distinguish planned movement from observed match data.
+- [ ] Post-match heatmaps, pass networks, shot maps, territory, pressing effectiveness and rest-defence/transition analysis using actual recorded events.
+- [ ] Assistant-manager suggestions for roles, lineup, formation, instructions and opponent-specific adjustments, with explanations and trade-offs.
+- [ ] Tactical familiarity and training feedback by phase and role; compare plans and historical results without implying unsupported causation.
+- [ ] Import/export/share tactics using versioned, validated files; include custom shapes, roles and instructions without embedding career-specific player IDs by default.
+
+### 3.4. Integration and acceptance criteria
+
+- [ ] Preserve older careers, club/manager contexts and saved live matches; test custom formations and all tactic changes through save/reload, career progression and AI matches.
+- [ ] Calibrate instruction and role interactions against large seeded match samples; avoid dominant tactics and ensure distinct viable playing styles.
+- [ ] Connect spatial pressing, heatmaps, off-ball movement and real-time tactical decisions to match engine 2.0 (section 4), not cosmetic-only approximations.
+- [ ] Verify desktop/mobile, keyboard navigation, localization in all supported languages, accessibility, performance and game-wide UI consistency before public release.
 
 ## 4. Advanced match engine 2.0
 

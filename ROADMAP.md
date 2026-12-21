@@ -76,8 +76,8 @@ Build on existing advanceDay/newDay rather than replacing them blindly.
 
 ### 3.1. Tactics UI and formation tools — high priority
 
-- [ ] Pitch-first tactics workspace, searchable formation/role/style pickers, 28 built-in formations, twelve saved tactics with create/rename/duplicate/delete actions, and validated custom shape designer with save/live-match support (PR #286; engine tests passed, localization fix submitted, full CI and visual verification pending).
-- [ ] Drag-and-drop formation editor with snapping, keyboard alternatives, undo/redo and overlap validation; retain click/slider controls.
+- [x] Pitch-first tactics workspace, searchable formation/role/style pickers, 28 built-in formations, twelve saved tactics with create/rename/duplicate/delete actions, and validated custom shape designer with save/live-match support (PR #286 merged; visual calibration ongoing).
+- [ ] Drag-and-drop formation editor with optional 5% grid snapping, arrow-key/slider alternatives, bounded undo/redo for layout and position changes, and engine-validated overlap rejection (submitted in PR #287; full CI and touch-device verification pending).
 - [ ] Edit, duplicate, rename and organize custom formations; support reusable asymmetric shapes and consistent phase transitions.
 - [ ] Independent starting XI, substitute bench and positional assignments per saved tactic; preserve lineup intent across shape changes and save migration.
 - [ ] Independent in-possession and out-of-possession roles, duties and individual instructions, including clear phase previews.

@@ -556,3 +556,13 @@ select.fd-input option,select.fd-input--select option { color:var(--ink); backgr
 .tactical-custom-manager summary { cursor:pointer; color:var(--teal); font-weight:700; font-size:13px; }
 .tactical-custom-row { display:flex; align-items:center; gap:10px; border-bottom:1px solid var(--line); padding:8px 0; }
 .tactical-custom-row button { margin-left:auto; }.tactical-custom-row button:disabled { opacity:.45; }
+
+/* Formation editor: pointer capture supports mouse, pen and direct touch. */
+.formation-designer__marker:not(:disabled) { touch-action:none; cursor:grab; user-select:none; }
+.formation-designer__marker.is-dragging { cursor:grabbing; z-index:4; }
+.formation-designer__marker.is-blocked { border-color:#ffb4a9; background:#713b35; color:#fff; box-shadow:0 0 0 3px #ffb4a9; }
+.formation-designer__marker:focus-visible { outline:2px solid #fff; outline-offset:3px; }
+.formation-designer__pitch.is-snapping { background-image:linear-gradient(to right,#d5f9ee22 1px,transparent 1px),linear-gradient(to bottom,#d5f9ee22 1px,transparent 1px),repeating-linear-gradient(0deg,#12483e 0 12.5%,#1b574b 12.5% 25%); background-size:5% 5%,5% 5%,100% 100%; }
+.formation-designer__history { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.formation-designer__snap { display:inline-flex; align-items:center; gap:6px; color:var(--ink-muted); font-size:13px; }
+.formation-designer__snap input { accent-color:var(--teal); }

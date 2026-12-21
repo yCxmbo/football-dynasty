@@ -3543,4 +3543,9 @@ export const pt: Record<string, string> = {
   "Choose another pitch position or substitute.": "Escolha outra posição no campo ou um reserva.",
   "Choose a substitute to replace this player.": "Escolha um reserva para substituir este jogador.",
   "Select a player to inspect roles, duties and instructions.": "Selecione um jogador para consultar funções, tarefas e instruções.",
+  "Drag players or click the pitch. Use arrow keys or sliders for precise positioning.": "Arraste os jogadores ou clique no campo. Use as setas ou os controles deslizantes para posicionar com precisão.",
+  "Undo": "Desfazer",
+  "Redo": "Refazer",
+  "Snap to 5% grid": "Ajustar à grade de 5%",
+  "Position is too close to another player.": "A posição está muito próxima de outro jogador.",
 };

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FORMATIONS, FORMATION_LAYOUT, shapeMap, slotsOf, type Formation } from './match';
+import { FORMATIONS, layoutOf, shapeMap, slotsOf, type Formation } from './match';
 
 const formations = Object.keys(FORMATIONS) as Formation[];
 
@@ -9,8 +9,8 @@ describe('match engine formation geometry', () => {
       const slots = slotsOf(formation);
       expect(slots, formation).toHaveLength(11);
       expect(slots[0], formation).toBe('GK');
-      expect(FORMATION_LAYOUT[formation], formation).toHaveLength(11);
-      for (const [x, y] of FORMATION_LAYOUT[formation]) {
+      expect(layoutOf(formation), formation).toHaveLength(11);
+      for (const [x, y] of layoutOf(formation)) {
         expect(x, `${formation} x coordinate`).toBeGreaterThanOrEqual(0);
         expect(x, `${formation} x coordinate`).toBeLessThanOrEqual(100);
         expect(y, `${formation} y coordinate`).toBeGreaterThanOrEqual(0);

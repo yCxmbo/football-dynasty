@@ -9,13 +9,15 @@ import OppReport from './OppReport';
 import type { Screen } from './shared';
 import { applyPreset, nextUserFixture, setDefFormation, setInstructions, setRole, useTactic } from '../engine/game';
 import InstructionsPanel from './InstructionsPanel';
-import TacticsBoard, { FORMATION_LIST } from './TacticsBoard';
+import TacticsBoard from './TacticsBoard';
+import TacticalSelect, { FormationThumbnail, formationOption } from './TacticalSelect';
+import FormationDesigner from './FormationDesigner';
 import { reviewTactic } from '../engine/review';
 import { bestRolesAll, fixRoles } from '../engine/roles';
-import { familiarity, formationFamiliarity, renameTactic, saveActive, STYLE_PRESETS, tacticsOf } from '../engine/tactics';
+import { familiarity, formationFamiliarity, renameTactic, saveActive, STYLE_PRESETS, tacticsOf, availableFormations, addTactic, deleteTactic, registerCustomFormation, removeCustomFormation, MAX_TACTICS, MAX_CUSTOM_FORMATIONS } from '../engine/tactics';
 import { useState } from 'react';
 import { FD } from '../ds';
-import { available, slotsOf, type Formation } from '../engine/match';
+import { available, formationLabel, slotsOf, type Formation } from '../engine/match';
 import { describeInstructions, withDefaults } from '../engine/instructions';
 import { bestLineup, recoveryPerDay, squadOf, userLineup } from '../engine/game';
 import { EQUIVALENT } from '../engine/world';
@@ -58,12 +60,16 @@ export default function Tactics({ g, go, update, onChange, onAutoRotate, liveNot
   const ts = tacticsOf(structuredClone({ tactics: g.tactics, formation: g.formation, roles: g.roles, attFormation: g.attFormation, defFormation: g.defFormation, instructions: g.instructions }) as GameState);
   const fam = familiarity({ ...g, tactics: ts } as GameState);
   const [renaming, setRenaming] = useState(false);
+  const [designing,setDesigning]=useState(false);
+  const shapes=availableFormations({...g,tactics:ts});
+  const options=shapes.map(f=>formationOption(f,famWord(formationFamiliarity(g,f))));
+  const phaseOptions=[{value:'',label:tr("Same shape"),formation:g.formation},...options.filter(o=>o.value!==g.formation)];
   const [showRecommendations, setShowRecommendations] = useState(false);
   const recommendations = showRecommendations ? recommendPresets(g, ft) : [];
   return (
-    <div className="pg-stack">
+    <div className="pg-stack tactics-workspace">
       <div className="pg-head" style={{ marginBottom: 0 }}>
-        <div><h1 className="pg-title">{tr("Tactics")}</h1><p className="pg-sub">{tr("Three saved tactics, each with a formation, a role and duty for every player, and instructions for every phase of play. Pick a player on the pitch to set his role or swap him.")}</p></div>
+        <div><h1 className="pg-title">{tr("Tactics")}</h1><p className="pg-sub">{tr("Build your match plan, manage squad shapes and fine-tune player instructions.")}</p></div>
         <div className="pg-row" style={{ gap: 8 }}>
           <FD.Button variant="secondary" icon="sim" onClick={() => onChange(g.formation, bestLineup(g))}>{tr("Pick best XI")}</FD.Button>
           <FD.Button variant="secondary" icon="tactics" onClick={() => update((d) => saveActive(d, { roles: bestRolesAll(d.formation, d.lineup.map((id) => d.players[id]), fixRoles(d.formation, d.roles)) }))}>{tr("Pick best roles")}</FD.Button>
@@ -71,7 +77,49 @@ export default function Tactics({ g, go, update, onChange, onAutoRotate, liveNot
       </div>
       {liveNote && <p className="tr-window" role="status">{tr("A match is in progress. Changes here apply from the next match; make substitutions from the match screen.")}</p>}
       {unavailable.length > 0 && <p className="fd-money--neg" role="alert">{unavailable.map((p) => p.name).join(', ')} {unavailable.length === 1 ? 'is' : 'are'}{tr(" unavailable and will be replaced automatically. Pick a replacement or use Pick best XI.")}</p>}
-      {nextFx && nextFx.comp !== 'friendly' ? <OppReport g={g} f={nextFx} go={go} update={update} /> : null}
+      <section className="pg-card tactical-library">
+        <header className="tactical-library__head"><div><h2 className="pg-h">{tr("Saved tactics")}</h2><p className="hm-note">{ts.slots.length}/{MAX_TACTICS} · {tr("Select a match plan")}</p></div>
+          <div className="tactical-actions">
+            <button type="button" className="tactical-primary" disabled={ts.slots.length>=MAX_TACTICS} onClick={()=>{update(d=>{addTactic(d,false);});setRenaming(true);}}>{tr("New tactic")}</button>
+            <button type="button" className="tactical-secondary" disabled={ts.slots.length>=MAX_TACTICS} onClick={()=>{update(d=>{addTactic(d,true);});setRenaming(true);}}>{tr("Duplicate")}</button>
+          </div>
+        </header>
+        <div className="tactical-library__cards" role="group" aria-label={tr("Saved tactics")}>
+          {ts.slots.map((t,i)=><button type="button" className={'tactical-plan'+(i===ts.active?' is-active':'')} aria-pressed={i===ts.active} key={i} onClick={()=>{setRenaming(false);update(d=>useTactic(d,i));}}>
+            <FormationThumbnail formation={t.formation}/><span><strong>{trMsg(t.name)}</strong><small>{formationLabel(t.formation)}</small><small>{famWord(formationFamiliarity(g,t.formation))}</small></span>{i===ts.active&&<b aria-hidden="true">✓</b>}
+          </button>)}
+        </div>
+        <div className="tactical-library__name">
+          {renaming?<input key={ts.active} autoFocus className="fd-input" defaultValue={ts.slots[ts.active].name} aria-label={tr("Tactic name")} maxLength={24}
+            onBlur={e=>{const v=e.target.value;update(d=>renameTactic(d,tacticsOf(d).active,v));setRenaming(false);}} onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur();}}/>:<strong>{trMsg(ts.slots[ts.active].name)}</strong>}
+          {!renaming&&<button type="button" className="pg-link" onClick={()=>setRenaming(true)}>{tr("Rename")}</button>}
+          <button type="button" className="pg-link tactical-remove" disabled={ts.slots.length<=1} onClick={()=>{if(window.confirm(tr("Delete this tactic?")))update(d=>{const before=d.formation;deleteTactic(d,tacticsOf(d).active);if(d.formation!==before)d.lineup=bestLineup(d);});}}>{tr("Delete")}</button>
+          <div className="tactical-familiarity"><span>{tr("Familiarity")} · {famWord(fam)}</span><strong>{fam}%</strong><progress max={100} value={fam} aria-label={tr("Familiarity")}/></div>
+        </div>
+        <div className="tactical-shapes">
+          <TacticalSelect label={tr("Base formation")} value={g.formation} options={options} onChange={v=>{const f=v as Formation;onChange(f,bestLineup(g,f));}}/>
+          <TacticalSelect label={tr("With the ball")} value={g.attFormation??''} options={phaseOptions} onChange={v=>update(d=>saveActive(d,{attFormation:(v as Formation)||null}))}/>
+          <TacticalSelect label={tr("Without the ball")} value={g.defFormation??''} options={phaseOptions} onChange={v=>update(d=>setDefFormation(d,(v as Formation)||null))}/>
+          <TacticalSelect label={tr("Start from a style")} value="" placeholder={tr("Choose a style…")} options={STYLE_PRESETS.map(p=>({value:p.id,label:tr(p.name),detail:p.formation+' · '+trMsg(p.desc),formation:p.formation}))} onChange={v=>{const p=STYLE_PRESETS.find(x=>x.id===v);if(p&&window.confirm(tr("Replace {0} with the {1} style ({2})? {3}",{0:ts.slots[ts.active].name,1:p.name,2:p.formation,3:p.desc})))update(d=>applyPreset(d,p.id));}}/>
+        </div>
+        <div className="tactical-library__footer"><button type="button" className="tactical-secondary" disabled={(ts.customFormations?.length??0)>=MAX_CUSTOM_FORMATIONS} onClick={()=>setDesigning(v=>!v)}>{designing?tr("Close formation editor"):tr("Create custom formation")}</button><span className="hm-note">{ts.customFormations?.length??0}/{MAX_CUSTOM_FORMATIONS} · {tr("Saved custom formations")}</span></div>
+        {!!ts.customFormations?.length&&<details className="tactical-custom-manager"><summary>{tr("Manage custom formations")}</summary>{ts.customFormations.map(f=>{
+          const used=ts.slots.some(t=>[t.formation,t.attFormation,t.defFormation].includes(f))||[g.formation,g.attFormation,g.defFormation].includes(f);
+          return <div className="tactical-custom-row" key={f}><FormationThumbnail formation={f}/><strong>{formationLabel(f)}</strong><button type="button" className="pg-link" disabled={used} onClick={()=>update(d=>{removeCustomFormation(d,f);})}>{used?tr("In use"):tr("Remove")}</button></div>;
+        })}</details>}
+      </section>
+      {designing&&<FormationDesigner key={g.formation} base={g.formation} onCancel={()=>setDesigning(false)} onSave={f=>{update(d=>{if(registerCustomFormation(d,f)){saveActive(d,{formation:f});d.lineup=bestLineup(d);}});setDesigning(false);}}/>}
+      <TacticsBoard key={g.formation} attFormation={g.attFormation} formation={g.formation} defFormation={g.defFormation} roles={g.roles} xi={g.lineup.map(id=>g.players[id]?withEquivalents(g.players[id]):undefined)} bench={bench.map(withEquivalents)}
+        onSwap={(l) => onChange(g.formation, l.slice(0, slots.length))} onRole={(i, r) => update((d) => setRole(d, i, r))} />
+      <TacticOverview g={g} xi={xi} />
+      <section className="pg-card">
+        <h2 className="pg-h">{tr("Team instructions · ")}{ts.slots[ts.active].name}</h2>
+        <p className="hm-note" style={{ marginTop: 0 }}>{tr("How the team plays in each phase. Every choice trades something, and many depend on the opponent: hover an option for what it does. Changing several at once costs familiarity until the squad has played them; you can also change them during a match.")}</p>
+        <InstructionsPanel value={g.instructions} onChange={(c) => update((d) => setInstructions(d, c))} />
+        <p className="hm-note" style={{ marginBottom: 0, fontSize: 12 }}>{describeInstructions(withDefaults(g.instructions))}</p>
+      </section>
+      <SetPieces g={g} update={update} />
+      <div className="tactical-analysis pg-stack">{nextFx && nextFx.comp !== 'friendly' ? <OppReport g={g} f={nextFx} go={go} update={update} /> : null}
       {nextFx && nextFx.comp !== 'friendly' ? <RotationCard g={g} update={update} always /> : null}
       <section className="pg-card">
         <h2 className="pg-h">Tactical cohesion</h2>
@@ -89,58 +137,7 @@ export default function Tactics({ g, go, update, onChange, onAutoRotate, liveNot
       </section>
       <PresetBrowser g={g} squad={ft} onApply={p=>{if(window.confirm(tr("Replace {0} with the {1} style ({2})? {3}",{0:ts.slots[ts.active].name,1:p.name,2:p.formation,3:p.desc}))) update(d=>applyPreset(d,p.id));}} />
       <PresetComparison g={g} squad={ft} />
-      <section className="pg-card tac-bar">
-        <div className="fd-seg" role="tablist" aria-label={tr("Saved tactics")}>
-          {ts.slots.map((t, i) => (
-            <button key={i} type="button" role="tab" aria-selected={ts.active === i} className={'fd-seg__opt' + (ts.active === i ? ' is-on' : '')} onClick={() => update((d) => useTactic(d, i))}>{trMsg(t.name)} · {t.formation}{t.defFormation ? `/${t.defFormation}` : ''}</button>
-          ))}
-        </div>
-        {renaming ? (
-          <input className="fd-input tac-name" autoFocus defaultValue={ts.slots[ts.active].name} aria-label={tr("Tactic name")} maxLength={24}
-            onBlur={(e) => { const v = e.target.value; update((d) => renameTactic(d, tacticsOf(d).active, v)); setRenaming(false); }}
-            onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} />
-        ) : <button type="button" className="pg-link" onClick={() => setRenaming(true)}>{tr("Rename")}</button>}
-        <label className="tac-field"><span className="fd-label">{tr("Formation")}</span>
-          <select className="fd-input" value={g.formation} aria-label={tr("Formation")} onChange={(e) => { const f = e.target.value as Formation; onChange(f, bestLineup(g, f)); }}>
-            {FORMATION_LIST.map((f) => <option key={f} value={f}>{f} · {tr(famWord(formationFamiliarity(g, f)))}</option>)}
-          </select>
-        </label>
-        <label className="tac-field"><span className="fd-label">With the ball</span>
-          <select className="fd-input" value={g.attFormation ?? ''} aria-label="Shape with the ball" onChange={(e) => { const f = e.target.value as Formation | ''; update((d) => saveActive(d, { attFormation: f || null })); }}>
-            <option value="">{tr("Same shape")}</option>
-            {FORMATION_LIST.filter(f => f !== g.formation).map(f => <option key={f} value={f}>{f} · {tr(famWord(formationFamiliarity(g, f)))}</option>)}
-          </select>
-        </label>
-        <label className="tac-field"><span className="fd-label">{tr("Without the ball")}</span>
-          <select className="fd-input" value={g.defFormation ?? ''} aria-label={tr("Shape without the ball")} onChange={(e) => { const f = e.target.value as Formation | ''; update((d) => setDefFormation(d, f || null)); }}>
-            <option value="">{tr("Same shape")}</option>
-            {FORMATION_LIST.filter((f) => f !== g.formation).map((f) => <option key={f} value={f}>{f} · {tr(famWord(formationFamiliarity(g, f)))}</option>)}
-          </select>
-        </label>
-        <label className="tac-field"><span className="fd-label">{tr("Start from a style")}</span>
-          <select className="fd-input" value="" aria-label={tr("Load a tactical style")} onChange={(e) => {
-            const p = STYLE_PRESETS.find((x) => x.id === e.target.value);
-            if (p && window.confirm(tr("Replace {0} with the {1} style ({2})? {3}", { 0: ts.slots[ts.active].name, 1: p.name, 2: p.formation, 3: p.desc }))) update((d) => applyPreset(d, p.id));
-          }}>
-            <option value="">{tr("Choose a style…")}</option>
-            {STYLE_PRESETS.map((p) => <option key={p.id} value={p.id}>{tr(p.name)} ({p.formation})</option>)}
-          </select>
-        </label>
-        <div className="tac-fam" title={tr("A new shape or big changes to the instructions cost a little on the pitch until the squad has played them a few times.")}>
-          <span className="fd-label">{tr("Familiarity · ")}{tr(famWord(fam))}</span>
-          <span className="fd-meter fd-meter--wide"><span className={`fd-meter__bar fd-meter__bar--${fam >= 70 ? 'low' : fam >= 50 ? 'medium' : 'high'}`} style={{ width: fam + '%' }} /></span>
-        </div>
-      </section>
-      <TacticsBoard attFormation={g.attFormation} formation={g.formation} defFormation={g.defFormation} roles={g.roles} xi={xi.map(withEquivalents)} bench={bench.map(withEquivalents)}
-        onSwap={(l) => onChange(g.formation, l.slice(0, slots.length))} onRole={(i, r) => update((d) => setRole(d, i, r))} />
-      <TacticOverview g={g} xi={xi} />
-      <section className="pg-card">
-        <h2 className="pg-h">{tr("Team instructions · ")}{ts.slots[ts.active].name}</h2>
-        <p className="hm-note" style={{ marginTop: 0 }}>{tr("How the team plays in each phase. Every choice trades something, and many depend on the opponent: hover an option for what it does. Changing several at once costs familiarity until the squad has played them; you can also change them during a match.")}</p>
-        <InstructionsPanel value={g.instructions} onChange={(c) => update((d) => setInstructions(d, c))} />
-        <p className="hm-note" style={{ marginBottom: 0, fontSize: 12 }}>{describeInstructions(withDefaults(g.instructions))}</p>
-      </section>
-      <SetPieces g={g} update={update} />
+      </div>
       <section className="pg-card">
         <div className="pg-row" style={{ justifyContent: 'space-between', marginBottom: 8 }}>
           <div>

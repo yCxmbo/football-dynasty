@@ -408,7 +408,7 @@ export interface GameState {
   rumours?: import('./market').Rumour[];
   /** The pundits' predicted tables for this season. */
   predictions?: import('./preview').Predictions;
-  /** Your three saved tactics and which one is active. */
+  /** Your saved tactic and custom-formation library, with the active index. */
   tactics?: import('./tactics').TacticsState;
   /** How well your squad knows each formation, 0–100. */
   familiarity?: Record<string, number>;

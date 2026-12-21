@@ -66,13 +66,21 @@ Build on existing advanceDay/newDay rather than replacing them blindly.
   - [x] Negotiable borrower wage contributions and complementary parent-club payroll (PR #282; CI passed; calibration pending).
   - [x] Daily calendar distress and recovery reviews with administration notices and conservative four-week cash-flow projections (PR #283; CI passed; calibration pending).
   - [x] Dated four-week cash-flow forecast with scheduled incoming and outgoing transfers, bank/inherited debt, known fixture revenue net of event costs and lowest-cash warnings (PR #284; CI passed; calibration pending).
-  - [ ] Proactive AI liquidity recovery during independent transfer windows, protected squad sales and temporary discretionary recruitment restrictions (submitted in this update; CI and calibration pending).
+  - [x] Proactive AI liquidity recovery during independent transfer windows, protected squad sales and temporary discretionary recruitment restrictions (PR #285; CI passed; calibration pending).
 - [ ] Kickoff times, international breaks and call-ups, deadline-day events.
 - [ ] Morning/afternoon/evening event phases and actionable inbox.
 - [ ] Calendar, weekly training planner, Continue to next event, holiday mode and simulation interruption settings.
 - [ ] Daily multi-season regression and performance benchmarks.
 
-## 3. Advanced match engine 2.0
+## 3. Tactical workspace and customization
+
+- [ ] Pitch-first tactics workspace, original searchable formation/role/style pickers, 28 built-in formations, twelve saved tactics with duplicate/delete actions, and validated custom shape designer with save/live-match support (submitted in this update; CI and visual verification pending).
+- [ ] Per-tactic starting XI and substitute lists, drag-to-reposition controls and share/import/export tactic files.
+- [ ] Phase-specific role and duty overrides, tactical instructions by zone, player movement preview and set-piece pitch editor.
+- [ ] Tactical analysis: spatial heatmaps, pressing triggers, opposition weaknesses, rest-defence and transition simulation.
+- [ ] Responsive and keyboard accessibility audit of remaining game-wide selectors; replace native menus where richer choices help.
+
+## 4. Advanced match engine 2.0
 
 - [ ] Renderer-independent deterministic spatial match state and replay/event timeline.
 - [ ] Continuous player movement, acceleration, orientation, collision avoidance and fatigue.
@@ -84,7 +92,7 @@ Build on existing advanceDay/newDay rather than replacing them blindly.
 - [ ] xG/xA, heatmaps, pass networks, progressive actions and territorial analysis.
 - [ ] Statistical calibration across large seeded match samples; fast engine calibrated against detailed engine.
 
-## 4. Browser-native 3D match presentation
+## 5. Browser-native 3D match presentation
 
 Football Manager-inspired presentation, using original or appropriately licensed assets. Evaluate Three.js/WebGL or equivalent before selecting the implementation.
 
@@ -98,14 +106,14 @@ Football Manager-inspired presentation, using original or appropriately licensed
 - [ ] 2D and instant modes retained; changing detailed viewing mode cannot change the simulation result.
 - [ ] Graphics presets, instancing, LOD, mobile fallback and browser/GPU benchmarks.
 
-## 5. Long-term engine optimization
+## 6. Long-term engine optimization
 
 - [ ] Worker-based simulation and responsive UI; deterministic RNG and resumable saves.
 - [ ] Database indexing, bounded caches, historical archive compression and save migration.
 - [ ] Fast AI match processing, memory profiling and cross-browser/mobile benchmarks.
 - [ ] 10, 25, 50 and 100-season regression milestones.
 
-## 6. Remaining gameplay roadmap
+## 7. Remaining gameplay roadmap
 
 Continue the original feature program: transfer negotiations and agents, player personalities/ambitions, dynamic development and youth academy, advanced tactics and roles, dressing room, manager contracts/job market, scouting uncertainty, AI squad-building, reputation, stadium/facility upgrades, media/press, analytics, international management, historical records/Hall of Fame, Create a Club and custom database editor. Audit existing implementations before declaring any feature complete.
 

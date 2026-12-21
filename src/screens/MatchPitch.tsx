@@ -1,6 +1,6 @@
 import { describe as describeWeather } from '../engine/weather';
 import { useEffect, useRef, useState } from 'react';
-import { FORMATION_LAYOUT, type Formation } from '../engine/match';
+import { layoutOf, type Formation } from '../engine/match';
 import { minuteLabel, type LiveMatch } from '../engine/live';
 import type { MatchEvent } from '../engine/types';
 import { tr, trMsg } from '../i18n';
@@ -18,7 +18,7 @@ const PRIORITY: Partial<Record<MatchEvent['type'], number>> = { goal: 5, owngoal
 
 /** Pitch coordinates (x 0–100 left to right, home attacking right; y 0–100 top to bottom) for a side's eleven. */
 function shape(f: Formation, side: Side, push: number) {
-  return FORMATION_LAYOUT[f].map(([lx, ly]) => {
+  return layoutOf(f).map(([lx, ly]) => {
     const depth = 100 - ly; // 10 = own goal, 86 = up front
     const x = Math.min(95, Math.max(4, 3 + depth * 0.6 + (depth > 15 ? push : push * 0.2)));
     return side === 'home' ? { x, y: lx } : { x: 100 - x, y: 100 - lx };

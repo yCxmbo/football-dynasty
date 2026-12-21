@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { STYLE_PRESETS, presetTactic, loadPreset, switchTactic } from './tactics';
-import { FORMATIONS, slotsOf } from './match';
+import { slotsOf } from './match';
 import { ROLE_BY_ID } from './roles';
 import { INSTRUCTION_OPTIONS, instructionEffects } from './instructions';
 import { newGame } from './game';
@@ -13,7 +13,7 @@ describe('advanced tactical presets',()=>{
   it('uses valid explicit roles, duties, shapes and instructions',()=>{
     for(const id of ids){
       const p=STYLE_PRESETS.find(x=>x.id===id)!;
-      for(const f of [p.formation,p.attFormation,p.defFormation]) if(f) expect(FORMATIONS[f]).toHaveLength(11);
+      for(const f of [p.formation,p.attFormation,p.defFormation]) if(f) expect(slotsOf(f)).toHaveLength(11);
       for(const [slot,roles] of Object.entries(p.roles)){
         expect(slotsOf(p.formation)).toContain(slot);
         for(const [role,duty] of roles ?? []){

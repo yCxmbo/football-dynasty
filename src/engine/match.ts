@@ -23,13 +23,22 @@ export const FORMATIONS = {
   '3-5-1-1': ['GK', 'CB', 'CB', 'CB', 'LWB', 'CM', 'DM', 'CM', 'RWB', 'AM', 'ST'],
   '5-2-3': ['GK', 'LWB', 'CB', 'CB', 'CB', 'RWB', 'CM', 'CM', 'LW', 'ST', 'RW'],
   '5-2-1-2': ['GK', 'LWB', 'CB', 'CB', 'CB', 'RWB', 'CM', 'CM', 'AM', 'ST', 'ST'],
+  "3-2-4-1": ["GK","CB","CB","CB","DM","DM","LW","AM","AM","RW","ST"],
+  "3-3-3-1": ["GK","CB","CB","CB","LWB","DM","RWB","LW","AM","RW","ST"],
+  "3-4-3 diamond": ["GK","CB","CB","CB","DM","CM","CM","AM","LW","ST","RW"],
+  "4-3-1-2": ["GK","LB","CB","CB","RB","CM","CM","CM","AM","ST","ST"],
+  "4-1-3-2": ["GK","LB","CB","CB","RB","DM","LM","CM","RM","ST","ST"],
+  "4-2-3-1 narrow": ["GK","LB","CB","CB","RB","DM","DM","AM","AM","AM","ST"],
+  "4-2-2-2 wide": ["GK","LB","CB","CB","RB","DM","DM","LM","RM","ST","ST"],
+  "5-1-2-2": ["GK","LWB","CB","CB","CB","RWB","DM","CM","CM","ST","ST"],
 } as const;
-export type Formation = keyof typeof FORMATIONS;
+export type BuiltinFormation = keyof typeof FORMATIONS;
+export type Formation = BuiltinFormation | `custom:${string}`;
 export const ROLE: Record<string, 'gk' | 'def' | 'mid' | 'att'> = { GK: 'gk', CB: 'def', LB: 'def', RB: 'def', LWB: 'def', RWB: 'def', DM: 'mid', CM: 'mid', AM: 'mid', LM: 'att', RM: 'att', LW: 'att', RW: 'att', ST: 'att' };
-export const slotsOf = (f: Formation) => FORMATIONS[f] as readonly string[];
+
 
 /** Where each slot sits on the pitch (x, y in %), in slot order. */
-export const FORMATION_LAYOUT: Record<Formation, Array<[number, number]>> = {
+export const FORMATION_LAYOUT: Record<BuiltinFormation, Array<[number, number]>> = {
   '4-3-3': [[50, 90], [14, 70], [37, 75], [63, 75], [86, 70], [25, 50], [50, 55], [75, 50], [17, 24], [50, 14], [83, 24]],
   '4-4-2': [[50, 90], [14, 70], [37, 75], [63, 75], [86, 70], [14, 45], [38, 50], [62, 50], [86, 45], [38, 16], [62, 16]],
   '4-2-3-1': [[50, 90], [14, 70], [37, 75], [63, 75], [86, 70], [37, 57], [63, 57], [17, 35], [50, 37], [83, 35], [50, 14]],
@@ -50,7 +59,52 @@ export const FORMATION_LAYOUT: Record<Formation, Array<[number, number]>> = {
   '3-5-1-1': [[50, 90], [25, 74], [50, 77], [75, 74], [10, 50], [32, 48], [50, 59], [68, 48], [90, 50], [50, 32], [50, 14]],
   '5-2-3': [[50, 90], [8, 62], [28, 75], [50, 78], [72, 75], [92, 62], [37, 52], [63, 52], [18, 26], [50, 16], [82, 26]],
   '5-2-1-2': [[50, 90], [8, 62], [28, 75], [50, 78], [72, 75], [92, 62], [37, 54], [63, 54], [50, 35], [38, 16], [62, 16]],
+  "3-2-4-1": [[50,90],[24,74],[50,78],[76,74],[36,59],[64,59],[12,34],[37,37],[63,37],[88,34],[50,14]],
+  "3-3-3-1": [[50,90],[23,74],[50,78],[77,74],[12,56],[50,58],[88,56],[17,30],[50,34],[83,30],[50,14]],
+  "3-4-3 diamond": [[50,90],[24,74],[50,78],[76,74],[50,62],[28,48],[72,48],[50,34],[15,20],[50,14],[85,20]],
+  "4-3-1-2": [[50,90],[14,70],[37,75],[63,75],[86,70],[25,51],[50,55],[75,51],[50,33],[36,15],[64,15]],
+  "4-1-3-2": [[50,90],[14,70],[37,75],[63,75],[86,70],[50,61],[16,40],[50,45],[84,40],[36,15],[64,15]],
+  "4-2-3-1 narrow": [[50,90],[14,70],[37,75],[63,75],[86,70],[36,58],[64,58],[25,34],[50,38],[75,34],[50,14]],
+  "4-2-2-2 wide": [[50,90],[14,70],[37,75],[63,75],[86,70],[36,58],[64,58],[15,38],[85,38],[36,15],[64,15]],
+  "5-1-2-2": [[50,90],[9,64],[28,75],[50,78],[72,75],[91,64],[50,60],[31,44],[69,44],[37,16],[63,16]],
 };
+
+export const BUILTIN_FORMATIONS = Object.keys(FORMATIONS) as BuiltinFormation[];
+export const CUSTOM_POSITIONS = Object.keys(ROLE).filter(p=>p!=='GK');
+export interface CustomShape { name: string; slots: string[]; layout: Array<[number,number]> }
+const shapeCache = new Map<string,CustomShape>();
+const builtin = (f: string): f is BuiltinFormation => Object.prototype.hasOwnProperty.call(FORMATIONS,f);
+
+/** Self-contained immutable formations travel with tactics, saved matches and
+ * manager contexts. No global registration is needed after reload. */
+function validCustom(name: unknown, slots: unknown, layout: unknown): boolean {
+  if (typeof name !== 'string' || !name.trim() || name.length>30 || !Array.isArray(slots) || slots.length!==11 ||
+      slots[0]!=='GK' || !slots.slice(1).every(p=>typeof p==='string' && CUSTOM_POSITIONS.includes(p)) ||
+      !Array.isArray(layout) || layout.length!==11 || !layout.every(q=>Array.isArray(q) && q.length===2 && q.every(v=>Number.isInteger(v) && v>=5 && v<=95))) return false;
+  for (let i=0;i<layout.length;i++) for (let j=0;j<i;j++) if (Math.hypot(layout[i][0]-layout[j][0],layout[i][1]-layout[j][1])<8) return false;
+  return layout[0][0]===50 && layout[0][1]===90;
+}
+export function createCustomFormation(name: string, slots: readonly string[], layout: ReadonlyArray<readonly [number,number]>): Formation | undefined {
+  const title=name.trim();
+  if (!validCustom(title,slots,layout)) return;
+  return `custom:${encodeURIComponent(JSON.stringify([title,slots,layout]))}`;
+}
+export function customShape(f: string): CustomShape | undefined {
+  if (!f.startsWith('custom:') || f.length>2048) return;
+  const cached=shapeCache.get(f); if(cached) return cached;
+  try {
+    const raw=JSON.parse(decodeURIComponent(f.slice(7)));
+    if (!Array.isArray(raw) || raw.length!==3 || !validCustom(raw[0],raw[1],raw[2])) return;
+    const shape: CustomShape={name:raw[0],slots:raw[1],layout:raw[2]};
+    if(shapeCache.size>=256) shapeCache.delete(shapeCache.keys().next().value!);
+    shapeCache.set(f,shape);
+    return shape;
+  } catch { return; }
+}
+export const isFormation = (f: string): f is Formation => builtin(f) || !!customShape(f);
+export const formationLabel = (f: string): string => builtin(f) ? f : customShape(f)?.name ?? (f.startsWith('custom:') ? 'Custom formation' : f);
+export const slotsOf = (f: Formation): readonly string[] => builtin(f) ? FORMATIONS[f] : customShape(f)?.slots ?? FORMATIONS['4-3-3'];
+export const layoutOf = (f: Formation): Array<[number,number]> => builtin(f) ? FORMATION_LAYOUT[f] : customShape(f)?.layout ?? FORMATION_LAYOUT['4-3-3'];
 
 const mapMemo = new Map<string, number[]>();
 /** Where each player of one shape goes in another (by slot index): the nearest free slot on the pitch, goalkeeper
@@ -59,7 +113,7 @@ export function shapeMap(from: Formation, to: Formation): number[] {
   const key = from + '>' + to;
   let v = mapMemo.get(key);
   if (v) return v;
-  const A = FORMATION_LAYOUT[from], B = FORMATION_LAYOUT[to];
+  const A = layoutOf(from), B = layoutOf(to);
   const pairs: Array<[number, number, number]> = [];
   for (let i = 1; i < A.length; i++) for (let j = 1; j < B.length; j++) pairs.push([Math.hypot(A[i][0] - B[j][0], (A[i][1] - B[j][1]) * 1.2), i, j]);
   pairs.sort((a, b) => a[0] - b[0]);
@@ -76,6 +130,7 @@ export function shapeMap(from: Formation, to: Formation): number[] {
     }
     if (!better) break;
   }
+  if (mapMemo.size >= 512) mapMemo.delete(mapMemo.keys().next().value!);
   mapMemo.set(key, v);
   return v;
 }

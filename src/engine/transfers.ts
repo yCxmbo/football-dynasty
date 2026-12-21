@@ -1,3 +1,4 @@
+import { weeklyDue } from './calendar-obligations';
 import { noticeTransferInterest, rejectTransferInterest } from './transfer-interest';
 import { settleContractRequest } from './contract-requests';
 import { contractSeasonYear, newContractEnd } from './contract-years';
@@ -307,7 +308,7 @@ export function completeTransfer(s: GameState, p: Player, o: OfferTerms) {
   club.balance -= upfront + o.signingBonus + o.agentFee;
   if (s.ledger) s.ledger.expenses.transfers += upfront + o.signingBonus + o.agentFee;
   const rest = o.fee - upfront;
-  if (rest > 0) s.installments.push({ clubId: s.userClubId, perMatchday: Math.ceil(rest / Math.max(1, Math.round(o.months * 4.3))), remaining: rest, ...(from !== FREE_AGENT && s.clubs[from] ? { toClubId: from, budgetShare: reinvestment } : {}) });
+  if (rest > 0) s.installments.push({ clubId: s.userClubId, perMatchday: Math.ceil(rest / Math.max(1, Math.round(o.months * 4.3))), remaining: rest, ...(s.experimentalIndependentRollover ? { nextDueOn: weeklyDue(undefined,dateOf(s))?.nextDueOn } : {}), ...(from !== FREE_AGENT && s.clubs[from] ? { toClubId: from, budgetShare: reinvestment } : {}) });
   if (from !== FREE_AGENT && s.clubs[from]) { s.clubs[from].balance += upfront; s.clubs[from].transferBudget += Math.round(upfront * reinvestment); }
   if (from !== FREE_AGENT && s.clubs[from]) {
     if (o.sellOn > 0) addClause(s, { kind: 'sellOn', playerId: p.id, holderId: from, pct: o.sellOn });
@@ -468,7 +469,7 @@ export function respondToBid(s: GameState, bidId: string, accept: boolean) {
   buyer.transferBudget -= b.fee; buyer.balance -= now;
   club.balance += now; club.transferBudget += Math.round(now * 0.6);
   if (s.ledger) s.ledger.income.sales += now;
-  if (later > 0) s.installments.push({ clubId: buyer.id, toClubId: club.id, perMatchday: Math.ceil(later / 52), remaining: later, budgetShare: 0.6 });
+  if (later > 0) s.installments.push({ clubId: buyer.id, toClubId: club.id, perMatchday: Math.ceil(later / 52), remaining: later, budgetShare: 0.6, ...(s.experimentalIndependentRollover ? { nextDueOn: weeklyDue(undefined,dateOf(s))?.nextDueOn } : {}) });
   if (b.sellOn) addClause(s, { kind: 'sellOn', playerId: p.id, holderId: club.id, pct: b.sellOn });
   if (b.buyBack) addClause(s, { kind: 'buyBack', playerId: p.id, holderId: club.id, fee: b.buyBack, until: s.year + 2 });
   p.clubId = buyer.id; noteJoined(s, p, club.id); p.number = freeNumber(s, buyer.id); p.captain = false; p.joined = s.year;
@@ -542,8 +543,14 @@ export function expireContracts(s: GameState, country?: string) {
 }
 
 /** Installments for earlier signings, paid every matchday. */
-export function payInstallments(s: GameState) {
+export function payInstallments(s: GameState, date?: string) {
   for (const i of s.installments) {
+    if (date !== undefined) {
+      const schedule = weeklyDue(i.nextDueOn,date);
+      if (!schedule) continue;
+      i.nextDueOn = schedule.nextDueOn;
+      if (!schedule.due) continue;
+    }
     const pay = Math.min(i.perMatchday, i.remaining);
     i.remaining -= pay;
     if (s.clubs[i.clubId]) s.clubs[i.clubId].balance -= pay;

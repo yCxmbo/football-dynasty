@@ -2,7 +2,7 @@ import { isHuman } from './humans';
 import type { Club, GameState } from './types';
 import { reportedDebtFor } from '../data/real/debt';
 
-export interface InheritedDebt { opening: number; remaining: number; annualRate: number; annualPrincipal: number; restructured?: boolean }
+export interface InheritedDebt { opening: number; remaining: number; annualRate: number; annualPrincipal: number; restructured?: boolean; nextDueOn?: string }
 // Fixed gameplay conversion, not a live exchange quote. Net debt is a proxy, not gross principal.
 export const GBP_TO_EUR_DEBT = 1.17;
 export function initializeInheritedDebt(s: GameState) {

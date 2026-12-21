@@ -113,7 +113,7 @@ import type { Club, CompId, Currency, Fixture, GameState, InboxMessage, MatchRes
 import { FREE_AGENT, seasonLabel } from './types';
 import { aiBids, expireContracts, payInstallments, scoutingTick, wageDemand } from './transfers';
 import { defaultTraining, developStep, effects, trainingWeek, groupAverages, positionTrainingWeek } from './training';
-import { cupGate, dailyOperatingFinance, emptyLedger, financeWeek, seasonFinances } from './finance';
+import { cupGate, dailyDebtFinance, dailyOperatingFinance, emptyLedger, financeWeek, seasonFinances } from './finance';
 import {
   advanceCups, buildComps, clubsInLeague, compInfo, cupResult, currentSlot, leagueDef, leagueTableOf, makeCalendar,
   promotionsAndRelegations, qualifiers, resetLeagueCache, setupSplit, isLeague, APERTURA, CLAUSURA, setupPlayoffs, setupSeason, winnerOf, type TableRow, withThe } from './competitions';
@@ -713,7 +713,7 @@ function playSlot(state: GameState, live?: { fixtureId: string; lm: LiveMatch })
   state.rngState = rng.state();
   state.matchday++;
   if (globalWeek) {
-    payInstallments(state);
+    if (!hasIndependentLiveCalendar(state)) payInstallments(state);
     forEachHuman(state, (i) => {
     scoutingTick(state);
     refreshIndependentLegendPool(state);
@@ -843,6 +843,8 @@ function newDay(state: GameState) {
     manager: () => {
       if (hasIndependentLiveCalendar(state)) {
         dailyOperatingFinance(state,today(state));
+        payInstallments(state,today(state));
+        dailyDebtFinance(state,today(state));
         const extras: Record<string, number> = {};
         forEachHuman(state, () => { extras[state.userClubId] = recoveryExtra(state); });
         applyDailyRecovery(state, today(state), extras);

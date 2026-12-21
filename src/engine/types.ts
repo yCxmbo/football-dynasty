@@ -253,7 +253,7 @@ export interface InboxMessage { id: string; category: 'board' | 'transfers' | 's
 
 /** An AI club's bid for one of the user's players. */
 export interface Bid { id: string; playerId: string; fromClubId: string; fee: number; status: 'open' | 'accepted' | 'rejected' | 'expired'; /** % paid now (the rest over a year). */ upfront?: number; /** % of his next sale, for you. */ sellOn?: number; /** Fee to buy him back within two seasons. */ buyBack?: number }
-export interface Installment { clubId: string; perMatchday: number; remaining: number; /** Recipient; absent on legacy purchases already credited to the seller. */ toClubId?: string; /** Share of received cash added to the seller's transfer budget. */ budgetShare?: number }
+export interface Installment { clubId: string; perMatchday: number; remaining: number; nextDueOn?: string; /** Recipient; absent on legacy purchases already credited to the seller. */ toClubId?: string; /** Share of received cash added to the seller's transfer budget. */ budgetShare?: number }
 export interface Negotiation { attempts: number; bestFeeRatio?: number; lastResponse?: OfferResponse; blockedUntilWindow?: boolean }
 export interface OfferResponse { status: 'accepted' | 'rejected' | 'counter'; message: string; counter?: number; counterTerms?: Pick<import('./transfers').OfferTerms, 'fee' | 'upfront' | 'months' | 'appearanceFee' | 'goalBonus' | 'sellOn' | 'swapPlayerId'> }
 
@@ -318,6 +318,7 @@ export interface GameState {
   independentRecoveryDate?: string;
   /** Calendar receipt for recurring operating income and expenses. */
   independentOperatingFinanceDate?: string;
+  independentDebtFinanceDate?: string;
   /** In-progress day and number of successfully completed processing phases. */
   independentDailyProgress?: { date: string; nextPhase: number; winterDeals?: Array<[string, string[]]> };
   /** Last completed intraday checkpoint in the rolling world. */

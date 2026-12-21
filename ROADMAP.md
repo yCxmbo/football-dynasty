@@ -58,7 +58,8 @@ Build on existing advanceDay/newDay rather than replacing them blindly.
   - [x] International player settling-in periods with prior domestic experience, temporary development and match coordination effects (PR #275; CI passed; calibration pending).
   - [x] Daily teammate support and translated player-profile adaptation progress (PR #276; CI passed; calibration pending).
   - [x] Persistent simulated club working-language skills, daily learning, mentorship and bounded match communication effects (PR #277; CI passed; calibration pending).
-  - [ ] Manager-directed integration mentor selection and capacity-limited 30-day language courses (submitted in this update; CI and calibration pending).
+  - [x] Manager-directed integration mentor selection and capacity-limited 30-day language courses (PR #278; CI passed; calibration pending).
+  - [ ] Settling-in meetings, assistant-manager support advice and completion inbox notices (submitted in this update; CI and calibration pending).
 - [ ] Daily financial obligations, sponsorship, wages and installments; prevent duplicate weekly charges.
 - [ ] Kickoff times, international breaks and call-ups, deadline-day events.
 - [ ] Morning/afternoon/evening event phases and actionable inbox.

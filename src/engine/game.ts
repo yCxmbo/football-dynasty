@@ -3,6 +3,7 @@ import { wantsOut } from './contracts';
 import { applyAITransferRequests } from './ai-dissatisfaction';
 import { boardCrisisEscalated, crisisEffects, progressManagerUnrest } from './manager-support';
 import { progressPlayerTrust } from './player-trust';
+import { integrationFeedback } from './integration-feedback';
 import { applyDailyMorale } from './daily-morale';
 import { progressRetirementPlans } from './retirement-plans';
 import { pickAIBench } from './ai-bench';
@@ -891,6 +892,8 @@ function newDay(state: GameState) {
           applyAITransferRequests(state, today(state));
           forEachHuman(state, () => {
             for (const p of squadOf(state, state.userClubId)) {
+              const integration = integrationFeedback(state,p,today(state));
+              if (integration) addMessage(state,integration);
               dailyTransferRequest(state, p, today(state));
               const event = progressContractRequest(state,p,today(state),() => wageDemand(state,p,true),!wantsOut(state,p));
               if (event === 'opened') addMessage(state, {

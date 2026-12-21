@@ -49,6 +49,8 @@ export interface Player {
   condition?: number;
   /** Accumulated training fatigue, separate from match condition (0–100). */
   trainingFatigue?: number;
+  /** Temporary settling-in period following a cross-country club move. */
+  adaptation?: import('./player-adaptation').PlayerAdaptation;
   dailyDevelopmentCredit?: number;
   developmentAppearances?: import('./playing-time-development').DevelopmentAppearance[];
   dailyDevelopmentOn?: string;

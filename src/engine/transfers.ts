@@ -316,7 +316,7 @@ export function completeTransfer(s: GameState, p: Player, o: OfferTerms) {
     if (sw && sw.clubId === s.userClubId) {
       Object.assign(sw, { clubId: from, captain: false, joined: s.year, squad: 'First team', morale: 'ok', number: freeNumber(s, from) });
       delete sw.injury;
-      noteJoined(s, sw);
+      noteJoined(s, sw, club.id);
       s.lineup = s.lineup.filter((id) => id !== sw.id);
       s.transferListed = s.transferListed.filter((id) => id !== sw.id);
       recordTransfer(s, sw.name, club.name, s.clubs[from].name, 0, seasonLabel(s.year), { playerId: sw.id, fromId: club.id, toId: from });
@@ -329,6 +329,7 @@ export function completeTransfer(s: GameState, p: Player, o: OfferTerms) {
     number: freeNumber(s, s.userClubId), captain: false, releaseClause: o.releaseClause || undefined, joined: s.year,
     morale: 'high', injuredFor: p.injuredFor, suspendedFor: 0,
   } satisfies Partial<Player>);
+  noteJoined(s, p, from);
   if (s.experimentalIndependentRollover && s.transferListedAI) s.transferListedAI = s.transferListedAI.filter(id => id !== p.id);
   s.scouting = s.scouting.filter((id) => id !== p.id);
   s.shortlist = s.shortlist.filter((id) => id !== p.id);
@@ -470,7 +471,7 @@ export function respondToBid(s: GameState, bidId: string, accept: boolean) {
   if (later > 0) s.installments.push({ clubId: buyer.id, toClubId: club.id, perMatchday: Math.ceil(later / 52), remaining: later, budgetShare: 0.6 });
   if (b.sellOn) addClause(s, { kind: 'sellOn', playerId: p.id, holderId: club.id, pct: b.sellOn });
   if (b.buyBack) addClause(s, { kind: 'buyBack', playerId: p.id, holderId: club.id, fee: b.buyBack, until: s.year + 2 });
-  p.clubId = buyer.id; noteJoined(s, p); p.number = freeNumber(s, buyer.id); p.captain = false; p.joined = s.year;
+  p.clubId = buyer.id; noteJoined(s, p, club.id); p.number = freeNumber(s, buyer.id); p.captain = false; p.joined = s.year;
   s.lineup = s.lineup.filter((id) => id !== p.id);
   s.transferListed = s.transferListed.filter((id) => id !== p.id);
   for (const o of s.bids) if (o.playerId === p.id && o.status === 'open') o.status = 'expired';

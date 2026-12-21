@@ -75,7 +75,7 @@ export function loanOut(s: GameState, playerId: string, clubId: string): string 
   if (!loanDestinations(s, p).some((d) => d.clubId === clubId)) return `${s.clubs[clubId]?.name ?? 'That club'} doesn't want him.`;
   p.loan = { from: s.userClubId, until: contractSeasonYear(s, clubId), squad: p.squad, at: startOf(s, p) };
   p.clubId = clubId; p.squad = 'First team'; p.captain = false;
-  noteJoined(s, p);
+  noteJoined(s, p, s.userClubId);
   s.lineup = s.lineup.filter((id) => id !== p.id);
   s.transferListed = s.transferListed.filter((id) => id !== p.id);
   message(s, { subject: `${pName(p)} joins ${s.clubs[clubId].name} on loan`, body: [`${pName(p)} will spend the rest of the season at ${s.clubs[clubId].name}, who pay his wages. He returns in the summer.`], playerId: p.id });
@@ -117,7 +117,7 @@ export function loanIn(s: GameState, playerId: string): string | null {
   const from = p.clubId;
   p.loan = { from, until: contractSeasonYear(s, s.userClubId), squad: p.squad, at: startOf(s, p) };
   p.clubId = s.userClubId; p.squad = 'First team'; p.captain = false; p.morale = 'high';
-  noteJoined(s, p);
+  noteJoined(s, p, from);
   s.shortlist = s.shortlist.filter((id) => id !== p.id);
   message(s, { subject: `${pName(p)} joins on loan`, body: [`${pName(p)} (${p.pos}, ${p.age}) joins on loan from ${s.clubs[from].name} until the end of the season. We pay his wages.`], playerId: p.id });
   return null;
@@ -129,7 +129,7 @@ export function moveOnLoan(s: GameState, p: Player, borrowerId: string) {
   const from = p.clubId;
   p.loan = { from, until: contractSeasonYear(s, borrowerId), squad: p.squad, at: startOf(s, p) };
   p.clubId = borrowerId; p.squad = 'First team'; p.captain = false; p.morale = 'high';
-  noteJoined(s, p);
+  noteJoined(s, p, from);
 }
 
 /** Moves a player to your club on loan, without asking his club (a deal already agreed, e.g. with the other manager). */
@@ -141,8 +141,9 @@ export function takeOnLoan(s: GameState, p: Player) {
 export function endLoan(s: GameState, p: Player) {
   const l = p.loan!;
   if (p.clubId === s.userClubId) s.lineup = s.lineup.filter((id) => id !== p.id);
+  const borrower = p.clubId;
   p.clubId = l.from; p.squad = l.squad; p.loan = undefined;
-  noteJoined(s, p);
+  noteJoined(s, p, borrower, true);
 }
 
 /** How a loan went, at the season's end (this season's line is already in his career). */
@@ -259,7 +260,7 @@ export function answerOption(s: GameState, playerId: string, buy: boolean): stri
   if (s.ledger) s.ledger.expenses.transfers += opt.fee;
   recordTransfer(s, p.name, from.name, club.name, opt.fee, seasonLabel(s.year), { playerId: p.id, fromId: from.id, toId: club.id });
   Object.assign(p, { clubId: club.id, squad: 'First team' as Squad, joined: opt.deadline ? contractSeasonYear(s, club.id) : s.year, captain: false, contractEnd: opt.deadline ? newContractEnd(s, club.id, 4) : Math.max(p.contractEnd, s.year + 3), morale: 'high' as const });
-  noteJoined(s, p);
+  noteJoined(s, p, from.id);
   return `${pName(p)} signs permanently for ${Math.round(opt.fee / 1e5) / 10}M.`;
 }
 

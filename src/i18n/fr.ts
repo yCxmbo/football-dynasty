@@ -3548,4 +3548,10 @@ export const fr: Record<string, string> = {
   "Redo": "Rétablir",
   "Snap to 5% grid": "Aligner sur la grille de 5 %",
   "Position is too close to another player.": "Le poste est trop proche d’un autre joueur.",
+  "Independent phase roles": "Rôles indépendants par phase",
+  "Inherited role preview": "Aperçu des rôles hérités",
+  "Reset phase roles": "Réinitialiser les rôles de la phase",
+  "Changes in this view apply only to this phase.": "Les modifications de cette vue ne s’appliquent qu’à cette phase.",
+  "Edit a role, duty or instruction to customize this phase. Until then the match uses base roles.": "Modifiez un rôle, une tâche ou une consigne pour personnaliser cette phase. Jusque-là, le match utilise les rôles de base.",
+  "In possession": "En possession",
 };

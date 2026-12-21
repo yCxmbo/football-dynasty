@@ -14,7 +14,7 @@ import TacticalSelect, { FormationThumbnail, formationOption } from './TacticalS
 import FormationDesigner from './FormationDesigner';
 import { reviewTactic } from '../engine/review';
 import { bestRolesAll, fixRoles } from '../engine/roles';
-import { familiarity, formationFamiliarity, renameTactic, saveActive, STYLE_PRESETS, tacticsOf, availableFormations, addTactic, deleteTactic, registerCustomFormation, removeCustomFormation, MAX_TACTICS, MAX_CUSTOM_FORMATIONS } from '../engine/tactics';
+import { familiarity, formationFamiliarity, renameTactic, saveActive, setPhaseRole, resetPhaseRoles, STYLE_PRESETS, tacticsOf, availableFormations, addTactic, deleteTactic, registerCustomFormation, removeCustomFormation, MAX_TACTICS, MAX_CUSTOM_FORMATIONS } from '../engine/tactics';
 import { useState } from 'react';
 import { FD } from '../ds';
 import { available, formationLabel, slotsOf, type Formation } from '../engine/match';
@@ -109,8 +109,8 @@ export default function Tactics({ g, go, update, onChange, onAutoRotate, liveNot
         })}</details>}
       </section>
       {designing&&<FormationDesigner key={g.formation} base={g.formation} onCancel={()=>setDesigning(false)} onSave={f=>{update(d=>{if(registerCustomFormation(d,f)){saveActive(d,{formation:f});d.lineup=bestLineup(d);}});setDesigning(false);}}/>}
-      <TacticsBoard key={g.formation} attFormation={g.attFormation} formation={g.formation} defFormation={g.defFormation} roles={g.roles} xi={g.lineup.map(id=>g.players[id]?withEquivalents(g.players[id]):undefined)} bench={bench.map(withEquivalents)}
-        onSwap={(l) => onChange(g.formation, l.slice(0, slots.length))} onRole={(i, r) => update((d) => setRole(d, i, r))} />
+      <TacticsBoard key={g.formation} attFormation={g.attFormation} formation={g.formation} defFormation={g.defFormation} roles={g.roles} attRoles={ts.slots[ts.active].attRoles} defRoles={ts.slots[ts.active].defRoles} xi={g.lineup.map(id=>g.players[id]?withEquivalents(g.players[id]):undefined)} bench={bench.map(withEquivalents)}
+        onSwap={(l) => onChange(g.formation, l.slice(0, slots.length))} onRole={(i, r) => update((d) => setRole(d, i, r))} onPhaseRole={(phase,i,r)=>update(d=>setPhaseRole(d,phase,i,r))} onResetPhase={phase=>update(d=>resetPhaseRoles(d,phase))} />
       <TacticOverview g={g} xi={xi} />
       <section className="pg-card">
         <h2 className="pg-h">{tr("Team instructions · ")}{ts.slots[ts.active].name}</h2>

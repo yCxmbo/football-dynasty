@@ -1,3 +1,4 @@
+import { phaseRolesInXiOrder, type RolePhase } from '../engine/phase-roles';
 import { roleMovement } from '../engine/role-movement';
 import { pName } from '../engine/namesakes';
 import { useState } from 'react';
@@ -19,9 +20,9 @@ const cond = (p: Player) => Math.round(p.condition ?? 100);
 
 /** Pitch with your eleven, roles and duties; pick a slot to change its role, then another slot or a
     substitute to swap players. */
-export default function TacticsBoard({ formation, defFormation, attFormation, roles, xi, bench, onSwap, onRole }: {
-  formation: Formation; defFormation?: Formation; attFormation?: Formation; roles?: SlotRole[]; xi: Array<Player | undefined>; bench: Player[];
-  onSwap: (lineup: string[]) => void; onRole: (index: number, role: SlotRole) => void;
+export default function TacticsBoard({ formation, defFormation, attFormation, roles, attRoles, defRoles, xi, bench, onSwap, onRole, onPhaseRole, onResetPhase }: {
+  formation: Formation; defFormation?: Formation; attFormation?: Formation; roles?: SlotRole[]; attRoles?: SlotRole[]; defRoles?: SlotRole[]; xi: Array<Player | undefined>; bench: Player[];
+  onSwap: (lineup: string[]) => void; onRole: (index: number, role: SlotRole) => void; onPhaseRole: (phase:RolePhase,index:number,role:SlotRole)=>void; onResetPhase: (phase:RolePhase)=>void;
 }) {
   const [sel, setSel] = useState<number | null>(null);
   const [swapMode,setSwapMode] = useState(false);
@@ -31,7 +32,10 @@ export default function TacticsBoard({ formation, defFormation, attFormation, ro
   const slots = slotsOf(formation);
   const outMap = outView ? shapeMap(formation, shownFormation) : null;
   const outSlots = outView ? slotsOf(shownFormation) : null;
-  const rs = fixRoles(formation, roles);
+  const phase:RolePhase|undefined=view==='in'?'attack':view==='out'?'defence':undefined;
+  const customized=phase==='attack'?!!attRoles:phase==='defence'?!!defRoles:false;
+  const rs = phase ? phaseRolesInXiOrder({formation,attFormation,defFormation,roles,attRoles,defRoles},phase) : fixRoles(formation, roles);
+  const setRole=(i:number,r:SlotRole)=>phase?onPhaseRole(phase,outMap?.[i]??i,r):onRole(i,r);
   const pos = outView ? slots.map((_, i) => layoutOf(shownFormation)[outMap![i]]) : layoutOf(formation);
   const movement = roleMovement(rs.map((r, i) => xi[i] ? r : undefined));
   const ids = slots.map((_,i)=>xi[i]?.id??'');
@@ -46,7 +50,7 @@ export default function TacticsBoard({ formation, defFormation, attFormation, ro
     const l = [...ids]; l[sel] = p.id;
     onSwap(l); setSwapMode(false);
   };
-  const cur = sel !== null ? { slot: slots[sel], p: xi[sel], r: rs[sel] } : null;
+  const cur = sel !== null ? { slot: outMap?outSlots![outMap[sel]]:slots[sel], p: xi[sel], r: rs[sel] } : null;
   const def = cur ? ROLE_BY_ID[cur.r.role] : undefined;
   return (
     <div className="tb">
@@ -75,24 +79,29 @@ export default function TacticsBoard({ formation, defFormation, attFormation, ro
           const st = p ? roleStars(p, r.role) : 0;
           return (
             <button key={i} type="button" className={`fd-slot fd-slot--${fit} tb__slot${sel === i ? ' is-selected' : ''}`} style={{ left: pos[i][0] + '%', top: pos[i][1] + '%' }}
-              aria-pressed={sel === i} aria-label={`${s}: ${p ? p.name : 'empty'}, ${ROLE_BY_ID[r.role]?.name} (${DUTY_NAME[r.duty]})${p ? `, ${tr("Fitness")}: ${cond(p)}%` : ''}`} onClick={() => pickSlot(i)}>
+              aria-pressed={sel === i} aria-label={`${shown}: ${p ? p.name : 'empty'}, ${ROLE_BY_ID[r.role]?.name} (${DUTY_NAME[r.duty]})${p ? `, ${tr("Fitness")}: ${cond(p)}%` : ''}`} onClick={() => pickSlot(i)}>
               <span className="fd-slot__disc">{p ? p.number : '+'}</span>
               <span className="fd-slot__name">{p ? surname(p.name) : s}</span>
-              <span className="fd-slot__pos">{outView ? shown : `${ROLE_BY_ID[r.role]?.short}-${r.duty}${r.pi && Object.keys(r.pi).length ? ` +${Object.keys(r.pi).length}` : ''}`}{p && !available(p) ? tr(" · out") : ''}</span>
+              <span className="fd-slot__pos">{`${ROLE_BY_ID[r.role]?.short}-${r.duty}${r.pi && Object.keys(r.pi).length ? ` +${Object.keys(r.pi).length}` : ''}`}{p && !available(p) ? tr(" · out") : ''}</span>
               {p ? <span className="tb__fitness" aria-hidden="true"><span className={`tb__fitness-fill${cond(p) < 60 ? " is-low" : cond(p) < 75 ? " is-mid" : ""}`} style={{ width: `${Math.max(0, Math.min(100, cond(p)))}%` }} /></span> : null}
-              {p && !outView ? <span className={'tb__stars tb__stars--' + (st >= 3.5 ? 'good' : st >= 2 ? 'ok' : 'poor')} aria-hidden="true">{'★'.repeat(Math.round(st))}</span> : null}
+              {p ? <span className={'tb__stars tb__stars--' + (st >= 3.5 ? 'good' : st >= 2 ? 'ok' : 'poor')} aria-hidden="true">{'★'.repeat(Math.round(st))}</span> : null}
             </button>
           );
         })}
       </div>
-      {outView ? <p className="hm-note" style={{ margin: '6px 0 0' }}>{view === "out" ? tr("Where each player goes without the ball. Colours show how well he fits that position; roles and swaps work as usual.") : "Attacking positions. Colours show positional suitability; arrows show changes from the base shape."}</p> : null}
+      {phase&&<div className="tactical-phase-state">
+        <span>{customized?tr("Independent phase roles"):tr("Inherited role preview")}</span>
+        {customized?<button type="button" className="pg-link" onClick={()=>onResetPhase(phase)}>{tr("Reset phase roles")}</button>:null}
+        <p className="hm-note">{customized?tr("Changes in this view apply only to this phase."):tr("Edit a role, duty or instruction to customize this phase. Until then the match uses base roles.")}</p>
+      </div>}
       {movement.transitionDefence < 1 && <p className="hm-note fd-warn" role="status">Defensive coverage warning: {((1-movement.transitionDefence)*100).toFixed(1)}% defensive strength penalty from forward movements.</p>}
       </div>
       <div className="tb__side">
         {cur && def ? (
           <section className="pg-card tb__role">
             <div className="aw-head"><h3 className="pg-h" style={{ margin: 0 }}>{cur.slot} · {cur.p?.name ?? tr("Empty")}</h3><button type="button" className="pg-link" onClick={() => {setSel(null);setSwapMode(false);}}>{tr("Done")}</button></div>
-            <TacticalSelect label={tr("Role")} value={cur.r.role} options={rolesFor(cur.slot).map(r=>({value:r.id,label:tr(r.name),detail:(cur.p?`${roleStars(cur.p,r.id)}★ · `:'')+tr(r.desc)}))} onChange={value=>{const d=ROLE_BY_ID[value];onRole(sel!,{role:d.id,duty:d.duties.includes(cur.r.duty)?cur.r.duty:d.duties[0],pi:compatibleInstructions(d.id,cur.r.pi)});}}/>
+            {phase&&<p className="hm-note tactical-phase-inspector">{phase==='attack'?tr("In possession"):tr("Out of possession")}</p>}
+            <TacticalSelect label={tr("Role")} value={cur.r.role} options={rolesFor(cur.slot).map(r=>({value:r.id,label:tr(r.name),detail:(cur.p?`${roleStars(cur.p,r.id)}★ · `:'')+tr(r.desc)}))} onChange={value=>{const d=ROLE_BY_ID[value];setRole(sel!,{role:d.id,duty:d.duties.includes(cur.r.duty)?cur.r.duty:d.duties[0],pi:compatibleInstructions(d.id,cur.r.pi)});}}/>
             <div className="fd-seg" role="radiogroup" aria-label={tr("Duty")} style={{ marginTop: 8 }}>
               {(['D', 'S', 'A'] as Duty[]).map((d) => (
                 <button key={d} type="button" role="radio" aria-checked={cur.r.duty === d} disabled={!def.duties.includes(d)} className={'fd-seg__opt' + (cur.r.duty === d ? ' is-on' : '')} onClick={() => onRole(sel!, { ...cur.r, duty: d })}>{DUTY_NAME[d]}</button>

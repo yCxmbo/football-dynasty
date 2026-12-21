@@ -571,3 +571,15 @@ select.fd-input option,select.fd-input--select option { color:var(--ink); backgr
 .tactical-phase-state>span { color:var(--teal); font-weight:700; }
 .tactical-phase-state .hm-note { flex:1 1 100%; margin:0; }
 .tactical-phase-inspector { margin:4px 0; color:var(--teal); }
+
+.tactical-bench-plan { display:grid; gap:12px; }
+.tactical-bench-plan__actions { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+.tactical-bench-plan__actions strong { color:var(--teal); }
+.tactical-bench-plan__grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(225px,100%),1fr)); gap:6px; }
+.tactical-bench-choice { display:flex; align-items:center; gap:8px; padding:8px; background:var(--surface-sunken); border:1px solid var(--line); border-radius:8px; cursor:pointer; min-width:0; }
+.tactical-bench-choice.is-preferred { border-color:var(--teal); }
+.tactical-bench-choice:focus-within { outline:2px solid var(--teal); outline-offset:1px; }
+.tactical-bench-choice input { accent-color:var(--teal); flex:none; }
+.tactical-bench-choice__name { flex:1; display:grid; gap:2px; min-width:0; overflow-wrap:anywhere; }
+.tactical-bench-choice__name small { color:var(--ink-muted); font-size:11px; }
+.tactical-bench-choice__rank { font-weight:700; color:var(--teal); }

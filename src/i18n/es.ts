@@ -3554,4 +3554,10 @@ export const es: Record<string, string> = {
   "Changes in this view apply only to this phase.": "Los cambios de esta vista solo se aplican a esta fase.",
   "Edit a role, duty or instruction to customize this phase. Until then the match uses base roles.": "Modifica un rol, función o instrucción para personalizar esta fase. Hasta entonces, el partido usa los roles base.",
   "In possession": "Con posesión",
+  "Saved XI": "Once guardado",
+  "Automatic XI": "Once automático",
+  "Matchday bench": "Banquillo del día de partido",
+  "Choose preferred substitutes for this tactic. Eligible players fill any remaining bench places automatically.": "Elige los suplentes preferidos para esta táctica. Las plazas restantes se cubren automáticamente con jugadores elegibles.",
+  "Automatic bench": "Banquillo automático",
+  "Preferred substitutes": "Suplentes preferidos",
 };

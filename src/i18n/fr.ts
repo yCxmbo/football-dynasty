@@ -1,5 +1,16 @@
 /* French (France). Keys are the English interface text (see src/i18n/index.ts). */
 export const fr: Record<string, string> = {
+  "Club communication": "Communication du club",
+  "English language": "Anglais",
+  "Spanish language": "Espagnol",
+  "Portuguese language": "Portugais",
+  "French language": "Français",
+  "German language": "Allemand",
+  "Italian language": "Italien",
+  "Dutch language": "Néerlandais",
+  "Turkish language": "Turc",
+  "Arabic language": "Arabe",
+  "Simulated working-language proficiency improves through daily club activity.": "La maîtrise simulée de la langue de travail progresse avec les activités quotidiennes du club.",
   "International adaptation": "Adaptation internationale",
   "Settling in": "En cours d’adaptation",
   "Estimated days remaining: {0}": "Nombre de jours restants estimé : {0}",

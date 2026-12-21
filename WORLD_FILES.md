@@ -70,6 +70,7 @@ A league needs at least 4 clubs. An odd number works (one club has a bye each ro
 - `reputation` is 1–100. It sets the squad strength of generated players, the budget and the board's expectations.
 - Leave out `league` for a club that only plays continental football (a filler).
 - `"reserve": true` marks a reserve side (Jong Ajax, Benfica B): it plays in its league but can't be promoted; the next club takes the place.
+- `workingLanguage` (optional): simulated club communication language (`en`, `es`, `pt`, `fr`, `de`, `it`, `nl`, `tr`, `ar`). The independent calendar uses a default for supported countries; unknown or multilingual systems can specify this explicitly.
 - `colours` is two hex colours, e.g. `["#c8102e", "#ffffff"]`, used for the generated badge.
 
 ### Rivalries (optional)
@@ -82,6 +83,7 @@ A league needs at least 4 clubs. An odd number works (one club has a bye each ro
 
 - `pos`: GK, CB, LB, RB, DM, CM, AM, LW, RW or ST (common aliases such as CDM, CAM, LM, CF are accepted).
 - Give one of `overall` (1–100), `ability` (the game's hidden 1–200 scale) or `attributes` (1–20 per attribute; missing ones are generated).
+- `languageScores` (optional): simulated working-language proficiency from 0 to 100, e.g. `{ "en": 80, "es": 45 }`. Scores persist across transfers in independent careers; unspecified real-player language knowledge is not inferred from nationality.
 - `potential` uses the same scale as the rating you gave. If left out, the game estimates it from age.
 - `loanFrom` (optional): the id of the club that owns a player who is on loan at `club` for the first season. He plays for `club`, shows as on loan, and goes back in the summer. Add `"loanObligation": true` if the loan includes an obligation to buy: the move then becomes permanent at the season's end. An unknown `loanFrom` is ignored.
 - `loanObligation` can also be a target instead of `true`: `{ "apps": 25 }` (appearances on loan), `{ "share": 0.5 }` (half the loan club's games) or `{ "staysUp": true }` (the loan club isn't relegated). The move becomes permanent only if the target is met.

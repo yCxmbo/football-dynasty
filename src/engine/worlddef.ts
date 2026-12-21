@@ -1,3 +1,4 @@
+import { suppliedCommunication } from './player-communication';
 import { makeOwnership, validOwnershipKind, type OwnershipKind } from './ownership';
 /* World files: one format for the built-in fictional world and for worlds players import themselves
    (for example real leagues, clubs and players they have the right to use). See WORLD_FILES.md. */
@@ -34,8 +35,9 @@ export interface LeagueDef {
 }
 export interface CupDef { id: string; name: string; country: string; /** League tiers that enter. */ tiers: number[]; /** The main cup's winner plays in the super cup and second continental competition. */ main?: boolean }
 export interface ContinentalDef { id: string; name: string; short?: string; rank: 1 | 2 | 3; size: 16 | 32 | 36; /** "league": a 36-club league phase (eight matches each, one table) instead of groups of four. */ format?: 'groups' | 'league'; /** Places per country from the top league (rank 1: top N; rank 2: the next N, and so on). */ places: Record<string, number>; /** Main cup winners also qualify (if not already in a higher competition). */ cupWinners?: boolean; /** Clubs without a league that fill any empty places, best first. */ fillers?: string[]; /** Squad registration rules (see registration.ts). */ registration?: import('./registration').RegRules }
-export interface ClubDef { id: string; name: string; short?: string; country: string; league?: string; reputation: number; stadium?: string; capacity?: number; nickname?: string; founded?: number; balance?: number; ownershipKind?: OwnershipKind; /** Badge colours, e.g. ["#ef0107", "#ffffff"]. */ colours?: [string, string]; /** A reserve side (Jong Ajax, Benfica B): plays in the league but can't be promoted. */ reserve?: boolean; /** The club's head coach (otherwise one is generated). */ manager?: { name: string; nationality: string; age?: number } }
+export interface ClubDef { workingLanguage?: import('./player-communication').WorkingLanguage; id: string; name: string; short?: string; country: string; league?: string; reputation: number; stadium?: string; capacity?: number; nickname?: string; founded?: number; balance?: number; ownershipKind?: OwnershipKind; /** Badge colours, e.g. ["#ef0107", "#ffffff"]. */ colours?: [string, string]; /** A reserve side (Jong Ajax, Benfica B): plays in the league but can't be promoted. */ reserve?: boolean; /** The club's head coach (otherwise one is generated). */ manager?: { name: string; nationality: string; age?: number } }
 export interface PlayerDef {
+  languageScores?: Partial<Record<import('./player-communication').WorkingLanguage, number>>;
   name: string; club: string; pos: string; age: number; nationality?: string;
   /** Either ability (1–200), overall (1–100) or attributes (1–20). */ ability?: number; overall?: number; potential?: number;
   attributes?: Record<string, number>; number?: number; wage?: number; contractEnd?: number; squad?: Squad;
@@ -149,7 +151,7 @@ export function buildWorld(def: WorldDef, rng: Rng, year: number, userCountry: s
       ...(validOwnershipKind(c.ownershipKind) ? { ownership: makeOwnership(c.ownershipKind, c.reputation) } : {}),
       balance: c.balance ?? Math.round(c.reputation * c.reputation * 9000 / 1e5) * 1e5,
       transferBudget: Math.round(c.reputation * c.reputation * 6000 / 1e5) * 1e5, wageBudget: 0,
-      division: tier, league: c.league, country: c.country, colours: c.colours, ...(c.reserve ? { reserve: true } : {}), ...(c.manager ? { coach: c.manager } : {}),
+      division: tier, league: c.league, country: c.country, workingLanguage: c.workingLanguage, colours: c.colours, ...(c.reserve ? { reserve: true } : {}), ...(c.manager ? { coach: c.manager } : {}),
     };
   }
   // imported players
@@ -176,6 +178,7 @@ export function buildWorld(def: WorldDef, rng: Rng, year: number, userCountry: s
     const squad: Squad = pd.squad ?? (club.league && pd.age <= 18 && ca < 90 ? 'U18' : 'First team');
     const p = makePlayer(rng, { id: `p${n++}`, clubId: club.id, pos, ca, pa: pot ?? clamp(ca + growth, ca, 200), age: pd.age, squad, number: 0, year, reputation: club.reputation, country: club.country });
     p.name = pd.name; p.attributes = attributes; p.ability = ca; p.potential = Math.max(ca, pot ?? p.potential);
+    if (pd.languageScores) p.communication = suppliedCommunication(pd.languageScores);
     if (pd.nationality) p.nationality = nationCode(pd.nationality) ?? pd.nationality;
     p.number = numberFor(club.id, pd.number);
     p.wage = pd.wage ?? (squad === 'First team' ? wageFor(ca, club.reputation) : p.wage);

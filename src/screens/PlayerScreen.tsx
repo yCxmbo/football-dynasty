@@ -24,6 +24,7 @@ import type { GameState } from '../engine/types';
 import { loanClauseText, profileData, type Screen } from './shared';
 import { nationName } from '../engine/nations';
 import { tr } from '../i18n';
+import { communicationScore, workingLanguage } from '../engine/player-communication';
 import { AgentLine } from './Agents';
 import { GoalLine } from './Goals';
 import { ManagerDealCard } from './ManagerDeals';
@@ -76,6 +77,8 @@ export default function PlayerScreen({ g, id, go, act, update }: { g: GameState;
   const intl = p.intl;
   const adaptation = mine && g.experimentalIndependentRollover && p.adaptation?.country === g.clubs[p.clubId]?.country ? p.adaptation : undefined;
   const today = dateOf(g);
+  const language = mine && g.experimentalIndependentRollover && p.communication ? workingLanguage(g.clubs[p.clubId]) : undefined;
+  const proficiency = Math.round(communicationScore(p, language));
   const remaining = adaptation ? settlingDaysRemaining(p, today) : 0;
   const settled = adaptation ? Math.floor((1 - settlingLoad(p, today)) * 100) : 100;
   const mentor = adaptation?.support?.mentorId && g.players[adaptation.support.mentorId];
@@ -93,6 +96,15 @@ export default function PlayerScreen({ g, id, go, act, update }: { g: GameState;
         <progress value={settled} max={100} aria-label={tr("International adaptation")} style={{ width: '100%', accentColor: 'var(--accent)' }} />
         {remaining > 0 && <p className="hm-note">{tr("Estimated days remaining: {0}", { 0: remaining })}</p>}
         {remaining > 0 && mentor && mentor.clubId === p.clubId && adaptation.support?.clubId === p.clubId && <p className="hm-note">{tr("Mentor:")} <button className="pg-link" onClick={() => go('player', mentor.id)}>{pName(mentor)}</button></p>}
+      </section>}
+      {language && p.communication?.scores[language] !== undefined && <section className="pg-card">
+        <h2 className="pg-h">{tr("Club communication")}</h2>
+        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
+          <strong>{{ en: tr("English language"), es: tr("Spanish language"), pt: tr("Portuguese language"), fr: tr("French language"), de: tr("German language"), it: tr("Italian language"), nl: tr("Dutch language"), tr: tr("Turkish language"), ar: tr("Arabic language") }[language]}</strong>
+          <span>{proficiency}%</span>
+        </div>
+        <progress value={proficiency} max={100} aria-label={tr("Club communication")} style={{ width: '100%', accentColor: 'var(--accent)' }} />
+        <p className="hm-note">{tr("Simulated working-language proficiency improves through daily club activity.")}</p>
       </section>}
       <CareerMilestones g={g} p={p} />
       <PlayerClubLegacy g={g} rows={[...(p.independentCareer ?? []),...Object.values(p.independentStats ?? {})]} />

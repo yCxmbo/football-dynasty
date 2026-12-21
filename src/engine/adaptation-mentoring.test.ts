@@ -5,11 +5,11 @@ import type { Player } from './types';
 
 const veteran = (id: string, leadership: number, clubId = 'a') => ({
   id, clubId, age: 29, squad: 'First team', morale: 'ok', attributes: { Leadership: leadership },
-} as Player);
+} as unknown as Player);
 const newcomer = (id: string, clubId = 'a') => ({
   id, clubId, age: 23, squad: 'First team', morale: 'ok', attributes: { Leadership: 10 },
   adaptation: { country: 'eng', joinedOn: '2026-07-01', settlesOn: '2026-09-14' },
-} as Player);
+} as unknown as Player);
 
 describe('international newcomer mentoring', () => {
   it('earns half a day of progress per day and is retry safe', () => {

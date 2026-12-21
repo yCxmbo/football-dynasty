@@ -25,6 +25,9 @@ import { wageFor, SQUAD_TEMPLATE } from './world';
 import { POS_GROUP } from './ratings';
 import { aiFormation, managerOf } from './managers';
 import { identityFor } from './ai-identity';
+import { internationalRecruitmentBonus, recruitmentMarkets } from './ai-international-recruitment';
+import { canRegisterRecruit } from './registration';
+import { transferBanned } from './rules';
 import { recruitmentStyleBonus } from './ai-recruitment';
 import { currentRetirementPlan } from './retirement-plans';
 import { academySuccessors, successionNeeds } from './ai-succession';
@@ -129,7 +132,9 @@ export function findTarget(s: GameState, rng: Rng, buyerId: string, pool: Player
   const strategic = !!formation && !!s.experimentalIndependentRollover;
   const wageBill = strategic ? wageBillOf(s, buyerId) : 0;
   const strategyBudget = strategic ? Math.min(budget, spendable(s, buyerId)) : budget;
-  const strategy = strategic ? squadStrategy(buyer, firstTeam(s, buyerId), wageBill, strategyBudget) : 'balanced';
+  const senior = strategic ? firstTeam(s, buyerId) : [];
+  const strategy = strategic ? squadStrategy(buyer, senior, wageBill, strategyBudget) : 'balanced';
+  const markets = strategic ? recruitmentMarkets(senior) : new Set<string>();
   const headroom = buyer.wageBudget - wageBill;
   const options: { p: Player; score: number }[] = [];
   const sellerSquads = new Map<string, Player[]>();
@@ -152,7 +157,9 @@ export function findTarget(s: GameState, rng: Rng, buyerId: string, pool: Player
     const score = targetScore(p, groups, lv.avg, targets, formation);
     const succession = needs.some(n => n.group === POS_GROUP[p.pos]) && p.age <= 27 ? 6 : 0;
     const strategyBonus = strategic ? squadStrategyBonus(strategy, p, lv.avg, fee, strategyBudget, wage, headroom) : 0;
-    if (Number.isFinite(score)) options.push({ p, score: score + succession + strategyBonus + (sale?.scoreBonus ?? 0) + recruitmentStyleBonus(identity, p) + moveAppeal(s, p, buyerId) });
+    if (!Number.isFinite(score) || (strategic && !canRegisterRecruit(s, buyerId, p, wage, senior))) continue;
+    const international = strategic ? internationalRecruitmentBonus(buyer, seller.country, p, markets) : 0;
+    options.push({ p, score: score + succession + strategyBonus + international + (sale?.scoreBonus ?? 0) + recruitmentStyleBonus(identity, p) + moveAppeal(s, p, buyerId) });
   }
   options.sort((a, b) => b.score - a.score);
   // Retain some scouting variation, without letting a poor strategic fit
@@ -193,7 +200,7 @@ export function completeDeal(s: GameState, p: Player, buyerId: string, fee: numb
   recordTransfer(s, p.name, seller.name, buyer.name, fee, season, { playerId: p.id, fromId: seller.id, toId: buyer.id, rumoured, distress });
   settleSale(s, p.id, seller.id, fee);
   const independent = buyer.league && s.independentDomesticSeasons?.[buyer.league];
-  Object.assign(p, { clubId: buyerId, number: freeNumber(s, buyerId), captain: false, joined: contractSeasonYear(s, buyerId), morale: 'high', contractEnd: independent ? newContractEnd(s, buyerId, 5) : Math.max(p.contractEnd, s.year + 4),
+  Object.assign(p, { clubId: buyerId, number: freeNumber(s, buyerId), captain: false, joined: independent ? independent.year + (independent.finalizedYear === independent.year ? 1 : 0) : contractSeasonYear(s, buyerId), morale: 'high', contractEnd: independent ? newContractEnd(s, buyerId, 5) : Math.max(p.contractEnd, s.year + 4),
     wage: agreedWage });
   delete p.releaseClause;
   noteJoined(s, p);
@@ -297,7 +304,7 @@ export function buySuccessfulAILoans(s: GameState, buyerIds: readonly string[], 
     const fee = marketFee(s, owned, stance);
     const wage = marketWage(s, owned, buyer.id);
     if (!Number.isFinite(fee) || fee <= 0 || fee > spendable(s, buyer.id) ||
-        !aiCanCommitWage(s, buyer.id, wage, p.wage)) continue;
+        !aiCanCommitWage(s, buyer.id, wage, p.wage) || !canRegisterRecruit(s, buyer.id, owned, wage)) continue;
     endLoan(s, p);
     p.squad = 'First team'; p.contractType = 'full-time';
     completeDeal(s, p, buyer.id, fee, season);
@@ -325,6 +332,10 @@ export function runMarket(s: GameState, rng: Rng, window: 'Summer' | 'January', 
   const perClub = light ? 1 : 2;
   for (const c of buyers) {
     promoteAcademySuccessors(s, c.id);
+    // Rumours may precede a window, but registration must respect the
+    // destination's actual independent calendar, not the seller's.
+    if (s.experimentalIndependentRollover && c.league && s.independentDomesticSeasons?.[c.league] &&
+        (!openWindow(s, c.country) || transferBanned(s, c.id, dateOf(s)))) continue;
     if (light && !rng.chance(opts.chance ?? 0.25)) continue;
     for (let i = 0; i < perClub; i++) {
       const budget = spendable(s, c.id);
@@ -333,7 +344,7 @@ export function runMarket(s: GameState, rng: Rng, window: 'Summer' | 'January', 
       const r = (s.rumours ?? []).find((x) => x.toId === c.id && x.window === window && s.players[x.playerId]?.clubId === x.fromId && x.fromId !== s.userClubId);
       let p = r && rng.chance(0.45 + r.heat * 0.15) ? s.players[r.playerId] : undefined;
       if (p && (derbyName(s, p.clubId, c.id) || isHuman(s, p.clubId) || p.loan || p.preContract || p.squad !== 'First team' || marketFee(s, p) > budget)) p = undefined;
-      if (p && s.experimentalIndependentRollover && (aiSaleAssessment(s, p)?.stance === 'blocked' || !aiCanCommitWage(s, c.id, marketWage(s, p, c.id)))) p = undefined;
+      if (p && s.experimentalIndependentRollover && (aiSaleAssessment(s, p)?.stance === 'blocked' || !aiCanCommitWage(s, c.id, marketWage(s, p, c.id)) || !canRegisterRecruit(s, c.id, p, marketWage(s, p, c.id)))) p = undefined;
       p ??= rng.chance(light ? 0.5 : 0.7) ? findTarget(s, rng, c.id, pool, budget) : undefined;
       if (!p) break;
       const fee = marketFee(s, p);

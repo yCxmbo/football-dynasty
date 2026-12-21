@@ -4,6 +4,7 @@ import { isHuman } from './humans';
 import { aiCanCommitWage } from './ai-wages';
 import { currentRetirementPlan } from './retirement-plans';
 import { dateOf, openWindow } from './windows';
+import { canRegisterRecruit } from './registration';
 import { transferBanned } from './rules';
 import { derbyName } from './rivalries';
 import { aiFormation } from './managers';
@@ -92,7 +93,7 @@ export function runAILoans(s: GameState, borrowerIds: readonly string[]): Player
           p.contractEnd <= parentRecord.year || (outgoing.get(parent.id) ?? 0) >= LIMIT ||
           derbyName(s, parent.id, id)) continue;
       const opportunity = loanOpportunity(p, senior, slots);
-      if (opportunity === undefined || !aiCanCommitWage(s, id, p.wage)) continue;
+      if (opportunity === undefined || !aiCanCommitWage(s, id, p.wage) || !canRegisterRecruit(s, id, p, p.wage, senior)) continue;
       const permanent = seniors(s, parent.id).filter(q => !q.loan && !q.preContract && !currentRetirementPlan(s, q));
       if (!canSpareForLoan(p, permanent, slotsOf(aiFormation(s, parent.id)))) continue;
       if (opportunity > bestScore || (opportunity === bestScore && p.id < (best?.id ?? ''))) {

@@ -1,5 +1,6 @@
 /* Stable individual transfer priorities: derived from world seed and player ID.
    No new save fields or consumption of the simulation RNG. */
+import { contractSeasonYear } from './contract-years';
 import { createRng } from './rng';
 import type { GameState, Player } from './types';
 
@@ -32,7 +33,8 @@ export function preferenceWageFactor(priority: TransferPriority, reputationChang
 /** Club attachment in [0, 1], derived from existing save data. */
 export function clubLoyalty(s: GameState, p: Player): number {
   if (!s.clubs[p.clubId]?.league) return 0;
-  const tenure = Math.max(0, Math.min(10, s.year - (p.joined ?? s.year)));
+  const year = s.experimentalIndependentRollover ? contractSeasonYear(s, p.clubId) : s.year;
+  const tenure = Math.max(0, Math.min(10, year - (p.joined ?? year)));
   return Math.min(1, tenure * 0.06 + (p.captain ? 0.2 : 0) + (p.morale === 'high' ? 0.15 : 0));
 }
 

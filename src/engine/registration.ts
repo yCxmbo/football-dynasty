@@ -185,9 +185,9 @@ function autoEntry(s: GameState, clubId: string, r: RegRules) {
   m.set(key, e);
   return e;
 }
-function buildList(s: GameState, clubId: string, r: RegRules, keep: string[]): string[] {
+function buildList(s: GameState, clubId: string, r: RegRules, keep: string[], projected?: readonly Player[]): string[] {
   const country = s.clubs[clubId]?.country ?? '';
-  const squad = squadOf(s, clubId).filter((p) => p.squad === 'First team' && !isFree(s, p, r, clubId));
+  const squad = (projected ?? squadOf(s, clubId)).filter((p) => p.squad === 'First team' && !isFree(s, p, r, clubId));
   const ordered = [...squad.filter((p) => keep.includes(p.id)), ...squad.filter((p) => !keep.includes(p.id)).sort((a, b) => b.ability - a.ability)];
   const assocMax = Math.max(0, (r.localPlaces ?? r.localMin ?? 0) - (r.clubMin ?? 0));
   let total = 0, local = 0, club = 0, nonEU = 0, foreign = 0, dp = 0;
@@ -206,6 +206,21 @@ function buildList(s: GameState, clubId: string, r: RegRules, keep: string[]): s
     out.push(p.id);
   }
   return out;
+}
+
+/** Project the same registration list the AI will actually use after a
+ * signing. Include proposed wages for designated-player limits, allow
+ * an incoming player to displace weaker registered players, and never
+ * mutate the live roster or its memoized list. */
+export function canRegisterRecruit(s: GameState, clubId: string, player: Player, wage: number,
+  senior?: readonly Player[]): boolean {
+  const league = s.clubs[clubId]?.league;
+  const r = league ? rulesFor(s, league) : undefined;
+  if (!r || (r.max === undefined && r.nonEUMax === undefined && r.foreignMax === undefined && r.dpMax === undefined)) return true;
+  const p: Player = { ...player, squad: 'First team', wage };
+  if (isFree(s, p, r, clubId)) return true;
+  const roster = (senior ?? squadOf(s, clubId)).filter(q => q.id !== p.id && q.squad === 'First team');
+  return buildList(s, clubId, r, [], [...roster, p]).includes(p.id);
 }
 
 /* ---------- lists and eligibility ---------- */

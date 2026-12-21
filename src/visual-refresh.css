@@ -531,6 +531,7 @@
 .tactics-workspace .tb__slot .fd-slot__disc { border-radius:9px; }
 .tactics-workspace .tb__slot .fd-slot__name { max-width:100%; overflow:hidden; text-overflow:ellipsis; }
 .tactics-workspace .tb__bench { max-height:440px; overflow:auto; }
+.tactics-workspace .tb__bench:focus-visible { outline:2px solid var(--teal); outline-offset:2px; }
 .tactics-workspace .instr-phase { background:var(--surface-sunken); border:1px solid var(--line); padding:12px; border-radius:9px; min-width:0; }
 .tactics-workspace .instr-phase__title { color:var(--teal); }
 .formation-designer { display:grid; gap:15px; overflow:visible; }

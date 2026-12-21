@@ -130,7 +130,7 @@ export default function TacticsBoard({ formation, defFormation, attFormation, ro
             <div className="tactical-role-actions"><button type="button" className={swapMode?'tactical-primary':'tactical-secondary'} aria-pressed={swapMode} onClick={()=>setSwapMode(v=>!v)}>{swapMode?tr("Cancel swap"):tr("Swap player")}</button><span className="hm-note">{swapMode?tr("Choose another pitch position or substitute."):tr("Choose a substitute to replace this player.")}</span></div>
           </section>
         ) : <p className="hm-note" style={{ margin: '0 0 8px' }}>{tr("Select a player to inspect roles, duties and instructions.")}</p>}
-        <div className="fd-bench tb__bench pg-card">
+        <div className="fd-bench tb__bench pg-card" role="region" aria-label={tr("Substitutes")} tabIndex={0}>
           <h4 className="pg-h">{tr("Substitutes")} <span className="tb__bench-count">{bench.length}</span></h4>
           {bench.map((p) => (
             <button key={p.id} type="button" className="fd-bench__row" disabled={sel === null} onClick={() => pickBench(p)}>

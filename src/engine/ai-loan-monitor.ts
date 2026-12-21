@@ -6,13 +6,13 @@ export interface AILoanMatch { fixtureId: string; date: string; minutes: number;
 export interface AILoanMonitor { matches: AILoanMatch[] }
 const DAY = 86_400_000;
 
-/** Only monitor ordinary AI-to-AI domestic development loans. Existing
+/** Only monitor ordinary AI-to-AI development loans. Existing
  * saves start collecting from the next match, without fabricated history. */
 export function monitoredAILoan(s: GameState, p: Player): boolean {
   const loan = p.loan;
   const from = loan && s.clubs[loan.from], to = s.clubs[p.clubId];
   return !!(s.experimentalIndependentRollover && p.age <= 24 && loan?.at && !loan.option && !loan.obligation &&
-    from?.league && to?.league && from.country === to.country &&
+    from?.league && to?.league && (from.country === to.country || !!loan.international) &&
     !isHuman(s, from.id) && !isHuman(s, to.id));
 }
 

@@ -59,8 +59,10 @@ Build on existing advanceDay/newDay rather than replacing them blindly.
   - [x] Daily teammate support and translated player-profile adaptation progress (PR #276; CI passed; calibration pending).
   - [x] Persistent simulated club working-language skills, daily learning, mentorship and bounded match communication effects (PR #277; CI passed; calibration pending).
   - [x] Manager-directed integration mentor selection and capacity-limited 30-day language courses (PR #278; CI passed; calibration pending).
-  - [ ] Settling-in meetings, assistant-manager support advice and completion inbox notices (submitted in this update; CI and calibration pending).
+  - [x] Settling-in meetings, assistant-manager support advice and completion inbox notices (PR #279; CI passed; calibration pending).
 - [ ] Daily financial obligations, sponsorship, wages and installments; prevent duplicate weekly charges.
+  - [ ] Calendar-based recurring payroll, commercial income, staff/facilities/stadium costs separated from matchday receipts (submitted in this update; CI and calibration pending).
+  - [ ] Calendar-based installment and debt repayment schedules, loan contributions and cash-flow projections.
 - [ ] Kickoff times, international breaks and call-ups, deadline-day events.
 - [ ] Morning/afternoon/evening event phases and actionable inbox.
 - [ ] Calendar, weekly training planner, Continue to next event, holiday mode and simulation interruption settings.

@@ -113,7 +113,7 @@ import type { Club, CompId, Currency, Fixture, GameState, InboxMessage, MatchRes
 import { FREE_AGENT, seasonLabel } from './types';
 import { aiBids, expireContracts, payInstallments, scoutingTick, wageDemand } from './transfers';
 import { defaultTraining, developStep, effects, trainingWeek, groupAverages, positionTrainingWeek } from './training';
-import { cupGate, emptyLedger, financeWeek, seasonFinances } from './finance';
+import { cupGate, dailyOperatingFinance, emptyLedger, financeWeek, seasonFinances } from './finance';
 import {
   advanceCups, buildComps, clubsInLeague, compInfo, cupResult, currentSlot, leagueDef, leagueTableOf, makeCalendar,
   promotionsAndRelegations, qualifiers, resetLeagueCache, setupSplit, isLeague, APERTURA, CLAUSURA, setupPlayoffs, setupSeason, winnerOf, type TableRow, withThe } from './competitions';
@@ -647,7 +647,7 @@ function playSlot(state: GameState, live?: { fixtureId: string; lm: LiveMatch })
   const fixtureCountBeforeDraws = state.fixtures.length;
   const cupNews = advanceCups(state, rng, slot);
   for (const e of slot.entries) if (isLeague(state, e.comp)) setupSplit(state, e.comp, Number(e.round.replace('Matchday ', '')));
-  if (leagueWeek) financeWeek(state, leagueIds, homeIds, positions, derbyHomes);
+  if (leagueWeek) financeWeek(state, leagueIds, homeIds, positions, derbyHomes, hasIndependentLiveCalendar(state));
   const globalWeek = leagueWeek && claimWeeklySimulation(state, slot.week);
   if (globalWeek) {
     const devTable: Record<string, number[]> = {};
@@ -842,6 +842,7 @@ function newDay(state: GameState) {
   runDailyEvents(state, today(state), hasIndependentLiveCalendar(state), {
     manager: () => {
       if (hasIndependentLiveCalendar(state)) {
+        dailyOperatingFinance(state,today(state));
         const extras: Record<string, number> = {};
         forEachHuman(state, () => { extras[state.userClubId] = recoveryExtra(state); });
         applyDailyRecovery(state, today(state), extras);

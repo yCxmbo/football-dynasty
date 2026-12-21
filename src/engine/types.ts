@@ -316,6 +316,8 @@ export interface GameState {
   lastComplaintResponse?: import('./collective-complaints').ComplaintRecord;
   /** Last elapsed day credited with physical condition recovery. */
   independentRecoveryDate?: string;
+  /** Calendar receipt for recurring operating income and expenses. */
+  independentOperatingFinanceDate?: string;
   /** In-progress day and number of successfully completed processing phases. */
   independentDailyProgress?: { date: string; nextPhase: number; winterDeals?: Array<[string, string[]]> };
   /** Last completed intraday checkpoint in the rolling world. */

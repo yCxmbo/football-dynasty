@@ -8,6 +8,7 @@ import { progressRetirementPlans } from './retirement-plans';
 import { pickAIBench } from './ai-bench';
 import { recordDevelopmentAppearances, playingTimeDevelopmentFactor } from './playing-time-development';
 import { aiRotationPressure, aiSelectionFactor } from './ai-selection';
+import { adaptationMatchFactor } from './player-adaptation';
 import { applyDailyDevelopment } from './daily-development';
 import { trainingLearningFactor } from './training-load';
 import { rehabilitateDaily } from './daily-injury';
@@ -490,6 +491,14 @@ function setupCore(state: GameState, f: Fixture) {
   const fam = uh || ua ? familiarityFactor(familiarity(state)) * lineupKnowledgeFactor(uh ? hx : ax, activeShapes(state)) * atmosphereFactor(atmosphere(state)) * crisisEffects(state).matchFactor : 1, aiFam = familiarityFactor(90);
   const conditions = forecast(state, f);
   const mods: MatchMods = { conditions, derby, homeBoost: uh ? te.matchBoost * sharp * plan * fam : managerBoost(state, f.homeId) * aiFam * rivalEdge(state, f, f.homeId), awayBoost: ua ? te.matchBoost * sharp * plan * fam : managerBoost(state, f.awayId) * aiFam * rivalEdge(state, f, f.awayId), homeInjury: uh ? te.injury : 1, awayInjury: ua ? te.injury : 1, neutral: f.neutral, knockout: f.ko, referee: refereeFor(state, f) };
+  if (state.experimentalIndependentRollover) {
+    const date = Date.parse(f.date) + (f.tv?.shift ?? 0) * 86_400_000;
+    if (Number.isFinite(date)) {
+      const playedOn = new Date(date).toISOString().slice(0, 10);
+      mods.homeBoost = (mods.homeBoost ?? 1) * adaptationMatchFactor(hx, playedOn);
+      mods.awayBoost = (mods.awayBoost ?? 1) * adaptationMatchFactor(ax, playedOn);
+    }
+  }
   return {
     home: { xi: hx, bench: eligibleBench(state, f.homeId, f.comp, hx.map((p) => p.id), benchFor(state, f.homeId, hx, f, hs.formation)), formation: hs.formation, roles: hr, name: H.name, user: uh, ...(!uh && !isHuman(state, f.homeId) ? { managerKey: managerOf(state, f.homeId)?.id ?? f.homeId } : {}), ...(uh && neverGiveUp(state) ? { resolve: RESOLVE } : {}), captain: armbandFor(state, f.homeId, hx.map((p) => p.id)), ...(ua && prep.marked ? { marked: prep.marked } : {}), ...(uh ? { pressingPlan, tilt, takers: takersOf(state), instr: withDefaults(state.instructions), defFormation: state.defFormation, attFormation: state.attFormation, ...(state.routines ? { routines: { ...state.routines, familiarity: state.routines.familiarity?.clubId === state.userClubId ? state.routines.familiarity : undefined } } : {}) } : {}) },
     away: { xi: ax, bench: eligibleBench(state, f.awayId, f.comp, ax.map((p) => p.id), benchFor(state, f.awayId, ax, f, aw.formation)), formation: aw.formation, roles: ar, name: A.name, user: ua, ...(!ua && !isHuman(state, f.awayId) ? { managerKey: managerOf(state, f.awayId)?.id ?? f.awayId } : {}), ...(ua && neverGiveUp(state) ? { resolve: RESOLVE } : {}), captain: armbandFor(state, f.awayId, ax.map((p) => p.id)), ...(uh && prep.marked ? { marked: prep.marked } : {}), ...(ua ? { pressingPlan, tilt, takers: takersOf(state), instr: withDefaults(state.instructions), defFormation: state.defFormation, attFormation: state.attFormation, ...(state.routines ? { routines: { ...state.routines, familiarity: state.routines.familiarity?.clubId === state.userClubId ? state.routines.familiarity : undefined } } : {}) } : {}) },

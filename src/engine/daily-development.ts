@@ -1,3 +1,4 @@
+import { adaptationDevelopmentFactor } from './player-adaptation';
 import { pruneDevelopmentAppearances } from './playing-time-development';
 import { sessionAttributePool, sessionGrowthFactor, type DailySessionRecord } from './session-development';
 import type { GameState, Player } from './types';
@@ -60,7 +61,8 @@ export function applyDailyDevelopment(s: GameState, date: string, input: (p: Pla
   for (const p of Object.values(s.players)) {
     if (!s.clubs[p.clubId] || (p.dailyDevelopmentOn ?? '') >= date) continue;
     pruneDevelopmentAppearances(p, date);
-    developDailyPlayer(p, date, input(p));
+    const training = input(p);
+    developDailyPlayer(p, date, { ...training, factor: training.factor * adaptationDevelopmentFactor(p, date) });
     p.dailyDevelopmentOn = date;
     processed++;
   }

@@ -5,6 +5,7 @@
    It is kept for each game state, so a sim day after day doesn't rebuild it; a new state (a loaded save, or a
    copy the screens make) builds its own. */
 import type { GameState, Player } from './types';
+import { recordPlayerMove } from './player-adaptation';
 
 let active: { state: GameState; byClub: Map<string, Player[]> } | null = null;
 const kept = new WeakMap<GameState, { players: GameState['players']; byClub: Map<string, Player[]> }>();
@@ -67,7 +68,9 @@ export function removePlayer(state: GameState, p: Player) {
 }
 
 /** Call after a player is created at, or moves to, a club (state.players[p.id] and p.clubId already set). */
-export function noteJoined(state: GameState, p: Player) {
+export function noteJoined(state: GameState, p: Player, previousClubId?: string, returning = false) {
+  if (previousClubId !== undefined) recordPlayerMove(state, p, previousClubId, returning);
+  else if (state.experimentalIndependentRollover && !state.clubs[p.clubId]) delete p.adaptation;
   const k = kept.get(state);
   if (!k || k.players !== state.players) return;
   const list = k.byClub.get(p.clubId);

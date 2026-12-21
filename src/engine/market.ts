@@ -203,7 +203,7 @@ export function completeDeal(s: GameState, p: Player, buyerId: string, fee: numb
   Object.assign(p, { clubId: buyerId, number: freeNumber(s, buyerId), captain: false, joined: independent ? independent.year + (independent.finalizedYear === independent.year ? 1 : 0) : contractSeasonYear(s, buyerId), morale: 'high', contractEnd: independent ? newContractEnd(s, buyerId, 5) : Math.max(p.contractEnd, s.year + 4),
     wage: agreedWage });
   delete p.releaseClause;
-  noteJoined(s, p);
+  noteJoined(s, p, seller.id);
   const ft = firstTeam(s, buyerId);
   if (ft.length > 25) {
     const retiring = new Set(ft.filter(q => currentRetirementPlan(s, q)).map(q => q.id));
@@ -305,9 +305,12 @@ export function buySuccessfulAILoans(s: GameState, buyerIds: readonly string[], 
     const wage = marketWage(s, owned, buyer.id);
     if (!Number.isFinite(fee) || fee <= 0 || fee > spendable(s, buyer.id) ||
         !aiCanCommitWage(s, buyer.id, wage, p.wage) || !canRegisterRecruit(s, buyer.id, owned, wage)) continue;
+    const adaptation = p.adaptation;
     endLoan(s, p);
     p.squad = 'First team'; p.contractType = 'full-time';
     completeDeal(s, p, buyer.id, fee, season);
+    // The player never physically left the borrower when the loan became permanent.
+    p.adaptation = adaptation;
     bought.push(p);
   }
   return bought;

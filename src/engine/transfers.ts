@@ -11,7 +11,7 @@ import { transferPriority, preferenceWageFactor, loyaltyWageFactor } from './tra
 import { maybeContest, raiseInContest } from './contests';
 import { goalWageFactor } from './goals';
 import { isHuman, otherCtx } from './humans';
-import { noteJoined, squadOf } from './index';
+import { noteJoined, squadOf, wageBillOf } from './index';
 import { aiSaleAssessment, marketFee, spendable } from './market';
 import { scoutPerMatchday } from './staff';
 import { afterTransfer } from './achievements';
@@ -55,7 +55,7 @@ export function windowLabel(s: GameState) {
 export const clubName = (s: GameState, id: string) => (id === FREE_AGENT ? 'Free agent' : s.clubs[id]?.name ?? 'Unknown club');
 export const isFree = (p: Player) => p.clubId === FREE_AGENT;
 export const userSquad = (s: GameState) => Object.values(s.players).filter((p) => p.clubId === s.userClubId);
-export const wageBill = (s: GameState, clubId = s.userClubId) => Object.values(s.players).filter((p) => p.clubId === clubId).reduce((a, p) => a + p.wage, 0);
+export const wageBill = (s: GameState, clubId = s.userClubId) => wageBillOf(s,clubId);
 
 export function knowledgeOf(s: GameState, p: Player) {
   if (p.clubId === s.userClubId) return 100;

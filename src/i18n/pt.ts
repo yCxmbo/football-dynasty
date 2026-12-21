@@ -1,5 +1,17 @@
 /* Portuguese (Brazilian usage). Keys are the English interface text (see src/i18n/index.ts). */
 export const pt: Record<string, string> = {
+  "Borrowing club wage contribution: {0}%.": "Contribuição salarial do clube que recebe: {0}%.",
+  "Parent club wage contribution: {0}%.": "Contribuição salarial do clube de origem: {0}%.",
+  "Loan wage contribution": "Contribuição salarial do empréstimo",
+  "Borrowing club pays": "O clube que recebe paga",
+  "per week": "por semana",
+  "Wage sharing requires an independent career.": "A divisão salarial exige uma carreira independente.",
+  "Choose a valid wage contribution.": "Escolha uma contribuição salarial válida.",
+  "The borrowing club cannot afford this wage contribution.": "O clube que recebe não pode pagar essa contribuição salarial.",
+  "Agree the loan with the other manager first.": "Acorde o empréstimo com o outro técnico primeiro.",
+  "The parent club wants a higher wage contribution.": "O clube de origem exige uma contribuição salarial maior.",
+  "{0} will spend the rest of the season at {1}.": "{0} passará o restante da temporada em {1}.",
+  "{0} ({1}, {2}) joins on loan from {3} until the end of the season.": "{0} ({1}, {2}) chega por empréstimo de {3} até o fim da temporada.",
   "{0} has settled in": "{0} se adaptou",
   "Integration advice: {0}": "Conselhos de integração: {0}",
   "Hold settling-in meeting": "Realizar reunião de adaptação",

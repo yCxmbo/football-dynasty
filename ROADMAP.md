@@ -62,8 +62,9 @@ Build on existing advanceDay/newDay rather than replacing them blindly.
   - [x] Settling-in meetings, assistant-manager support advice and completion inbox notices (PR #279; CI passed; calibration pending).
 - [ ] Daily financial obligations, sponsorship, wages and installments; prevent duplicate weekly charges.
   - [x] Calendar-based recurring payroll, commercial income, staff/facilities/stadium costs separated from matchday receipts (PR #280; CI passed; calibration pending).
-  - [ ] Persisted calendar-based weekly installment, bank repayment and inherited debt schedules (submitted in this update; CI and calibration pending).
-  - [ ] Loan wage contributions, daily distress monitoring and cash-flow projections.
+  - [x] Persisted calendar-based weekly installment, bank repayment and inherited debt schedules (PR #281; CI passed; calibration pending).
+  - [ ] Negotiable borrower wage contributions and complementary parent-club payroll (submitted in this update; CI and calibration pending).
+  - [ ] Daily distress monitoring and cash-flow projections.
 - [ ] Kickoff times, international breaks and call-ups, deadline-day events.
 - [ ] Morning/afternoon/evening event phases and actionable inbox.
 - [ ] Calendar, weekly training planner, Continue to next event, holiday mode and simulation interruption settings.

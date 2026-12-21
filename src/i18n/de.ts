@@ -1,5 +1,17 @@
 /* German (Germany). Keys are the English interface text (see src/i18n/index.ts). */
 export const de: Record<string, string> = {
+  "Borrowing club wage contribution: {0}%.": "Gehaltsanteil des ausleihenden Vereins: {0} %.",
+  "Parent club wage contribution: {0}%.": "Gehaltsanteil des Stammvereins: {0} %.",
+  "Loan wage contribution": "Gehaltsanteil bei Leihe",
+  "Borrowing club pays": "Ausleihender Verein zahlt",
+  "per week": "pro Woche",
+  "Wage sharing requires an independent career.": "Die Gehaltsteilung erfordert eine unabhängige Karriere.",
+  "Choose a valid wage contribution.": "Wählen Sie einen gültigen Gehaltsanteil.",
+  "The borrowing club cannot afford this wage contribution.": "Der ausleihende Verein kann diesen Gehaltsanteil nicht finanzieren.",
+  "Agree the loan with the other manager first.": "Vereinbaren Sie die Leihe zuerst mit dem anderen Trainer.",
+  "The parent club wants a higher wage contribution.": "Der Stammverein verlangt einen höheren Gehaltsanteil.",
+  "{0} will spend the rest of the season at {1}.": "{0} verbringt den Rest der Saison bei {1}.",
+  "{0} ({1}, {2}) joins on loan from {3} until the end of the season.": "{0} ({1}, {2}) kommt bis Saisonende auf Leihbasis von {3}.",
   "{0} has settled in": "{0} hat sich eingewöhnt",
   "Integration advice: {0}": "Integrationshinweise: {0}",
   "Hold settling-in meeting": "Eingewöhnungsgespräch führen",

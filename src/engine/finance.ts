@@ -1,3 +1,4 @@
+import { applyDailyOperatingFinance } from './daily-operating-finance';
 import { applyAIOwnerBudget } from './owner-policy';
 import { annualOwnerInvestment, annualOwnerDividend } from './ownership';
 import { reviewFinancialDistress, inAdministration, acceptOwnerRescue, sanctionAdministration } from './distress';
@@ -58,17 +59,32 @@ import { expectedGate } from './matchday';
 import { asClub, isHuman } from './humans';
 import { abroadFactor } from './friendlies';
 
-/** One league round of money for clubs in the leagues playing this slot. Each round carries 52 / rounds weeks of costs. */
-export function financeWeek(s: GameState, leagueIds: Set<string>, homeIds: Set<string>, positions: Record<string, number>, derbyHomes: Set<string> = new Set()) {
+/** Operating flows follow calendar dates in a rolling career, including
+ * breaks between domestic seasons. Gate/TV and debt still use their existing paths. */
+export function dailyOperatingFinance(s: GameState, date: string): boolean {
+  return applyDailyOperatingFinance(s,date,(state,c) => {
+    const mine = c.id === state.userClubId;
+    return {
+      wages: wageBillOf(state,c.id),
+      staff: (mine ? staffPerWeek(c) * 0.5 + staffWageBill(state) : staffPerWeek(c)) + upkeepPerWeek(state,c.id),
+      stadium: stadiumUpkeepPerWeek(c),
+      sponsorship: mine ? sponsorshipWeek(state,sponsorshipPerWeek(c)) : sponsorshipPerWeek(c),
+      merchandise: merchandisePerWeek(c) * (mine ? abroadFactor(state) : 1),
+    };
+  });
+}
+
+/** Legacy rounds include recurring costs; rolling careers book those daily. */
+export function financeWeek(s: GameState, leagueIds: Set<string>, homeIds: Set<string>, positions: Record<string, number>, derbyHomes: Set<string> = new Set(), dailyOperating = false) {
   // this round's TV picks: a fee to both clubs, and a Monday crowd is a little smaller
   const tv: Record<string, Fixture> = {};
   for (const l of leagueIds) for (const f of fixturesOf(s, l)) if (f.matchday === s.matchday && f.tv) { tv[f.homeId] = f; tv[f.awayId] = f; }
   for (const c of Object.values(s.clubs)) {
     if (!c.league || !leagueIds.has(c.league)) continue;
-    asClub(s, c.id, () => clubWeek(s, c, homeIds, positions, derbyHomes, leagueIds, tv[c.id]));
+    asClub(s, c.id, () => clubWeek(s, c, homeIds, positions, derbyHomes, leagueIds, tv[c.id], dailyOperating));
   }
 }
-function clubWeek(s: GameState, c: Club, homeIds: Set<string>, positions: Record<string, number>, derbyHomes: Set<string>, leagueIds: Set<string>, tvGame?: Fixture) {
+function clubWeek(s: GameState, c: Club, homeIds: Set<string>, positions: Record<string, number>, derbyHomes: Set<string>, leagueIds: Set<string>, tvGame?: Fixture, dailyOperating = false) {
   {
     const l = leagueDef(s, c.league)!;
     const n = clubsInLeague(s, l.id).length;
@@ -88,7 +104,9 @@ function clubWeek(s: GameState, c: Club, homeIds: Set<string>, positions: Record
     // your own backroom staff are on the books by name; other clubs' staff are a cost by reputation
     const wages = Math.round(wageBillOf(s, c.id) * w), staff = Math.round((c.id === s.userClubId ? staffPerWeek(c) * 0.5 + staffWageBill(s) : staffPerWeek(c)) * w + upkeepPerWeek(s, c.id) * w);
     const stadium = Math.round(stadiumUpkeepPerWeek(c) * w) + matchdayOperatingCost(paidCrowd);
-    c.balance += income.gate + income.tv + income.sponsorship + income.merchandise - wages - staff - stadium;
+    const eventCost = matchdayOperatingCost(paidCrowd);
+    c.balance += income.gate + income.tv - eventCost;
+    if (!dailyOperating) c.balance += income.sponsorship + income.merchandise - wages - staff - (stadium - eventCost);
     const debtBefore = c.inheritedDebt?.remaining ?? 0;
     const debtPayment = serviceInheritedDebt(c, w);
     const principalPaid = debtBefore - (c.inheritedDebt?.remaining ?? 0);
@@ -98,13 +116,16 @@ function clubWeek(s: GameState, c: Club, homeIds: Set<string>, positions: Record
     if (!isHuman(s, c.id)) acceptOwnerRescue(c);
     if (c.id === s.userClubId) {
       const L = s.ledger;
-      L.income.gate += income.gate; L.income.tv += income.tv; L.income.sponsorship += income.sponsorship; L.income.merchandise += income.merchandise;
-      L.expenses.wages += wages; L.expenses.staff += staff;
+      L.income.gate += income.gate; L.income.tv += income.tv;
+      if (!dailyOperating) {
+        L.income.sponsorship += income.sponsorship; L.income.merchandise += income.merchandise;
+        L.expenses.wages += wages; L.expenses.staff += staff;
+      }
       if (debtPayment) {
         L.expenses.debtPrincipal = (L.expenses.debtPrincipal ?? 0) + principalPaid;
         L.expenses.debtInterest = (L.expenses.debtInterest ?? 0) + debtPayment - principalPaid;
       }
-      L.expenses.facilities = (L.expenses.facilities ?? 0) + stadium;
+      L.expenses.facilities = (L.expenses.facilities ?? 0) + (dailyOperating ? eventCost : stadium);
       L.balanceHistory.push(c.balance);
     }
   }

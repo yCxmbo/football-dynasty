@@ -4,6 +4,7 @@ import { isHuman } from './humans';
 import { aiCanCommitWage } from './ai-wages';
 import { currentRetirementPlan } from './retirement-plans';
 import { dateOf, openWindow } from './windows';
+import { internationalRecruitmentBonus, recruitmentMarkets } from './ai-international-recruitment';
 import { canRegisterRecruit } from './registration';
 import { transferBanned } from './rules';
 import { derbyName } from './rivalries';
@@ -45,9 +46,17 @@ function recordOf(s: GameState, id: string) {
   return league ? s.independentDomesticSeasons?.[league] : undefined;
 }
 
+/** A foreign loan may span an intervening parent season boundary. Keep
+ * two full parent-year labels of contract runway; the parent-expiry
+ * settlement guard covers unusually delayed borrower rollovers. */
+export function hasLoanContractRunway(contractEnd: number, parentYear: number, foreign: boolean): boolean {
+  return Number.isInteger(contractEnd) && Number.isInteger(parentYear) &&
+    contractEnd >= parentYear + (foreign ? 2 : 1);
+}
+
 /** Settle at the existing window market phase, after permanent business.
- * Loans are actual player moves with normal wages and return receipts.
- * Same-country, same-season loans avoid cross-calendar return ambiguity. */
+ * Foreign loans require both actual windows to be open, and each club's
+ * own season ledger; the borrowing domestic year controls normal return. */
 export function runAILoans(s: GameState, borrowerIds: readonly string[]): Player[] {
   if (!s.experimentalIndependentRollover || !s.independentDomesticSeasons) return [];
   const today = dateOf(s);
@@ -57,10 +66,10 @@ export function runAILoans(s: GameState, borrowerIds: readonly string[]): Player
       !!openWindow(s, c.country) && !transferBanned(s, id, today);
   });
   if (!borrowers.length) return [];
-  const countries = new Set(borrowers.map(id => s.clubs[id].country));
+  const countries = new Set(Object.values(s.clubs).filter(c => c.league && recordOf(s, c.id)).map(c => c.country));
   const windows = new Map([...countries].map(country => [country, openWindow(s, country)]));
   const outgoing = new Map<string, number>();
-  const byCountry = new Map<string, Player[]>();
+  const pool: Player[] = [];
   const reserved = new Set((s.loanOptions ?? []).map(o => o.playerId));
   const listed = new Set(s.transferListedAI ?? []);
   for (const p of Object.values(s.players)) {
@@ -69,14 +78,12 @@ export function runAILoans(s: GameState, borrowerIds: readonly string[]): Player
       continue;
     }
     const c = s.clubs[p.clubId];
-    if (!c?.league || !countries.has(c.country) || isHuman(s, c.id) || p.age < 18 || p.age > 23 ||
+    if (!c?.league || !windows.get(c.country) || isHuman(s, c.id) || p.age < 18 || p.age > 23 ||
         p.potential - p.ability < 10 || p.preContract || currentRetirementPlan(s, p) ||
         p.injuredFor > 0 || reserved.has(p.id) || listed.has(p.id)) continue;
     const window = windows.get(c.country);
     if (window && p.aiLoanRecalledOn && p.aiLoanRecalledOn >= window.from) continue;
-    const list = byCountry.get(c.country) ?? [];
-    list.push(p);
-    byCountry.set(c.country, list);
+    pool.push(p);
   }
   const moved: Player[] = [];
   for (const id of borrowers) {
@@ -84,25 +91,31 @@ export function runAILoans(s: GameState, borrowerIds: readonly string[]): Player
     const senior = seniors(s, id);
     if (senior.length >= 25 || senior.filter(p => p.loan).length >= LIMIT) continue;
     const slots = slotsOf(aiFormation(s, id));
+    const markets = recruitmentMarkets(senior);
     let best: Player | undefined;
     let bestScore = -Infinity;
-    for (const p of byCountry.get(c.country) ?? []) {
+    for (const p of pool) {
       const parent = s.clubs[p.clubId], parentRecord = recordOf(s, p.clubId);
+      const foreign = parent?.country !== c.country;
       if (p.loan || !parent || parent.id === id || parent.reputation < c.reputation ||
-          !parentRecord || parentRecord.year !== record.year || parentRecord.finalizedYear === parentRecord.year ||
-          p.contractEnd <= parentRecord.year || (outgoing.get(parent.id) ?? 0) >= LIMIT ||
+          !parentRecord || (!foreign && parentRecord.year !== record.year) || parentRecord.finalizedYear === parentRecord.year ||
+          !hasLoanContractRunway(p.contractEnd, parentRecord.year, foreign) || (outgoing.get(parent.id) ?? 0) >= LIMIT ||
           derbyName(s, parent.id, id)) continue;
       const opportunity = loanOpportunity(p, senior, slots);
       if (opportunity === undefined || !aiCanCommitWage(s, id, p.wage) || !canRegisterRecruit(s, id, p, p.wage, senior)) continue;
       const permanent = seniors(s, parent.id).filter(q => !q.loan && !q.preContract && !currentRetirementPlan(s, q));
       if (!canSpareForLoan(p, permanent, slotsOf(aiFormation(s, parent.id)))) continue;
-      if (opportunity > bestScore || (opportunity === bestScore && p.id < (best?.id ?? ''))) {
-        best = p; bestScore = opportunity;
+      const score = opportunity + internationalRecruitmentBonus(c, parent.country, p, markets);
+      if (score > bestScore || (score === bestScore && p.id < (best?.id ?? ''))) {
+        best = p; bestScore = score;
       }
     }
     if (!best) continue;
     const from = best.clubId;
+    const parentYear = recordOf(s, from)!.year;
+    const foreign = s.clubs[from].country !== c.country;
     moveOnLoan(s, best, id);
+    if (foreign) best.loan!.international = { parentYear };
     best.loan!.monitor = { matches: [] };
     outgoing.set(from, (outgoing.get(from) ?? 0) + 1);
     moved.push(best);
@@ -123,9 +136,9 @@ export function recallAIUnderusedLoans(s: GameState, parentIds: readonly string[
         p.injuredFor > 0 || p.suspendedFor > 0 || (p.injuryReturnOn && p.injuryReturnOn > today) || p.preContract) continue;
     const parent = s.clubs[l.from], borrower = s.clubs[p.clubId];
     const record = recordOf(s, parent.id), loanYear = recordOf(s, borrower.id);
-    if (!record || !loanYear || record.year !== loanYear.year || record.finalizedYear === record.year ||
+    if (!record || !loanYear || (!l.international && record.year !== loanYear.year) || record.finalizedYear === record.year ||
         loanYear.finalizedYear === loanYear.year || l.until !== loanYear.year || p.contractEnd <= record.year ||
-        !openWindow(s, parent.country) || !aiCanCommitWage(s, parent.id, p.wage)) continue;
+        !openWindow(s, parent.country) || (l.international && !openWindow(s, borrower.country)) || !aiCanCommitWage(s, parent.id, p.wage)) continue;
     const parentTeam = seniors(s, parent.id);
     if (l.squad === 'First team' && loanOpportunity(p, parentTeam, slotsOf(aiFormation(s, parent.id))) === undefined) continue;
     const retained = seniors(s, borrower.id).filter(q => q.id !== p.id && !q.loan && !q.preContract && !currentRetirementPlan(s, q));
@@ -143,10 +156,11 @@ export function recallAIUnderusedLoans(s: GameState, parentIds: readonly string[
 export function canContinueAILoan(s: GameState, p: Player, year: number): boolean {
   const l = p.loan;
   if (!l || !monitoredAILoan(s, p) || l.until !== year || p.preContract || p.injuredFor > 0 ||
-      p.contractEnd <= year || s.transferListedAI?.includes(p.id)) return false;
+      s.transferListedAI?.includes(p.id)) return false;
   const parent = s.clubs[l.from], borrower = s.clubs[p.clubId];
   const source = recordOf(s, parent.id), destination = recordOf(s, borrower.id);
-  if (!source || !destination || source.year !== year || destination.year !== year ||
+  if (!source || !destination || (!l.international && source.year !== year) || destination.year !== year ||
+      p.contractEnd <= source.year || (l.international && !openWindow(s, parent.country)) ||
       derbyName(s, parent.id, borrower.id) || transferBanned(s, borrower.id, dateOf(s))) return false;
   const retained = seniors(s, parent.id).filter(q => !q.loan && !q.preContract && !currentRetirementPlan(s, q));
   const owned = { ...p, clubId: parent.id, squad: l.squad, loan: undefined };
@@ -158,7 +172,7 @@ export function canContinueAILoan(s: GameState, p: Player, year: number): boolea
  * loan and time remaining afterwards. No fees or extra wages are invented. */
 export function canExtendAILoan(s: GameState, p: Player, year: number): boolean {
   const l = p.loan;
-  if (!l || (l.extensions ?? 0) >= 1 || p.age > 22 || p.potential - p.ability < 10 ||
+  if (!l || l.international || (l.extensions ?? 0) >= 1 || p.age > 22 || p.potential - p.ability < 10 ||
       p.contractEnd <= year + 1 || !canContinueAILoan(s, p, year) ||
       !successfulAILoan(p, dateOf(s))) return false;
   const parent = recordOf(s, l.from), borrower = recordOf(s, p.clubId);

@@ -17,7 +17,7 @@ import { dateOf, windowsFor } from './windows';
 import { seasonLabel, type GameState, type InboxMessage, type Player, type Squad } from './types';
 import { recordTransfer } from './records';
 
-export interface Loan { /** Number of negotiated extra domestic campaigns. */ extensions?: number; /** Optional observed competitive opportunities for AI development loans. */ monitor?: import('./ai-loan-monitor').AILoanMonitor; from: string; until: number; squad: Squad; /** Where he stood when the loan began (for reports). */ at?: LoanStart;
+export interface Loan { /** AI international loan: parent domestic year at agreement. */ international?: { parentYear: number }; /** Number of negotiated extra domestic campaigns. */ extensions?: number; /** Optional observed competitive opportunities for AI development loans. */ monitor?: import('./ai-loan-monitor').AILoanMonitor; from: string; until: number; squad: Squad; /** Where he stood when the loan began (for reports). */ at?: LoanStart;
   /** An obligation to buy: at the end the move becomes permanent, unconditionally (true) or if a target is met. */ obligation?: boolean | LoanTarget;
   /** An option to buy at the end, for this fee (the borrowing club decides). */ option?: { fee: number } }
 /** What turns a conditional obligation into a permanent move: appearances on loan, a share of the club's games, the club staying up. */
@@ -183,6 +183,16 @@ export function returnLoans(s: GameState, relegated: (clubId: string) => boolean
     if (!l || !s.clubs[l.from]) continue;
     const club = s.clubs[p.clubId];
     const record = club?.league ? s.independentDomesticSeasons?.[club.league] : undefined;
+    // Exceptional safety net: a delayed foreign borrower may outlast the
+    // owner's contract. Return the registered player before the owner's
+    // expiry pass so the contract cannot silently remain active abroad.
+    const parent = s.clubs[l.from];
+    const parentRecord = parent.league ? s.independentDomesticSeasons?.[parent.league] : undefined;
+    if (l.international && country !== undefined && parent.country === country && club?.country !== country &&
+        parentRecord && parentRecord.finalizedYear === parentRecord.year && p.contractEnd <= parentRecord.year) {
+      endLoan(s, p);
+      continue;
+    }
     if (country !== undefined && (club?.country !== country || !record || record.finalizedYear !== record.year)) continue;
     if (country === undefined && record) continue;
     if (l.until > (record?.year ?? s.year)) continue;

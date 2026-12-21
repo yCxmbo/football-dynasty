@@ -1,5 +1,8 @@
 /* French (France). Keys are the English interface text (see src/i18n/index.ts). */
 export const fr: Record<string, string> = {
+  "International adaptation": "Adaptation internationale",
+  "Settling in": "En cours d’adaptation",
+  "Estimated days remaining: {0}": "Nombre de jours restants estimé : {0}",
   "Owner distributions": "Distributions aux propriétaires",
   "Dividends paid": "Dividendes versés",
   "Estimated total return includes dividends and unrealized equity gains.": "Le rendement total estimé comprend les dividendes et les gains en capital non réalisés.",

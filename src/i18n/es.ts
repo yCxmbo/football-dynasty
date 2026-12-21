@@ -1,5 +1,8 @@
 /* Spanish (Spain). Keys are the English interface text (see src/i18n/index.ts). */
 export const es: Record<string, string> = {
+  "International adaptation": "Adaptación internacional",
+  "Settling in": "En periodo de adaptación",
+  "Estimated days remaining: {0}": "Días restantes estimados: {0}",
   "Owner distributions": "Distribuciones a propietarios",
   "Dividends paid": "Dividendos pagados",
   "Estimated total return includes dividends and unrealized equity gains.": "El rendimiento total estimado incluye dividendos y ganancias patrimoniales no realizadas.",

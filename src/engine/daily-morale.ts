@@ -1,3 +1,4 @@
+import { progressAdaptationMentoring } from './adaptation-mentoring';
 import { progressCareerAmbition } from './career-ambitions';
 import { dressingRoomInfluence, progressTeammateBonds } from './dressing-room-influence';
 import { careerPersonality, ambitionPlayingTimePressure, loyaltyPressure } from './career-personality';
@@ -88,6 +89,7 @@ export function applyDailyMorale(s: GameState, date: string, extras: Readonly<Re
     const atmosphere = extras[id]?.atmosphere ?? (50 + 40 * squad.reduce((sum,p) => sum + (p.morale === 'high' ? 1 : p.morale === 'low' ? -1 : 0),0) / squad.length);
     const support = extras[id]?.support ?? 0.25;
     progressTeammateBonds(squad, date, s.year);
+    progressAdaptationMentoring(squad, date, id === s.userClubId ? s.mentoring : otherCtx(s,id)?.mentoring);
     const influence = dressingRoomInfluence(squad, s.year);
     const human = isHuman(s,id);
     squad.forEach((p,i) => {

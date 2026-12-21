@@ -3,6 +3,8 @@ import { currentRetirementPlan } from '../engine/retirement-plans';
 import PlayerClubLegacy from './PlayerClubLegacy';
 import CareerMilestones from './CareerMilestones';
 import PlayerHappiness from './PlayerHappiness';
+import { settlingDaysRemaining, settlingLoad } from '../engine/player-adaptation';
+import { dateOf } from '../engine/windows';
 import { pName } from '../engine/namesakes';
 import { compareIds, toggleCompare } from './compareStore';
 import { buyBackFor, clauseLines } from '../engine/deals';
@@ -72,11 +74,26 @@ export default function PlayerScreen({ g, id, go, act, update }: { g: GameState;
   }
   actions.push(<FD.Button key="cmp" size="sm" variant="ghost" onClick={() => { if (!comparing) toggleCompare(p.id); go('stats', 'compare'); }}>{comparing ? tr("In comparison · open") : tr("Compare")}</FD.Button>);
   const intl = p.intl;
+  const adaptation = mine && g.experimentalIndependentRollover && p.adaptation?.country === g.clubs[p.clubId]?.country ? p.adaptation : undefined;
+  const today = dateOf(g);
+  const remaining = adaptation ? settlingDaysRemaining(p, today) : 0;
+  const settled = adaptation ? Math.floor((1 - settlingLoad(p, today)) * 100) : 100;
+  const mentor = adaptation?.support?.mentorId && g.players[adaptation.support.mentorId];
   return (
     <div className="pg-stack player-page" style={{ gap: 16 }}>
       <FD.PlayerProfile player={profileData(g, p, g.currency)} currency={g.currency} scale={youth ? youthScale() : leagueScale(g)} actions={actions} />
       {currentRetirementPlan(g, p) && <p className="pg-card loan-note">{tr("Retirement announced · final domestic season")}</p>}
       <PlayerHappiness g={g} p={p} />
+      {adaptation && <section className="pg-card">
+        <h2 className="pg-h">{tr("International adaptation")}</h2>
+        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
+          <strong>{remaining ? tr("Settling in") : tr("Settled")}</strong>
+          <span>{settled}%</span>
+        </div>
+        <progress value={settled} max={100} aria-label={tr("International adaptation")} style={{ width: '100%', accentColor: 'var(--accent)' }} />
+        {remaining > 0 && <p className="hm-note">{tr("Estimated days remaining: {0}", { 0: remaining })}</p>}
+        {remaining > 0 && mentor && mentor.clubId === p.clubId && adaptation.support?.clubId === p.clubId && <p className="hm-note">{tr("Mentor:")} <button className="pg-link" onClick={() => go('player', mentor.id)}>{pName(mentor)}</button></p>}
+      </section>}
       <CareerMilestones g={g} p={p} />
       <PlayerClubLegacy g={g} rows={[...(p.independentCareer ?? []),...Object.values(p.independentStats ?? {})]} />
       <PlayerOverview player={p} showAttributes={mine || ours || knowledgeOf(g, p) >= 100} />

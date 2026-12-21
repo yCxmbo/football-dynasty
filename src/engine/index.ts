@@ -74,7 +74,10 @@ export function noteJoined(state: GameState, p: Player, previousClubId?: string,
     recordPlayerMove(state, p, previousClubId, returning);
     recordCommunicationMove(state, p, previousClubId);
   }
-  else if (state.experimentalIndependentRollover && !state.clubs[p.clubId]) delete p.adaptation;
+  else if (state.experimentalIndependentRollover && !state.clubs[p.clubId]) {
+    delete p.adaptation;
+    if (p.communication) delete p.communication.course;
+  }
   const k = kept.get(state);
   if (!k || k.players !== state.players) return;
   const list = k.byClub.get(p.clubId);

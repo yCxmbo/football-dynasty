@@ -1,5 +1,12 @@
 /* Spanish (Spain). Keys are the English interface text (see src/i18n/index.ts). */
 export const es: Record<string, string> = {
+  "Integration mentor": "Mentor de integración",
+  "Automatic mentor selection": "Selección automática de mentor",
+  "Clear mentor request": "Borrar solicitud de mentor",
+  "Language course: {0} days remaining": "Curso de idiomas: quedan {0} días",
+  "Stop language course": "Detener curso de idiomas",
+  "A 30-day language course accelerates learning. Up to three players can attend at a time.": "Un curso de idiomas de 30 días acelera el aprendizaje. Pueden asistir hasta tres jugadores a la vez.",
+  "Start language course": "Iniciar curso de idiomas",
   "Club communication": "Comunicación del club",
   "English language": "Inglés",
   "Spanish language": "Español",

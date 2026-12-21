@@ -24,7 +24,8 @@ import type { GameState } from '../engine/types';
 import { loanClauseText, profileData, type Screen } from './shared';
 import { nationName } from '../engine/nations';
 import { tr } from '../i18n';
-import { communicationScore, workingLanguage } from '../engine/player-communication';
+import { canStartLanguageCourse, communicationScore, languageCourseDays, startLanguageCourse, stopLanguageCourse, workingLanguage } from '../engine/player-communication';
+import { integrationMentorOptions, setIntegrationMentor } from '../engine/adaptation-mentoring';
 import { AgentLine } from './Agents';
 import { GoalLine } from './Goals';
 import { ManagerDealCard } from './ManagerDeals';
@@ -82,6 +83,9 @@ export default function PlayerScreen({ g, id, go, act, update }: { g: GameState;
   const remaining = adaptation ? settlingDaysRemaining(p, today) : 0;
   const settled = adaptation ? Math.floor((1 - settlingLoad(p, today)) * 100) : 100;
   const mentor = adaptation?.support?.mentorId && g.players[adaptation.support.mentorId];
+  const mentorOptions = remaining > 0 ? integrationMentorOptions(g,p) : [];
+  const requested = adaptation?.requestedMentor?.clubId === p.clubId ? adaptation.requestedMentor.mentorId : undefined;
+  const courseDays = language ? languageCourseDays(g,p,today) : 0;
   return (
     <div className="pg-stack player-page" style={{ gap: 16 }}>
       <FD.PlayerProfile player={profileData(g, p, g.currency)} currency={g.currency} scale={youth ? youthScale() : leagueScale(g)} actions={actions} />
@@ -96,6 +100,14 @@ export default function PlayerScreen({ g, id, go, act, update }: { g: GameState;
         <progress value={settled} max={100} aria-label={tr("International adaptation")} style={{ width: '100%', accentColor: 'var(--accent)' }} />
         {remaining > 0 && <p className="hm-note">{tr("Estimated days remaining: {0}", { 0: remaining })}</p>}
         {remaining > 0 && mentor && mentor.clubId === p.clubId && adaptation.support?.clubId === p.clubId && <p className="hm-note">{tr("Mentor:")} <button className="pg-link" onClick={() => go('player', mentor.id)}>{pName(mentor)}</button></p>}
+        {remaining > 0 && !youth && <div className="sp-field">
+          <label className="fd-label" htmlFor="integration-mentor">{tr("Integration mentor")}</label>
+          <select id="integration-mentor" className="fd-input" value={requested && mentorOptions.some(q => q.id === requested) ? requested : ''} onChange={e => { const id = e.target.value; update(d => { setIntegrationMentor(d,p.id,id || undefined); }); }}>
+            <option value="">{tr("Automatic mentor selection")}</option>
+            {mentorOptions.map(q => <option key={q.id} value={q.id}>{pName(q)}</option>)}
+          </select>
+          {requested && !mentorOptions.some(q => q.id === requested) && <FD.Button size="sm" variant="secondary" onClick={() => update(d => { setIntegrationMentor(d,p.id); })}>{tr("Clear mentor request")}</FD.Button>}
+        </div>}
       </section>}
       {language && p.communication?.scores[language] !== undefined && <section className="pg-card">
         <h2 className="pg-h">{tr("Club communication")}</h2>
@@ -105,6 +117,13 @@ export default function PlayerScreen({ g, id, go, act, update }: { g: GameState;
         </div>
         <progress value={proficiency} max={100} aria-label={tr("Club communication")} style={{ width: '100%', accentColor: 'var(--accent)' }} />
         <p className="hm-note">{tr("Simulated working-language proficiency improves through daily club activity.")}</p>
+        {courseDays > 0 ? <div>
+          <p className="hm-note">{tr("Language course: {0} days remaining", { 0: courseDays })}</p>
+          <FD.Button size="sm" variant="secondary" onClick={() => update(d => { stopLanguageCourse(d,p.id); })}>{tr("Stop language course")}</FD.Button>
+        </div> : communicationScore(p,language) < 100 && <div>
+          <p className="hm-note">{tr("A 30-day language course accelerates learning. Up to three players can attend at a time.")}</p>
+          <FD.Button size="sm" variant="secondary" disabled={!canStartLanguageCourse(g,p)} onClick={() => update(d => { startLanguageCourse(d,p.id); })}>{tr("Start language course")}</FD.Button>
+        </div>}
       </section>}
       <CareerMilestones g={g} p={p} />
       <PlayerClubLegacy g={g} rows={[...(p.independentCareer ?? []),...Object.values(p.independentStats ?? {})]} />

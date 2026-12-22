@@ -90,7 +90,7 @@ Build on existing advanceDay/newDay rather than replacing them blindly.
 - [x] Optional saved positional movement planner: same-flank overlaps/underlaps, inverted support, dropping forwards and runners, partnership familiarity, rest-defence coverage and bounded live strength effects.
 - [ ] Add multi-player positional rotations, third-man combinations, coordinated attacking overloads, and continuous movement implementation in match engine 2.0.
 - [ ] Advanced pressing triggers, pressing traps, marking schemes, defensive block height/width, lines of engagement and counter-pressing.
-  - [ ] Reusable tactic pressing policy, opponent-side traps, proxy triggers for weak control/short buildup/fatigue, commitment trade-offs, fixture and live overrides (submitted in PR #290; CI and calibration pending).
+  - [x] Reusable tactic pressing policy, opponent-side traps, proxy triggers for weak control/short buildup/fatigue, commitment trade-offs, fixture and live overrides (PR #290 merged; calibration pending).
   - [ ] Spatial event-driven triggers, marking schemes, block width and engagement refinements, plus long-term tactical balance testing.
 - [ ] Zone-specific build-up, passing lanes, progression, width and tempo; transition instructions for winning and losing possession.
 - [ ] Opposition-specific instructions (target weak defenders, marking, pressing, weaker foot and matchup preparation), reusable opponent plans.
@@ -100,8 +100,10 @@ Build on existing advanceDay/newDay rather than replacing them blindly.
 
 ### 3.3. Tactical analysis and coaching — high/medium priority
 
-- [ ] Pre-match tactical strengths, weaknesses, role suitability, squad balance, coverage warnings and opposition matchup analysis.
-- [ ] Visual player movement, shape transitions, passing lanes and pressing zones; clearly distinguish planned movement from observed match data.
+- [x] Phase-aware pre-match shape analysis: projected forward passing routes, advanced lane occupancy, defensive cover, role suitability and contextual coaching suggestions.
+- [ ] Add opponent-aware overload and matchup estimates, including actual opposition shape and press resistance; calibrate tactical recommendations.
+- [x] Planned movement combinations and forward passing-route diagrams, clearly distinguished from observed match data.
+- [ ] Visual shape transitions and pressing zones; continuous movement visualization requires spatial match events.
 - [ ] Post-match heatmaps, pass networks, shot maps, territory, pressing effectiveness and rest-defence/transition analysis using actual recorded events.
 - [ ] Assistant-manager suggestions for roles, lineup, formation, instructions and opponent-specific adjustments, with explanations and trade-offs.
 - [ ] Tactical familiarity and training feedback by phase and role; compare plans and historical results without implying unsupported causation.

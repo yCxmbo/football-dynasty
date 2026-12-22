@@ -9,6 +9,7 @@ import OppReport from './OppReport';
 import type { Screen } from './shared';
 import { applyPreset, nextUserFixture, setDefFormation, setInstructions, setRole, useTactic } from '../engine/game';
 import InstructionsPanel from './InstructionsPanel';
+import TacticalAnalysis from './TacticalAnalysis';
 import MovementPlanPanel from './MovementPlanPanel';
 import PressingPolicyPanel from './PressingPolicyPanel';
 import TacticsBoard from './TacticsBoard';
@@ -135,6 +136,7 @@ export default function Tactics({ g, go, update, onChange, onAutoRotate, liveNot
         </div>
       </section>
       <TacticOverview g={g} xi={xi} />
+      <TacticalAnalysis tactic={ts.slots[ts.active]} xi={g.lineup.map(id=>g.players[id])}/>
       <section className="pg-card">
         <h2 className="pg-h">{tr("Team instructions · ")}{ts.slots[ts.active].name}</h2>
         <p className="hm-note" style={{ marginTop: 0 }}>{tr("How the team plays in each phase. Every choice trades something, and many depend on the opponent: hover an option for what it does. Changing several at once costs familiarity until the squad has played them; you can also change them during a match.")}</p>

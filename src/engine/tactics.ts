@@ -12,7 +12,9 @@ import { repairTacticXi, remapTacticXi, cleanBenchPreferences, MAX_TACTIC_BENCH 
 export { MAX_TACTIC_BENCH } from './tactic-selection';
 import { phaseFormation, phaseRoleField, phaseRolePlan, normalizedPhasePlans, type RolePhase, type PhaseRolePlan } from './phase-roles';
 
-export interface Tactic extends PhaseRolePlan { pressing?: PressingPolicy; /** Optional saved starting XI and ordered substitute preferences. */ lineup?: string[]; bench?: string[]; name: string; formation: Formation; /** A different shape without the ball (none: the same). */ defFormation?: Formation; attFormation?: Formation; roles: SlotRole[]; instr: Instructions; /** How well the squad knows these instructions, 0–100. */ fam: number }
+import { normalizeMovementPolicy, type MovementPolicy } from './positional-movement';
+
+export interface Tactic extends PhaseRolePlan { movement?: MovementPolicy; pressing?: PressingPolicy; /** Optional saved starting XI and ordered substitute preferences. */ lineup?: string[]; bench?: string[]; name: string; formation: Formation; /** A different shape without the ball (none: the same). */ defFormation?: Formation; attFormation?: Formation; roles: SlotRole[]; instr: Instructions; /** How well the squad knows these instructions, 0–100. */ fam: number }
 export interface TacticsState { slots: Tactic[]; active: number; customFormations?: Formation[] }
 export const MAX_TACTICS = 12;
 export const MAX_CUSTOM_FORMATIONS = 24;
@@ -187,6 +189,18 @@ export function setTacticPressing(s:GameState,change:Partial<PressingPolicy>|nul
   const next=normalizePressingPolicy(change===null?undefined:{...before,...change});
   if(JSON.stringify(before)===JSON.stringify(next))return;
   if(change===null)delete t.pressing;else t.pressing=next;
+  t.fam=Math.max(20,t.fam-2);
+}
+
+export function activeMovementPolicy(s:GameState):MovementPolicy|undefined {
+  const t=s.tactics?.slots[s.tactics.active];
+  return t&&t.formation===s.formation&&t.movement?normalizeMovementPolicy(t.movement):undefined;
+}
+export function setTacticMovement(s:GameState,change:Partial<MovementPolicy>|null){
+  const ts=tacticsOf(s),t=ts.slots[ts.active];
+  const next=change===null?undefined:normalizeMovementPolicy({...t.movement,...change});
+  if(JSON.stringify(t.movement)===JSON.stringify(next))return;
+  if(next)t.movement=next;else delete t.movement;
   t.fam=Math.max(20,t.fam-2);
 }
 

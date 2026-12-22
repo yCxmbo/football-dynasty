@@ -79,8 +79,8 @@ Build on existing advanceDay/newDay rather than replacing them blindly.
 - [x] Pitch-first tactics workspace, searchable formation/role/style pickers, 28 built-in formations, twelve saved tactics with create/rename/duplicate/delete actions, and validated custom shape designer with save/live-match support (PR #286 merged; visual calibration ongoing).
 - [x] Drag-and-drop formation editor with optional 5% grid snapping, arrow-key/slider alternatives, bounded undo/redo for layout and position changes, and engine-validated overlap rejection (PR #287 merged; physical touch-device verification pending).
 - [ ] Edit, duplicate, rename and organize custom formations; support reusable asymmetric shapes and consistent phase transitions.
-- [ ] Independent starting XI, substitute bench and positional assignments per saved tactic; preserve lineup intent across shape changes and save migration.
-- [ ] Independent in-possession and out-of-possession roles, duties and individual instructions, including phase previews, saved tactic/live switching support and opt-in phase-weighted match strength (submitted in PR #288; CI and long-term balance calibration pending).
+- [ ] Independent starting XI, ordered preferred substitute bench and positional assignments per saved tactic, with safe squad repair, shape remapping, save migration and matchday eligibility fallback (submitted in PR #289; CI pending).
+- [x] Independent in-possession and out-of-possession roles, duties and individual instructions, including phase previews, saved tactic/live switching support and opt-in phase-weighted match strength (PR #288 merged; long-term balance calibration pending).
 - [ ] Responsive tactical board, player inspection, quick swaps and mobile controls; visual and accessibility regression coverage.
 - [ ] Audit game-wide generic dropdowns and replace appropriate ones with consistent, searchable, keyboard-accessible selectors; avoid replacing simple native controls unnecessarily.
 

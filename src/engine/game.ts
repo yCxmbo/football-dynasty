@@ -78,7 +78,7 @@ import { bestRoles, fixRoles, type SlotRole } from './roles';
 import { learnPartnerships } from './partnerships';
 import { learnMatchRoutines } from './set-piece-training';
 import { lineupKnowledgeFactor, learnAppearanceShapes } from './player-familiarity';
-import { activePhaseRoles, activeShapes, ensureFamiliarity, familiarity, familiarityFactor, learnFromMatch, loadPreset, saveActive, switchTactic, weeklyFamiliarity } from './tactics';
+import { activePhaseRoles, activeShapes, snapshotTacticSelection, preferredBenchIds, ensureFamiliarity, familiarity, familiarityFactor, learnFromMatch, loadPreset, saveActive, switchTactic, weeklyFamiliarity } from './tactics';
 import { addFormerPlayer, aiFormation, managerBoost, managerOf, managers, managersAfterSeason, midSeasonSackings, userTakesOver, weeklyAppointments } from './managers';
 import { awardPremium, awardsMessage, seasonAwards } from './awards';
 import { formatDate } from './fixtures';
@@ -118,6 +118,7 @@ import {
   advanceCups, buildComps, clubsInLeague, compInfo, cupResult, currentSlot, leagueDef, leagueTableOf, makeCalendar,
   promotionsAndRelegations, qualifiers, resetLeagueCache, setupSplit, isLeague, APERTURA, CLAUSURA, setupPlayoffs, setupSeason, winnerOf, type TableRow, withThe } from './competitions';
 import { buildWorld, type WorldDef } from './worlddef';
+import { orderedBench, repairTacticXi, MAX_TACTIC_BENCH } from './tactic-selection';
 import { forEachPlayer, noteJoined, removePlayer, squadOf, withSquadIndex } from './index';
 import { builtinWorld } from './builtin';
 import { quickFor } from './prefs';
@@ -393,12 +394,19 @@ export function sideShape(state: GameState, clubId: string) {
 }
 
 function benchFor(state: GameState, clubId: string, xi: Player[], fixture?: Fixture, formation: Formation = '4-3-3') {
+  if(clubId===state.userClubId){
+    const ids=xi.map(p=>p.id);
+    const ranked=orderedBench(squadOf(state,clubId),ids,preferredBenchIds(state));
+    // Filter before imposing the bench limit, so a suspended/unregistered preference cannot
+    // block a legal replacement. Rotation may have promoted one of the preferred players.
+    return (fixture?eligibleBench(state,clubId,fixture.comp,ids,ranked):ranked).slice(0,MAX_TACTIC_BENCH);
+  }
   if (fixture && hasIndependentLiveCalendar(state) && !isHuman(state, clubId)) {
     const ids = xi.map(p => p.id);
     return pickAIBench(firstTeam(state, clubId), xi, formation, aiRotationPressure(state, clubId, fixture), 9, bench => eligibleBench(state, clubId, fixture.comp, ids, bench).length === bench.length);
   }
   const ids = new Set(xi.map((p) => p.id));
-  return firstTeam(state, clubId).filter((p) => !ids.has(p.id) && available(p)).sort((a, b) => b.ability - a.ability).slice(0, clubId === state.userClubId ? 12 : 9);
+  return firstTeam(state, clubId).filter((p) => !ids.has(p.id) && available(p)).sort((a, b) => b.ability - a.ability).slice(0, 9);
 }
 
 /** Inbox news of sackings and appointments, for clubs in your league and the biggest clubs. */
@@ -577,7 +585,7 @@ function playSlot(state: GameState, live?: { fixtureId: string; lm: LiveMatch })
   // league positions before kick-off (for gate money): only needed in a league week, for the leagues playing
   if (leagueWeek) for (const l of state.world.leagues) if (leagueIds.has(l.id)) leagueTableOf(state, l.id).forEach((r, i) => { positions[r.clubId] = i + 1; });
   // a manager's side of a match: before kick-off (the eleven they picked), and afterwards (news, fans, rivals...)
-  const userBefore = (f: Fixture) => { state.lineup = repairLineup(state); learnFromMatch(state); if (state.matchPrep?.fixtureId === f.id) delete state.matchPrep; };
+  const userBefore = (f: Fixture) => { state.lineup = repairLineup(state); if(state.tactics)snapshotTacticSelection(state); learnFromMatch(state); if (state.matchPrep?.fixtureId === f.id) delete state.matchPrep; };
   const userAfter = (f: Fixture) => {
     const result = f.result!, uh = f.homeId === state.userClubId;
     learnAppearanceShapes(state.players, uh ? result.ratings.home : result.ratings.away, state.userClubId, activeShapes(state));
@@ -1386,7 +1394,8 @@ function rollover(state: GameState) {
   for (const p of Object.values(state.players)) { p.caStart = p.ability; p.progress = {}; p.condition = 95; }
   makePredictions(state);
   forEachHuman(state, () => {
-  state.lineup = pickLineup(squadOf(state, state.userClubId), state.formation);
+  state.lineup = state.tactics ? repairTacticXi(state.formation,state.lineup,squadOf(state,state.userClubId)) : pickLineup(squadOf(state, state.userClubId), state.formation);
+  if(state.tactics)snapshotTacticSelection(state);
   setGoals(state);
   { const pv = previewMessage(state); if (pv) addMessage(state, { category: 'media', from: 'Season preview', ...pv }); }
   const money = moneyAll[state.userClubId] ?? { prize: 0, transferBudget: state.clubs[state.userClubId].transferBudget, wageBudget: state.clubs[state.userClubId].wageBudget, reputation: state.clubs[state.userClubId].reputation, repChange: 0, balance: state.clubs[state.userClubId].balance };
@@ -1550,7 +1559,8 @@ export function setInstructions(state: GameState, change: Partial<Instructions>)
 export function setTactics(state: GameState, formation: Formation, lineup: string[]) {
   if (formation !== state.formation) saveActive(state, { formation });
   state.formation = formation;
-  state.lineup = lineup;
+  state.lineup = repairTacticXi(formation,lineup,squadOf(state,state.userClubId));
+  snapshotTacticSelection(state);
 }
 /** Sets (or, with none, clears) a separate shape without the ball for the active tactic. */
 export function setDefFormation(state: GameState, f: Formation | null) { saveActive(state, { defFormation: f }); }
@@ -1561,18 +1571,10 @@ export function setRole(state: GameState, index: number, role: SlotRole) {
   roles[index] = role;
   saveActive(state, { roles });
 }
-/** Switches tactic (A/B/C) and picks the best eleven for its shape if the shape changed. */
-export function useTactic(state: GameState, index: number) {
-  const before = state.formation;
-  switchTactic(state, index);
-  if (state.formation !== before) state.lineup = bestLineup(state);
-}
+/** Switches the tactic and restores its own saved starting eleven. */
+export function useTactic(state: GameState, index: number) { switchTactic(state,index); }
 /** Replaces the active tactic with a style preset. */
-export function applyPreset(state: GameState, presetId: string) {
-  const before = state.formation;
-  loadPreset(state, presetId);
-  if (state.formation !== before) state.lineup = bestLineup(state);
-}
+export function applyPreset(state: GameState, presetId: string) { loadPreset(state,presetId); }
 
 export function bestLineup(state: GameState, formation: Formation = state.formation) {
   return pickLineup(squadOf(state, state.userClubId), formation);

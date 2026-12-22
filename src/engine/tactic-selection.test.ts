@@ -1,0 +1,60 @@
+import { describe, expect, it } from 'vitest';
+import { bestLineup, newGame, playMatchday, setTactics, startUserMatch, squadOf, useTactic, userFixture } from './game';
+import { available, shapeMap } from './match';
+import { eligibleBench } from './registration';
+import { addTactic, deleteTactic, preferredBenchIds, resetTacticBench, saveActive, tacticsOf, toggleTacticBench } from './tactics';
+import { cleanBenchPreferences, orderedBench, repairTacticXi, remapTacticXi } from './tactic-selection';
+
+const game=()=>newGame({seed:712,userClubId:'ash',managerName:'Test',currency:'EUR'});
+describe('per-tactic squad selection',()=>{
+  it('restores independent XIs even for the same formation and round-trips through JSON',()=>{
+    const s=game(),f=s.formation,a=[...s.lineup];
+    expect(addTactic(s,true)).toBe(true);
+    const incoming=squadOf(s,s.userClubId).find(p=>p.squad==='First team'&&available(p)&&!a.includes(p.id))!;
+    const b=[...a];b[1]=incoming.id;setTactics(s,f,b);
+    expect(s.lineup).toEqual(b);
+    useTactic(s,0);expect(s.lineup).toEqual(a);
+    const restored=JSON.parse(JSON.stringify(s)) as typeof s;
+    useTactic(restored,3);expect(restored.lineup).toEqual(b);
+    expect(deleteTactic(restored,3)).toBe(true);
+    expect(restored.lineup).toHaveLength(11);
+    useTactic(restored,0);expect(restored.lineup).toEqual(a);
+  });
+  it('retains selected players across a shape change, and repairs departed or duplicate IDs',()=>{
+    const s=game(),before=[...s.lineup],from=s.formation,to='3-4-3';
+    saveActive(s,{formation:to});
+    expect(s.lineup).toEqual(remapTacticXi(from,to,before));
+    shapeMap(from,to).forEach((j,i)=>expect(s.lineup[j]).toBe(before[i]));
+    expect(addTactic(s,true)).toBe(true);
+    const former=s.lineup[1];s.players[former].clubId='other';
+    const target=tacticsOf(s).slots[0];
+    target.lineup![2]=target.lineup![3];
+    useTactic(s,0);
+    expect(s.lineup).not.toContain(former);
+    expect(new Set(s.lineup).size).toBe(11);
+    expect(s.lineup.every(id=>s.players[id].clubId===s.userClubId)).toBe(true);
+  });
+  it('prioritizes preferred substitutes, preserves independent bench lists and filters unavailable players',()=>{
+    const s=game();
+    while(!userFixture(s))playMatchday(s);
+    s.autoRotate=false;setTactics(s,'4-3-3',bestLineup(s,'4-3-3'));
+    const f=userFixture(s)!,squad=squadOf(s,s.userClubId);
+    const pool=squad.filter(p=>p.squad==='First team'&&available(p)&&!s.lineup.includes(p.id));
+    const preferred=eligibleBench(s,s.userClubId,f.comp,s.lineup,pool).sort((a,b)=>a.ability-b.ability)[0]!;
+    expect(toggleTacticBench(s,preferred.id)).toBe(true);
+    expect(toggleTacticBench(s,s.lineup[0])).toBe(false);
+    expect(preferredBenchIds(s)).toEqual([preferred.id]);
+    const lm=startUserMatch(s)!;
+    const key=lm.home.user?'home':'away';
+    expect(lm[key].bench[0]).toBe(preferred.id);
+    expect(addTactic(s,true)).toBe(true);
+    resetTacticBench(s);expect(preferredBenchIds(s)).toEqual([]);
+    useTactic(s,0);expect(preferredBenchIds(s)).toEqual([preferred.id]);
+    preferred.injuredFor=3;
+    expect(preferredBenchIds(s)).toEqual([preferred.id]);
+    expect(startUserMatch(s)![key].bench).not.toContain(preferred.id);
+    expect(orderedBench(squad,s.lineup,[preferred.id]).map(p=>p.id)).not.toContain(preferred.id);
+    expect(cleanBenchPreferences([preferred.id,preferred.id,s.lineup[0],'missing'],squad,s.lineup)).toEqual([preferred.id]);
+    expect(repairTacticXi(s.formation,s.lineup,squad)).toEqual(s.lineup);
+  });
+});

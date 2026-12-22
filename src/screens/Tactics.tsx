@@ -14,7 +14,7 @@ import TacticalSelect, { FormationThumbnail, formationOption } from './TacticalS
 import FormationDesigner from './FormationDesigner';
 import { reviewTactic } from '../engine/review';
 import { bestRolesAll, fixRoles } from '../engine/roles';
-import { familiarity, formationFamiliarity, renameTactic, saveActive, setPhaseRole, resetPhaseRoles, STYLE_PRESETS, tacticsOf, availableFormations, addTactic, deleteTactic, registerCustomFormation, removeCustomFormation, MAX_TACTICS, MAX_CUSTOM_FORMATIONS } from '../engine/tactics';
+import { familiarity, formationFamiliarity, renameTactic, saveActive, setPhaseRole, resetPhaseRoles, preferredBenchIds, toggleTacticBench, resetTacticBench, MAX_TACTIC_BENCH, STYLE_PRESETS, tacticsOf, availableFormations, addTactic, deleteTactic, registerCustomFormation, removeCustomFormation, MAX_TACTICS, MAX_CUSTOM_FORMATIONS } from '../engine/tactics';
 import { useState } from 'react';
 import { FD } from '../ds';
 import { available, formationLabel, slotsOf, type Formation } from '../engine/match';
@@ -50,14 +50,16 @@ export default function Tactics({ g, go, update, onChange, onAutoRotate, liveNot
   const nextFx = nextUserFixture(g);
   const ft = squadOf(g, g.userClubId).filter((p) => p.squad === 'First team');
   const xi = g.lineup.map((id) => g.players[id]).filter(Boolean);
-  const bench = ft.filter((p) => !g.lineup.includes(p.id)).sort((a, b) => Number(available(b)) - Number(available(a)) || b.ability - a.ability);
+  const preferred=preferredBenchIds(g);
+  const priority=new Map(preferred.map((id,i)=>[id,i]));
+  const bench = ft.filter((p) => !g.lineup.includes(p.id)).sort((a, b) => (priority.get(a.id)??MAX_TACTIC_BENCH)-(priority.get(b.id)??MAX_TACTIC_BENCH) || Number(available(b)) - Number(available(a)) || b.ability - a.ability);
   const unavailable = xi.filter((p) => !available(p));
   const next = new Set(userLineup(g));
   const cohesion = unitCohesion(g.formation, g.lineup.map(id => g.players[id] ? id : null), Object.fromEntries(xi.map(p => [p.id, partnershipMap(p)])));
   const slots = slotsOf(g.formation);
   const rotateOn = g.autoRotate !== false;
   const tired = xi.filter((p) => cond(p) < 70);
-  const ts = tacticsOf(structuredClone({ tactics: g.tactics, formation: g.formation, roles: g.roles, attFormation: g.attFormation, defFormation: g.defFormation, instructions: g.instructions }) as GameState);
+  const ts = tacticsOf(structuredClone({ tactics: g.tactics, formation: g.formation, lineup:g.lineup, roles: g.roles, attFormation: g.attFormation, defFormation: g.defFormation, instructions: g.instructions }) as GameState);
   const fam = familiarity({ ...g, tactics: ts } as GameState);
   const [renaming, setRenaming] = useState(false);
   const [designing,setDesigning]=useState(false);
@@ -86,18 +88,18 @@ export default function Tactics({ g, go, update, onChange, onAutoRotate, liveNot
         </header>
         <div className="tactical-library__cards" role="group" aria-label={tr("Saved tactics")}>
           {ts.slots.map((t,i)=><button type="button" className={'tactical-plan'+(i===ts.active?' is-active':'')} aria-pressed={i===ts.active} key={i} onClick={()=>{setRenaming(false);update(d=>useTactic(d,i));}}>
-            <FormationThumbnail formation={t.formation}/><span><strong>{trMsg(t.name)}</strong><small>{formationLabel(t.formation)}</small><small>{famWord(formationFamiliarity(g,t.formation))}</small></span>{i===ts.active&&<b aria-hidden="true">✓</b>}
+            <FormationThumbnail formation={t.formation}/><span><strong>{trMsg(t.name)}</strong><small>{formationLabel(t.formation)}</small><small>{famWord(formationFamiliarity(g,t.formation))}</small><small>{i===ts.active||t.lineup?tr("Saved XI"):tr("Automatic XI")}</small></span>{i===ts.active&&<b aria-hidden="true">✓</b>}
           </button>)}
         </div>
         <div className="tactical-library__name">
           {renaming?<input key={ts.active} autoFocus className="fd-input" defaultValue={ts.slots[ts.active].name} aria-label={tr("Tactic name")} maxLength={24}
             onBlur={e=>{const v=e.target.value;update(d=>renameTactic(d,tacticsOf(d).active,v));setRenaming(false);}} onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur();}}/>:<strong>{trMsg(ts.slots[ts.active].name)}</strong>}
           {!renaming&&<button type="button" className="pg-link" onClick={()=>setRenaming(true)}>{tr("Rename")}</button>}
-          <button type="button" className="pg-link tactical-remove" disabled={ts.slots.length<=1} onClick={()=>{if(window.confirm(tr("Delete this tactic?")))update(d=>{const before=d.formation;deleteTactic(d,tacticsOf(d).active);if(d.formation!==before)d.lineup=bestLineup(d);});}}>{tr("Delete")}</button>
+          <button type="button" className="pg-link tactical-remove" disabled={ts.slots.length<=1} onClick={()=>{if(window.confirm(tr("Delete this tactic?")))update(d=>{deleteTactic(d,tacticsOf(d).active);});}}>{tr("Delete")}</button>
           <div className="tactical-familiarity"><span>{tr("Familiarity")} · {famWord(fam)}</span><strong>{fam}%</strong><progress max={100} value={fam} aria-label={tr("Familiarity")}/></div>
         </div>
         <div className="tactical-shapes">
-          <TacticalSelect label={tr("Base formation")} value={g.formation} options={options} onChange={v=>{const f=v as Formation;onChange(f,bestLineup(g,f));}}/>
+          <TacticalSelect label={tr("Base formation")} value={g.formation} options={options} onChange={v=>update(d=>saveActive(d,{formation:v as Formation}))}/>
           <TacticalSelect label={tr("With the ball")} value={g.attFormation??''} options={phaseOptions} onChange={v=>update(d=>saveActive(d,{attFormation:(v as Formation)||null}))}/>
           <TacticalSelect label={tr("Without the ball")} value={g.defFormation??''} options={phaseOptions} onChange={v=>update(d=>setDefFormation(d,(v as Formation)||null))}/>
           <TacticalSelect label={tr("Start from a style")} value="" placeholder={tr("Choose a style…")} options={STYLE_PRESETS.map(p=>({value:p.id,label:tr(p.name),detail:p.formation+' · '+trMsg(p.desc),formation:p.formation}))} onChange={v=>{const p=STYLE_PRESETS.find(x=>x.id===v);if(p&&window.confirm(tr("Replace {0} with the {1} style ({2})? {3}",{0:ts.slots[ts.active].name,1:p.name,2:p.formation,3:p.desc})))update(d=>applyPreset(d,p.id));}}/>
@@ -108,9 +110,26 @@ export default function Tactics({ g, go, update, onChange, onAutoRotate, liveNot
           return <div className="tactical-custom-row" key={f}><FormationThumbnail formation={f}/><strong>{formationLabel(f)}</strong><button type="button" className="pg-link" disabled={used} onClick={()=>update(d=>{removeCustomFormation(d,f);})}>{used?tr("In use"):tr("Remove")}</button></div>;
         })}</details>}
       </section>
-      {designing&&<FormationDesigner key={g.formation} base={g.formation} onCancel={()=>setDesigning(false)} onSave={f=>{update(d=>{if(registerCustomFormation(d,f)){saveActive(d,{formation:f});d.lineup=bestLineup(d);}});setDesigning(false);}}/>}
-      <TacticsBoard key={g.formation} attFormation={g.attFormation} formation={g.formation} defFormation={g.defFormation} roles={g.roles} attRoles={ts.slots[ts.active].attRoles} defRoles={ts.slots[ts.active].defRoles} xi={g.lineup.map(id=>g.players[id]?withEquivalents(g.players[id]):undefined)} bench={bench.map(withEquivalents)}
+      {designing&&<FormationDesigner key={g.formation} base={g.formation} onCancel={()=>setDesigning(false)} onSave={f=>{update(d=>{if(registerCustomFormation(d,f)){saveActive(d,{formation:f});}});setDesigning(false);}}/>}
+      <TacticsBoard key={ts.active+'|'+g.formation} attFormation={g.attFormation} formation={g.formation} defFormation={g.defFormation} roles={g.roles} attRoles={ts.slots[ts.active].attRoles} defRoles={ts.slots[ts.active].defRoles} xi={g.lineup.map(id=>g.players[id]?withEquivalents(g.players[id]):undefined)} bench={bench.map(withEquivalents)}
         onSwap={(l) => onChange(g.formation, l.slice(0, slots.length))} onRole={(i, r) => update((d) => setRole(d, i, r))} onPhaseRole={(phase,i,r)=>update(d=>setPhaseRole(d,phase,i,r))} onResetPhase={phase=>update(d=>resetPhaseRoles(d,phase))} />
+
+      <section className="pg-card tactical-bench-plan">
+        <div className="tactical-library__head"><div><h2 className="pg-h">{tr("Matchday bench")} · {trMsg(ts.slots[ts.active].name)}</h2>
+          <p className="hm-note">{tr("Choose preferred substitutes for this tactic. Eligible players fill any remaining bench places automatically.")}</p></div>
+          <div className="tactical-bench-plan__actions"><strong>{preferred.length}/{MAX_TACTIC_BENCH}</strong><button type="button" className="tactical-secondary" disabled={!preferred.length} onClick={()=>update(resetTacticBench)}>{tr("Automatic bench")}</button></div>
+        </div>
+        <div className="tactical-bench-plan__grid" role="group" aria-label={tr("Preferred substitutes")}>
+          {bench.map(p=>{
+            const rank=priority.get(p.id),checked=rank!==undefined;
+            return <label key={p.id} className={'tactical-bench-choice'+(checked?' is-preferred':'')}>
+              <input type="checkbox" checked={checked} disabled={!checked&&preferred.length>=MAX_TACTIC_BENCH} onChange={()=>update(d=>{toggleTacticBench(d,p.id);})}/>
+              <span className="fd-pos">{p.pos}</span><span className="tactical-bench-choice__name"><strong>{pName(p)}</strong><small>{available(p)?cond(p)+'%':p.injuredFor?tr("Injured"):tr("Suspended")}</small></span>
+              {checked&&<span className="tactical-bench-choice__rank" aria-hidden="true">{rank+1}</span>}
+            </label>;
+          })}
+        </div>
+      </section>
       <TacticOverview g={g} xi={xi} />
       <section className="pg-card">
         <h2 className="pg-h">{tr("Team instructions · ")}{ts.slots[ts.active].name}</h2>

@@ -3,12 +3,15 @@ import { familiarityGain } from './manager';
    familiarity. A squad needs time to learn a shape and a way of playing: a new formation or a big change of
    instructions costs a little on the pitch until it has been played a few times. */
 import { DEFAULT_INSTRUCTIONS, withDefaults, type Instructions } from './instructions';
-import { slotsOf, BUILTIN_FORMATIONS, isFormation, customShape, type Formation } from './match';
+import { pickLineup, slotsOf, BUILTIN_FORMATIONS, isFormation, customShape, type Formation } from './match';
 import { fixRoles, type Duty, type SlotRole } from './roles';
 import type { GameState } from './types';
+import { squadOf } from './index';
+import { repairTacticXi, remapTacticXi, cleanBenchPreferences, MAX_TACTIC_BENCH } from './tactic-selection';
+export { MAX_TACTIC_BENCH } from './tactic-selection';
 import { phaseFormation, phaseRoleField, phaseRolePlan, normalizedPhasePlans, type RolePhase, type PhaseRolePlan } from './phase-roles';
 
-export interface Tactic extends PhaseRolePlan { name: string; formation: Formation; /** A different shape without the ball (none: the same). */ defFormation?: Formation; attFormation?: Formation; roles: SlotRole[]; instr: Instructions; /** How well the squad knows these instructions, 0–100. */ fam: number }
+export interface Tactic extends PhaseRolePlan { /** Optional saved starting XI and ordered substitute preferences. */ lineup?: string[]; bench?: string[]; name: string; formation: Formation; /** A different shape without the ball (none: the same). */ defFormation?: Formation; attFormation?: Formation; roles: SlotRole[]; instr: Instructions; /** How well the squad knows these instructions, 0–100. */ fam: number }
 export interface TacticsState { slots: Tactic[]; active: number; customFormations?: Formation[] }
 export const MAX_TACTICS = 12;
 export const MAX_CUSTOM_FORMATIONS = 24;
@@ -80,7 +83,7 @@ const PRESET = (id: string) => STYLE_PRESETS.find((p) => p.id === id)!;
 export function tacticsOf(s: GameState): TacticsState {
   if (!s.tactics) {
     s.tactics = { active: 0, slots: [
-      { name: 'Tactic A', formation: s.formation, attFormation: s.attFormation, defFormation: s.defFormation, roles: fixRoles(s.formation, s.roles), instr: withDefaults(s.instructions), fam: 70 },
+      { name: 'Tactic A', formation: s.formation, attFormation: s.attFormation, defFormation: s.defFormation, roles: fixRoles(s.formation, s.roles), instr: withDefaults(s.instructions), fam: 70, ...(s.lineup ? {lineup:[...s.lineup]} : {}) },
       presetTactic(PRESET('counter'), 'Tactic B'),
       presetTactic(PRESET('press'), 'Tactic C'),
     ] };
@@ -98,10 +101,40 @@ function applyActive(s: GameState) {
   s.instructions = { ...t.instr };
 }
 
+
+/** The root lineup is authoritative while a tactic is active (rotation and other screens also edit it). */
+export function snapshotTacticSelection(s:GameState) {
+  const ts=tacticsOf(s),t=ts.slots[ts.active];
+  const squad=squadOf(s,s.userClubId);
+  t.lineup=repairTacticXi(s.formation,s.lineup,squad);
+  if(t.bench)t.bench=cleanBenchPreferences(t.bench,squad,t.lineup);
+}
+function restoreTacticSelection(s:GameState,t:Tactic,fallback?:readonly string[]){
+  const squad=squadOf(s,s.userClubId);
+  s.lineup=repairTacticXi(t.formation,t.lineup??fallback??pickLineup(squad,t.formation),squad);
+  snapshotTacticSelection(s);
+}
+export function preferredBenchIds(s:GameState):string[]{
+  const t=s.tactics?.slots[s.tactics.active];
+  return cleanBenchPreferences(t?.bench??[],squadOf(s,s.userClubId),s.lineup);
+}
+export function toggleTacticBench(s:GameState,id:string):boolean{
+  const ts=tacticsOf(s),t=ts.slots[ts.active],current=preferredBenchIds(s);
+  if(current.includes(id)){t.bench=current.filter(x=>x!==id);return true;}
+  if(current.length>=MAX_TACTIC_BENCH)return false;
+  const next=cleanBenchPreferences([...current,id],squadOf(s,s.userClubId),s.lineup);
+  if(!next.includes(id))return false;
+  t.bench=next;return true;
+}
+export function resetTacticBench(s:GameState){
+  const ts=tacticsOf(s);delete ts.slots[ts.active].bench;
+}
+
 /** Saves edits to the active tactic: changed instructions cost familiarity (6 a setting). */
 export function saveActive(s: GameState, change: { formation?: Formation; defFormation?: Formation | null; attFormation?: Formation | null; roles?: SlotRole[]; instr?: Partial<Instructions> }) {
   ensureFamiliarity(s);
   const ts = tacticsOf(s), t = ts.slots[ts.active];
+  const beforeShape=s.formation;
   const beforeAtt=phaseFormation(t,'attack'), beforeDef=phaseFormation(t,'defence');
   if (change.formation && change.formation !== t.formation) { t.formation = change.formation; t.roles = fixRoles(change.formation, t.roles); }
   if (change.attFormation !== undefined) { if (change.attFormation && change.attFormation !== t.formation) t.attFormation = change.attFormation; else delete t.attFormation; }
@@ -116,6 +149,7 @@ export function saveActive(s: GameState, change: { formation?: Formation; defFor
     t.instr = next;
   }
   applyActive(s);
+  if(s.formation!==beforeShape){s.lineup=repairTacticXi(s.formation,remapTacticXi(beforeShape,s.formation,s.lineup),squadOf(s,s.userClubId));snapshotTacticSelection(s);}
 }
 
 
@@ -146,9 +180,12 @@ export function activePhaseRoles(s: GameState): PhaseRolePlan {
 export function switchTactic(s: GameState, index: number) {
   ensureFamiliarity(s);
   const ts = tacticsOf(s);
-  if (index < 0 || index >= ts.slots.length) return;
+  if (!Number.isInteger(index)||index < 0 || index >= ts.slots.length||index===ts.active) return;
+  snapshotTacticSelection(s);
+  const previous=s.formation, lineup=[...s.lineup];
   ts.active = index;
   applyActive(s);
+  restoreTacticSelection(s,ts.slots[index],previous===s.formation?lineup:undefined);
 }
 
 /** Replaces the active tactic with a style preset (keeping its name). */
@@ -156,8 +193,14 @@ export function loadPreset(s: GameState, presetId: string) {
   ensureFamiliarity(s);
   const ts = tacticsOf(s), p = PRESET(presetId);
   if (!p) return;
-  ts.slots[ts.active] = presetTactic(p, ts.slots[ts.active].name);
+  snapshotTacticSelection(s);
+  const old=ts.slots[ts.active];
+  const next=presetTactic(p,old.name);
+  next.lineup=remapTacticXi(old.formation,next.formation,s.lineup);
+  if(old.bench)next.bench=[...old.bench];
+  ts.slots[ts.active]=next;
   applyActive(s);
+  restoreTacticSelection(s,next);
 }
 
 export function renameTactic(s: GameState, index: number, name: string) {
@@ -190,11 +233,12 @@ export function removeCustomFormation(s: GameState,formation: Formation): boolea
 export function addTactic(s: GameState, duplicate: boolean): boolean {
   const ts=tacticsOf(s);
   if(ts.slots.length>=MAX_TACTICS) return false;
+  snapshotTacticSelection(s);
   const active=ts.slots[ts.active];
   let n=ts.slots.length+1;
   while(ts.slots.some(t=>t.name===`Tactic ${n}`)) n++;
   const next: Tactic=duplicate ? {...structuredClone(active),name:`Tactic ${n}`} :
-    {name:`Tactic ${n}`,formation:active.formation,roles:fixRoles(active.formation),instr:withDefaults(undefined),fam:30};
+    {name:`Tactic ${n}`,formation:active.formation,roles:fixRoles(active.formation),instr:withDefaults(undefined),fam:30,lineup:[...s.lineup]};
   ts.slots.push(next);
   switchTactic(s,ts.slots.length-1);
   return true;
@@ -203,10 +247,12 @@ export function addTactic(s: GameState, duplicate: boolean): boolean {
 export function deleteTactic(s: GameState,index: number): boolean {
   const ts=tacticsOf(s);
   if(ts.slots.length<=1 || !Number.isInteger(index) || index<0 || index>=ts.slots.length) return false;
+  const removingActive=index===ts.active;
+  if(!removingActive)snapshotTacticSelection(s);
   ts.slots.splice(index,1);
   if(index<ts.active) ts.active--;
-  else if(index===ts.active) ts.active=Math.min(index,ts.slots.length-1);
-  applyActive(s);
+  else if(removingActive) ts.active=Math.min(index,ts.slots.length-1);
+  if(removingActive){applyActive(s);restoreTacticSelection(s,ts.slots[ts.active]);}
   return true;
 }
 

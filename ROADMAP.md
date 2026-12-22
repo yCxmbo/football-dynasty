@@ -79,7 +79,7 @@ Build on existing advanceDay/newDay rather than replacing them blindly.
 - [x] Pitch-first tactics workspace, searchable formation/role/style pickers, 28 built-in formations, twelve saved tactics with create/rename/duplicate/delete actions, and validated custom shape designer with save/live-match support (PR #286 merged; visual calibration ongoing).
 - [x] Drag-and-drop formation editor with optional 5% grid snapping, arrow-key/slider alternatives, bounded undo/redo for layout and position changes, and engine-validated overlap rejection (PR #287 merged; physical touch-device verification pending).
 - [ ] Edit, duplicate, rename and organize custom formations; support reusable asymmetric shapes and consistent phase transitions.
-- [ ] Independent starting XI, ordered preferred substitute bench and positional assignments per saved tactic, with safe squad repair, shape remapping, save migration and matchday eligibility fallback (submitted in PR #289; CI pending).
+- [x] Independent starting XI, ordered preferred substitute bench and positional assignments per saved tactic, with safe squad repair, shape remapping, save migration and matchday eligibility fallback (PR #289 merged).
 - [x] Independent in-possession and out-of-possession roles, duties and individual instructions, including phase previews, saved tactic/live switching support and opt-in phase-weighted match strength (PR #288 merged; long-term balance calibration pending).
 - [ ] Responsive tactical board, player inspection, quick swaps and mobile controls; visual and accessibility regression coverage.
 - [ ] Audit game-wide generic dropdowns and replace appropriate ones with consistent, searchable, keyboard-accessible selectors; avoid replacing simple native controls unnecessarily.
@@ -89,6 +89,8 @@ Build on existing advanceDay/newDay rather than replacing them blindly.
 - [ ] Expanded player roles and duties, role-specific instructions and individual mentality; validate compatibility and engine effects.
 - [ ] Role partnerships and positional rotations, overlaps/underlaps, inverted fullbacks, attacking overloads and rest-defence coverage.
 - [ ] Advanced pressing triggers, pressing traps, marking schemes, defensive block height/width, lines of engagement and counter-pressing.
+  - [ ] Reusable tactic pressing policy, opponent-side traps, proxy triggers for weak control/short buildup/fatigue, commitment trade-offs, fixture and live overrides (submitted in PR #290; CI and calibration pending).
+  - [ ] Spatial event-driven triggers, marking schemes, block width and engagement refinements, plus long-term tactical balance testing.
 - [ ] Zone-specific build-up, passing lanes, progression, width and tempo; transition instructions for winning and losing possession.
 - [ ] Opposition-specific instructions (target weak defenders, marking, pressing, weaker foot and matchup preparation), reusable opponent plans.
 - [ ] Custom set-piece pitch designer for attacking and defensive corners, free kicks and throw-ins, with assignments, routines and engine-tested outcomes.

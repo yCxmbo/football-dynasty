@@ -5,6 +5,8 @@ import MatchAnalysis from './MatchAnalysis';
 import MatchPitch from './MatchPitch';
 import { badgeUrl } from './badge';
 import InstructionsPanel from './InstructionsPanel';
+import PressingPolicyPanel from './PressingPolicyPanel';
+import { normalizePressingPolicy } from '../engine/pressing-traps';
 import { DEFAULT_INSTRUCTIONS } from '../engine/instructions';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import AssistantCard from './Assistant';
@@ -12,7 +14,7 @@ import { staffRating } from '../engine/staff';
 import { KeyEventAnnouncer, matchSummary, setTextMatch, TextMatch, textMatchOn } from './TextMatch';
 import { FD } from '../ds';
 import { compInfo } from '../engine/competitions';
-import { changePhaseShape, changeTactic, MAX_SUBS, OPP_INSTR, ratingOf, setOppInstr, shout, SHOUTS, shoutCooldown, substitute, tick, type LiveMatch, type OppInstr, TALKS, talkDue, teamTalk } from '../engine/live';
+import { changePhaseShape, changeTactic, changeLivePressing, resetLivePressing, MAX_SUBS, OPP_INSTR, ratingOf, setOppInstr, shout, SHOUTS, shoutCooldown, substitute, tick, type LiveMatch, type OppInstr, TALKS, talkDue, teamTalk } from '../engine/live';
 import { tacticsOf, availableFormations } from '../engine/tactics';
 import { formationLabel, slotsOf, type Formation } from '../engine/match';
 import type { GameState, MatchStats } from '../engine/types';
@@ -160,11 +162,11 @@ export default function Match({ g, id, live, setLive, go, onFinish }: {
             <span className="pg-h" style={{ margin: 0 }}>{tr("Tactic")}</span>
             <div className="fd-seg" role="radiogroup" aria-label={tr("Switch tactic")}>
               {tacticsOf(structuredClone({ tactics: g.tactics, formation: g.formation, roles: g.roles, attFormation: g.attFormation, defFormation: g.defFormation, instructions: g.instructions }) as GameState).slots.map((tc, i) => (
-                <button key={i} type="button" role="radio" aria-checked={side.formation === tc.formation && side.attFormation === tc.attFormation && side.defFormation === tc.defFormation && JSON.stringify(side.roles) === JSON.stringify(tc.roles) && JSON.stringify(side.attRoles) === JSON.stringify(tc.attRoles) && JSON.stringify(side.defRoles) === JSON.stringify(tc.defRoles)} className={'fd-seg__opt' + (side.formation === tc.formation && side.attFormation === tc.attFormation && side.defFormation === tc.defFormation && JSON.stringify(side.roles) === JSON.stringify(tc.roles) && JSON.stringify(side.attRoles) === JSON.stringify(tc.attRoles) && JSON.stringify(side.defRoles) === JSON.stringify(tc.defRoles) ? ' is-on' : '')}
+                <button key={i} type="button" role="radio" aria-checked={side.formation === tc.formation && side.attFormation === tc.attFormation && side.defFormation === tc.defFormation && JSON.stringify(side.roles) === JSON.stringify(tc.roles) && JSON.stringify(side.attRoles) === JSON.stringify(tc.attRoles) && JSON.stringify(side.defRoles) === JSON.stringify(tc.defRoles) && ((side.pressingOverride??!!side.pressingPlan)||JSON.stringify(normalizePressingPolicy(side.pressingPlan))===JSON.stringify(normalizePressingPolicy(tc.pressing)))} className={'fd-seg__opt' + (side.formation === tc.formation && side.attFormation === tc.attFormation && side.defFormation === tc.defFormation && JSON.stringify(side.roles) === JSON.stringify(tc.roles) && JSON.stringify(side.attRoles) === JSON.stringify(tc.attRoles) && JSON.stringify(side.defRoles) === JSON.stringify(tc.defRoles) && ((side.pressingOverride??!!side.pressingPlan)||JSON.stringify(normalizePressingPolicy(side.pressingPlan))===JSON.stringify(normalizePressingPolicy(tc.pressing))) ? ' is-on' : '')}
                   title={`${tc.name}: ${formationLabel(tc.formation)}`} onClick={() => setLive((prev) => {
                     if (!prev) return prev;
                     const next = structuredClone(prev.lm);
-                    changeTactic(next, view.key as 'home' | 'away', { formation: tc.formation, attFormation: tc.attFormation, defFormation: tc.defFormation, roles: tc.roles, attRoles:tc.attRoles, defRoles:tc.defRoles, instr: tc.instr, name: tc.name });
+                    changeTactic(next, view.key as 'home' | 'away', { formation: tc.formation, attFormation: tc.attFormation, defFormation: tc.defFormation, roles: tc.roles, attRoles:tc.attRoles, defRoles:tc.defRoles, pressing:tc.pressing, instr: tc.instr, name: tc.name });
                     return { ...prev, lm: next };
                   })}>{trMsg(tc.name)} · {formationLabel(tc.formation)}</button>
               ))}
@@ -184,6 +186,7 @@ export default function Match({ g, id, live, setLive, go, onFinish }: {
             s.instr = { ...(s.instr ?? DEFAULT_INSTRUCTIONS), ...c };
             return { ...prev, lm: next };
           })} />
+          {allInstr&&<div className="pressing-policy-section"><div className="tactical-library__head"><h3 className="pg-h">{tr("Pressing traps and triggers")}</h3>{(side.pressingOverride??!!side.pressingPlan)&&<button type="button" className="pg-link" onClick={()=>setLive(prev=>{if(!prev||prev.lm.done)return prev;const next=structuredClone(prev.lm);resetLivePressing(next,view.key as 'home'|'away');return {...prev,lm:next};})}>{tr("Use saved pressing policy")}</button>}</div><PressingPolicyPanel value={side.pressingPlan} onChange={v=>setLive(prev=>{if(!prev||prev.lm.done)return prev;const next=structuredClone(prev.lm);changeLivePressing(next,view.key as 'home'|'away',v);return {...prev,lm:next};})}/></div>}
         </section>
       ) : null}
       {isLive && lm && side && !lm.done ? <Touchline lm={lm} sideKey={view.key as 'home' | 'away'} setLive={setLive} /> : null}

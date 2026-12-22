@@ -78,7 +78,7 @@ import { bestRoles, fixRoles, type SlotRole } from './roles';
 import { learnPartnerships } from './partnerships';
 import { learnMatchRoutines } from './set-piece-training';
 import { lineupKnowledgeFactor, learnAppearanceShapes } from './player-familiarity';
-import { activePhaseRoles, activeShapes, snapshotTacticSelection, preferredBenchIds, ensureFamiliarity, familiarity, familiarityFactor, learnFromMatch, loadPreset, saveActive, switchTactic, weeklyFamiliarity } from './tactics';
+import { activePhaseRoles, activeShapes, activePressingPolicy, snapshotTacticSelection, preferredBenchIds, ensureFamiliarity, familiarity, familiarityFactor, learnFromMatch, loadPreset, saveActive, switchTactic, weeklyFamiliarity } from './tactics';
 import { addFormerPlayer, aiFormation, managerBoost, managerOf, managers, managersAfterSeason, midSeasonSackings, userTakesOver, weeklyAppointments } from './managers';
 import { awardPremium, awardsMessage, seasonAwards } from './awards';
 import { formatDate } from './fixtures';
@@ -118,6 +118,7 @@ import {
   advanceCups, buildComps, clubsInLeague, compInfo, cupResult, currentSlot, leagueDef, leagueTableOf, makeCalendar,
   promotionsAndRelegations, qualifiers, resetLeagueCache, setupSplit, isLeague, APERTURA, CLAUSURA, setupPlayoffs, setupSeason, winnerOf, type TableRow, withThe } from './competitions';
 import { buildWorld, type WorldDef } from './worlddef';
+import { resolvePressingPlan } from './pressing-traps';
 import { orderedBench, repairTacticXi, MAX_TACTIC_BENCH } from './tactic-selection';
 import { forEachPlayer, noteJoined, removePlayer, squadOf, withSquadIndex } from './index';
 import { builtinWorld } from './builtin';
@@ -495,7 +496,9 @@ function setupCore(state: GameState, f: Fixture) {
   const derby = derbyName(state, f.homeId, f.awayId);
   // following the assistant's suggested formation gives a small edge
   const prep = (uh || ua) && f.comp !== 'friendly' ? prepFor(state, f) : { boost: 1, marked: undefined };
-  const pressingPlan = f.comp !== 'friendly' && state.matchPrep?.fixtureId === f.id ? state.matchPrep.pressingPlan : undefined;
+  const pressingOverride = f.comp !== 'friendly' && state.matchPrep?.fixtureId === f.id ? state.matchPrep.pressingPlan : undefined;
+  const pressingBase=activePressingPolicy(state);
+  const pressingPlan=resolvePressingPlan(pressingBase,pressingOverride);
   const plan = prep.boost * (uh ? atmosphereLift(state, f) : 1);
   // how well the squad knows the tactic (computer-run sides play theirs every week)
   const fam = uh || ua ? familiarityFactor(familiarity(state)) * lineupKnowledgeFactor(uh ? hx : ax, activeShapes(state)) * atmosphereFactor(atmosphere(state)) * crisisEffects(state).matchFactor : 1, aiFam = familiarityFactor(90);
@@ -510,8 +513,8 @@ function setupCore(state: GameState, f: Fixture) {
     }
   }
   return {
-    home: { xi: hx, bench: eligibleBench(state, f.homeId, f.comp, hx.map((p) => p.id), benchFor(state, f.homeId, hx, f, hs.formation)), formation: hs.formation, roles: hr, name: H.name, user: uh, ...(!uh && !isHuman(state, f.homeId) ? { managerKey: managerOf(state, f.homeId)?.id ?? f.homeId } : {}), ...(uh && neverGiveUp(state) ? { resolve: RESOLVE } : {}), captain: armbandFor(state, f.homeId, hx.map((p) => p.id)), ...(ua && prep.marked ? { marked: prep.marked } : {}), ...(uh ? { pressingPlan, tilt, takers: takersOf(state), instr: withDefaults(state.instructions), defFormation: state.defFormation, attFormation: state.attFormation, ...activePhaseRoles(state), ...(state.routines ? { routines: { ...state.routines, familiarity: state.routines.familiarity?.clubId === state.userClubId ? state.routines.familiarity : undefined } } : {}) } : {}) },
-    away: { xi: ax, bench: eligibleBench(state, f.awayId, f.comp, ax.map((p) => p.id), benchFor(state, f.awayId, ax, f, aw.formation)), formation: aw.formation, roles: ar, name: A.name, user: ua, ...(!ua && !isHuman(state, f.awayId) ? { managerKey: managerOf(state, f.awayId)?.id ?? f.awayId } : {}), ...(ua && neverGiveUp(state) ? { resolve: RESOLVE } : {}), captain: armbandFor(state, f.awayId, ax.map((p) => p.id)), ...(uh && prep.marked ? { marked: prep.marked } : {}), ...(ua ? { pressingPlan, tilt, takers: takersOf(state), instr: withDefaults(state.instructions), defFormation: state.defFormation, attFormation: state.attFormation, ...activePhaseRoles(state), ...(state.routines ? { routines: { ...state.routines, familiarity: state.routines.familiarity?.clubId === state.userClubId ? state.routines.familiarity : undefined } } : {}) } : {}) },
+    home: { xi: hx, bench: eligibleBench(state, f.homeId, f.comp, hx.map((p) => p.id), benchFor(state, f.homeId, hx, f, hs.formation)), formation: hs.formation, roles: hr, name: H.name, user: uh, ...(!uh && !isHuman(state, f.homeId) ? { managerKey: managerOf(state, f.homeId)?.id ?? f.homeId } : {}), ...(uh && neverGiveUp(state) ? { resolve: RESOLVE } : {}), captain: armbandFor(state, f.homeId, hx.map((p) => p.id)), ...(ua && prep.marked ? { marked: prep.marked } : {}), ...(uh ? { pressingPlan, pressingBase, pressingOverride:!!pressingOverride, tilt, takers: takersOf(state), instr: withDefaults(state.instructions), defFormation: state.defFormation, attFormation: state.attFormation, ...activePhaseRoles(state), ...(state.routines ? { routines: { ...state.routines, familiarity: state.routines.familiarity?.clubId === state.userClubId ? state.routines.familiarity : undefined } } : {}) } : {}) },
+    away: { xi: ax, bench: eligibleBench(state, f.awayId, f.comp, ax.map((p) => p.id), benchFor(state, f.awayId, ax, f, aw.formation)), formation: aw.formation, roles: ar, name: A.name, user: ua, ...(!ua && !isHuman(state, f.awayId) ? { managerKey: managerOf(state, f.awayId)?.id ?? f.awayId } : {}), ...(ua && neverGiveUp(state) ? { resolve: RESOLVE } : {}), captain: armbandFor(state, f.awayId, ax.map((p) => p.id)), ...(uh && prep.marked ? { marked: prep.marked } : {}), ...(ua ? { pressingPlan, pressingBase, pressingOverride:!!pressingOverride, tilt, takers: takersOf(state), instr: withDefaults(state.instructions), defFormation: state.defFormation, attFormation: state.attFormation, ...activePhaseRoles(state), ...(state.routines ? { routines: { ...state.routines, familiarity: state.routines.familiarity?.clubId === state.userClubId ? state.routines.familiarity : undefined } } : {}) } : {}) },
     venue: (uh && stadiumName(state)) || H.stadium, mods,
   };
 }

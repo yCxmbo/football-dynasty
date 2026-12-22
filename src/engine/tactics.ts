@@ -6,12 +6,13 @@ import { DEFAULT_INSTRUCTIONS, withDefaults, type Instructions } from './instruc
 import { pickLineup, slotsOf, BUILTIN_FORMATIONS, isFormation, customShape, type Formation } from './match';
 import { fixRoles, type Duty, type SlotRole } from './roles';
 import type { GameState } from './types';
+import { normalizePressingPolicy, type PressingPolicy } from './pressing-traps';
 import { squadOf } from './index';
 import { repairTacticXi, remapTacticXi, cleanBenchPreferences, MAX_TACTIC_BENCH } from './tactic-selection';
 export { MAX_TACTIC_BENCH } from './tactic-selection';
 import { phaseFormation, phaseRoleField, phaseRolePlan, normalizedPhasePlans, type RolePhase, type PhaseRolePlan } from './phase-roles';
 
-export interface Tactic extends PhaseRolePlan { /** Optional saved starting XI and ordered substitute preferences. */ lineup?: string[]; bench?: string[]; name: string; formation: Formation; /** A different shape without the ball (none: the same). */ defFormation?: Formation; attFormation?: Formation; roles: SlotRole[]; instr: Instructions; /** How well the squad knows these instructions, 0–100. */ fam: number }
+export interface Tactic extends PhaseRolePlan { pressing?: PressingPolicy; /** Optional saved starting XI and ordered substitute preferences. */ lineup?: string[]; bench?: string[]; name: string; formation: Formation; /** A different shape without the ball (none: the same). */ defFormation?: Formation; attFormation?: Formation; roles: SlotRole[]; instr: Instructions; /** How well the squad knows these instructions, 0–100. */ fam: number }
 export interface TacticsState { slots: Tactic[]; active: number; customFormations?: Formation[] }
 export const MAX_TACTICS = 12;
 export const MAX_CUSTOM_FORMATIONS = 24;
@@ -174,6 +175,19 @@ export function activePhaseRoles(s: GameState): PhaseRolePlan {
   const t=s.tactics?.slots[s.tactics.active];
   if(!t||t.formation!==s.formation||phaseFormation(t,'attack')!==phaseFormation(s,'attack')||phaseFormation(t,'defence')!==phaseFormation(s,'defence')) return {};
   return normalizedPhasePlans(t);
+}
+
+/** Defaults are stored per tactic; fixture-specific opponent IDs belong to match preparation. */
+export function activePressingPolicy(s:GameState):PressingPolicy|undefined {
+  const t=s.tactics?.slots[s.tactics.active];
+  return t&&t.formation===s.formation?t.pressing:undefined;
+}
+export function setTacticPressing(s:GameState,change:Partial<PressingPolicy>|null){
+  const ts=tacticsOf(s),t=ts.slots[ts.active],before=normalizePressingPolicy(t.pressing);
+  const next=normalizePressingPolicy(change===null?undefined:{...before,...change});
+  if(JSON.stringify(before)===JSON.stringify(next))return;
+  if(change===null)delete t.pressing;else t.pressing=next;
+  t.fam=Math.max(20,t.fam-2);
 }
 
 /** Switches to another saved tactic. */

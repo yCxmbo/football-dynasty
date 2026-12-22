@@ -9,12 +9,13 @@ import OppReport from './OppReport';
 import type { Screen } from './shared';
 import { applyPreset, nextUserFixture, setDefFormation, setInstructions, setRole, useTactic } from '../engine/game';
 import InstructionsPanel from './InstructionsPanel';
+import PressingPolicyPanel from './PressingPolicyPanel';
 import TacticsBoard from './TacticsBoard';
 import TacticalSelect, { FormationThumbnail, formationOption } from './TacticalSelect';
 import FormationDesigner from './FormationDesigner';
 import { reviewTactic } from '../engine/review';
 import { bestRolesAll, fixRoles } from '../engine/roles';
-import { familiarity, formationFamiliarity, renameTactic, saveActive, setPhaseRole, resetPhaseRoles, preferredBenchIds, toggleTacticBench, resetTacticBench, MAX_TACTIC_BENCH, STYLE_PRESETS, tacticsOf, availableFormations, addTactic, deleteTactic, registerCustomFormation, removeCustomFormation, MAX_TACTICS, MAX_CUSTOM_FORMATIONS } from '../engine/tactics';
+import { familiarity, formationFamiliarity, renameTactic, saveActive, setPhaseRole, resetPhaseRoles, setTacticPressing, preferredBenchIds, toggleTacticBench, resetTacticBench, MAX_TACTIC_BENCH, STYLE_PRESETS, tacticsOf, availableFormations, addTactic, deleteTactic, registerCustomFormation, removeCustomFormation, MAX_TACTICS, MAX_CUSTOM_FORMATIONS } from '../engine/tactics';
 import { useState } from 'react';
 import { FD } from '../ds';
 import { available, formationLabel, slotsOf, type Formation } from '../engine/match';
@@ -135,6 +136,11 @@ export default function Tactics({ g, go, update, onChange, onAutoRotate, liveNot
         <h2 className="pg-h">{tr("Team instructions · ")}{ts.slots[ts.active].name}</h2>
         <p className="hm-note" style={{ marginTop: 0 }}>{tr("How the team plays in each phase. Every choice trades something, and many depend on the opponent: hover an option for what it does. Changing several at once costs familiarity until the squad has played them; you can also change them during a match.")}</p>
         <InstructionsPanel value={g.instructions} onChange={(c) => update((d) => setInstructions(d, c))} />
+        <div className="pressing-policy-section">
+          <div className="tactical-library__head"><h3 className="pg-h">{tr("Pressing traps and triggers")}</h3><button type="button" className="pg-link" onClick={()=>update(d=>setTacticPressing(d,null))}>{tr("Reset pressing policy")}</button></div>
+          <p className="hm-note">{tr("Saved with this tactic. Match preparation can override these settings for one opponent.")}</p>
+          <PressingPolicyPanel value={ts.slots[ts.active].pressing} onChange={v=>update(d=>setTacticPressing(d,v))}/>
+        </div>
         <p className="hm-note" style={{ marginBottom: 0, fontSize: 12 }}>{describeInstructions(withDefaults(g.instructions))}</p>
       </section>
       <SetPieces g={g} update={update} />

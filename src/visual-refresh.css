@@ -587,3 +587,22 @@ select.fd-input option,select.fd-input--select option { color:var(--ink); backgr
 .pressing-policy-section { border-top:1px solid var(--line); padding-top:12px; margin-top:12px; }
 .pressing-policy-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr)); gap:10px; }
 .pressing-policy-grid .tactical-select { min-width:0; }
+
+.movement-planner { display:grid; gap:12px; }
+.movement-planner__body { display:grid; grid-template-columns:minmax(160px,260px) minmax(0,1fr); gap:16px; align-items:start; }
+.movement-planner__pitch { background:linear-gradient(180deg,#1d5a50,#123f36); border:1px solid var(--line); border-radius:9px; padding:8px; }
+.movement-planner__pitch-label { color:#e0f5ef; font-size:12px; font-weight:700; text-align:center; }
+.movement-planner__pitch svg { display:block; width:100%; height:auto; }
+.movement-planner__details { min-width:0; display:grid; gap:8px; }
+.movement-planner__coverage { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.movement-planner__coverage>div { background:var(--surface-sunken); border:1px solid var(--line); border-radius:8px; padding:8px; display:grid; gap:4px; }
+.movement-planner__coverage span { font-size:12px; color:var(--ink-muted); }
+.movement-planner__coverage strong { color:var(--teal); font-size:24px; }
+.movement-planner__coverage strong.is-risk { color:#f4ad89; }
+.movement-planner__links { margin:0; padding:0; list-style:none; display:grid; gap:6px; }
+.movement-planner__links li { border:1px solid var(--line); background:var(--surface-sunken); border-radius:8px; padding:8px 10px; display:grid; gap:3px; overflow-wrap:anywhere; }
+.movement-planner__link-kind { color:var(--teal); font-weight:700; font-size:12px; }
+.movement-planner__links small { color:var(--ink-muted); }
+.movement-planner__meter { height:4px; background:var(--line); border-radius:4px; overflow:hidden; }
+.movement-planner__meter span { display:block; height:100%; background:var(--teal); }
+@media(max-width:580px) { .movement-planner__body { grid-template-columns:1fr; } .movement-planner__pitch { max-width:250px; width:100%; justify-self:center; } }

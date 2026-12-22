@@ -86,7 +86,8 @@ Build on existing advanceDay/newDay rather than replacing them blindly.
 
 ### 3.2. Tactical depth and match management — high priority
 
-- [ ] Expanded player roles and duties, role-specific instructions and individual mentality; validate compatibility and engine effects.
+- [x] Six expanded role profiles, individual mentality, marking and receiving preferences, role-compatible instructions, conflicting-instruction feedback, per-phase editing and match-engine contribution effects.
+- [ ] Expand position-specific duty variants and opponent/player-specific marking assignments; calibrate role and instruction interactions and model spatial behavior in Match Engine 2.0.
 - [x] Optional saved positional movement planner: same-flank overlaps/underlaps, inverted support, dropping forwards and runners, partnership familiarity, rest-defence coverage and bounded live strength effects.
 - [ ] Add multi-player positional rotations, third-man combinations, coordinated attacking overloads, and continuous movement implementation in match engine 2.0.
 - [ ] Advanced pressing triggers, pressing traps, marking schemes, defensive block height/width, lines of engagement and counter-pressing.

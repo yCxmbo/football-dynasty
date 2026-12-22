@@ -41,6 +41,25 @@ describe('independent phase roles',()=>{
     expect(activePhaseRoles(restored).defRoles).toBeUndefined();
     expect(tacticsOf(restored).slots[3].defRoles?.[d].role).toBe('pf');
   });
+  it('preserves advanced individual instructions in the requested phase and uses them in live strength',()=>{
+    const s=game();
+    while(!userFixture(s))playMatchday(s);
+    setTactics(s,'4-2-3-1',bestLineup(s,'4-2-3-1'));
+    saveActive(s,{roles:fixRoles('4-2-3-1')});
+    const base=JSON.stringify(s.roles);
+    const slot=slotsOf('4-2-3-1').indexOf('DM');
+    setPhaseRole(s,'defence',slot,{role:'prp',duty:'D',pi:{mentality:'cautious',marking:'screen'}});
+    const restored=JSON.parse(JSON.stringify(s)) as typeof s;
+    expect(JSON.stringify(restored.roles)).toBe(base);
+    expect(activePhaseRoles(restored).attRoles).toBeUndefined();
+    expect(activePhaseRoles(restored).defRoles?.[slot].pi).toEqual({mentality:'cautious',marking:'screen'});
+    const lm=startUserMatch(restored)!,key=lm.home.user?'home':'away';
+    expect(lm[key].defRoles?.[slot].role).toBe('prp');
+    expect(lm[key].defRoles?.[slot].pi?.marking).toBe('screen');
+    const neutral=structuredClone(lm);
+    delete neutral[key].defRoles![slot].pi;
+    expect(liveTacticalStrength(lm,key).defence).not.toBe(liveTacticalStrength(neutral,key).defence);
+  });
   it('uses the phase-specific ratings and specials during matches and tactic switches',()=>{
     const s=game();
     while(!userFixture(s))playMatchday(s);

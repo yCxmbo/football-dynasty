@@ -36,21 +36,21 @@ export function positionalMovement(s: PhaseRoleSource, xi: readonly (string|null
       if(distance>58)continue;
       if((mode==='auto'||mode==='overlap')&&has(from,['fb','wb','cwb'])&&roles[from].duty==='A'&&has(to,['if','iw','raum']))
         candidates.push({from,to,kind:'overlap',distance});
-      if((mode==='auto'||mode==='underlap')&&((has(from,['iwb','mez','sv'])&&roles[from].duty==='A'))&&has(to,['w','wm'])&&roles[to].duty!=='D')
+      if((mode==='auto'||mode==='underlap')&&((has(from,['iwb','mez','sv'])&&roles[from].duty==='A'))&&has(to,['w','wm','cw'])&&roles[to].duty!=='D')
         candidates.push({from,to,kind:'underlap',distance});
-      if(mode==='auto'&&has(from,['ifb','iwb'])&&roles[from].duty!=='A'&&has(to,['w','wm'])&&roles[to].duty!=='D')
+      if(mode==='auto'&&has(from,['ifb','iwb'])&&roles[from].duty!=='A'&&has(to,['w','wm','cw'])&&roles[to].duty!=='D')
         candidates.push({from,to,kind:'inversion',distance});
     }
     // A runner and its partner cannot stack several bonuses on the same flank.
     candidates.sort((a,b)=>a.distance-b.distance||a.from-b.from||a.to-b.to);
     const best=candidates[0];if(best)add(best.from,best.to,best.kind);
   }
-  for(const from of active.filter(i=>!used.has(i)&&has(i,['f9','dlf'])&&roles[i].duty==='S')){
-    const runners=active.filter(i=>i!==from&&!used.has(i)&&has(i,['ss','sv','af','if','raum','mez'])&&roles[i].duty==='A'&&Math.abs(layout[i][0]-layout[from][0])<=35&&Math.abs(layout[i][1]-layout[from][1])<=35);
+  for(const from of active.filter(i=>!used.has(i)&&has(i,['f9','dlf','sof'])&&roles[i].duty==='S')){
+    const runners=active.filter(i=>i!==from&&!used.has(i)&&has(i,['ss','sv','af','if','raum','mez','lam'])&&roles[i].duty==='A'&&Math.abs(layout[i][0]-layout[from][0])<=35&&Math.abs(layout[i][1]-layout[from][1])<=35);
     runners.sort((a,b)=>Math.hypot(layout[a][0]-layout[from][0],layout[a][1]-layout[from][1])-Math.hypot(layout[b][0]-layout[from][0],layout[b][1]-layout[from][1]));
     if(runners.length)add(from,runners[0],'drop-run');
   }
-  const cover=active.filter(i=>layout[i][1]>=45&&roles[i].duty==='D'&&(slots[i]==='CB'||has(i,['anc','hb','dm','dlp','ifb','iwb','cov'])));
+  const cover=active.filter(i=>layout[i][1]>=45&&roles[i].duty==='D'&&(slots[i]==='CB'||has(i,['anc','hb','dm','dlp','ifb','iwb','cov','prp','td'])));
   const forwardRuns=active.filter(i=>(has(i,['fb','wb','cwb','iwb','sv','mez'])&&roles[i].duty==='A')||(has(i,['lib'])&&roles[i].duty==='S')).length;
   const required=forwardRuns>=2?4:3;
   const deficit=Math.max(0,required-cover.length);

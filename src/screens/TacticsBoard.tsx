@@ -4,7 +4,7 @@ import { pName } from '../engine/namesakes';
 import { useState } from 'react';
 import { FD } from '../ds';
 import { available, fitFor, layoutOf, formationLabel, shapeMap, slotsOf, type Formation } from '../engine/match';
-import { DUTY_NAME, fixRoles, compatibleInstructions, playerInstructionAllowed, PLAYER_INSTR, ROLE_BY_ID, roleStars, rolesFor, type Duty, type PlayerInstr, type SlotRole } from '../engine/roles';
+import { DUTY_NAME, fixRoles, compatibleInstructions, individualInstructionConflicts, playerInstructionAllowed, PLAYER_INSTR, ROLE_BY_ID, roleStars, rolesFor, type Duty, type PlayerInstr, type SlotRole } from '../engine/roles';
 import type { Player } from '../engine/types';
 import { tr } from '../i18n';
 
@@ -104,10 +104,10 @@ export default function TacticsBoard({ formation, defFormation, attFormation, ro
             <TacticalSelect label={tr("Role")} value={cur.r.role} options={rolesFor(cur.slot).map(r=>({value:r.id,label:tr(r.name),detail:(cur.p?`${roleStars(cur.p,r.id)}★ · `:'')+tr(r.desc)}))} onChange={value=>{const d=ROLE_BY_ID[value];setRole(sel!,{role:d.id,duty:d.duties.includes(cur.r.duty)?cur.r.duty:d.duties[0],pi:compatibleInstructions(d.id,cur.r.pi)});}}/>
             <div className="fd-seg" role="radiogroup" aria-label={tr("Duty")} style={{ marginTop: 8 }}>
               {(['D', 'S', 'A'] as Duty[]).map((d) => (
-                <button key={d} type="button" role="radio" aria-checked={cur.r.duty === d} disabled={!def.duties.includes(d)} className={'fd-seg__opt' + (cur.r.duty === d ? ' is-on' : '')} onClick={() => onRole(sel!, { ...cur.r, duty: d })}>{DUTY_NAME[d]}</button>
+                <button key={d} type="button" role="radio" aria-checked={cur.r.duty === d} disabled={!def.duties.includes(d)} className={'fd-seg__opt' + (cur.r.duty === d ? ' is-on' : '')} onClick={() => setRole(sel!, { ...cur.r, duty: d })}>{tr(DUTY_NAME[d])}</button>
               ))}
             </div>
-            <p className="hm-note" style={{ margin: '8px 0 4px' }}>{def.desc}</p>
+            <p className="hm-note" style={{ margin: '8px 0 4px' }}>{tr(def.desc)}</p>
             {cur.p ? (
               <>
                 <p className="hm-note" style={{ margin: 0 }}>{tr("Suitability: ")}<FD.StarRating value={roleStars(cur.p, def.id)} size={13} /></p>
@@ -116,13 +116,15 @@ export default function TacticsBoard({ formation, defFormation, attFormation, ro
             ) : null}
             <details className="tb__pi" open={!!cur.r.pi && Object.keys(cur.r.pi).length > 0}>
               <summary className="fd-label">{tr("Player instructions")}{cur.r.pi && Object.keys(cur.r.pi).length ? ` (${Object.keys(cur.r.pi).length})` : ''}</summary>
+              <div className="tb__pi-actions"><p className="hm-note">{tr("Overrides the selected role in this phase, with skill-dependent trade-offs.")}</p>{cur.r.pi&&Object.keys(cur.r.pi).length>0&&<button type="button" className="pg-link" onClick={()=>setRole(sel!,{role:cur.r.role,duty:cur.r.duty})}>{tr("Reset player instructions")}</button>}</div>
+              {individualInstructionConflicts(cur.r.pi).map(w=><p key={w} className="tb__pi-warning" role="status">{w==='risk-movement'?tr("Individual mentality and movement send conflicting signals."):tr("Tight marking and roaming compete for positional freedom.")}</p>)}
               {PLAYER_INSTR.filter(o => playerInstructionAllowed(cur.r.role, o.key)).map((o) => {
                 const val = cur.r.pi?.[o.key];
                 const skill = cur.p ? o.attr.reduce((x, k) => x + (cur.p!.attributes[k] ?? 10), 0) / o.attr.length : 10;
                 const set = (v?: string) => {
                   const pi: PlayerInstr = { ...(cur.r.pi ?? {}) };
                   if (v) (pi as Record<string, string>)[o.key] = v; else delete pi[o.key];
-                  onRole(sel!, { role: cur.r.role, duty: cur.r.duty, ...(Object.keys(pi).length ? { pi } : {}) });
+                  setRole(sel!, { role: cur.r.role, duty: cur.r.duty, ...(Object.keys(pi).length ? { pi } : {}) });
                 };
                 return (
                   <div key={o.key} className="tb__pirow" title={tr(o.desc)}>
@@ -131,6 +133,7 @@ export default function TacticsBoard({ formation, defFormation, attFormation, ro
                       <button type="button" role="radio" aria-checked={!val} className={'fd-seg__opt' + (!val ? ' is-on' : '')} onClick={() => set()}>{tr("Normal")}</button>
                       {o.options.map((x) => <button key={x.value} type="button" role="radio" aria-checked={val === x.value} className={'fd-seg__opt' + (val === x.value ? ' is-on' : '')} onClick={() => set(x.value)}>{tr(x.label)}</button>)}
                     </div>
+                    <p className="tb__pi-detail">{tr(o.desc)}</p>
                     {cur.p ? <span className={'tb__pihint ' + (skill >= 13 ? 'pred-up' : skill < 12 ? 'pred-down' : 'fd-muted')}>{o.attr.map((k) => `${k} ${cur.p!.attributes[k] ?? '–'}`).join(', ')}{skill >= 13 ? tr(" · suits him") : skill < 12 ? tr(" · not his strength") : ''}</span> : null}
                   </div>
                 );

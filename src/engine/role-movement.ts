@@ -6,10 +6,10 @@ export function roleMovement(roles: readonly (SlotRole | undefined)[]) {
   const overlaps = active.filter(r => ['fb', 'wb', 'cwb'].includes(r.role) && r.duty === 'A').length;
   const inside = count(['if', 'iw', 'raum']);
   const inverted = count(['ifb', 'iwb', 'lib']);
-  const cover = count(['anc', 'hb', 'cov']) + active.filter(r => r.role === 'dm' && r.duty === 'D').length;
-  const runners = count(['ss', 'sv', 'af', 'if', 'raum']) + active.filter(r => r.role === 'mez' && r.duty === 'A').length;
-  const dropping = count(['f9', 'dlf']);
-  const width = count(['w', 'wm', 'wb', 'cwb']);
+  const cover = count(['anc', 'hb', 'cov']) + active.filter(r => ['dm','prp','td'].includes(r.role) && r.duty === 'D').length;
+  const runners = count(['ss', 'sv', 'af', 'if', 'raum']) + active.filter(r => ['mez','lam'].includes(r.role) && r.duty === 'A').length;
+  const dropping = count(['f9', 'dlf','sof']);
+  const width = count(['w', 'wm', 'wb', 'cwb','cw']);
   const exposed = Math.max(0, overlaps + count(['sv', 'lib']) - cover);
   return {
     attack: 1 + Math.min(0.025, Math.min(overlaps, inside) * 0.008 + Math.min(dropping, runners) * 0.009),

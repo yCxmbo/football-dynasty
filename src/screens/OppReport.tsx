@@ -1,7 +1,9 @@
 import { useId, useState } from 'react';
 import { oppositionConfidence, confidenceLabel, estimateRange } from '../engine/opposition-confidence';
 import OppHistory from './OppHistory';
-import { DEFAULT_PRESSING_PLAN, type PressingPlan } from '../engine/pressing-traps';
+import { DEFAULT_PRESSING_PLAN, resolvePressingPlan, normalizePressingPolicy, type PressingPlan } from '../engine/pressing-traps';
+import { activePressingPolicy } from '../engine/tactics';
+import PressingPolicyPanel from './PressingPolicyPanel';
 import OppRecommendations from './OppRecommendations';
 import OppPlayerThreats from './OppPlayerThreats';
 import { IDENTITY_LABELS } from '../engine/opposition-identity';
@@ -144,10 +146,12 @@ function Prep({ g, f, r, update }: { g: GameState; f: Fixture; r: NonNullable<Re
 }
 
 function PressingPrep({g,f,r,update}:{g:GameState;f:Fixture;r:NonNullable<ReturnType<typeof oppositionReport>>;update:(fn:(d:GameState)=>void)=>void}){
-  const plan=(g.matchPrep?.fixtureId===f.id?g.matchPrep.pressingPlan:undefined)??DEFAULT_PRESSING_PLAN;
+  const override=g.matchPrep?.fixtureId===f.id?g.matchPrep.pressingPlan:undefined;
+  const plan=resolvePressingPlan(activePressingPolicy(g),override)??DEFAULT_PRESSING_PLAN;
   const set=(change:Partial<PressingPlan>)=>update(d=>{
     const prep=d.matchPrep?.fixtureId===f.id?d.matchPrep:{fixtureId:f.id};
-    prep.pressingPlan={...DEFAULT_PRESSING_PLAN,...prep.pressingPlan,...change};
+    const base=resolvePressingPlan(activePressingPolicy(d),prep.pressingPlan)??DEFAULT_PRESSING_PLAN;
+    prep.pressingPlan={...base,...change};
     d.matchPrep=prep;
   });
   const candidates=r.playerThreats.slice().sort((a,b)=>a.pressResistance-b.pressResistance);
@@ -155,11 +159,12 @@ function PressingPrep({g,f,r,update}:{g:GameState;f:Fixture;r:NonNullable<Return
   return <div className="opp__prep">
     <h3 className="pg-h">Pressing traps and targets</h3>
     <p className="hm-note">Fixture-specific pressure reduces opposition midfield control and passing accuracy, but adds fatigue. A high line can expose you to quick transitions. Targets only affect play while on the pitch.</p>
-    <label className="tac-field"><span className="fd-label">Pressing trap</span><select className="fd-input" value={plan.trap} onChange={e=>set({trap:e.target.value as PressingPlan['trap']})}><option value="none">None</option><option value="central">Central buildup</option><option value="wide">Wide buildup</option></select></label>
-    <label className="tac-field"><span className="fd-label">Opposition distribution</span><select className="fd-input" value={plan.distribution} onChange={e=>set({distribution:e.target.value as PressingPlan['distribution']})}><option value="normal">Normal</option><option value="force-long">Pressure short distribution</option></select></label>
+    <p className="hm-note">{override?tr("Fixture pressing override"):tr("Using saved tactic pressing policy")}</p>
+    <PressingPolicyPanel value={plan} onChange={set}/>
     <span className="fd-label">Targeted pressing (maximum two)</span>
     {candidates.map(p=><label key={p.id} className="pg-row" style={{justifyContent:'space-between'}}><span>{p.name} · {p.slot} · resistance {p.pressResistance.toFixed(1)}/20{p.pressCandidate?' · Suggested':''}</span><input type="checkbox" checked={targets.includes(p.id)} disabled={!targets.includes(p.id)&&targets.length>=2} onChange={e=>set({targets:e.target.checked?[...targets,p.id]:targets.filter(id=>id!==p.id)})}/></label>)}
     <button type="button" className="pg-link" onClick={()=>set({targets:candidates.filter(p=>p.pressCandidate).slice(0,2).map(p=>p.id)})}>Select suggested targets</button>
-    <button type="button" className="pg-link" onClick={()=>set({...DEFAULT_PRESSING_PLAN,targets:[]})}>Clear pressing plan</button>
+    <button type="button" className="pg-link" onClick={()=>set({...normalizePressingPolicy(),targets:[]})}>{tr("Clear pressing plan")}</button>
+    {override&&<button type="button" className="pg-link" onClick={()=>update(d=>{if(d.matchPrep?.fixtureId===f.id)delete d.matchPrep.pressingPlan;})}>{tr("Use saved pressing policy")}</button>}
   </div>;
 }

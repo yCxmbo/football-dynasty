@@ -583,3 +583,7 @@ select.fd-input option,select.fd-input--select option { color:var(--ink); backgr
 .tactical-bench-choice__name { flex:1; display:grid; gap:2px; min-width:0; overflow-wrap:anywhere; }
 .tactical-bench-choice__name small { color:var(--ink-muted); font-size:11px; }
 .tactical-bench-choice__rank { font-weight:700; color:var(--teal); }
+
+.pressing-policy-section { border-top:1px solid var(--line); padding-top:12px; margin-top:12px; }
+.pressing-policy-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr)); gap:10px; }
+.pressing-policy-grid .tactical-select { min-width:0; }

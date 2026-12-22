@@ -93,7 +93,8 @@ Build on existing advanceDay/newDay rather than replacing them blindly.
 - [ ] Advanced pressing triggers, pressing traps, marking schemes, defensive block height/width, lines of engagement and counter-pressing.
   - [x] Reusable tactic pressing policy, opponent-side traps, proxy triggers for weak control/short buildup/fatigue, commitment trade-offs, fixture and live overrides (PR #290 merged; calibration pending).
   - [ ] Spatial event-driven triggers, marking schemes, block width and engagement refinements, plus long-term tactical balance testing.
-- [ ] Zone-specific build-up, passing lanes, progression, width and tempo; transition instructions for winning and losing possession.
+- [x] Advanced statistical build-up routes, goalkeeper distribution targets, counterattack routes and defensive block structure with occupied phase slots, player attributes, fatigue, opponent pressure and bounded match effects.
+- [ ] Spatial ball progression and actual zone-specific passing/transition sequences, including pressure-aware passing lanes and continuous defensive block movement.
 - [ ] Opposition-specific instructions (target weak defenders, marking, pressing, weaker foot and matchup preparation), reusable opponent plans.
 - [ ] Custom set-piece pitch designer for attacking and defensive corners, free kicks and throw-ins, with assignments, routines and engine-tested outcomes.
 - [ ] Live tactical changes and substitutions, saved match plans, automatic score/time/fatigue-based adjustments with manager opt-in and manual override.

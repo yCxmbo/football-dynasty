@@ -13,6 +13,7 @@ import { lineupTransitions, transitionModifiers, type TransitionKnowledge } from
 import { pressingPlanEffects, resolvePressingPlan, type PressingPlan, type PressingPolicy } from './pressing-traps';
 import { pressingCapacity, pressingAdjustment, transitionExposure, passingPressure } from './pressing';
 import { openPlayShotProfile, tacticalShotVolume } from './chance-quality';
+import { advancedRouteEffects, hasAdvancedRoutes, routeOutlets } from './build-up';
 import { adaptToMatch, aiInstructions, instructionEffects, type Instructions } from './instructions';
 /* Minute-by-minute match engine. Every match runs through it: the user's match is ticked live
    (so substitutions change the outcome), every other match is ticked straight to full time.
@@ -525,13 +526,19 @@ export function tick(lm: LiveMatch) {
   };
   const trapH = pressingPlanEffects(lm.home.pressingPlan,lm.home.instr,lm.away.instr,capH,pressTargets(lm.away));
   const trapA = pressingPlanEffects(lm.away.pressingPlan,lm.away.instr,lm.home.instr,capA,pressTargets(lm.home));
+  const routeEffect=(s:LiveSide,other:LiveSide,pressure:number)=>{
+    if(!hasAdvancedRoutes(s.instr))return advancedRouteEffects(s.instr,other.instr,[],[],pressure);
+    const xi=s.xi.map(id=>id&&lm.players[id]?{attrs:lm.players[id].fa??lm.players[id].attrs,condition:lm.players[id].condition}:undefined);
+    return advancedRouteEffects(s.instr,other.instr,routeOutlets(s,'attack',xi),routeOutlets(s,'defence',xi),pressure);
+  };
+  const routeH=routeEffect(lm.home,lm.away,capA),routeA=routeEffect(lm.away,lm.home,capH);
   const spH = H.sp, spA = A.sp;
   // role specials: a sweeper keeper covers a high line; a target forward feeds on wide play
   const transH = transitionModifiers(lm.home.instr, lm.home.transitionKnowledge), transA = transitionModifiers(lm.away.instr, lm.away.transitionKnowledge);
-  const defH = trapH.def * eH.def * transH.recovery * transitionExposure(lm.home.instr, lm.away.instr, capH) * (spH.sweeper && lm.home.instr?.line === 'high' ? 1.03 : 1), defA = trapA.def * eA.def * transA.recovery * transitionExposure(lm.away.instr, lm.home.instr, capA) * (spA.sweeper && lm.away.instr?.line === 'high' ? 1.03 : 1);
-  const atkH = eH.atk * transH.attack * (spH.target && (lm.home.instr?.width === 'wide' || lm.home.instr?.approach === 'flanks') ? 1.015 : 1);
-  const atkA = eA.atk * transA.attack * (spA.target && (lm.away.instr?.width === 'wide' || lm.away.instr?.approach === 'flanks') ? 1.015 : 1);
-  const midH = trapA.mid * H.mid * eH.mid * eA.oppMid * transA.press * pressingAdjustment(lm.away.instr, capA) * Math.pow(0.99, spA.presser), midA = trapH.mid * A.mid * eA.mid * eH.oppMid * transH.press * pressingAdjustment(lm.home.instr, capH) * Math.pow(0.99, spH.presser);
+  const defH = routeH.def * trapH.def * eH.def * transH.recovery * transitionExposure(lm.home.instr, lm.away.instr, capH) * (spH.sweeper && lm.home.instr?.line === 'high' ? 1.03 : 1), defA = routeA.def * trapA.def * eA.def * transA.recovery * transitionExposure(lm.away.instr, lm.home.instr, capA) * (spA.sweeper && lm.away.instr?.line === 'high' ? 1.03 : 1);
+  const atkH = routeH.atk * eH.atk * transH.attack * (spH.target && (lm.home.instr?.width === 'wide' || lm.home.instr?.approach === 'flanks') ? 1.015 : 1);
+  const atkA = routeA.atk * eA.atk * transA.attack * (spA.target && (lm.away.instr?.width === 'wide' || lm.away.instr?.approach === 'flanks') ? 1.015 : 1);
+  const midH = routeH.mid * routeA.oppMid * trapA.mid * H.mid * eH.mid * eA.oppMid * transA.press * pressingAdjustment(lm.away.instr, capA) * Math.pow(0.99, spA.presser), midA = routeA.mid * routeH.oppMid * trapH.mid * A.mid * eA.mid * eH.oppMid * transH.press * pressingAdjustment(lm.home.instr, capH) * Math.pow(0.99, spH.presser);
   const reds = (s: LiveSide) => s.xi.filter((x) => !x).length;
   const redH = Math.pow(0.82, reds(lm.home)), redA = Math.pow(0.82, reds(lm.away));
   const tH = lm.home, tA = lm.away;
@@ -544,8 +551,8 @@ export function tick(lm: LiveMatch) {
   const shotVolumes = [tacticalShotVolume(lm.home.instr, lm.away.instr), tacticalShotVolume(lm.away.instr, lm.home.instr)];
   const press = [clamp(attH, 0.6, 1.6), clamp(attA, 0.6, 1.6)] as const;
   lm.stats.possession += clamp(50 + (midH - midA) * 0.45 + rng.normal(2, 6), 25, 75) * k;
-  lm.stats.passAcc[0] += clamp(72 + (H.mid - 100) * 0.25 + passingPressure(lm.home.instr, lm.away.instr, capA) + trapA.pass + rng.normal(0, 3), 55, 95) * k;
-  lm.stats.passAcc[1] += clamp(72 + (A.mid - 100) * 0.25 + passingPressure(lm.away.instr, lm.home.instr, capH) + trapH.pass + rng.normal(0, 3), 55, 95) * k;
+  lm.stats.passAcc[0] += clamp(72 + (H.mid - 100) * 0.25 + passingPressure(lm.home.instr, lm.away.instr, capA) + trapA.pass + routeH.pass + rng.normal(0, 3), 55, 95) * k;
+  lm.stats.passAcc[1] += clamp(72 + (A.mid - 100) * 0.25 + passingPressure(lm.away.instr, lm.home.instr, capH) + trapH.pass + routeA.pass + rng.normal(0, 3), 55, 95) * k;
 
   (['home', 'away'] as const).forEach((key, si) => {
     const s = lm[key], other = lm[key === 'home' ? 'away' : 'home'];

@@ -101,7 +101,8 @@ Build on existing advanceDay/newDay rather than replacing them blindly.
 ### 3.3. Tactical analysis and coaching — high/medium priority
 
 - [x] Phase-aware pre-match shape analysis: projected forward passing routes, advanced lane occupancy, defensive cover, role suitability and contextual coaching suggestions.
-- [ ] Add opponent-aware overload and matchup estimates, including actual opposition shape and press resistance; calibrate tactical recommendations.
+- [x] Opposition matchup board: mirrored likely XI against our phase shapes, projected lane overloads, nearest defensive matchups, scouting-confidence-gated attribute estimates and optional instruction adjustments.
+- [ ] Add pressure-aware opponent matchup estimates using recorded opposition shape, pressing and transition events; calibrate tactical recommendations.
 - [x] Planned movement combinations and forward passing-route diagrams, clearly distinguished from observed match data.
 - [ ] Visual shape transitions and pressing zones; continuous movement visualization requires spatial match events.
 - [ ] Post-match heatmaps, pass networks, shot maps, territory, pressing effectiveness and rest-defence/transition analysis using actual recorded events.

@@ -4,6 +4,7 @@ import OppHistory from './OppHistory';
 import { DEFAULT_PRESSING_PLAN, resolvePressingPlan, normalizePressingPolicy, type PressingPlan } from '../engine/pressing-traps';
 import { activePressingPolicy } from '../engine/tactics';
 import PressingPolicyPanel from './PressingPolicyPanel';
+import OppMatchups from './OppMatchups';
 import OppRecommendations from './OppRecommendations';
 import OppPlayerThreats from './OppPlayerThreats';
 import { IDENTITY_LABELS } from '../engine/opposition-identity';
@@ -22,6 +23,7 @@ const REPORT_TABS = [
   {id:'identity',label:'Tactical identity'},
   {id:'capabilities',label:'Strengths & weaknesses'},
   {id:'players',label:'Individual threats'},
+  {id:'matchups',label:'Matchups'},
   {id:'history',label:'Match history'},
   {id:'prep',label:'Match preparation'},
 ] as const;
@@ -61,7 +63,7 @@ export default function OppReport({ g, f, go, compact, update }: { g: GameState;
         <>
           <div className="fd-seg" role="tablist" aria-label="Opposition report sections" style={{flexWrap:'wrap',marginTop:12}}
             onKeyDown={e=>{const i=REPORT_TABS.findIndex(t=>t.id===tab);const next=e.key==='ArrowRight'?(i+1)%REPORT_TABS.length:e.key==='ArrowLeft'?(i+REPORT_TABS.length-1)%REPORT_TABS.length:e.key==='Home'?0:e.key==='End'?REPORT_TABS.length-1:-1;if(next<0)return;e.preventDefault();setTab(REPORT_TABS[next].id);const buttons=e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]');buttons[next]?.focus();}}>
-            {REPORT_TABS.map(t=><button key={t.id} id={uid+'-'+t.id} type="button" role="tab" aria-selected={tab===t.id} aria-controls={uid+'-panel-'+t.id} tabIndex={tab===t.id?0:-1} className={'fd-seg__opt'+(tab===t.id?' is-on':'')} onClick={()=>setTab(t.id)}>{t.label}</button>)}
+            {REPORT_TABS.map(t=><button key={t.id} id={uid+'-'+t.id} type="button" role="tab" aria-selected={tab===t.id} aria-controls={uid+'-panel-'+t.id} tabIndex={tab===t.id?0:-1} className={'fd-seg__opt'+(tab===t.id?' is-on':'')} onClick={()=>setTab(t.id)}>{tr(t.label)}</button>)}
           </div>
           <p className="hm-note" style={{margin:'6px 0'}}>Predicted XI: {formationLabel(r.formation)} · Lineup confidence: {confidenceLabel(confidence.lineup)} · {prep?.focus?'Match focus selected':'No match focus'} · {prep?.pressingPlan?.targets.length??0} pressing targets</p>
           <div role="tabpanel" id={uid+'-panel-overview'} aria-labelledby={uid+'-overview'} tabIndex={0} hidden={tab!=='overview'}>{tab==='overview'?<>
@@ -102,6 +104,7 @@ export default function OppReport({ g, f, go, compact, update }: { g: GameState;
           <div role="tabpanel" id={uid+'-panel-players'} aria-labelledby={uid+'-players'} tabIndex={0} hidden={tab!=='players'}>{tab==='players'?<>
           <OppPlayerThreats confidence={confidence.attributes} profiles={r.playerThreats} g={g} f={f} go={go} update={update} />
           </>:null}</div>
+          <div role="tabpanel" id={uid+'-panel-matchups'} aria-labelledby={uid+'-matchups'} tabIndex={0} hidden={tab!=='matchups'}>{tab==='matchups'?<OppMatchups g={g} report={r} confidence={confidence} update={update}/>:null}</div>
           <div role="tabpanel" id={uid+'-panel-history'} aria-labelledby={uid+'-history'} tabIndex={0} hidden={tab!=='history'}>{tab==='history'?<>
           <OppHistory g={g} f={f} oppId={r.oppId} defaultOpen />
           {r.meetings.length ? <p className="hm-note" style={{ margin: '8px 0 0' }}>{tr("This season: ")}{r.meetings.join(' · ')}</p> : null}

@@ -1,11 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import { newGame, nextUserFixture, squadOf } from './game';
 import { FORMATIONS, ROLE } from './match';
+import { oppositionMatchups } from './opposition-matchups';
+import { oppositionConfidence } from './opposition-confidence';
 import { oppositionReport, planBoost } from './opposition';
 
 const game = () => newGame({ seed: 91, userClubId: 'ash', managerName: 'T', currency: 'EUR' });
 
 describe('opposition report', () => {
+  it('uses the likely lineup and scouting confidence for a read-only matchup projection',()=>{
+    const s=game(),f=nextUserFixture(s)!,r=oppositionReport(s,f)!;
+    const confidence=oppositionConfidence(s,f,r.oppId,r.xi.map(x=>x.id));
+    const before=JSON.stringify({lineup:s.lineup,instructions:s.instructions,tactics:s.tactics});
+    const a=oppositionMatchups(s,'attack',s.lineup.map(id=>s.players[id]),r.formation,r.xi.map(x=>s.players[x.id]),confidence);
+    expect(a.theirs.map(p=>p.player.id)).toEqual(r.xi.map(x=>x.id));
+    if(confidence.lineup<50)expect(a.suggestion).toBeUndefined();
+    if(confidence.attributes<75)expect(a.duels.every(d=>d.theirRating===undefined)).toBe(true);
+    expect(JSON.stringify({lineup:s.lineup,instructions:s.instructions,tactics:s.tactics})).toBe(before);
+  });
   it('covers the next opponent: eleven, odds, a valid formation, and a small edge for following it', () => {
     const s = game();
     const f = s.fixtures.filter((x) => (x.homeId === 'ash' || x.awayId === 'ash') && x.comp !== 'friendly').sort((a, b) => a.matchday - b.matchday)[0];

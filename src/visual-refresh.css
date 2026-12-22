@@ -621,3 +621,20 @@ select.fd-input option,select.fd-input--select option { color:var(--ink); backgr
 .tactical-diagnostics__lane-meter i { display:block; height:100%; background:var(--teal); }
 .tactical-diagnostics__readout .pg-h,.tactical-diagnostics__readout .hm-note { margin:0; }
 @media(max-width:670px){.tactical-diagnostics__grid{grid-template-columns:1fr}.tactical-diagnostics__visual .movement-planner__pitch{width:100%;max-width:340px;justify-self:center}.tactical-diagnostics .fd-seg{max-width:100%;flex-wrap:wrap}}
+
+.opp-matchups { display:grid; gap:12px; }
+.opp-matchups__grid { display:grid; grid-template-columns:minmax(200px,330px) minmax(0,1fr); gap:14px; align-items:start; }
+.opp-matchups__legend { display:flex; gap:14px; justify-content:center; flex-wrap:wrap; color:#edf8f0; font-size:12px; }
+.opp-matchups__legend span { display:flex; align-items:center; gap:5px; }
+.opp-matchups__legend i { width:10px;height:10px;border-radius:50%;background:#143242;border:1px solid #6dded4; }
+.opp-matchups__legend span+span i { border-radius:2px;background:#79493c;border-color:#ffd0af; }
+.opp-matchups__readout { min-width:0; display:grid; gap:10px; }
+.opp-matchups__lanes { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px; }
+.opp-matchups__lanes>div { min-width:0;display:grid;gap:4px;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--surface-sunken);overflow-wrap:anywhere; }
+.opp-matchups__lanes span,.opp-matchups__lanes small { font-size:12px; }
+.opp-matchups__lanes strong { font-size:22px;color:var(--teal); }
+.opp-matchups__duels { display:grid;gap:6px; }
+.opp-matchups__duels>div { display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:6px;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--surface-sunken);overflow-wrap:anywhere; }
+.opp-matchups__duels>div>small { grid-column:1/-1;color:var(--ink-muted); }
+.opp-matchups .hm-note,.opp-matchups .pg-h { margin:0; }
+@media(max-width:670px){.opp-matchups__grid{grid-template-columns:1fr}.opp-matchups .movement-planner__pitch{width:100%;max-width:330px;justify-self:center}.opp-matchups .fd-seg{flex-wrap:wrap}}

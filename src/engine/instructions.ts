@@ -4,6 +4,10 @@
    the score. */
 
 export interface Instructions {
+  buildUpRoute?: 'mixed' | 'central' | 'wide' | 'direct';
+  distributionTarget?: 'mixed' | 'centre-backs' | 'wide-defenders' | 'forward';
+  counterRoute?: 'mixed' | 'central' | 'wide';
+  blockStructure?: 'balanced' | 'compact' | 'layered';
   timeWasting?: 'urgent' | 'mixed' | 'slow';
   defWidth?: 'narrow' | 'mixed' | 'wide';
   distribution?: 'short' | 'mixed' | 'long';
@@ -28,6 +32,7 @@ export interface Instructions {
   offside: 'off' | 'on';
 }
 export const DEFAULT_INSTRUCTIONS: Instructions = {
+  buildUpRoute:'mixed', distributionTarget:'mixed', counterRoute:'mixed', blockStructure:'balanced',
   timeWasting: 'mixed',
   defWidth: 'mixed',
   distribution: 'mixed',
@@ -44,6 +49,10 @@ export type Phase = 'In possession' | 'In transition' | 'Out of possession' | 'M
 type Key = keyof Instructions;
 export interface InstructionOption { key: Key; label: string; phase: Phase; options: Array<{ value: string; label: string; desc: string }> }
 export const INSTRUCTION_OPTIONS: InstructionOption[] = [
+  { key:'buildUpRoute',phase:'In possession',label:'Build-up route',options:[{value:'mixed',label:'Mixed',desc:'No special emphasis.'},{value:'central',label:'Central progression',desc:'Build through central supporting players. Skilled outlets resist the press; poor support invites turnovers.'},{value:'wide',label:'Wide progression',desc:'Use deep wide outlets to advance around a central press, trading central control for width.'},{value:'direct',label:'Bypass midfield',desc:'Use advanced receivers to bypass pressure, sacrificing some possession control.'}] },
+  { key:'distributionTarget',phase:'In transition',label:'Goalkeeper distribution target',options:[{value:'mixed',label:'Mixed',desc:'No special emphasis.'},{value:'centre-backs',label:'Centre-backs',desc:'Find available centre-backs; short distribution needs composure under pressure.'},{value:'wide-defenders',label:'Wide defenders',desc:'Distribute to full-backs or wing-backs when available.'},{value:'forward',label:'Advanced receiver',desc:'Find an advanced outlet with aerial ability and control, particularly against a high press.'}] },
+  { key:'counterRoute',phase:'In transition',label:'Counterattack route',options:[{value:'mixed',label:'Mixed',desc:'No special emphasis.'},{value:'central',label:'Central runners',desc:'When counterattacking, use quick advanced central players to exploit space behind the line.'},{value:'wide',label:'Wide runners',desc:'When counterattacking, use quick advanced wide players to stretch the recovering defence.'}] },
+  { key:'blockStructure',phase:'Out of possession',label:'Defensive block structure',options:[{value:'balanced',label:'Balanced',desc:'No special emphasis.'},{value:'compact',label:'Compact block',desc:'Use nearby deeper central cover to resist central progression, but concede wider space and initiative.'},{value:'layered',label:'Layered block',desc:'Use screening midfielders and a deeper line for support; weak screens expose gaps against direct play.'}] },
   { key: 'timeWasting', phase: 'In possession', label: 'Time management', options: [{ value: 'urgent', label: 'Urgent', desc: 'Increase urgency and exposure.' }, { value: 'mixed', label: 'Mixed', desc: 'No special emphasis.' }, { value: 'slow', label: 'Slow', desc: 'Reduce the pace and attacking threat.' }] },
   { key: 'defWidth', phase: 'Out of possession', label: 'Defensive width', options: [{ value: 'narrow', label: 'Narrow', desc: 'Protect central areas, concede wide space.' }, { value: 'mixed', label: 'Mixed', desc: 'No special emphasis.' }, { value: 'wide', label: 'Wide', desc: 'Protect wide areas, concede central space.' }] },
   { key: 'distribution', phase: 'In transition', label: 'Goalkeeper distribution', options: [{ value: 'short', label: 'Short', desc: 'Build from the back, vulnerable to pressure.' }, { value: 'mixed', label: 'Mixed', desc: 'No special emphasis.' }, { value: 'long', label: 'Long', desc: 'Bypass pressure at the cost of possession.' }] },

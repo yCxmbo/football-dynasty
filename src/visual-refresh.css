@@ -645,3 +645,13 @@ select.fd-input option,select.fd-input--select option { color:var(--ink); backgr
 .tb__pirow { border-top:1px solid var(--line); padding:10px 0; }
 .tb__pirow .fd-seg { flex-wrap:wrap; max-width:100%; }
 .tb__pi-detail { font-size:12px; line-height:1.4; color:var(--ink-muted); margin:4px 0; grid-column:1/-1; }
+
+.instr__advanced { display:grid; gap:4px; min-width:0; padding:8px 0; }
+.instr__advanced .tactical-select { min-width:0; }
+.route-readiness { display:grid; gap:8px; margin-top:12px; padding-top:12px; border-top:1px solid var(--line); }
+.route-readiness__grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr)); gap:8px; }
+.route-readiness__grid>div { display:grid; gap:4px; padding:10px; background:var(--surface-sunken); border:1px solid var(--line); border-radius:8px; }
+.route-readiness__grid span,.route-readiness__grid small { color:var(--ink-muted); font-size:12px; }
+.route-readiness__grid strong { color:var(--teal); font-size:24px; }
+.route-readiness__grid .is-risk { color:#f4ad89; }
+.route-readiness .hm-note,.route-readiness .pg-h { margin:0; }

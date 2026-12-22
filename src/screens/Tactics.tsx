@@ -8,6 +8,7 @@ import SetPieces from './SetPieces';
 import OppReport from './OppReport';
 import type { Screen } from './shared';
 import { applyPreset, nextUserFixture, setDefFormation, setInstructions, setRole, useTactic } from '../engine/game';
+import RouteReadinessPanel from './RouteReadinessPanel';
 import InstructionsPanel from './InstructionsPanel';
 import TacticalAnalysis from './TacticalAnalysis';
 import MovementPlanPanel from './MovementPlanPanel';
@@ -141,6 +142,7 @@ export default function Tactics({ g, go, update, onChange, onAutoRotate, liveNot
         <h2 className="pg-h">{tr("Team instructions · ")}{ts.slots[ts.active].name}</h2>
         <p className="hm-note" style={{ marginTop: 0 }}>{tr("How the team plays in each phase. Every choice trades something, and many depend on the opponent: hover an option for what it does. Changing several at once costs familiarity until the squad has played them; you can also change them during a match.")}</p>
         <InstructionsPanel value={g.instructions} onChange={(c) => update((d) => setInstructions(d, c))} />
+        <RouteReadinessPanel g={g}/>
         <div className="pressing-policy-section">
           <div className="tactical-library__head"><h3 className="pg-h">{tr("Pressing traps and triggers")}</h3><button type="button" className="pg-link" onClick={()=>update(d=>setTacticPressing(d,null))}>{tr("Reset pressing policy")}</button></div>
           <p className="hm-note">{tr("Saved with this tactic. Match preparation can override these settings for one opponent.")}</p>

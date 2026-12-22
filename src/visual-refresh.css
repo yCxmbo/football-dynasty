@@ -638,3 +638,10 @@ select.fd-input option,select.fd-input--select option { color:var(--ink); backgr
 .opp-matchups__duels>div>small { grid-column:1/-1;color:var(--ink-muted); }
 .opp-matchups .hm-note,.opp-matchups .pg-h { margin:0; }
 @media(max-width:670px){.opp-matchups__grid{grid-template-columns:1fr}.opp-matchups .movement-planner__pitch{width:100%;max-width:330px;justify-self:center}.opp-matchups .fd-seg{flex-wrap:wrap}}
+
+.tb__pi-actions { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin:8px 0; }
+.tb__pi-actions .hm-note { margin:0; flex:1 1 180px; }
+.tb__pi-warning { padding:8px 10px; border:1px solid #f4ad8955; background:#f4ad8910; color:#f4ad89; border-radius:7px; font-size:12px; }
+.tb__pirow { border-top:1px solid var(--line); padding:10px 0; }
+.tb__pirow .fd-seg { flex-wrap:wrap; max-width:100%; }
+.tb__pi-detail { font-size:12px; line-height:1.4; color:var(--ink-muted); margin:4px 0; grid-column:1/-1; }

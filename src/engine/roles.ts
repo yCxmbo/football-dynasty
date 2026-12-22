@@ -77,14 +77,23 @@ export const ROLES: RoleDef[] = [
   { id: 'wtf', name: 'Wide target forward', short: 'WTF', slots: [...WM, ...WF], duties: ['S', 'A'], keys: ['Heading', 'Strength', 'Jumping Reach', 'Bravery', 'Finishing'], w: [0.05, 0.15, 0.8], scorer: 2.6, special: 'target', desc: 'A big man on the flank: wins the long ball against a smaller full-back.' },
   { id: 'chf', name: 'Channel forward', short: 'CHF', slots: ST, duties: ['S', 'A'], keys: ['Pace', 'Off the Ball', 'Work Rate', 'Dribbling', 'Crossing', 'Finishing'], w: [0, 0.15, 0.85], scorer: 3.2, desc: 'Runs into the channels between full-back and centre-back to stretch the line.' },
   { id: 'raum', name: 'Raumdeuter', short: 'RMD', slots: WF, duties: ['A'], keys: ['Off the Ball', 'Anticipation', 'Decisions', 'Finishing', 'Composure'], w: [0, 0.1, 0.9], scorer: 3.5, bonus: { def: -0.005 }, desc: 'Finds unoccupied space and arrives in scoring positions instead of tracking back.' },
+  { id: 'scb', name: 'Stepping centre-back', short: 'SCB', slots: CB, duties: ['D', 'S'], keys: ['Anticipation', 'Decisions', 'Passing', 'Composure', 'Tackling', 'Positioning'], w: [0.70, 0.25, 0.05], scorer: 0.5, bonus: { mid: 0.006, def: -0.002 }, desc: 'Steps into midfield to offer a progressive outlet, leaving space behind if possession is lost.' },
+  { id: 'td', name: 'Touchline defender', short: 'TD', slots: [...FB, ...WB], duties: ['D', 'S'], keys: ['Marking', 'Positioning', 'Pace', 'Teamwork', 'Tackling', 'Passing'], w: [0.72, 0.23, 0.05], scorer: 0.4, bonus: { def: 0.004 }, desc: 'Holds the outside lane and provides a safe outlet instead of making frequent forward runs.' },
+  { id: 'prp', name: 'Press-resistant pivot', short: 'PRP', slots: [...DM, ...CM], duties: ['D', 'S'], keys: ['First Touch', 'Composure', 'Decisions', 'Balance', 'Passing', 'Technique'], w: [0.32, 0.65, 0.03], scorer: 0.5, bonus: { mid: 0.008 }, desc: 'Receives under pressure and recycles the ball while protecting the space in front of the defence.' },
+  { id: 'lam', name: 'Late-arriving midfielder', short: 'LAM', slots: [...CM, ...AM], duties: ['S', 'A'], keys: ['Off the Ball', 'Anticipation', 'Stamina', 'Finishing', 'Composure', 'Decisions'], w: [0.1, 0.48, 0.42], scorer: 2.1, desc: 'Times supporting runs into the box rather than occupying the forward line permanently.' },
+  { id: 'cw', name: 'Combination winger', short: 'CW', slots: [...WM, ...WF], duties: ['S', 'A'], keys: ['First Touch', 'Passing', 'Teamwork', 'Off the Ball', 'Vision', 'Dribbling'], w: [0.1, 0.45, 0.45], scorer: 1.9, bonus: { mid: 0.006 }, desc: 'Links short passes with midfield and the full-back to create space for a teammate.' },
+  { id: 'sof', name: 'Space-opening striker', short: 'SOS', slots: ST, duties: ['S'], keys: ['Off the Ball', 'Teamwork', 'First Touch', 'Passing', 'Decisions', 'Strength'], w: [0.04, 0.40, 0.56], scorer: 2.5, bonus: { att: 0.004 }, desc: 'Draws defenders out with supporting movement and links play for runners arriving behind.' },
 ];
 export const ROLE_BY_ID: Record<string, RoleDef> = Object.fromEntries(ROLES.map((r) => [r.id, r]));
 
 /** Individual instructions on top of a role. Whether they help depends on the player's attributes. */
-export interface PlayerInstr { shoot?: 'less' | 'more'; dribble?: 'less' | 'more'; pass?: 'safer' | 'riskier'; move?: 'hold' | 'forward'; press?: 'less' | 'more'; tackle?: 'harder'; width?: 'wide' | 'narrow'; roam?: 'yes'; cross?: 'deep' | 'byline' }
+export interface PlayerInstr { shoot?: 'less' | 'more'; dribble?: 'less' | 'more'; pass?: 'safer' | 'riskier'; move?: 'hold' | 'forward'; press?: 'less' | 'more'; tackle?: 'harder'; width?: 'wide' | 'narrow'; roam?: 'yes'; cross?: 'deep' | 'byline'; mentality?: 'cautious' | 'proactive'; marking?: 'tight' | 'screen'; receive?: 'feet' | 'space' }
 export interface SlotRole { role: string; duty: Duty; pi?: PlayerInstr }
 
 export const PLAYER_INSTR: Array<{ key: keyof PlayerInstr; label: string; options: Array<{ value: string; label: string }>; attr: string[]; desc: string }> = [
+  { key: 'mentality', label: 'Individual mentality', options: [{ value: 'cautious', label: 'Cautious' }, { value: 'proactive', label: 'Proactive' }], attr: ['Decisions', 'Off the Ball'], desc: 'Adjusts the player’s overall risk and unit contribution without changing the team mentality.' },
+  { key: 'marking', label: 'Marking approach', options: [{ value: 'tight', label: 'Tight marking' }, { value: 'screen', label: 'Screen passing lanes' }], attr: ['Marking', 'Positioning'], desc: 'Tight marking favours individual defending; screening protects passing lanes at the cost of attacking contribution.' },
+  { key: 'receive', label: 'Receiving preference', options: [{ value: 'feet', label: 'Receive to feet' }, { value: 'space', label: 'Receive into space' }], attr: ['First Touch', 'Off the Ball'], desc: 'Receiving to feet supports possession; movement into space increases attacking threat at the cost of control.' },
   { key: 'shoot', label: 'Shooting', options: [{ value: 'less', label: 'Less often' }, { value: 'more', label: 'More often' }], attr: ['Long Shots', 'Finishing'], desc: 'More shots from him: worth it with good Long Shots and Finishing, wasteful without.' },
   { key: 'dribble', label: 'Dribbling', options: [{ value: 'less', label: 'Less' }, { value: 'more', label: 'More' }], attr: ['Dribbling', 'Flair'], desc: 'Run at defenders: dangerous with good Dribbling, gives the ball away without. Less keeps possession.' },
   { key: 'pass', label: 'Passing', options: [{ value: 'safer', label: 'Safer' }, { value: 'riskier', label: 'Riskier' }], attr: ['Vision', 'Passing'], desc: 'Riskier passes create more with good Vision and Passing; safer passes keep the ball.' },
@@ -100,6 +109,9 @@ export const PLAYER_INSTR: Array<{ key: keyof PlayerInstr; label: string; option
 export function playerInstructionAllowed(role: string, key: keyof PlayerInstr): boolean {
   const r = ROLE_BY_ID[role];
   if (!r) return false;
+  if (key === 'mentality') return !r.slots.includes('GK');
+  if (key === 'marking') return !r.slots.includes('GK') && r.w[0] >= .2;
+  if (key === 'receive') return !r.slots.includes('GK') && !['nnd','nnfb','stp','cov','anc','hb'].includes(role);
   if (key === 'width' || key === 'cross') return r.slots.some(s => [...FB, ...WB, ...WM, ...WF].includes(s));
   if (key === 'roam') return !r.slots.includes('GK') && !['anc', 'hb', 'nnd', 'nnfb', 'eng'].includes(role);
   return true;
@@ -108,6 +120,14 @@ export function compatibleInstructions(role: string, pi?: PlayerInstr): PlayerIn
   if (!pi) return undefined;
   const result = Object.fromEntries(PLAYER_INSTR.filter(o => playerInstructionAllowed(role, o.key) && o.options.some(v => v.value === pi[o.key])).map(o => [o.key, pi[o.key]])) as PlayerInstr;
   return Object.keys(result).length ? result : undefined;
+}
+
+/** Both conflicting choices remain explicit; the engine applies their separate trade-offs. */
+export function individualInstructionConflicts(pi?:PlayerInstr):('risk-movement'|'mark-roam')[]{
+  const warnings:('risk-movement'|'mark-roam')[]=[];
+  if ((pi?.mentality==='cautious'&&pi.move==='forward')||(pi?.mentality==='proactive'&&pi.move==='hold')) warnings.push('risk-movement');
+  if (pi?.marking==='tight'&&pi.roam==='yes') warnings.push('mark-roam');
+  return warnings;
 }
 
 const DEFAULT_ROLE: Record<string, SlotRole> = {
@@ -142,7 +162,7 @@ export const roleFactor = (stars: number) => 0.96 + stars * 0.016;
 /** What a slot's role and duty add to each unit (shares sum to 1), and the player's share of the goals. */
 const shapeMemo = new Map<string, { w: [number, number, number]; scorer: number }>();
 export function slotShape(sr: SlotRole): { w: [number, number, number]; scorer: number } {
-  const key = sr.role + sr.duty + (sr.pi?.move ?? '') + (sr.pi?.shoot ?? '');
+  const key = [sr.role,sr.duty,sr.pi?.move??'',sr.pi?.shoot??'',sr.pi?.mentality??''].join('|');
   let v = shapeMemo.get(key);
   if (!v) { v = computeShape(sr); shapeMemo.set(key, v); }
   return v;
@@ -161,7 +181,10 @@ function computeShape(sr: SlotRole): { w: [number, number, number]; scorer: numb
   const step = 0.1;
   if (sr.pi?.move === 'hold' && r.id !== 'gk') { const fromA = Math.min(a, step); a -= fromA; const fromM = Math.min(m, step - fromA); m -= fromM; d += fromA + fromM; }
   else if (sr.pi?.move === 'forward' && r.id !== 'gk' && r.id !== 'sk') { const fromD = Math.min(d, step); d -= fromD; const fromM = Math.min(m, step - fromD); m -= fromM; a += fromD + fromM; }
-  const scorer = r.scorer * (sr.duty === 'A' ? 1.25 : sr.duty === 'D' ? 0.7 : 1) * (sr.pi?.shoot === 'more' ? 1.3 : sr.pi?.shoot === 'less' ? 0.7 : 1);
+  // Individual mentality is deliberately smaller than a duty or movement change.
+  if (sr.pi?.mentality === 'cautious' && !r.slots.includes('GK')) { const fromA=Math.min(a,.07);a-=fromA;const fromM=Math.min(m,.07-fromA);m-=fromM;d+=fromA+fromM; }
+  else if (sr.pi?.mentality === 'proactive' && !r.slots.includes('GK')) { const fromD=Math.min(d,.07);d-=fromD;const fromM=Math.min(m,.07-fromD);m-=fromM;a+=fromD+fromM; }
+  const scorer = r.scorer * (sr.pi?.mentality==='proactive'?1.10:sr.pi?.mentality==='cautious'?.90:1) * (sr.duty === 'A' ? 1.25 : sr.duty === 'D' ? 0.7 : 1) * (sr.pi?.shoot === 'more' ? 1.3 : sr.pi?.shoot === 'less' ? 0.7 : 1);
   return { w: [d, m, a], scorer };
 }
 
@@ -211,6 +234,12 @@ export function instrEffect(pi: PlayerInstr | undefined, attrs: Record<string, n
   if (!pi) return e;
   const a = (k: string) => attrs[k] ?? 10;
   const skill = (...ks: string[]) => ks.reduce((x, k) => x + a(k), 0) / ks.length - 12; // above 12 helps
+  if (pi.mentality==='cautious') {e.def*=1.004;e.att*=.994;}
+  else if (pi.mentality==='proactive') {e.att*=1.004+skill('Decisions','Off the Ball')*.0015;e.def*=.994;}
+  if (pi.marking==='tight') {e.def*=1+skill('Marking','Tackling')*.0025;e.mid*=.997;}
+  else if (pi.marking==='screen') {e.def*=1+skill('Positioning','Anticipation')*.0015;e.mid*=1.003;e.att*=.996;}
+  if (pi.receive==='feet') {e.mid*=1+skill('First Touch','Passing')*.002;e.att*=.996;}
+  else if (pi.receive==='space') {e.att*=1+skill('Off the Ball','Acceleration')*.0025;e.mid*=.996;}
   if (pi.shoot === 'more') e.att *= 1 + skill('Long Shots', 'Finishing') * 0.0025;
   if (pi.dribble === 'more') e.att *= 1 + skill('Dribbling', 'Flair') * 0.0025;
   else if (pi.dribble === 'less') e.mid *= 1.003;

@@ -3,7 +3,7 @@ import { roleMovement } from './role-movement';
 import { effectOf, styleFactor, WEATHER_WORD, type Conditions } from './weather';
 import { pName } from './namesakes';
 import { restartAttackFactor, restartDefenceFactor, restartReceiverFactor, restartCounterFactor } from './restart-layout';
-import { aerial, cornerFactor, cornerRecipientWeight, cornerExecution, defensiveCornerFactor, cornerCounterRisk, counterRisk, freeKickFactor, freeKickRecipientWeight, freeKickExecution, defensiveFreeKickFactor, throwInProfile, throwReceiverWeight, orderedTakers, specialistReceiverFactor, specialistDefenceFactor, specialistCounterCover, DEFAULT_ROUTINES, routineKey, routineLearningFactor, type RoutineKind, type Routines } from './routines';
+import { aerial, cornerFactor, cornerRecipientWeight, cornerExecution, defensiveCornerFactor, cornerCounterRisk, counterRisk, freeKickFactor, freeKickRecipientWeight, freeKickExecution, defensiveFreeKickFactor, throwInProfile, throwReceiverWeight, orderedTakers, specialistReceiverFactor, specialistDefenceFactor, specialistCounterCover, DEFAULT_ROUTINES, routineKey, routineLearningFactor, cornerRoutineForSide, hasCornerVariants, type CornerSide, type RoutineKind, type Routines } from './routines';
 import { partnershipMap, unitCohesion, type PartnershipMap } from './partnerships';
 import { learnedRoleFactor, roleKnowledge, type RoleKnowledge } from './role-familiarity';
 import { normalizedPhasePlans, phaseFormation, phaseRoleAt, phaseRoleField, phaseRolesInXiOrder, type PhaseRolePlan, type RolePhase } from './phase-roles';
@@ -330,12 +330,14 @@ function effectsFor(lm: LiveMatch) {
 /** Records a shot for the analysis (your matches only). Open-play chances count as counter-attacks in
     proportion to how much the side counters and how exposed the opponent is; worked out from the minute, not the
     random stream, so recording never changes a result. */
-function recordSetPiece(lm:LiveMatch,side:0|1,kind:SetPieceOutcome['kind'],xg:number,goal:boolean,takerId?:string,receiverId?:string) {
+function recordSetPiece(lm:LiveMatch,side:0|1,kind:SetPieceOutcome['kind'],xg:number,goal:boolean,takerId?:string,receiverId?:string,restartSide?:CornerSide) {
   if(!lm.analysis?.setPieceOutcomes)return;
   const a=side===0?lm.home:lm.away,d=side===0?lm.away:lm.home;
   const k=kind==='corner'?'corner':kind==='free kick'?'fk':kind==='throw-in'?'throwIn':undefined;
   const dk=k==='corner'?'cornerDefence':k==='fk'?'fkDefence':'throwDefence';
-  lm.analysis.setPieceOutcomes.push({side,minute:lm.minute,kind,attackKey:k?routineKey(a.routines??DEFAULT_ROUTINES,k):'penalty',defenceKey:k?routineKey(d.routines??DEFAULT_ROUTINES,dk):'penalty',xg,goal,takerId,receiverId});
+  const ar=k==='corner'?cornerRoutineForSide(a.routines,restartSide,'attack'):a.routines;
+  const dr=k==='corner'?cornerRoutineForSide(d.routines,restartSide,'defence'):d.routines;
+  lm.analysis.setPieceOutcomes.push({side,minute:lm.minute,kind,attackKey:k?routineKey(ar??DEFAULT_ROUTINES,k):'penalty',defenceKey:k?routineKey(dr??DEFAULT_ROUTINES,dk):'penalty',xg,goal,takerId,receiverId,...(restartSide?{restartSide}:{})});
 }
 function noteRoutine(lm:LiveMatch,si:0|1,kind:RoutineKind,r:Routines|undefined) {
   if(!lm.analysis)return;
@@ -646,28 +648,29 @@ export function tick(lm: LiveMatch) {
     }
     if (rng.chance(5 * press[si] * ef.corners * per)) {
       lm.stats.corners[si]++;
-      noteRoutine(lm,si as 0|1,'corner',s.routines);noteRoutine(lm,(1-si) as 0|1,'cornerDefence',other.routines);
-      const side = s.routines?.takerPriorities?.cornerLeft?.length || s.routines?.takerPriorities?.cornerRight?.length ? (rng.chance(0.5) ? 'left' : 'right') : undefined;
+      const side:CornerSide|undefined = s.routines?.takerPriorities?.cornerLeft?.length || s.routines?.takerPriorities?.cornerRight?.length || hasCornerVariants(s.routines,'attack') || hasCornerVariants(other.routines,'defence') ? (rng.chance(0.5) ? 'left' : 'right') : undefined;
       const tk = setPieceTaker(lm, s, 'corner', side);
-      const R = s.routines;
+      const R = cornerRoutineForSide(s.routines,side,'attack');
+      const D = cornerRoutineForSide(other.routines,side,'defence');
+      noteRoutine(lm,si as 0|1,'corner',R);noteRoutine(lm,(1-si) as 0|1,'cornerDefence',D);
       const candidates = recipients.filter((x) => x !== tk);
       if (tk && candidates.length) {
         const edge = R?.corner === 'edge' || R?.corner === 'second-ball';
-        const outlet = other.routines?.cornerOutlet;
+        const outlet = D?.cornerOutlet;
         const defenders = onPitch(other).map(id=>lm.players[id]).filter(p=>POS_GROUP[p.pos]!=='GK');
         const forward = defenders.find(p=>p.id===outlet);
-        const protection = defensiveCornerFactor(other.routines,R,defenders.filter(p=>p!==forward).map(p=>p.fa??p.attrs),!!forward) * specialistDefenceFactor(other.routines,R,defenders.filter(p=>p!==forward).map(p=>({id:p.id,attrs:p.fa??p.attrs}))) * restartDefenceFactor(other.routines,'cornerDefence',R,defenders.filter(p=>p!==forward).map(p=>({id:p.id,attrs:p.fa??p.attrs})));
-        const p = cornerChance(tk) * (R ? cornerFactor(R, aerialOf(lm, s)) : 1) * (edge ? 1 : we.setPiece) * protection * restartAttackFactor(R,'corner',candidates.map(p=>({id:p.id,attrs:p.fa??p.attrs}))) * routineLearningFactor(R,'corner') * routineLearningFactor(other.routines,'cornerDefence');
+        const protection = defensiveCornerFactor(D,R,defenders.filter(p=>p!==forward).map(p=>p.fa??p.attrs),!!forward) * specialistDefenceFactor(D,R,defenders.filter(p=>p!==forward).map(p=>({id:p.id,attrs:p.fa??p.attrs}))) * restartDefenceFactor(D,'cornerDefence',R,defenders.filter(p=>p!==forward).map(p=>({id:p.id,attrs:p.fa??p.attrs})));
+        const p = cornerChance(tk) * (R ? cornerFactor(R, aerialOf(lm, s)) : 1) * (edge ? 1 : we.setPiece) * protection * restartAttackFactor(R,'corner',candidates.map(p=>({id:p.id,attrs:p.fa??p.attrs}))) * routineLearningFactor(R,'corner') * routineLearningFactor(D,'cornerDefence');
         const shooter = rng.weighted(candidates, (x) => cornerRecipientWeight(R, x.id, x.fa ?? x.attrs, edge ? (x.fa?.['Long Shots'] ?? 10) ** 2 : x.attrs.Heading * (POS_GROUP[x.pos] === 'CB' || POS_GROUP[x.pos] === 'ST' ? 2 : 1) * (roleAt(s, x.id) === 'tf' ? 2 : 1)) * specialistReceiverFactor(R,x.id,x.fa??x.attrs,'corner') * restartReceiverFactor(R,'corner',x.id));
         const execution = cornerExecution(R, shooter.fa ?? shooter.attrs);
         lm.stats.xg[si] += p;
         const scored = rng.chance(setPieceConversion(p, execution, shooter.attrs.Composure, reflexes));
-        recordSetPiece(lm,si as 0|1,'corner',p,scored,tk.id,shooter.id);
+        recordSetPiece(lm,si as 0|1,'corner',p,scored,tk.id,shooter.id,side);
         if (scored) {
           noteChance(lm, si as 0 | 1, 'corner', true, surname(shooter.name));
           scoreSetPiece(shooter, tk, 'goal', R?.corner === 'second-ball' ? `${shooter.name} reacts first to the loose clearance and scores!` : edge ? `A short corner, cut back to ${shooter.name}, who drills it in from the edge of the box!` : `${tk.name} whips in the corner and ${shooter.name} heads it home!`);
         } else if (R || forward) breakAway(lm, rng, key, R ?? {corner:'mixed',fk:'mixed',bodies:'normal'}, m, forward, tk.id);
-      } else recordSetPiece(lm,si as 0|1,'corner',0,false,tk?.id);
+      } else recordSetPiece(lm,si as 0|1,'corner',0,false,tk?.id,undefined,side);
     }
     // Explicitly configured throw-ins simulate a small attacking subset, not all touchline restarts.
     const throwRoutine = s.routines;

@@ -4,8 +4,39 @@ import { restartLayoutKey, type RestartLayout } from './restart-layout';
 export type CornerRoutine = 'mixed' | 'near' | 'far' | 'short' | 'edge' | 'central' | 'second-ball';
 export type FreeKickRoutine = 'mixed' | 'shoot' | 'cross' | 'near' | 'far' | 'short';
 export type Bodies = 'fewer' | 'normal' | 'more';
-export interface Routines { layouts?: Partial<Record<RoutineKind,RestartLayout>>; familiarity?: { clubId: string; scores: Record<string,number> }; specialists?: Partial<Record<SpecialistDuty,string>>; takerPriorities?: Partial<Record<TakerPriorityKind, string[]>>; throwIn?: 'mixed' | 'short' | 'long' | 'quick'; throwTarget?: string; throwTaker?: string; throwDefence?: 'mixed' | 'press' | 'aerial' | 'compact'; fkTarget?: string; fkDefence?: 'mixed' | 'wall' | 'aerial' | 'short-cover'; cornerMarking?: 'mixed' | 'zonal' | 'man' | 'hybrid'; cornerPosts?: 'none' | 'near' | 'far' | 'both'; cornerOutlet?: string; cornerTarget?: string; cornerDelivery?: 'mixed' | 'inswing' | 'outswing'; corner: CornerRoutine; fk: FreeKickRoutine; bodies: Bodies }
+export type CornerSide = 'left'|'right';
+export interface CornerAttackVariant {corner:CornerRoutine; bodies:Bodies; cornerDelivery?:Routines['cornerDelivery']; cornerTarget?:string; layout?:RestartLayout}
+export interface CornerDefenceVariant {cornerMarking?:Routines['cornerMarking']; cornerPosts?:Routines['cornerPosts']; cornerOutlet?:string; layout?:RestartLayout}
+export interface CornerSideVariant {attack?:CornerAttackVariant; defence?:CornerDefenceVariant}
+export interface Routines { cornerVariants?:Partial<Record<CornerSide,CornerSideVariant>>; layouts?: Partial<Record<RoutineKind,RestartLayout>>; familiarity?: { clubId: string; scores: Record<string,number> }; specialists?: Partial<Record<SpecialistDuty,string>>; takerPriorities?: Partial<Record<TakerPriorityKind, string[]>>; throwIn?: 'mixed' | 'short' | 'long' | 'quick'; throwTarget?: string; throwTaker?: string; throwDefence?: 'mixed' | 'press' | 'aerial' | 'compact'; fkTarget?: string; fkDefence?: 'mixed' | 'wall' | 'aerial' | 'short-cover'; cornerMarking?: 'mixed' | 'zonal' | 'man' | 'hybrid'; cornerPosts?: 'none' | 'near' | 'far' | 'both'; cornerOutlet?: string; cornerTarget?: string; cornerDelivery?: 'mixed' | 'inswing' | 'outswing'; corner: CornerRoutine; fk: FreeKickRoutine; bodies: Bodies }
 export const DEFAULT_ROUTINES: Routines = { corner: 'mixed', fk: 'mixed', bodies: 'normal' };
+
+/** Both flank diagrams are stored in canonical near-side coordinates (delivery from the left).
+ * A right-side diagram mirrors x visually; the same model interprets both. */
+export const CORNER_SIDES:CornerSide[]=['left','right'];
+export function hasCornerVariants(r:Routines|undefined,phase:'attack'|'defence'):boolean {
+  return CORNER_SIDES.some(side=>!!r?.cornerVariants?.[side]?.[phase]);
+}
+export function cornerRoutineForSide(r:Routines|undefined,side:CornerSide|undefined,phase:'attack'|'defence'):Routines|undefined {
+  const variant=side?r?.cornerVariants?.[side]?.[phase]:undefined;
+  if(!r||!variant)return r;
+  const {layout,...settings}=variant;
+  const kind=phase==='attack'?'corner':'cornerDefence';
+  // An enabled variant owns its layout and receiver/outlet even when set to automatic.
+  const reset=phase==='attack'?{cornerTarget:undefined,cornerDelivery:undefined}:{cornerMarking:undefined,cornerPosts:undefined,cornerOutlet:undefined};
+  return {...r,...reset,...settings,layouts:{...r.layouts,[kind]:layout}};
+}
+export function enableCornerVariant(r:Routines,side:CornerSide,phase:'attack'|'defence') {
+  const variants=r.cornerVariants??={},v=variants[side]??={};
+  if(phase==='attack'&&!v.attack)v.attack={corner:r.corner,bodies:r.bodies,cornerDelivery:r.cornerDelivery,cornerTarget:r.cornerTarget,layout:r.layouts?.corner?.map(p=>({...p}))};
+  if(phase==='defence'&&!v.defence)v.defence={cornerMarking:r.cornerMarking,cornerPosts:r.cornerPosts,cornerOutlet:r.cornerOutlet,layout:r.layouts?.cornerDefence?.map(p=>({...p}))};
+}
+export function disableCornerVariant(r:Routines,side:CornerSide,phase:'attack'|'defence'){
+  const v=r.cornerVariants?.[side];if(!v)return;
+  delete v[phase];
+  if(!v.attack&&!v.defence)delete r.cornerVariants![side];
+}
+export function cornerDisplayX(x:number,side:CornerSide|undefined):number{return side==='right'?100-x:x;}
 
 export const CORNERS: Array<{ id: CornerRoutine; label: string; desc: string }> = [
   { id: 'mixed', label: 'Mixed', desc: 'The taker picks: the usual balance.' },
@@ -232,6 +263,12 @@ export function routineKey(r:Routines,kind:RoutineKind):string {
   const settings=kind==='corner'?[r.corner,r.cornerDelivery??'mixed',r.bodies]:kind==='fk'?[r.fk,r.bodies]:kind==='throwIn'?[r.throwIn??'mixed']:kind==='cornerDefence'?[r.cornerMarking??'mixed',r.cornerPosts??'none']:kind==='fkDefence'?[r.fkDefence??'mixed']:[r.throwDefence??'mixed'];
   const layout=restartLayoutKey(r.layouts?.[kind]);
   return [kind,...settings,...(layout?['layout',layout]:[])].join(':');
+}
+/** Training shares the usual gain across distinct active flank configurations. */
+export function activeRoutineKeys(r:Routines,kind:RoutineKind):string[]{
+  if(kind!=='corner'&&kind!=='cornerDefence')return [routineKey(r,kind)];
+  const phase=kind==='corner'?'attack':'defence';
+  return [...new Set(CORNER_SIDES.map(side=>routineKey(cornerRoutineForSide(r,side,phase)??r,kind)))];
 }
 export function routineKnowledge(r:Routines|undefined,kind:RoutineKind,clubId?:string):number {
   if(!r?.familiarity||(clubId!==undefined&&r.familiarity.clubId!==clubId))return 50;

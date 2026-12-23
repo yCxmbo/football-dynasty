@@ -7,7 +7,7 @@ import { useState } from 'react';
 import { squadOf } from '../engine/game';
 import { captainOf, setCaptain, setTaker, takersOf } from '../engine/leadership';
 import type { GameState, Player } from '../engine/types';
-import { BODIES, CORNERS, DEFAULT_ROUTINES, defensiveCornerFactor, estimateCorners, FREE_KICKS, ROUTINE_KINDS, routineKnowledge, SPECIALIST_DUTIES, specialistQuality, specialistDefenceFactor, type SpecialistDuty, type TakerPriorityKind, type Routines as R } from '../engine/routines';
+import { BODIES, CORNERS, DEFAULT_ROUTINES, defensiveCornerFactor, estimateCorners, FREE_KICKS, ROUTINE_KINDS, routineKnowledge, hasCornerVariants, SPECIALIST_DUTIES, specialistQuality, specialistDefenceFactor, type SpecialistDuty, type TakerPriorityKind, type Routines as R } from '../engine/routines';
 import { tr } from '../i18n';
 
 type Kind = 'pen' | 'fk' | 'corner';
@@ -84,6 +84,7 @@ function Routines({ g, update }: { g: GameState; update: (fn: (d: GameState) => 
       <h3 className="pg-h" style={{ marginTop: 16 }}>{tr("Set-piece routines")}</h3>
       <p className="hm-note">Routine familiarity grows through set-piece training and competitive match usage. Changing a routine restores its own learned score or the neutral starting value of 50%.</p>
       <div className="training-readiness__grid">{ROUTINE_KINDS.map(k=><div key={k}><span className="fd-label">{{corner:'Attacking corners',fk:'Attacking free kicks',throwIn:'Attacking throw-ins',cornerDefence:'Defending corners',fkDefence:'Defending free kicks',throwDefence:'Defending throw-ins'}[k]}</span><strong>{Math.round(routineKnowledge(r,k,g.userClubId))}%</strong><progress max={100} value={routineKnowledge(r,k,g.userClubId)} aria-label={k+' familiarity'}/></div>)}</div>
+      {(hasCornerVariants(r,'attack')||hasCornerVariants(r,'defence'))&&<p className="hm-note">{tr("Estimates and familiarity here show the general corner setup. Flank-specific previews are in the pitch designer.")}</p>}
       <p className="hm-note" style={{ marginTop: 0 }}>{tr("Expected goals from ten corners with your current eleven")}{taker ? tr(" and {0} taking them", { 0: taker.name }) : ''}{tr(" are shown beside each corner routine.")}</p>
       {seg('Corners', r.corner, CORNERS, (v) => set({ corner: v }), (id) => est(id).toFixed(2))}
       <div className="sp-grid">

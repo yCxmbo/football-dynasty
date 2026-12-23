@@ -9,6 +9,7 @@ export function setPieceReport(fixtures:Fixture[],clubId:string,limit=0){
   const tracked=window.filter(f=>Array.isArray(f.result?.analysis?.setPieceOutcomes));
   const totals={for:empty(),against:empty()};
   const kinds=Object.fromEntries(SET_PIECE_KINDS.map(k=>[k,{for:empty(),against:empty()}])) as Record<SetPieceOutcome['kind'],{for:Totals;against:Totals}>;
+  const cornerFlanks={left:{for:empty(),against:empty()},right:{for:empty(),against:empty()},unknown:{for:empty(),against:empty()}};
   const routines={attack:{} as Record<string,Totals>,defence:{} as Record<string,Totals>};
   const players:Record<string,{deliveries:number;receipts:number;goals:number;assists:number}>={};
   const trend=tracked.map(f=>{
@@ -16,6 +17,7 @@ export function setPieceReport(fixtures:Fixture[],clubId:string,limit=0){
     for(const o of f.result!.analysis!.setPieceOutcomes!){
       const direction=o.side===side?'for':'against';
       add(totals[direction],o);add(kinds[o.kind][direction],o);add(row[direction],o);
+      if(o.kind==='corner')add(cornerFlanks[o.restartSide??'unknown'][direction],o);
       const group=direction==='for'?routines.attack:routines.defence;
       const key=direction==='for'?o.attackKey:o.defenceKey;
       add(group[key]??=empty(),o);
@@ -27,6 +29,6 @@ export function setPieceReport(fixtures:Fixture[],clubId:string,limit=0){
     }
     return row;
   }).reverse();
-  return {played:window.length,tracked:tracked.length,totals,kinds,routines,players,trend};
+  return {played:window.length,tracked:tracked.length,totals,kinds,cornerFlanks,routines,players,trend};
 }
 export function conversionRate(t:Totals){return t.attempts?100*t.goals/t.attempts:null;}

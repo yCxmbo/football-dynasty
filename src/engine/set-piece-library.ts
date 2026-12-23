@@ -1,4 +1,4 @@
-import {DEFAULT_ROUTINES, ROUTINE_KINDS, type Routines} from './routines';
+import {DEFAULT_ROUTINES, ROUTINE_KINDS, CORNER_SIDES, type Routines} from './routines';
 import {normalizeRestartLayout} from './restart-layout';
 
 export const SET_PIECE_PLAN_LIMIT=12;
@@ -23,6 +23,11 @@ export function snapshotSetPieces(r:Routines|undefined):SetPiecePlan['settings']
       if(layout)layouts[kind]=layout;
     }
     copy.layouts=layouts;
+  }
+  for(const side of CORNER_SIDES){
+    const v=copy.cornerVariants?.[side];
+    if(v?.attack)v.attack.layout=normalizeRestartLayout(v.attack.layout);
+    if(v?.defence)v.defence.layout=normalizeRestartLayout(v.defence.layout);
   }
   return copy;
 }

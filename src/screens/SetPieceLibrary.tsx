@@ -1,6 +1,6 @@
 import {useState} from 'react';
 import type {GameState} from '../engine/types';
-import {CORNERS,FREE_KICKS,ROUTINE_KINDS,routineKnowledge} from '../engine/routines';
+import {CORNERS,FREE_KICKS,ROUTINE_KINDS,activeRoutineKeys} from '../engine/routines';
 import {deleteSetPiecePlan,loadSetPiecePlan,renameSetPiecePlan,replaceSetPiecePlan,saveSetPiecePlan,setPiecePlans,validSetPieceName,SET_PIECE_NAME_LIMIT,SET_PIECE_PLAN_LIMIT} from '../engine/set-piece-library';
 import {tr} from '../i18n';
 
@@ -21,10 +21,13 @@ export default function SetPieceLibrary({g,update}:{g:GameState;update:(fn:(d:Ga
     {plans.length?<div className="set-piece-library__cards" role="group" aria-label={tr("Saved set-piece plans")}>
       {plans.map(p=>{
         const layoutCount=ROUTINE_KINDS.filter(k=>p.settings.layouts?.[k]?.length).length;
-        const knowledge=ROUTINE_KINDS.reduce((n,k)=>n+routineKnowledge({...p.settings,familiarity:g.routines?.familiarity},k,g.userClubId),0)/ROUTINE_KINDS.length;
+        const keys=ROUTINE_KINDS.flatMap(k=>activeRoutineKeys(p.settings,k));
+        const scores:Record<string,number>=g.routines?.familiarity?.clubId===g.userClubId?g.routines.familiarity.scores:{};
+        const knowledge=keys.reduce((n,k)=>n+Math.max(0,Math.min(100,scores[k]??50)),0)/keys.length;
+        const flankCount=Object.values(p.settings.cornerVariants??{}).reduce((n,v)=>n+Number(!!v?.attack)+Number(!!v?.defence),0);
         return <button key={p.name} type="button" className={'set-piece-library__card'+(picked?.name===p.name?' is-selected':'')} aria-pressed={picked?.name===p.name} onClick={()=>choose(p.name)}>
           <strong>{p.name}</strong><span>{tr(CORNERS.find(o=>o.id===p.settings.corner)?.label??p.settings.corner)} · {tr(FREE_KICKS.find(o=>o.id===p.settings.fk)?.label??p.settings.fk)}</span>
-          <div className="set-piece-library__meter"><small>{tr("Custom layouts")} {layoutCount}/6</small><small>{tr("Familiarity")} {Math.round(knowledge)}%</small></div>
+          <div className="set-piece-library__meter"><small>{tr("Custom layouts")} {layoutCount}/6{flankCount?(' · '+tr("Corner flank overrides")+' '+flankCount+'/4'):''}</small><small>{tr("Familiarity")} {Math.round(knowledge)}%</small></div>
           <progress max={100} value={knowledge} aria-label={tr("Familiarity")}/>
         </button>;
       })}

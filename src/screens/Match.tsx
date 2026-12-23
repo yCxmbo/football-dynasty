@@ -7,14 +7,14 @@ import { badgeUrl } from './badge';
 import InstructionsPanel from './InstructionsPanel';
 import PressingPolicyPanel from './PressingPolicyPanel';
 import { normalizePressingPolicy } from '../engine/pressing-traps';
-import { DEFAULT_INSTRUCTIONS } from '../engine/instructions';
+import { AUTOMATION_ACTIONS } from '../engine/tactical-automation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import AssistantCard from './Assistant';
 import { staffRating } from '../engine/staff';
 import { KeyEventAnnouncer, matchSummary, setTextMatch, TextMatch, textMatchOn } from './TextMatch';
 import { FD } from '../ds';
 import { compInfo } from '../engine/competitions';
-import { changePhaseShape, changeTactic, changeLivePressing, resetLivePressing, MAX_SUBS, OPP_INSTR, ratingOf, setOppInstr, shout, SHOUTS, shoutCooldown, substitute, tick, type LiveMatch, type OppInstr, TALKS, talkDue, teamTalk } from '../engine/live';
+import { setLiveInstructions, setLiveAutomation, changePhaseShape, changeTactic, changeLivePressing, resetLivePressing, MAX_SUBS, OPP_INSTR, ratingOf, setOppInstr, shout, SHOUTS, shoutCooldown, substitute, tick, type LiveMatch, type OppInstr, TALKS, talkDue, teamTalk } from '../engine/live';
 import { tacticsOf, availableFormations } from '../engine/tactics';
 import { formationLabel, slotsOf, type Formation } from '../engine/match';
 import type { GameState, MatchStats } from '../engine/types';
@@ -162,11 +162,11 @@ export default function Match({ g, id, live, setLive, go, onFinish }: {
             <span className="pg-h" style={{ margin: 0 }}>{tr("Tactic")}</span>
             <div className="fd-seg" role="radiogroup" aria-label={tr("Switch tactic")}>
               {tacticsOf(structuredClone({ tactics: g.tactics, formation: g.formation, roles: g.roles, attFormation: g.attFormation, defFormation: g.defFormation, instructions: g.instructions }) as GameState).slots.map((tc, i) => (
-                <button key={i} type="button" role="radio" aria-checked={side.formation === tc.formation && side.attFormation === tc.attFormation && side.defFormation === tc.defFormation && JSON.stringify(side.roles) === JSON.stringify(tc.roles) && JSON.stringify(side.attRoles) === JSON.stringify(tc.attRoles) && JSON.stringify(side.defRoles) === JSON.stringify(tc.defRoles) && JSON.stringify(side.movementPolicy) === JSON.stringify(tc.movement) && ((side.pressingOverride??!!side.pressingPlan)||JSON.stringify(normalizePressingPolicy(side.pressingPlan))===JSON.stringify(normalizePressingPolicy(tc.pressing)))} className={'fd-seg__opt' + (side.formation === tc.formation && side.attFormation === tc.attFormation && side.defFormation === tc.defFormation && JSON.stringify(side.roles) === JSON.stringify(tc.roles) && JSON.stringify(side.attRoles) === JSON.stringify(tc.attRoles) && JSON.stringify(side.defRoles) === JSON.stringify(tc.defRoles) && JSON.stringify(side.movementPolicy) === JSON.stringify(tc.movement) && ((side.pressingOverride??!!side.pressingPlan)||JSON.stringify(normalizePressingPolicy(side.pressingPlan))===JSON.stringify(normalizePressingPolicy(tc.pressing))) ? ' is-on' : '')}
+                <button key={i} type="button" role="radio" aria-checked={side.formation === tc.formation && side.attFormation === tc.attFormation && side.defFormation === tc.defFormation && JSON.stringify(side.roles) === JSON.stringify(tc.roles) && JSON.stringify(side.attRoles) === JSON.stringify(tc.attRoles) && JSON.stringify(side.defRoles) === JSON.stringify(tc.defRoles) && JSON.stringify(side.movementPolicy) === JSON.stringify(tc.movement) && JSON.stringify(side.automation?.plan)===JSON.stringify(tc.automation?.rules?.length?tc.automation:undefined) && ((side.pressingOverride??!!side.pressingPlan)||JSON.stringify(normalizePressingPolicy(side.pressingPlan))===JSON.stringify(normalizePressingPolicy(tc.pressing)))} className={'fd-seg__opt' + (side.formation === tc.formation && side.attFormation === tc.attFormation && side.defFormation === tc.defFormation && JSON.stringify(side.roles) === JSON.stringify(tc.roles) && JSON.stringify(side.attRoles) === JSON.stringify(tc.attRoles) && JSON.stringify(side.defRoles) === JSON.stringify(tc.defRoles) && JSON.stringify(side.movementPolicy) === JSON.stringify(tc.movement) && JSON.stringify(side.automation?.plan)===JSON.stringify(tc.automation?.rules?.length?tc.automation:undefined) && ((side.pressingOverride??!!side.pressingPlan)||JSON.stringify(normalizePressingPolicy(side.pressingPlan))===JSON.stringify(normalizePressingPolicy(tc.pressing))) ? ' is-on' : '')}
                   title={`${tc.name}: ${formationLabel(tc.formation)}`} onClick={() => setLive((prev) => {
                     if (!prev) return prev;
                     const next = structuredClone(prev.lm);
-                    changeTactic(next, view.key as 'home' | 'away', { formation: tc.formation, attFormation: tc.attFormation, defFormation: tc.defFormation, roles: tc.roles, attRoles:tc.attRoles, defRoles:tc.defRoles, pressing:tc.pressing, movement:tc.movement, instr: tc.instr, name: tc.name });
+                    changeTactic(next, view.key as 'home' | 'away', { formation: tc.formation, attFormation: tc.attFormation, defFormation: tc.defFormation, roles: tc.roles, attRoles:tc.attRoles, defRoles:tc.defRoles, pressing:tc.pressing, movement:tc.movement, automation:tc.automation, instr: tc.instr, name: tc.name });
                     return { ...prev, lm: next };
                   })}>{trMsg(tc.name)} · {formationLabel(tc.formation)}</button>
               ))}
@@ -179,11 +179,14 @@ export default function Match({ g, id, live, setLive, go, onFinish }: {
               onChange={v=>setLive(prev=>{if(!prev||prev.lm.done)return prev;const next=structuredClone(prev.lm);changePhaseShape(next,view.key as 'home'|'away',phase,(v as Formation)||undefined);return {...prev,lm:next};})}/>)}
             <button type="button" className="pg-link" onClick={() => setAllInstr((v) => !v)}>{allInstr ? tr("Fewer instructions") : tr("More instructions")}</button>
           </div>
+          {side.automation&&<div className="opp__prep">
+            <div className="tactical-library__head"><strong>{tr("Conditional match plan")}</strong><button type="button" className="tactical-secondary" onClick={()=>setLive(prev=>{if(!prev)return prev;const next=structuredClone(prev.lm),key=view.key as 'home'|'away';setLiveAutomation(next,key,!next[key].automation?.enabled);return {...prev,lm:next};})}>{side.automation.enabled?tr("Pause automation"):tr("Resume automation")}</button></div>
+            <p className="hm-note" role="status">{!side.automation.enabled?tr("Manual control"):side.automation.active===null?tr("Baseline instructions active"):tr("Rule {0}: {1} · since {2}′",{0:side.automation.active+1,1:tr(AUTOMATION_ACTIONS.find(a=>a.value===side.automation!.plan.rules[side.automation!.active!].action)?.label??''),2:side.automation.since??lm.minute})}</p>
+          </div>}
           <InstructionsPanel compact keys={allInstr ? undefined : ['mentality', 'passing', 'tempo', 'press', 'line']} value={side.instr} onChange={(c) => setLive((prev) => {
             if (!prev) return prev;
             const next = structuredClone(prev.lm);
-            const s = next[view.key as 'home' | 'away'];
-            s.instr = { ...(s.instr ?? DEFAULT_INSTRUCTIONS), ...c };
+            setLiveInstructions(next,view.key as 'home'|'away',c);
             return { ...prev, lm: next };
           })} />
           {allInstr&&<div className="pressing-policy-section"><div className="tactical-library__head"><h3 className="pg-h">{tr("Pressing traps and triggers")}</h3>{(side.pressingOverride??!!side.pressingPlan)&&<button type="button" className="pg-link" onClick={()=>setLive(prev=>{if(!prev||prev.lm.done)return prev;const next=structuredClone(prev.lm);resetLivePressing(next,view.key as 'home'|'away');return {...prev,lm:next};})}>{tr("Use saved pressing policy")}</button>}</div><PressingPolicyPanel value={side.pressingPlan} onChange={v=>setLive(prev=>{if(!prev||prev.lm.done)return prev;const next=structuredClone(prev.lm);changeLivePressing(next,view.key as 'home'|'away',v);return {...prev,lm:next};})}/></div>}

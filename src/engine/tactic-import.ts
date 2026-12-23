@@ -14,6 +14,6 @@ export function importTactic(s:GameState,text:string):boolean{
   if(!p||!canImportTactic(s,p))return false;
   const ts=tacticsOf(s),shapes=newShapes(s,p);
   ts.customFormations=[...(ts.customFormations??[]),...shapes];
-  ts.slots.push({...p,name:uniqueShareName(p.name,ts.slots.map(t=>t.name),24),fam:30});
+  ts.slots.push({...p,...(p.automation?{automation:{...p.automation,enabled:false}}:{}),name:uniqueShareName(p.name,ts.slots.map(t=>t.name),24),fam:30});
   return true;
 }

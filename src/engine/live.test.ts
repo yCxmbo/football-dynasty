@@ -1,12 +1,32 @@
 import { describe, expect, it } from 'vitest';
 import { nextUserFixture, newGame, playMatchday, squadOf, startUserMatch, userFixture, userLineup } from './game';
-import { MAX_SUBS, openPlayConversion, penaltyConversion, setPieceConversion, runToEnd, substitute, tick, toResult } from './live';
+import {setTacticAutomation,tacticsOf} from './tactics';
+import { changeTactic,setLiveAutomation,setLiveInstructions,MAX_SUBS, openPlayConversion, penaltyConversion, setPieceConversion, runToEnd, substitute, tick, toResult } from './live';
 import type { GameState } from './types';
 
 const game = () => newGame({ seed: 77, userClubId: 'ash', managerName: 'Test', currency: 'EUR' });
 const toUserMatch = (s: GameState) => { while (!userFixture(s)) playMatchday(s); };
 
 describe('live match', () => {
+  it('carries conditional plans into the match, applies score-relative changes and respects manual controls',()=>{
+    const s=game();toUserMatch(s);
+    const plan={enabled:true,rules:[{after:10,score:'trailing',context:'any',action:'chase'}]} as const;
+    setTacticAutomation(s,{enabled:plan.enabled,rules:[...plan.rules]});
+    const lm=startUserMatch(s)!,key=lm.home.user?'home':'away',other=key==='home'?'away':'home',si=key==='home'?0:1;
+    const baseline={...lm[key].instr!};lm.minute=9;lm.score[1-si]=1;tick(lm);
+    expect(lm[key].instr?.mentality).toBe('attacking');
+    expect(lm[other].automation).toBeUndefined();
+    setLiveAutomation(lm,key,false);expect(lm[key].instr).toEqual(baseline);
+    lm.score[si]=0;lm.score[1-si]=2;setLiveAutomation(lm,key,true);
+    expect(lm[key].instr?.mentality).toBe('attacking');
+    setLiveInstructions(lm,key,{tempo:'slow'});tick(lm);
+    expect(lm[key].automation?.enabled).toBe(false);
+    expect(lm[key].instr?.tempo).toBe('slow');
+    expect(tacticsOf(s).slots[tacticsOf(s).active].automation?.enabled).toBe(true);
+    changeTactic(lm,key,{...tacticsOf(s).slots[1],automation:undefined});
+    expect(lm[key].automation).toBeUndefined();
+  });
+
   it('a substitution swaps the player, counts, and shows up in the stored result', () => {
     const s = game();
     toUserMatch(s);

@@ -10,13 +10,13 @@ import {tacticsOf,MAX_TACTICS,switchTactic} from './tactics';
 describe('tactic sharing in careers',()=>{
   it('adds a new tactic atomically, registers its embedded shape and leaves the active XI unchanged until switched',()=>{
     const s=newGame({seed:141,userClubId:'ash',managerName:'Test',currency:'EUR'}),ts=tacticsOf(s),formation=createCustomFormation('Shared shape',slotsOf('4-3-3'),layoutOf('4-3-3'))!;
-    const text=exportTactic({name:ts.slots[0].name,formation,roles:fixRoles(formation),instr:{...DEFAULT_INSTRUCTIONS,tempo:'fast'},fam:100,lineup:['foreign']});
+    const text=exportTactic({name:ts.slots[0].name,formation,roles:fixRoles(formation),instr:{...DEFAULT_INSTRUCTIONS,tempo:'fast'},fam:100,lineup:['foreign'],automation:{enabled:true,rules:[{after:65,score:'trailing',context:'any',action:'chase'}]}});
     const before=[...s.lineup],active=ts.active;
     expect(importTactic(s,text)).toBe(true);
     expect(ts.active).toBe(active);expect(s.lineup).toEqual(before);
     expect(ts.customFormations).toContain(formation);
     const imported=ts.slots[ts.slots.length-1];
-    expect(imported.name).not.toBe(ts.slots[0].name);expect(imported.fam).toBe(30);expect(imported.lineup).toBeUndefined();
+    expect(imported.name).not.toBe(ts.slots[0].name);expect(imported.fam).toBe(30);expect(imported.lineup).toBeUndefined();expect(imported.automation).toEqual({enabled:false,rules:[{after:65,score:'trailing',context:'any',action:'chase'}]});
     switchTactic(s,ts.slots.length-1);expect(s.formation).toBe(formation);expect(s.instructions?.tempo).toBe('fast');expect(s.lineup).not.toContain('foreign');
     while(ts.slots.length<MAX_TACTICS)expect(importTactic(s,text)).toBe(true);
     const saved=JSON.stringify(ts);expect(importTactic(s,text)).toBe(false);expect(JSON.stringify(ts)).toBe(saved);

@@ -6,7 +6,7 @@
      their attacker having a fine game → man-mark him
    A better assistant (staff rating) spots things sooner and picks better; a weak one is slower and sometimes picks
    the second-best substitute. He only reads the match: simmed matches never ask him, so results don't change. */
-import { setOppInstr, substitute, conditionFactor, MAX_SUBS, ratingOf, type LiveMatch } from './live';
+import { setLiveInstructions, setOppInstr, substitute, conditionFactor, MAX_SUBS, ratingOf, type LiveMatch } from './live';
 import { POS_GROUP } from './ratings';
 import { createRng } from './rng';
 import type { Instructions } from './instructions';
@@ -86,7 +86,7 @@ export function advise(lm: LiveMatch, key: SideKey, quality: number, skip: Set<s
 /** Puts a suggestion into effect. Returns an error, or null. */
 export function takeAdvice(lm: LiveMatch, key: SideKey, a: Advice): string | null {
   if (a.offId && a.onId) return substitute(lm, key, a.offId, a.onId);
-  if (a.mentality) { const s = lm[key]; s.instr = { ...(s.instr ?? ({} as Instructions)), mentality: a.mentality }; return null; }
+  if (a.mentality) { setLiveInstructions(lm,key,{mentality:a.mentality}); return null; }
   if (a.markId) return setOppInstr(lm, key, a.markId, 'tight');
   return null;
 }

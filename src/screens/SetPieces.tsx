@@ -1,3 +1,4 @@
+import SetPieceLibrary from './SetPieceLibrary';
 import RestartLayoutDesigner from './RestartLayoutDesigner';
 import { restartAttackFactor, restartDefenceFactor } from '../engine/restart-layout';
 import SetPieceAnalytics from './SetPieceAnalytics';
@@ -52,6 +53,7 @@ export default function SetPieces({ g, update }: { g: GameState; update: (fn: (d
         ))}
       </div>
       {note ? <p className="fd-warn" role="status" style={{ marginBottom: 0 }}>{note}</p> : null}
+      <SetPieceLibrary key={g.userClubId} g={g} update={update}/>
       <TakerPriorities g={g} update={update} players={ft} />
       <Routines g={g} update={update} />
       <RestartLayoutDesigner g={g} update={update}/>

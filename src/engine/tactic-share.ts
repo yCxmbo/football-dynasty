@@ -44,11 +44,11 @@ function instructions(v:unknown):Instructions{
 }
 function movement(v:unknown):MovementPolicy{
   const raw=object(v);
-  return normalizeMovementPolicy({left:choice(raw.left,['auto','overlap','underlap','hold']),right:choice(raw.right,['auto','overlap','underlap','hold']),restDefence:choice(raw.restDefence,['balanced','secure','commit'])});
+  return normalizeMovementPolicy({left:choice<MovementPolicy['left']>(raw.left,['auto','overlap','underlap','hold']),right:choice<MovementPolicy['right']>(raw.right,['auto','overlap','underlap','hold']),restDefence:choice<MovementPolicy['restDefence']>(raw.restDefence,['balanced','secure','commit'])});
 }
 function pressing(v:unknown):PressingPolicy{
   const raw=object(v);
-  return normalizePressingPolicy({trap:choice(raw.trap,['none','central','wide','left','right']),distribution:choice(raw.distribution,['normal','force-long']),trigger:choice(raw.trigger??'none',['none','poor-control','short-build-up','fatigued']),commitment:choice(raw.commitment??'balanced',['balanced','controlled','aggressive'])});
+  return normalizePressingPolicy({trap:choice<PressingPolicy['trap']>(raw.trap,['none','central','wide','left','right']),distribution:choice<PressingPolicy['distribution']>(raw.distribution,['normal','force-long']),trigger:choice<NonNullable<PressingPolicy['trigger']>>(raw.trigger??'none',['none','poor-control','short-build-up','fatigued']),commitment:choice<NonNullable<PressingPolicy['commitment']>>(raw.commitment??'balanced',['balanced','controlled','aggressive'])});
 }
 function automation(v:unknown):AutomationPlan{const plan=normalizeAutomation(v);if(!plan)throw Error('invalid');return plan;}
 function parseTactic(value:unknown):PortableTactic{

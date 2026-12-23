@@ -10,7 +10,7 @@ import { createRng, type Rng } from './rng';
 import type { GameState } from './types';
 
 export type CoreStaffRole = 'assistant' | 'coach' | 'fitness' | 'physio' | 'scout' | 'youth';
-export type SpecialistRole = 'attackingCoach'|'defensiveCoach'|'goalkeepingCoach'|'performanceAnalyst'|'sportsScientist';
+export type SpecialistRole = 'attackingCoach'|'defensiveCoach'|'goalkeepingCoach'|'performanceAnalyst'|'sportsScientist'|'directorOfFootball';
 export type StaffRole = CoreStaffRole | SpecialistRole;
 export const ROLES: Array<{ role: CoreStaffRole; title: string; effect: string }> = [
   { role: 'assistant', title: 'Assistant manager', effect: 'Unhappy players recover their morale sooner.' },
@@ -27,6 +27,7 @@ export const SPECIALISTS: ReadonlyArray<{role:SpecialistRole;title:string;effect
   {role:'goalkeepingCoach',title:'Goalkeeping coach',effect:'Improves goalkeeper development.',skills:['Goalkeeper coaching','Handling coaching']},
   {role:'performanceAnalyst',title:'Performance analyst',effect:'Accelerates fixture-specific opposition rehearsal.',skills:['Tactical analysis','Data analysis']},
   {role:'sportsScientist',title:'Sports scientist',effect:'Reduces training injury risk.',skills:['Sports science','Load management']},
+  {role:'directorOfFootball',title:'Director of football',effect:'Prepares recruitment offers for manager approval.',skills:['Transfer negotiation','Recruitment planning']},
 ];
 export const ALL_STAFF_ROLES=[...ROLES,...SPECIALISTS];
 export const isSpecialist=(role:StaffRole):role is SpecialistRole=>SPECIALISTS.some(x=>x.role===role);
@@ -50,6 +51,7 @@ export function initStaff(s: GameState, rng: Rng) {
   s.staff = {};
   s.recruitmentScouts=[];
   delete s.specialistMarket;
+  delete s.directorRecruitment;
   s.staffPool=[];
   for (const { role } of ROLES) s.staff[role] = person(rng, s, role, Math.max(3, Math.min(top, Math.round(top - 4 + rng.normal(0, 2)))), c.country);
   ensureStaffContracts(s);
@@ -131,6 +133,7 @@ export function progressStaffContracts(s:GameState,date=contractDate(s)):StaffCo
     if(date>=c.expires){
       const chief=s.staff?.scout?.id===m.id;
       if(s.staff?.[m.role]?.id===m.id)delete s.staff[m.role];
+      if(m.role==='directorOfFootball'&&s.directorRecruitment?.draft?.staffId===m.id)delete s.directorRecruitment.draft;
       s.recruitmentScouts=s.recruitmentScouts?.filter(x=>x.id!==m.id);
       if(s.network)s.network.assignments=s.network.assignments.filter(a=>a.scoutId!==m.id&&!(chief&&!a.scoutId));
       // Expired employees are free agents. Avoid duplicate entries (including former-player candidates).
@@ -151,10 +154,12 @@ export function ensureSpecialistMarket(s:GameState,date=contractDate(s)){
   const c=s.clubs[s.userClubId];if(!c)return;
   const year=Number(date.slice(0,4))-(date.slice(5)< '07-01'?1:0);
   const key=c.id+':'+year;
-  if(s.specialistMarket===key)return;
+  const versionedKey=key+':v2';
+  if(s.specialistMarket===versionedKey)return;
+  const upgrade=s.specialistMarket===key;
   let hash=s.seed|0;for(const ch of key)hash=Math.imul(hash^ch.charCodeAt(0),16777619);
   const rng=createRng(hash);
-  const pool=(s.staffPool??[]).filter(m=>!isSpecialist(m.role));
+  const pool=(s.staffPool??[]).filter(m=>upgrade||!isSpecialist(m.role));
   const hired=new Set(employedStaff(s).map(m=>m.id));
   for(const {role} of SPECIALISTS)for(let i=0;i<3;i++){
     const id=`specialist:${key}:${role}:${i}`;
@@ -162,9 +167,10 @@ export function ensureSpecialistMarket(s:GameState,date=contractDate(s)){
     const nationality=generatedNationality(rng,rng.chance(0.5)?c.country:undefined);
     // At least one candidate is within reach of a modest club.
     const rating=Math.max(2,Math.min(i===0?maxRatingFor(c.reputation):20,Math.round(rng.normal(10,3))));
-    pool.push({id,name:nameFor(rng,nationality),nationality,age:rng.int(34,64),role,rating,wage:staffWage(rating)});
+    const candidate={id,name:nameFor(rng,nationality),nationality,age:rng.int(34,64),role,rating,wage:staffWage(rating)};
+    if((!upgrade||role==='directorOfFootball')&&!pool.some(m=>m.id===id))pool.push(candidate);
   }
-  s.staffPool=pool;s.specialistMarket=key;
+  s.staffPool=pool;s.specialistMarket=versionedKey;
 }
 /** Optional roles always add a modest benefit vs. an empty role. Their two stable specialties determine its strength. */
 export function specialistSkills(m:StaffMember):Array<{label:string;rating:number}>{
@@ -192,6 +198,7 @@ export function dismissSpecialist(s:GameState,id:string):string|null{
   if(c.balance<payoff)return 'The club cannot afford the termination payment.';
   c.balance-=payoff;if(s.ledger)s.ledger.expenses.staff+=payoff;
   if(s.staff?.[m.role]?.id===id)delete s.staff[m.role];
+  if(m.role==='directorOfFootball'&&s.directorRecruitment?.draft?.staffId===id)delete s.directorRecruitment.draft;
   return null;
 }
 
@@ -244,6 +251,7 @@ export function hire(s: GameState, id: string, offer?:StaffOffer): string | null
   c.balance -= payoff;
   if (payoff && s.ledger) s.ledger.expenses.staff += payoff;
   (s.staff ??= {})[m.role] = signStaff(s,m,terms);
+  if(m.role==='directorOfFootball'&&s.directorRecruitment?.draft)delete s.directorRecruitment.draft;
   if (m.legend) { const f = fansOf(s); f.mood = Math.min(100, f.mood + 4); f.notes = [`${m.name} returns to the club as ${ALL_STAFF_ROLES.find((r) => r.role === m.role)!.title.toLowerCase()}`, ...f.notes].slice(0, 6); }
   s.staffPool = s.staffPool!.filter((x) => x.id !== id);
   return null;

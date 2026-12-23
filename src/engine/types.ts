@@ -508,6 +508,8 @@ export interface GameState {
   recruitmentScouts?: import('./staff').StaffMember[];
   /** Club and market year for optional specialist staff candidates. */
   specialistMarket?: string;
+  /** Manager's director of football mandate and single approval-ready draft. */
+  directorRecruitment?: import('./director-recruitment').DirectorRecruitment;
   /** Your career across clubs: board trust, offers, vacancies, past clubs. */
   career?: import('./career').CareerState;
   inbox: InboxMessage[];

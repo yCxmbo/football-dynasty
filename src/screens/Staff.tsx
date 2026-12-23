@@ -25,6 +25,7 @@ function impact(g: GameState, role: StaffRole) {
     case 'attackingCoach': case 'defensiveCoach': case 'goalkeepingCoach': return tr("Development {0}",{0:pct(specialistDevelopmentBoost(g,role)-1)});
     case 'performanceAnalyst': return tr("Rehearsal gain {0}",{0:pct(analystRehearsalFactor(g)-1)});
     case 'sportsScientist': return tr("Training injury risk {0}",{0:pct(scienceInjuryFactor(g)-1)});
+    case 'directorOfFootball': return tr("Transfer proposal desk");
   }
 }
 

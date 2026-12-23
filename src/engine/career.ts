@@ -223,6 +223,7 @@ export function moveTo(s: GameState, rng: Rng, clubId: string, left: ClubSpell['
   s.transferListed = []; s.negotiations = {}; s.affiliates = []; s.training.focus = {};
   for (const b of s.bids) if (b.status === 'open') b.status = 'expired';
   ensureYouth(s, rng, clubId);
+  s.network=undefined; // assignments belong to the former club
   initStaff(s, rng); // staff belong to the club: you inherit theirs
   const squad = Object.values(s.players).filter((p) => p.clubId === clubId);
   s.lineup = pickLineup(squad, s.formation);

@@ -1,13 +1,14 @@
 import { pName } from '../engine/namesakes';
 import { useState } from 'react';
 import { FD } from '../ds';
-import { addAssignment, assignmentLabel, assignments, dismiss, endAssignment, maxAssignments, type Assignment } from '../engine/network';
+import TacticalSelect from './TacticalSelect';
+import { addAssignment, assignmentLabel, assignments, dismiss, endAssignment, maxAssignments,chiefAssignmentCapacity,objectiveLabel, type RecruitmentObjective,type Assignment } from '../engine/network';
 import { nationName } from '../engine/nations';
 import { formatDate } from '../engine/fixtures';
 import { fromCur } from '../store';
 import { startScouting } from '../engine/transfers';
 import { bidsFor } from './shared-transfers';
-import { scoutPerMatchday } from '../engine/staff';
+import { scoutFor,scoutPerMatchday,scoutSkill } from '../engine/staff';
 import { MAX_SCOUTING, clubName, knowledgeOf, respondToBid, stopScouting, toggleShortlist, toggleTransferList, windowOpen } from '../engine/transfers';
 import type { GameState } from '../engine/types';
 import { toCur } from '../store';
@@ -86,7 +87,10 @@ function Network({ g, go, update }: { g: GameState; go: (s: Screen, id?: string)
   const [kind, setKind] = useState<Assignment['kind']>('brief');
   const [target, setTarget] = useState('');
   const [pos, setPos] = useState('');
+  const [minAge,setMinAge]=useState(15);
   const [maxAge, setMaxAge] = useState(23);
+  const [objective,setObjective]=useState<RecruitmentObjective>('any');
+  const [scoutId,setScoutId]=useState('');
   const [maxPrice, setMaxPrice] = useState(() => toCur(g.clubs[g.userClubId].transferBudget, g.currency));
   const [weeks, setWeeks] = useState(8);
   const [msg, setMsg] = useState('');
@@ -95,40 +99,37 @@ function Network({ g, go, update }: { g: GameState; go: (s: Screen, id?: string)
   const leagues = g.world.leagues.slice().sort((a, b) => a.country.localeCompare(b.country) || a.tier - b.tier);
   const max = maxAssignments(g);
   const send = () => {
-    const a = kind === 'brief' ? { kind, brief: { ...(pos ? { pos } : {}), maxAge, maxPrice: fromCur(maxPrice, g.currency) } } : { kind, target: target || (kind === 'country' ? countries[0] : leagues[0].id) };
+    const a={kind,scoutId:scoutId||undefined,target:kind==='brief'?undefined:target||(kind==='country'?countries[0]:leagues[0]?.id),brief:{...(pos?{pos}:{}),minAge,maxAge,maxPrice:fromCur(maxPrice,g.currency),objective}};
     const err = addAssignment(structuredClone(g), a, weeks);
     if (err) { setMsg(err); return; }
-    setMsg('');
+    setMsg('');setScoutId('');
     update((d) => { addAssignment(d, a, weeks); assignments(d); });
   };
   const recs = n.recs.filter((r) => g.players[r.playerId] && g.players[r.playerId].clubId !== g.userClubId);
   return (
     <section className="pg-card" aria-labelledby="net-h">
-      <div className="talk__head"><h2 className="pg-h" id="net-h" style={{ margin: 0 }}>{tr("Scouting network")}</h2><span className="fd-muted talk__meta">{n.assignments.length} of {max}{tr(" assignments · a better chief scout runs more and judges better")}</span></div>
+      <div className="talk__head"><h2 className="pg-h" id="net-h" style={{ margin: 0 }}>{tr("Scouting network")}</h2><span className="fd-muted talk__meta">{n.assignments.length}/{max} · {tr("Active assignments")}</span></div>
       {n.assignments.length ? (
         <ul className="net-list">{n.assignments.map((a) => (
-          <li key={a.id}><strong>{assignmentLabel(g, a, cname)}</strong><span className="fd-muted">until {formatDate(a.until)} · {a.found} recommended</span><FD.Button size="sm" variant="ghost" onClick={() => update((d) => endAssignment(d, a.id))}>{tr("Recall")}</FD.Button></li>
+          <li key={a.id}><strong>{assignmentLabel(g, a, cname)}</strong><span className="fd-muted">{scoutFor(g,a.scoutId)?.name??tr("Chief scout")} · {formatDate(a.until)} · {a.found} {tr("Recommendations")}</span><FD.Button size="sm" variant="ghost" onClick={() => update((d) => endAssignment(d, a.id))}>{tr("Recall")}</FD.Button></li>
         ))}</ul>
       ) : <p className="hm-note" style={{ marginTop: 0 }}>{tr("No scouts on assignment. Send one below: each reports weekly with the players who stood out.")}</p>}
       {n.assignments.length < max ? (
         <div className="net-form">
-          <FD.Field label={tr("Assignment")}>
-            <select className="fd-input" value={kind} aria-label={tr("Assignment type")} onChange={(e) => { setKind(e.target.value as Assignment['kind']); setTarget(''); }}>
-              <option value="brief">{tr("A brief (position, age, price)")}</option><option value="country">{tr("A country")}</option><option value="league">{tr("A league")}</option>
-            </select>
-          </FD.Field>
-          {kind === 'country' ? <FD.Field label={tr("Country")}><select className="fd-input" value={target} aria-label={tr("Country")} onChange={(e) => setTarget(e.target.value)}>{countries.map((c) => <option key={c} value={c}>{cname(c)}</option>)}</select></FD.Field> : null}
-          {kind === 'league' ? <FD.Field label={tr("League")}><select className="fd-input" value={target} aria-label={tr("League")} onChange={(e) => setTarget(e.target.value)}>{leagues.map((l) => <option key={l.id} value={l.id}>{l.name} ({cname(l.country)})</option>)}</select></FD.Field> : null}
-          {kind === 'brief' ? <>
-            <FD.Field label={tr("Position")}><select className="fd-input" value={pos} aria-label={tr("Position")} onChange={(e) => setPos(e.target.value)}><option value="">{tr("Any")}</option>{POS.map((p) => <option key={p} value={p}>{p}</option>)}</select></FD.Field>
-            <FD.Field label={tr("Max age")}><FD.NumberInput value={maxAge} min={16} max={40} onChange={setMaxAge} label={tr("Maximum age")} /></FD.Field>
-            <FD.Field label={tr("Max asking price")}><FD.MoneyInput value={maxPrice} onChange={setMaxPrice} currency={g.currency} label={tr("Maximum asking price")} /></FD.Field>
-          </> : null}
-          <FD.Field label={tr("For")}><select className="fd-input" value={weeks} aria-label={tr("Weeks")} onChange={(e) => setWeeks(Number(e.target.value))}>{[4, 8, 12].map((w) => <option key={w} value={w}>{w} weeks</option>)}</select></FD.Field>
+          <TacticalSelect label={tr("Assignment type")} value={kind} onChange={v=>{setKind(v as Assignment['kind']);setTarget('');}} options={[{value:'brief',label:tr("Worldwide")},{value:'country',label:tr("A country")},{value:'league',label:tr("A league")}]}/>
+          {kind==='country'&&<TacticalSelect label={tr("Country")} value={target||countries[0]||''} onChange={setTarget} options={countries.map(c=>({value:c,label:cname(c)}))}/>}
+          {kind==='league'&&<TacticalSelect label={tr("League")} value={target||leagues[0]?.id||''} onChange={setTarget} options={leagues.map(l=>({value:l.id,label:l.name+' ('+cname(l.country)+')'}))}/>}
+          <TacticalSelect label={tr("Recruitment objective")} value={objective} onChange={v=>setObjective(v as RecruitmentObjective)} options={(['any','starter','prospect','depth'] as const).map(v=>({value:v,label:tr(objectiveLabel(v))}))}/>
+          <TacticalSelect label={tr("Assigned scout")} value={scoutId} onChange={setScoutId} options={[{value:'',label:g.staff?.scout?.name??tr("Chief scout"),detail:n.assignments.filter(a=>!a.scoutId).length+'/'+chiefAssignmentCapacity(g)},...(g.recruitmentScouts??[]).filter(m=>!n.assignments.some(a=>a.scoutId===m.id)).map(m=>({value:m.id,label:m.name,detail:tr("Judging current ability")+' '+scoutSkill(m,'current')+' · '+tr("Judging potential")+' '+scoutSkill(m,'potential')}))]}/>
+          <TacticalSelect label={tr("Position")} value={pos} onChange={setPos} options={[{value:'',label:tr("Any")},...POS.map(p=>({value:p,label:p}))]}/>
+          <FD.Field label={tr("Minimum age")}><FD.NumberInput value={minAge} min={15} max={40} onChange={setMinAge} label={tr("Minimum age")}/></FD.Field>
+          <FD.Field label={tr("Max age")}><FD.NumberInput value={maxAge} min={15} max={40} onChange={setMaxAge} label={tr("Maximum age")}/></FD.Field>
+          <FD.Field label={tr("Max asking price")}><FD.MoneyInput value={maxPrice} onChange={setMaxPrice} currency={g.currency} label={tr("Maximum asking price")}/></FD.Field>
+          <TacticalSelect label={tr("Weeks")} value={String(weeks)} onChange={v=>setWeeks(Number(v))} options={[4,8,12].map(w=>({value:String(w),label:w+' '+tr("Weeks")}))}/>
           <FD.Button icon="scouting" onClick={send}>{tr("Send a scout")}</FD.Button>
         </div>
       ) : null}
-      {msg ? <p className="fd-warn" role="status">{msg}</p> : null}
+      {msg ? <p className="fd-warn" role="status">{tr(msg)}</p> : null}
       <h3 className="pg-h" style={{ marginTop: 14 }}>{tr("Recommendations")}</h3>
       {recs.length ? (
         <div className="fd-table-wrap"><table className="fd-table">
@@ -138,11 +139,11 @@ function Network({ g, go, update }: { g: GameState; go: (s: Screen, id?: string)
             return (
               <tr key={r.playerId} className="fx-click" onClick={() => go('player', p.id)}>
                 <td><strong>{pName(p)}</strong></td><td className="fd-muted">{g.clubs[p.clubId]?.name ?? tr("Free agent")}</td><td><span className="fd-pos">{p.pos}</span></td><td className="fd-num">{p.age}</td>
-                <td><span className={`net-grade net-grade--${r.grade}`}>{GRADE_TEXT[r.grade]}</span> <span className="fd-muted">{r.why}</span></td>
+                <td><span className={`net-grade net-grade--${r.grade}`}>{GRADE_TEXT[r.grade]}</span> <span className="fd-muted">{tr(r.why)}</span>{r.scoutName&&<div className="fd-muted">{r.scoutName} · {tr("Known")} {knowledgeOf(g,p)}%</div>}</td>
                 <td className="fd-muted">{formatDate(r.date)}</td>
                 <td onClick={(e) => e.stopPropagation()}><span className="pg-row" style={{ justifyContent: 'flex-end', flexWrap: 'nowrap' }}>
                   <FD.Button size="sm" variant="ghost" onClick={() => update((d) => { if (!d.shortlist.includes(p.id)) d.shortlist.push(p.id); dismiss(d, p.id); })}>{tr("Shortlist")}</FD.Button>
-                  <FD.Button size="sm" variant="ghost" onClick={() => update((d) => { startScouting(d, p.id); })}>{tr("Scout fully")}</FD.Button>
+                  <FD.Button size="sm" variant="ghost" onClick={()=>{const err=startScouting(structuredClone(g),p.id);if(err){setMsg(err);return;}setMsg('');update(d=>{startScouting(d,p.id);});}}>{tr("Scout fully")}</FD.Button>
                   <FD.Button size="sm" variant="ghost" onClick={() => update((d) => dismiss(d, p.id))} aria-label={`Dismiss ${pName(p)}`}>×</FD.Button>
                 </span></td>
               </tr>

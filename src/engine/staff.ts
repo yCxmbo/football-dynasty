@@ -34,6 +34,7 @@ export function initStaff(s: GameState, rng: Rng) {
   const c = s.clubs[s.userClubId];
   const top = maxRatingFor(c.reputation);
   s.staff = {};
+  s.recruitmentScouts=[];
   for (const { role } of ROLES) s.staff[role] = person(rng, s, role, Math.max(3, Math.min(top, Math.round(top - 4 + rng.normal(0, 2)))), c.country);
   refreshPool(s, rng);
 }
@@ -63,7 +64,38 @@ export const scoutPerMatchday = (s: GameState) => 15 + staffRating(s, 'scout'); 
 export const youthPotentialBonus = (s: GameState) => (staffRating(s, 'youth') - 10) * 1.6; // ±16 potential
 export const moraleRecoveryChance = (s: GameState) => staffRating(s, 'assistant') / 40;
 
-export const staffWageBill = (s: GameState) => Object.values(s.staff ?? {}).reduce((a, m) => a + (m?.wage ?? 0), 0);
+export const staffWageBill = (s: GameState) => Object.values(s.staff ?? {}).reduce((a, m) => a + (m?.wage ?? 0), 0)+(s.recruitmentScouts??[]).reduce((n,m)=>n+m.wage,0);
+export const maxRecruitmentScouts=(s:GameState)=>Math.max(1,Math.min(4,Math.floor((s.clubs[s.userClubId]?.reputation??0)/25)+1));
+/** Stable specialties derived from the candidate identity, without advancing career RNG or migrating saves. */
+export type ScoutSkill='current'|'potential'|'observation';
+export function scoutSkill(m:StaffMember|undefined,skill:ScoutSkill):number{
+  if(!m)return 10;
+  let hash=2166136261;
+  for(const c of m.id+':'+skill){hash^=c.charCodeAt(0);hash=Math.imul(hash,16777619);}
+  return Math.max(1,Math.min(20,m.rating+((hash>>>0)%7)-3));
+}
+export const scoutFor=(s:GameState,id?:string)=>id?s.recruitmentScouts?.find(m=>m.id===id):s.staff?.scout;
+export function hireRecruitmentScout(s:GameState,id:string):string|null{
+  const m=s.staffPool?.find(x=>x.id===id&&x.role==='scout'),c=s.clubs[s.userClubId];
+  if(!m)return 'That candidate is no longer available.';
+  if((s.recruitmentScouts??[]).length>=maxRecruitmentScouts(s))return 'The recruitment department has no vacant scout positions.';
+  if(m.rating>maxRatingFor(c.reputation))return 'This scout wants a bigger club.';
+  if(c.balance<m.wage*8)return 'The club cannot afford another scout.';
+  (s.recruitmentScouts??=[]).push(m);
+  if(m.legend){const fans=fansOf(s);fans.mood=Math.min(100,fans.mood+4);}
+  s.staffPool=s.staffPool!.filter(x=>x.id!==id);
+  return null;
+}
+export function dismissRecruitmentScout(s:GameState,id:string):string|null{
+  const m=s.recruitmentScouts?.find(x=>x.id===id),c=s.clubs[s.userClubId];
+  if(!m)return 'That scout is no longer employed.';
+  if(s.network?.assignments.some(a=>a.scoutId===id))return 'Recall this scout from their assignment first.';
+  const payoff=m.wage*8;
+  if(c.balance< payoff)return 'The club cannot afford the termination payment.';
+  c.balance-=payoff;if(s.ledger)s.ledger.expenses.staff+=payoff;
+  s.recruitmentScouts=s.recruitmentScouts!.filter(x=>x.id!==id);
+  return null;
+}
 
 /** Hires a candidate, replacing whoever held the role (paid off with eight weeks' wages). */
 export function hire(s: GameState, id: string): string | null {

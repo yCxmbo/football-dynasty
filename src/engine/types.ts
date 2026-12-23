@@ -504,6 +504,8 @@ export interface GameState {
   /** Your backroom staff by role, and candidates on the market. */
   staff?: Partial<Record<import('./staff').StaffRole, import('./staff').StaffMember>>;
   staffPool?: import('./staff').StaffMember[];
+  /** Additional scouts employed by the current manager's club. */
+  recruitmentScouts?: import('./staff').StaffMember[];
   /** Your career across clubs: board trust, offers, vacancies, past clubs. */
   career?: import('./career').CareerState;
   inbox: InboxMessage[];

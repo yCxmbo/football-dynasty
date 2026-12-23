@@ -4,35 +4,43 @@
    more accurately. */
 import { pName } from './namesakes';
 import { squadOf } from './index';
-import { staffRating } from './staff';
+import { scoutFor,scoutSkill,staffRating } from './staff';
 import { askingPrice, BASE_KNOWLEDGE } from './transfers';
 import { dateOf } from './windows';
 import { POS_GROUP } from './ratings';
 import type { GameState, Player } from './types';
 
-export interface Brief { pos?: string; maxAge?: number; maxPrice?: number }
-export interface Assignment { id: string; kind: 'country' | 'league' | 'brief'; target?: string; brief?: Brief; from: string; until: string; last: string; found: number }
+export type RecruitmentObjective='any'|'starter'|'prospect'|'depth';
+export interface Brief { pos?: string; minAge?:number; maxAge?: number; maxPrice?: number; objective?:RecruitmentObjective }
+export interface Assignment { id: string; kind: 'country' | 'league' | 'brief'; target?: string; brief?: Brief; scoutId?:string; from: string; until: string; last: string; found: number }
 export type Grade = 'A' | 'B' | 'C';
-export interface Recommendation { playerId: string; date: string; assignmentId: string; grade: Grade; why: string }
+export interface Recommendation { playerId: string; date: string; assignmentId: string; grade: Grade; why: string; scoutName?:string; observed?:number }
 
 const DAY = 86_400_000;
 const addDays = (iso: string, n: number) => new Date(Date.parse(iso) + n * DAY).toISOString().slice(0, 10);
 function hash(t: string) { let h = 2166136261; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
 
-export const maxAssignments = (s: GameState) => 2 + Math.floor(staffRating(s, 'scout') / 8); // 2–4
+export const chiefAssignmentCapacity=(s:GameState)=>2+Math.floor(staffRating(s,'scout')/8);
+export const maxAssignments=(s:GameState)=>chiefAssignmentCapacity(s)+(s.recruitmentScouts??[]).length;
+export const objectiveLabel=(v:RecruitmentObjective='any')=>({any:'Any recruitment need',starter:'Immediate starter',prospect:'Future prospect',depth:'Squad depth'}[v]);
 export const assignments = (s: GameState) => (s.network ??= { assignments: [], recs: [], seq: 0 });
 
 export function assignmentLabel(s: GameState, a: Assignment, nationName: (c: string) => string) {
-  if (a.kind === 'country') return `Players in ${nationName(a.target ?? '')}`;
-  if (a.kind === 'league') return `The ${s.world.leagues.find((l) => l.id === a.target)?.name ?? 'league'}`;
-  const b = a.brief ?? {};
-  return [b.pos ?? 'Any position', b.maxAge ? `under ${b.maxAge + 1}` : '', b.maxPrice ? `up to ${Math.round(b.maxPrice / 1e5) / 10}M` : ''].filter(Boolean).join(', ');
+  const scope=a.kind==='country'?nationName(a.target??''):a.kind==='league'?(s.world.leagues.find(l=>l.id===a.target)?.name??'league'):'';
+  const b=a.brief??{};
+  return [scope,b.pos??'Any position',b.minAge||b.maxAge?`${b.minAge??15}–${b.maxAge??40}`:'',b.maxPrice?`up to ${Math.round(b.maxPrice/1e5)/10}M`:'',b.objective&&b.objective!=='any'?objectiveLabel(b.objective):''].filter(Boolean).join(' · ');
 }
 
 /** Sends scouts on an assignment for `weeks` weeks. */
-export function addAssignment(s: GameState, a: Pick<Assignment, 'kind' | 'target' | 'brief'>, weeks: number): string | null {
+export function addAssignment(s: GameState, a: Pick<Assignment, 'kind' | 'target' | 'brief' | 'scoutId'>, weeks: number): string | null {
   const n = assignments(s);
   if (n.assignments.length >= maxAssignments(s)) return `Your scouts are all out. A better chief scout can run more assignments (you can run ${maxAssignments(s)}).`;
+  if(!Number.isInteger(weeks)||weeks<1||weeks>52)return 'Choose a valid assignment duration.';
+  if(a.scoutId&&(!scoutFor(s,a.scoutId)||n.assignments.some(x=>x.scoutId===a.scoutId)))return 'This scout is not available for another assignment.';
+  if(!a.scoutId&&n.assignments.filter(x=>!x.scoutId).length>=chiefAssignmentCapacity(s))return 'The chief scout has no free assignment slots.';
+  if(a.kind==='country'&&!s.world.countries.some(c=>c.id===a.target))return 'Choose a valid scouting country.';
+  if(a.kind==='league'&&!s.world.leagues.some(l=>l.id===a.target))return 'Choose a valid scouting league.';
+  const b=a.brief;if(b&&((b.minAge!==undefined&&(!Number.isInteger(b.minAge)||b.minAge<15||b.minAge>40))||(b.maxAge!==undefined&&(!Number.isInteger(b.maxAge)||b.maxAge<15||b.maxAge>40))||(b.minAge??15)>(b.maxAge??40)||(b.maxPrice!==undefined&&(!Number.isFinite(b.maxPrice)||b.maxPrice<0))))return 'Choose valid age and price limits.';
   const from = dateOf(s);
   n.assignments.push({ ...a, id: `as${++n.seq}`, from, until: addDays(from, weeks * 7), last: from, found: 0 });
   return null;
@@ -41,29 +49,30 @@ export function endAssignment(s: GameState, id: string) { const n = assignments(
 export function dismiss(s: GameState, playerId: string) { const n = assignments(s); n.recs = n.recs.filter((r) => r.playerId !== playerId); }
 
 function matches(s: GameState, a: Assignment, p: Player) {
-  if (p.clubId === s.userClubId || p.squad !== 'First team' || p.id.startsWith('nt-') || p.loan) return false;
-  const club = s.clubs[p.clubId];
-  if (a.kind === 'country') return (club ? club.country : '') === a.target || (!club && p.nationality === a.target);
-  if (a.kind === 'league') return club?.league === a.target;
-  const b = a.brief ?? {};
+  const b=a.brief??{};
+  if(p.clubId===s.userClubId||(p.squad!=='First team'&&b.objective!=='prospect')||p.id.startsWith('nt-')||p.loan)return false;
+  const club=s.clubs[p.clubId];
+  if(a.kind==='country'&&!((club?club.country:'')===a.target||(!club&&p.nationality===a.target)))return false;
+  if(a.kind==='league'&&club?.league!==a.target)return false;
+  if(b.minAge&&p.age<b.minAge)return false;
   if (b.pos && p.pos !== b.pos) return false;
   if (b.maxAge && p.age > b.maxAge) return false;
-  if (b.maxPrice && askingPrice(s, p) > b.maxPrice) return false;
+  if (b.maxPrice!==undefined && b.maxPrice>0 && askingPrice(s, p) > b.maxPrice) return false;
   return true;
 }
 
 /** How your scout sees a player: true ability blurred by up to ±12 for a poor scout, ±3 for the best. */
-function seen(s: GameState, p: Player, field: 'ability' | 'potential') {
-  const err = 15 - staffRating(s, 'scout') * 0.6;
-  const h = (hash(p.id + field + 'scout') % 1000) / 1000 - 0.5;
+function seen(s: GameState, p: Player, field: 'ability' | 'potential',scoutId?:string) {
+  const err=15-scoutSkill(scoutFor(s,scoutId),field==='ability'?'current':'potential')*.6;
+  const h = (hash(p.id + field + (scoutId??'scout')) % 1000) / 1000 - 0.5;
   return p[field] + h * 2 * err;
 }
 
 /** Grades a player against your squad at his position. */
-export function judge(s: GameState, p: Player): { grade: Grade; why: string } {
+export function judge(s: GameState, p: Player, scoutId?:string): { grade: Grade; why: string } {
   const mine = squadOf(s, s.userClubId).filter((x) => x.squad === 'First team' && POS_GROUP[x.pos] === POS_GROUP[p.pos]).map((x) => x.ability).sort((a, b) => b - a);
   const bar = mine.length ? mine.slice(0, 2).reduce((a, b) => a + b, 0) / Math.min(2, mine.length) : 60;
-  const ab = seen(s, p, 'ability'), pot = seen(s, p, 'potential');
+  const ab = seen(s, p, 'ability',scoutId), pot = seen(s, p, 'potential',scoutId);
   if (ab >= bar + 4) return { grade: 'A', why: 'Would walk into our team.' };
   if (p.age <= 21 && pot >= bar + 8) return { grade: ab >= bar - 12 ? 'A' : 'B', why: 'A real prospect: could become a star here.' };
   if (ab >= bar - 4) return { grade: 'B', why: 'Would compete for a place.' };
@@ -83,12 +92,13 @@ export function scoutingNetworkDay(s: GameState): string[] {
     a.last = today;
     const pool = Object.values(s.players).filter((p) => !known.has(p.id) && matches(s, a, p));
     // the best of what the scout watched this week: a sample, then the highest-graded
-    const sample = pool.filter((p) => hash(p.id + today + a.id) % 4 === 0).map((p) => ({ p, j: judge(s, p) }));
+    const scout=scoutFor(s,a.scoutId),observation=scoutSkill(scout,'observation'),objective=a.brief?.objective??'any';
+    const sample=pool.filter(p=>hash(p.id+today+a.id)%4===0).map(p=>({p,j:judge(s,p,a.scoutId)})).filter(({p,j})=>objective==='starter'?j.why==='Would walk into our team.':objective==='prospect'?p.age<=23&&(j.why==='A real prospect: could become a star here.'||j.why==='One for the future.'):objective==='depth'?j.grade==='B'||j.grade==='C':true);
     const order: Record<Grade, number> = { A: 0, B: 1, C: 2 };
-    const picks = sample.sort((x, y) => order[x.j.grade] - order[y.j.grade] || seen(s, y.p, 'ability') - seen(s, x.p, 'ability')).slice(0, 2).filter((x) => x.j.grade !== 'C' || a.found === 0);
+    const picks = sample.sort((x, y) => order[x.j.grade] - order[y.j.grade] || seen(s,y.p,objective==='prospect'?'potential':'ability',a.scoutId)-seen(s,x.p,objective==='prospect'?'potential':'ability',a.scoutId)).slice(0, 2).filter((x) => x.j.grade !== 'C' || a.found === 0);
     for (const { p, j } of picks) {
-      n.recs.unshift({ playerId: p.id, date: today, assignmentId: a.id, grade: j.grade, why: j.why });
-      s.knowledge[p.id] = Math.max(s.knowledge[p.id] ?? BASE_KNOWLEDGE, 55);
+      n.recs.unshift({ playerId: p.id, date: today, assignmentId: a.id, grade:j.grade,why:j.why,scoutName:scout?.name,observed:Math.max(55,45+observation) });
+      s.knowledge[p.id] = Math.max(s.knowledge[p.id]??BASE_KNOWLEDGE,Math.max(55,45+observation));
       known.add(p.id);
       a.found++;
     }

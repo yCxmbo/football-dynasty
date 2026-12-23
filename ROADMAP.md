@@ -165,7 +165,15 @@ Football Manager-inspired presentation, using original or appropriately licensed
 - [ ] Fast AI match processing, memory profiling and cross-browser/mobile benchmarks.
 - [ ] 10, 25, 50 and 100-season regression milestones.
 
-## 7. Remaining gameplay roadmap
+## 7. Recruitment and staff development
+
+- [x] Recruitment department with additional paid scouts, role-based recruitment skills, individual assignment capacity, geographic and player-profile recruitment briefs (CI pending).
+- [ ] Staff contracts, expiry, negotiation, vacancies and job advertisements; expanded coaching, analysts, medical and recruitment roles with distinct specialist attributes.
+- [ ] Scouting budgets/packages, regional knowledge, travel and coverage; configurable report queues and multi-match player reports, uncertainty that changes over time.
+- [ ] Recruitment meetings, positional needs, succession planning, transfer targets and comparison reports; director of football and delegated negotiations.
+- [ ] Staff responsibilities, coaching assignments, workload balancing, staff development and recommendations; AI staff recruitment and career progression.
+
+## 8. Remaining gameplay roadmap
 
 Continue the original feature program: transfer negotiations and agents, player personalities/ambitions, dynamic development and youth academy, advanced tactics and roles, dressing room, manager contracts/job market, scouting uncertainty, AI squad-building, reputation, stadium/facility upgrades, media/press, analytics, international management, historical records/Hall of Fame, Create a Club and custom database editor. Audit existing implementations before declaring any feature complete.
 

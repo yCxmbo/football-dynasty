@@ -43,7 +43,7 @@ export function legendRole(l: Legend): { role: StaffRole; rating: number } {
 /** Legends in the staff market this summer (up to two, retired at least a year, not already on your staff). */
 export function legendCandidates(s: GameState, wage: (r: number) => number): StaffMember[] {
   if (s.experimentalIndependentRollover) {
-    const date=dateOf(s), hired=new Set(Object.values(s.staff ?? {}).map(m=>m?.formerPlayerId));
+    const date=dateOf(s), hired=new Set([...Object.values(s.staff ?? {}),...(s.recruitmentScouts??[])].map(m=>m?.formerPlayerId));
     return Object.values(s.retiredPlayerArchive ?? {}).flatMap(p=>{
       const path=p.postCareer;
       if (path?.kind!=='staff' || path.clubId!==s.userClubId || date<path.availableOn || hired.has(p.playerId)) return [];
@@ -54,7 +54,7 @@ export function legendCandidates(s: GameState, wage: (r: number) => number): Sta
       role:path.role,rating:path.rating,wage:wage(path.rating),legend:true,formerPlayerId:p.playerId,
     }));
   }
-  const hired = new Set(Object.values(s.staff ?? {}).map((m) => m?.name));
+  const hired = new Set([...Object.values(s.staff ?? {}),...(s.recruitmentScouts??[])].map((m) => m?.name));
   return (s.legends ?? []).filter((l) => l.retired < s.year && l.clubId === s.userClubId && !hired.has(l.name)).slice(0, 2).map((l, i) => {
     const { role, rating } = legendRole(l);
     return { id: `lg${s.year}-${i}`, name: l.name, nationality: l.nationality, age: 36 + (s.year - l.retired), role, rating, wage: wage(rating), legend: true };

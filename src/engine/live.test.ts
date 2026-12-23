@@ -10,11 +10,13 @@ const toUserMatch = (s: GameState) => { while (!userFixture(s)) playMatchday(s);
 describe('live match', () => {
   it('carries conditional plans into the match, applies score-relative changes and respects manual controls',()=>{
     const s=game();toUserMatch(s);
-    const plan={enabled:true,rules:[{after:10,score:'trailing',context:'any',action:'chase'}]} as const;
+    const plan={enabled:true,rules:[{after:10,score:'trailing',context:'any',action:'custom',change:{mentality:'attacking',press:'low'}}]} as const;
     setTacticAutomation(s,{enabled:plan.enabled,rules:[...plan.rules]});
     const lm=startUserMatch(s)!,key=lm.home.user?'home':'away',other=key==='home'?'away':'home',si=key==='home'?0:1;
     const baseline={...lm[key].instr!};lm.minute=9;lm.score[1-si]=1;tick(lm);
-    expect(lm[key].instr?.mentality).toBe('attacking');
+    expect(lm[key].instr?.mentality).toBe('attacking');expect(lm[key].instr?.press).toBe('low');
+    expect(lm.analysis?.automationPeriods?.[si]).toHaveLength(1);
+    expect(lm.analysis?.automationPeriods?.[si][0]).toMatchObject({from:10,to:10,rule:0,action:'custom',change:{mentality:'attacking',press:'low'}});
     expect(lm[other].automation).toBeUndefined();
     setLiveAutomation(lm,key,false);expect(lm[key].instr).toEqual(baseline);
     lm.score[si]=0;lm.score[1-si]=2;setLiveAutomation(lm,key,true);
@@ -22,6 +24,8 @@ describe('live match', () => {
     setLiveInstructions(lm,key,{tempo:'slow'});tick(lm);
     expect(lm[key].automation?.enabled).toBe(false);
     expect(lm[key].instr?.tempo).toBe('slow');
+    expect(lm.analysis?.automationPeriods?.[si]).toHaveLength(1);
+    expect(toResult(lm,'home','away').result.analysis?.automationPeriods?.[si][0].from).toBe(10);
     expect(tacticsOf(s).slots[tacticsOf(s).active].automation?.enabled).toBe(true);
     changeTactic(lm,key,{...tacticsOf(s).slots[1],automation:undefined});
     expect(lm[key].automation).toBeUndefined();

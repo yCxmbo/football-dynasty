@@ -245,7 +245,7 @@ export interface MatchStats { possession: [number, number]; shots: [number, numb
 export type ChanceSource = 'open' | 'counter' | 'penalty' | 'free kick' | 'corner' | 'throw-in';
 /** Kept for your matches: cumulative xG at each minute and every shot with where it came from. */
 export interface SetPieceOutcome { restartSide?: import('./routines').CornerSide; side: 0|1; minute: number; kind: 'penalty'|'corner'|'free kick'|'throw-in'; attackKey: string; defenceKey: string; xg: number; goal: boolean; takerId?: string; receiverId?: string; }
-export interface MatchAnalysis { setPieceOutcomes?: SetPieceOutcome[]; routineUsage?: [Record<string,number>,Record<string,number>]; xg: Array<[number, number]>; chances: Array<{ m: number; side: 0 | 1; src: ChanceSource; goal: boolean; player?: string }> }
+export interface MatchAnalysis { automationPeriods?: [import('./tactical-automation').AutomationPeriod[],import('./tactical-automation').AutomationPeriod[]]; setPieceOutcomes?: SetPieceOutcome[]; routineUsage?: [Record<string,number>,Record<string,number>]; xg: Array<[number, number]>; chances: Array<{ m: number; side: 0 | 1; src: ChanceSource; goal: boolean; player?: string }> }
 export interface TacticalSnapshot { model: 'live'|'quick'; sides: [{formation:string;passing?:string;press?:string;mentality?:string},{formation:string;passing?:string;press?:string;mentality?:string}] }
 export interface MatchResult { tacticalSnapshot?: TacticalSnapshot; score: [number, number]; pens?: [number, number]; winnerId?: string; events: MatchEvent[]; stats: MatchStats; ratings: { home: PlayerRating[]; away: PlayerRating[] }; analysis?: MatchAnalysis }
 

@@ -1,4 +1,4 @@
-import {createAutomation,evaluateAutomation,pauseAutomation,manualAutomation,type AutomationPlan,type LiveAutomation} from './tactical-automation';
+import {createAutomation,evaluateAutomation,pauseAutomation,manualAutomation,recordAutomationMinute,type AutomationPlan,type LiveAutomation} from './tactical-automation';
 import { positionalMovement, normalizeMovementPolicy, type MovementPolicy } from './positional-movement';
 import { roleMovement } from './role-movement';
 import { effectOf, styleFactor, WEATHER_WORD, type Conditions } from './weather';
@@ -516,6 +516,7 @@ export function tick(lm: LiveMatch) {
   const k = lm.step ?? 1, per = k / MATCH_MINUTES;
   const m = (lm.minute = Math.min(lm.added === undefined ? 90 : 90 + lm.added, lm.minute + k));
   const before: [number, number] = [lm.score[0], lm.score[1]];
+  const beforeAutomationXg=lm.analysis&&(lm.home.automation?.enabled||lm.away.automation?.enabled)?[...lm.stats.xg]:undefined;
   const crossed = (t: number) => m - k < t && m >= t;
   upgradeOppositionCost(lm.home,lm.away);upgradeOppositionCost(lm.away,lm.home);
   const H = strength(lm, lm.home), A = strength(lm, lm.away);
@@ -786,6 +787,13 @@ export function tick(lm: LiveMatch) {
     }
   });
 
+  if(lm.analysis&&beforeAutomationXg)for(const si of [0,1] as const){
+    const state=(si===0?lm.home:lm.away).automation;
+    if(state?.enabled&&state.active!==null){
+      const periods=lm.analysis.automationPeriods??=[[],[]];
+      recordAutomationMinute(periods[si],state,m,{goalsFor:lm.score[si]-before[si],goalsAgainst:lm.score[1-si]-before[1-si],xgFor:lm.stats.xg[si]-beforeAutomationXg[si],xgAgainst:lm.stats.xg[1-si]-beforeAutomationXg[1-si]});
+    }
+  }
   if (lm.analysis) lm.analysis.xg.push([Math.round(lm.stats.xg[0] * 100) / 100, Math.round(lm.stats.xg[1] * 100) / 100]);
   if (crossed(45)) push(lm, { minute: 45, type: 'whistle', text: `Half time: ${lm.home.name} ${lm.score[0]}–${lm.score[1]} ${lm.away.name}.` });
   // late drama: a goal from the 88th minute that wins it or saves it

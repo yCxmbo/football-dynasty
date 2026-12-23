@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { analysisNotes, bySource } from '../engine/analysis';
-import type { Instructions } from '../engine/instructions';
+import {INSTRUCTION_OPTIONS,type Instructions} from '../engine/instructions';
+import {AUTOMATION_ACTIONS} from '../engine/tactical-automation';
 import type { MatchAnalysis as Data } from '../engine/types';
 import { tr } from '../i18n';
 
@@ -43,6 +44,7 @@ export default function MatchAnalysis({ a, names, shorts, us, instr, live }: { a
   const goalsBy = (m: number, side: 0 | 1) => goals.filter((g) => g.side === side && g.m <= m).length;
   const ours = bySource(a, us), theirs = bySource(a, (1 - us) as 0 | 1);
   const notes = live ? [] : analysisNotes(a, us, instr);
+  const periods=a.automationPeriods?.[us]??[];
   // end labels: keep them apart if the lines finish close together
   let ly = [y(end[0]), y(end[1])];
   if (Math.abs(ly[0] - ly[1]) < 14) { const mid = (ly[0] + ly[1]) / 2; ly = ly[0] <= ly[1] ? [mid - 7, mid + 7] : [mid + 7, mid - 7]; }
@@ -97,6 +99,19 @@ export default function MatchAnalysis({ a, names, shorts, us, instr, live }: { a
           </div>
         ) : null}
       </div>
+      {periods.length>0&&<div>
+        <h3 className="ma-sub">{tr("Conditional rule history")}</h3>
+        <p className="hm-note">{tr("Observed goals and xG while each rule was active. These figures do not prove the rule caused the outcome.")}</p>
+        <div className="mg-scroll"><table className="fd-mini"><thead><tr><th>{tr("Minute")}</th><th>{tr("Tactical response")}</th><th className="fd-num">{tr("Goals for / against")}</th><th className="fd-num">{tr("xG for / against")}</th></tr></thead><tbody>
+          {periods.map((p,i)=><tr key={i}>
+            <td>{p.from}′{p.to!==p.from?'–'+p.to+'′':''}</td>
+            <td><strong>{tr(AUTOMATION_ACTIONS.find(x=>x.value===p.action)?.label??p.action)}</strong><div className="hm-note">{tr("Priority {0}",{0:p.rule+1})}</div>
+              {p.action==='custom'&&<div className="hm-note">{Object.entries(p.change).map(([k,v])=>{const o=INSTRUCTION_OPTIONS.find(x=>x.key===k);return o?tr(o.label)+': '+tr(o.options.find(x=>x.value===v)?.label??v):k+': '+v;}).join(' · ')||tr("Keep baseline")}</div>}
+            </td>
+            <td className="fd-num">{p.goalsFor} / {p.goalsAgainst}</td><td className="fd-num">{p.xgFor.toFixed(2)} / {p.xgAgainst.toFixed(2)}</td>
+          </tr>)}
+        </tbody></table></div>
+      </div>}
       <details className="ma-table">
         <summary className="fd-label">{tr("xG as a table")}</summary>
         <table className="fd-mini"><thead><tr><th>{tr("Minute")}</th><th className="fd-num" title={names[0]}>{shorts[0]}</th><th className="fd-num" title={names[1]}>{shorts[1]}</th></tr></thead><tbody>

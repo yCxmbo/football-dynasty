@@ -95,7 +95,8 @@ Build on existing advanceDay/newDay rather than replacing them blindly.
   - [ ] Spatial event-driven triggers, marking schemes, block width and engagement refinements, plus long-term tactical balance testing.
 - [x] Advanced statistical build-up routes, goalkeeper distribution targets, counterattack routes and defensive block structure with occupied phase slots, player attributes, fatigue, opponent pressure and bounded match effects.
 - [ ] Spatial ball progression and actual zone-specific passing/transition sequences, including pressure-aware passing lanes and continuous defensive block movement.
-- [ ] Opposition-specific instructions (target weak defenders, marking, pressing, weaker foot and matchup preparation), reusable opponent plans.
+- [x] Fixture-specific individual opposition instructions: two targets, tight marking, targeted pressure, technical-security proxy, and weak-defender targeting; club-scoped reusable opponent plans with explicit recall (CI validation pending).
+- [ ] Model preferred and weaker foot, spatial marking/duels, and track opposition instruction outcomes in match analysis; calibrate targeted pressure and defensive exposure.
 - [x] Custom set-piece pitch layouts for six attacking/defending restart types: drag and keyboard positioning, saved player assignments, geometry-based familiarity, bounded recipient/coverage/counter-risk effects and safe inactive-player fallback.
 - [x] Club-specific named set-piece plan library: snapshot all restart settings, layouts, specialists and ranked takers; load, duplicate, rename, replace and delete without resetting learned familiarity.
 - [x] Left/right attacking and defensive corner variants with mirrored editing, distinct delivery/marking/receivers/layouts, match-side selection, outcomes and training familiarity.

@@ -328,18 +328,11 @@ function Touchline({ lm, sideKey, setLive }: { lm: LiveMatch; sideKey: 'home' | 
       <div className="touch__row">
         <span className="pg-h" style={{ margin: 0 }}>{tr("Their players")}</span>
         {Object.entries(on).map(([pid, k]) => (
-          <span key={pid} className="fd-chip">{lm.players[pid]?.name.split(' ').slice(-1)[0]} · {OPP_INSTR.find((x) => x.id === k)!.label}
+          <span key={pid} className="fd-chip">{lm.players[pid]?.name.split(' ').slice(-1)[0]} · {tr(OPP_INSTR.find((x) => x.id === k)?.label??k)}
             <button type="button" className="tr-saved__x" aria-label={tr("Clear instruction on {0}", { 0: lm.players[pid]?.name })} onClick={() => change((n) => { setOppInstr(n, sideKey, pid, null); })}>×</button></span>
         ))}
         {Object.keys(on).length < 2 ? (
-          <select className="fd-input touch__pick" value="" aria-label={tr("Opposition instruction")} onChange={(e) => { const [pid, k] = e.target.value.split('|'); if (pid) change((n) => { setOppInstr(n, sideKey, pid, k as OppInstr); }); }}>
-            <option value="">{tr("Add an instruction…")}</option>
-            {theirs.filter((p) => !on[p.id] && p.pos !== 'GK').map((p) => (
-              <optgroup key={p.id} label={`${pName(p)} (${p.pos})`}>
-                {OPP_INSTR.map((o) => <option key={o.id} value={`${p.id}|${o.id}`} title={tr(o.desc)}>{tr(o.label)}: {p.name.split(' ').slice(-1)[0]}</option>)}
-              </optgroup>
-            ))}
-          </select>
+          <TacticalSelect label={tr("Opposition instruction")} value="" placeholder={tr("Add an instruction…")} options={theirs.filter(p=>!on[p.id]&&p.pos!=='GK').flatMap(p=>OPP_INSTR.map(o=>({value:p.id+'|'+o.id,label:pName(p)+' · '+tr(o.label),detail:tr(o.desc)})))} onChange={v=>{const [pid,k]=v.split('|');if(pid)change(n=>{setOppInstr(n,sideKey,pid,k as OppInstr);});}}/>
         ) : null}
       </div>
     </section>

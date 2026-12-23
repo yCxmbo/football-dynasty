@@ -39,6 +39,7 @@ describe('the quick model', () => {
     let goals = 0, homeW = 0, awayW = 0;
     for (let i = 0; i < 400; i++) {
       const { result: r, conditions } = quickResult(createRng(i + 1), side(clubs[0].id), side(clubs[1].id), { weather: effectOf(undefined) });
+      expect(r.scoreStates).toBeUndefined();
       goals += r.score[0] + r.score[1];
       if (r.score[0] > r.score[1]) homeW++; else if (r.score[1] > r.score[0]) awayW++;
       expect(r.ratings.home.length).toBeGreaterThanOrEqual(11);
@@ -186,6 +187,12 @@ describe('the quick model', () => {
   it('a season with the fast setting plays every fixture, at home and abroad', () => {
     const s = game();
     for (let g = 0; !seasonOver(s) && !s.career?.sacked && g < 500; g++) playMatchday(s);
+    const detailedAI=s.fixtures.find(f=>f.result?.tacticalSnapshot?.model==='live'&&f.homeId!==s.userClubId&&f.awayId!==s.userClubId);
+    expect(detailedAI?.result?.scoreStates).toBeDefined();
+    expect(detailedAI?.result?.analysis).toBeUndefined();
+    const quick=s.fixtures.find(f=>f.result?.tacticalSnapshot?.model==='quick');
+    expect(quick).toBeDefined();
+    expect(quick?.result?.scoreStates).toBeUndefined();
     const unplayed = s.fixtures.filter((f) => !f.result);
     expect(unplayed).toHaveLength(0);
     const abroad = s.fixtures.filter((f) => compInfo(s, f.comp).kind === 'league' && compInfo(s, f.comp).country !== s.clubs[s.userClubId].country);

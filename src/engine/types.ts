@@ -460,6 +460,8 @@ export interface GameState {
   youthRegions?: string[];
   /** Your set-piece routines. */
   routines?: import('./routines').Routines;
+  /** Named set-piece snapshots, isolated by club. */
+  setPieceLibrary?: Record<string,import('./set-piece-library').SetPiecePlan[]>;
   /** Your feeder clubs and parent club. */
   affiliates?: import('./affiliates').Affiliate[];
   /** Scouting assignments and the players they recommended. */

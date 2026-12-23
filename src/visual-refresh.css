@@ -673,3 +673,17 @@ select.fd-input option,select.fd-input--select option { color:var(--ink); backgr
 .restart-designer__nudge>div { display:flex; flex-wrap:wrap; gap:5px; }
 .restart-designer .hm-note,.restart-designer .pg-h { margin:0; }
 @media(max-width:640px){.restart-designer__body{grid-template-columns:1fr}.restart-designer__pitch{width:100%;max-width:440px;justify-self:center}}
+
+/* Named set-piece snapshots */
+.set-piece-library { display:grid; gap:12px; }
+.set-piece-library__cards { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,190px),1fr)); gap:8px; }
+.set-piece-library__card { display:grid; gap:8px; min-width:0; padding:12px; text-align:left; font:inherit; background:var(--surface-sunken); color:var(--ink); border:1px solid var(--line); border-radius:10px; cursor:pointer; }
+.set-piece-library__card.is-selected { border-color:var(--teal); box-shadow:inset 0 0 0 1px var(--teal); }
+.set-piece-library__card strong { overflow-wrap:anywhere; }
+.set-piece-library__card span,.set-piece-library__meter { color:var(--ink-muted); font-size:12px; }
+.set-piece-library__meter { display:flex; justify-content:space-between; gap:6px; flex-wrap:wrap; }
+.set-piece-library__card progress { width:100%; height:6px; accent-color:var(--teal); }
+.set-piece-library__name { flex:1 1 180px; margin:0; max-width:360px; min-width:0; }
+.set-piece-library .tactical-actions { align-items:flex-end; }
+.set-piece-library__selection { display:flex; gap:10px; justify-content:space-between; align-items:center; flex-wrap:wrap; padding:12px; background:var(--surface-sunken); border:1px solid var(--line); border-radius:8px; }
+.set-piece-library__selection>div:first-child { display:grid; gap:3px; min-width:0; overflow-wrap:anywhere; }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { newGame, startUserMatch, advanceDay, todaysFixture } from './game';
+import {setFixtureOppInstruction} from './opposition-plan';
 import { setOppInstr, shout, shoutCooldown, tick } from './live';
 
 function liveMatch() {
@@ -33,13 +34,25 @@ describe('touchline', () => {
     lm.score[si] = 1; lm.score[1 - si] = 0; lm.minute = 80;
     const b2 = lm[key].boost / lm[key].shout!.factor; shout(lm, key, 'calm'); expect(lm[key].boost).toBeGreaterThan(b2);
   });
-  it('opposition instructions: two at most, tight-marking costs a little and can be undone', () => {
+  it('carries fixture targets to the opposing live side',()=>{
+    const {s,lm}=liveMatch();
+    const f=todaysFixture(s)!,key=f.homeId==='ash'?'home':'away',them=key==='home'?'away':'home';
+    const id=lm[them].xi.find(id=>id&&s.players[id].pos!=='GK')!;
+    expect(setFixtureOppInstruction(s,f,id,'close')).toBe(true);
+    const next=startUserMatch(s)!;
+    expect(next[them].instrOn).toEqual({[id]:'close'});
+    expect(next[key].instrOn).toBeUndefined();
+    expect(setOppInstr(next,key,id,'exploit')).toBeNull();
+    expect(next[them].instrOn).toEqual({[id]:'exploit'});
+  });
+  it('opposition instructions: two at most, tight-marking is evaluated dynamically and can be undone', () => {
     const { s, lm } = liveMatch();
     const key = todaysFixture(s)!.homeId === 'ash' ? 'home' : 'away', them = key === 'home' ? 'away' : 'home';
     const [a, b, c] = lm[them].xi.slice(5) as string[];
     const b0 = lm[key].boost;
     expect(setOppInstr(lm, key, a, 'tight')).toBeNull();
-    expect(lm[key].boost).toBeLessThan(b0);
+    expect(lm[key].boost).toBe(b0);
+    expect(lm[them].oppositionDynamic).toBe(true);
     expect(setOppInstr(lm, key, b, 'close')).toBeNull();
     expect(setOppInstr(lm, key, c, 'foot')).toMatch(/Two/);
     setOppInstr(lm, key, a, null);

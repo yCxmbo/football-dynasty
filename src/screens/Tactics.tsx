@@ -5,12 +5,16 @@ import { recommendPresets } from '../engine/preset-suitability';
 import { pName } from '../engine/namesakes';
 import { RotationCard } from './Rotation';
 import SetPieces from './SetPieces';
+import PlanSharing from './PlanSharing';
+import {exportTactic,readTactic} from '../engine/tactic-share';
+import {canImportTactic,importTactic} from '../engine/tactic-import';
 import OppReport from './OppReport';
 import type { Screen } from './shared';
 import { applyPreset, nextUserFixture, setDefFormation, setInstructions, setRole, useTactic } from '../engine/game';
 import RouteReadinessPanel from './RouteReadinessPanel';
 import InstructionsPanel from './InstructionsPanel';
 import TacticalAnalysis from './TacticalAnalysis';
+import AutomationPanel from './AutomationPanel';
 import MovementPlanPanel from './MovementPlanPanel';
 import PressingPolicyPanel from './PressingPolicyPanel';
 import TacticsBoard from './TacticsBoard';
@@ -18,7 +22,7 @@ import TacticalSelect, { FormationThumbnail, formationOption } from './TacticalS
 import FormationDesigner from './FormationDesigner';
 import { reviewTactic } from '../engine/review';
 import { bestRolesAll, fixRoles } from '../engine/roles';
-import { familiarity, formationFamiliarity, renameTactic, saveActive, setPhaseRole, resetPhaseRoles, setTacticPressing, setTacticMovement, preferredBenchIds, toggleTacticBench, resetTacticBench, MAX_TACTIC_BENCH, STYLE_PRESETS, tacticsOf, availableFormations, addTactic, deleteTactic, registerCustomFormation, removeCustomFormation, MAX_TACTICS, MAX_CUSTOM_FORMATIONS } from '../engine/tactics';
+import { familiarity, formationFamiliarity, renameTactic, saveActive, setPhaseRole, resetPhaseRoles, setTacticPressing, setTacticMovement, setTacticAutomation, preferredBenchIds, toggleTacticBench, resetTacticBench, MAX_TACTIC_BENCH, STYLE_PRESETS, tacticsOf, availableFormations, addTactic, deleteTactic, registerCustomFormation, removeCustomFormation, MAX_TACTICS, MAX_CUSTOM_FORMATIONS } from '../engine/tactics';
 import { useState } from 'react';
 import { FD } from '../ds';
 import { available, formationLabel, slotsOf, type Formation } from '../engine/match';
@@ -102,6 +106,7 @@ export default function Tactics({ g, go, update, onChange, onAutoRotate, liveNot
           <button type="button" className="pg-link tactical-remove" disabled={ts.slots.length<=1} onClick={()=>{if(window.confirm(tr("Delete this tactic?")))update(d=>{deleteTactic(d,tacticsOf(d).active);});}}>{tr("Delete")}</button>
           <div className="tactical-familiarity"><span>{tr("Familiarity")} · {famWord(fam)}</span><strong>{fam}%</strong><progress max={100} value={fam} aria-label={tr("Familiarity")}/></div>
         </div>
+        <PlanSharing exportPlan={()=>exportTactic(ts.slots[ts.active])} description={tr("Export the selected tactic with its shapes, roles and instructions. Player selection and familiarity are excluded.")} preview={text=>{const p=readTactic(text);return p?{name:p.name,detail:[p.formation,p.attFormation,p.defFormation].filter((f):f is Formation=>!!f).map(formationLabel).join(' / ')}:undefined;}} canImport={text=>{const p=readTactic(text);return !!p&&canImportTactic(g,p);}} importPlan={text=>update(d=>{importTactic(d,text);})}/>
         <div className="tactical-shapes">
           <TacticalSelect label={tr("Base formation")} value={g.formation} options={options} onChange={v=>update(d=>saveActive(d,{formation:v as Formation}))}/>
           <TacticalSelect label={tr("With the ball")} value={g.attFormation??''} options={phaseOptions} onChange={v=>update(d=>saveActive(d,{attFormation:(v as Formation)||null}))}/>
@@ -119,6 +124,7 @@ export default function Tactics({ g, go, update, onChange, onAutoRotate, liveNot
         onSwap={(l) => onChange(g.formation, l.slice(0, slots.length))} onRole={(i, r) => update((d) => setRole(d, i, r))} onPhaseRole={(phase,i,r)=>update(d=>setPhaseRole(d,phase,i,r))} onResetPhase={phase=>update(d=>resetPhaseRoles(d,phase))} />
 
       <MovementPlanPanel tactic={ts.slots[ts.active]} xi={g.lineup} players={g.players} onChange={v=>update(d=>setTacticMovement(d,v))}/>
+      <AutomationPanel value={ts.slots[ts.active].automation} onChange={v=>update(d=>setTacticAutomation(d,v))}/>
 
       <section className="pg-card tactical-bench-plan">
         <div className="tactical-library__head"><div><h2 className="pg-h">{tr("Matchday bench")} · {trMsg(ts.slots[ts.active].name)}</h2>

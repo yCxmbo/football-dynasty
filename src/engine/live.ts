@@ -1,9 +1,12 @@
+import {createAutomation,evaluateAutomation,pauseAutomation,manualAutomation,recordAutomationMinute,type AutomationPlan,type LiveAutomation} from './tactical-automation';
 import { positionalMovement, normalizeMovementPolicy, type MovementPolicy } from './positional-movement';
 import { roleMovement } from './role-movement';
 import { effectOf, styleFactor, WEATHER_WORD, type Conditions } from './weather';
 import { pName } from './namesakes';
+import { normalizeOppositionInstructions, oppositionInstructionEffects, oppositionScorerFactor, OPP_INSTRUCTION_LIMIT, OPP_INSTR_IDS, type OppInstr } from './opposition-plan';
+export type {OppInstr} from './opposition-plan';
 import { restartAttackFactor, restartDefenceFactor, restartReceiverFactor, restartCounterFactor } from './restart-layout';
-import { aerial, cornerFactor, cornerRecipientWeight, cornerExecution, defensiveCornerFactor, cornerCounterRisk, counterRisk, freeKickFactor, freeKickRecipientWeight, freeKickExecution, defensiveFreeKickFactor, throwInProfile, throwReceiverWeight, orderedTakers, specialistReceiverFactor, specialistDefenceFactor, specialistCounterCover, DEFAULT_ROUTINES, routineKey, routineLearningFactor, type RoutineKind, type Routines } from './routines';
+import { aerial, cornerFactor, cornerRecipientWeight, cornerExecution, defensiveCornerFactor, cornerCounterRisk, counterRisk, freeKickFactor, freeKickRecipientWeight, freeKickExecution, defensiveFreeKickFactor, throwInProfile, throwReceiverWeight, orderedTakers, specialistReceiverFactor, specialistDefenceFactor, specialistCounterCover, DEFAULT_ROUTINES, routineKey, routineLearningFactor, cornerRoutineForSide, hasCornerVariants, restartRoutineForSide, hasRestartVariants, hasAttackingThrowRoutine, type CornerSide, type RoutineKind, type Routines } from './routines';
 import { partnershipMap, unitCohesion, type PartnershipMap } from './partnerships';
 import { learnedRoleFactor, roleKnowledge, type RoleKnowledge } from './role-familiarity';
 import { normalizedPhasePlans, phaseFormation, phaseRoleAt, phaseRoleField, phaseRolesInXiOrder, type PhaseRolePlan, type RolePhase } from './phase-roles';
@@ -15,7 +18,7 @@ import { pressingPlanEffects, resolvePressingPlan, type PressingPlan, type Press
 import { pressingCapacity, pressingAdjustment, transitionExposure, passingPressure } from './pressing';
 import { openPlayShotProfile, tacticalShotVolume } from './chance-quality';
 import { advancedRouteEffects, hasAdvancedRoutes, routeOutlets } from './build-up';
-import { adaptToMatch, aiInstructions, instructionEffects, type Instructions } from './instructions';
+import { adaptToMatch, aiInstructions, instructionEffects, withDefaults, type Instructions } from './instructions';
 /* Minute-by-minute match engine. Every match runs through it: the user's match is ticked live
    (so substitutions change the outcome), every other match is ticked straight to full time.
    A LiveMatch is plain data so it can sit in React state and be cloned cheaply. */
@@ -64,7 +67,7 @@ export function starsFor(p: Snap, role: string) {
 interface Perf { base: number; goals: number; assists: number; saves: number; card?: 'yellow' | 'red'; onAt: number; offAt?: number; injured?: boolean }
 type SideKey = 'home' | 'away';
 export interface SetPieceTakers { pen?: string; fk?: string; corner?: string }
-export interface LiveSide extends PhaseRolePlan { pressingPlan?: PressingPlan; pressingOverride?: boolean; pressingBase?: PressingPolicy; movementPolicy?: MovementPolicy; transitionKnowledge?: TransitionKnowledge; managerKey?: string; /** "Never give up": a little more threat from 75′ while behind (dynamics.ts). */ resolve?: number; formation: Formation; xi: Array<string | null>; bench: string[]; subsUsed: number; boost: number; injury: number; user: boolean; name: string; /** Style tilt: attack and defence multipliers. */ atk?: number; def?: number; /** Team talks count this much more. */ talk?: number; /** The captain (else the best leader on the pitch) and chosen set-piece takers. */ captain?: string; takers?: SetPieceTakers; /** Team instructions (computer-run sides change theirs with the score). */ instr?: Instructions; /** Role and duty per slot. */ roles?: SlotRole[]; /** Shape without the ball, if different. */ defFormation?: Formation; attFormation?: Formation; /** Man-marked by the opponent: gets fewer chances. */ marked?: string; /** Your set-piece routines. */ routines?: Routines; /** A touchline shout in effect, and the minute of the last one. */ shout?: { kind: ShoutKind; until: number; factor: number; fouls: number }; lastShout?: number; /** Opposition instructions the other side has put on this side's players. */ instrOn?: Record<string, OppInstr> }
+export interface LiveSide extends PhaseRolePlan { automation?:LiveAutomation; pressingPlan?: PressingPlan; pressingOverride?: boolean; pressingBase?: PressingPolicy; movementPolicy?: MovementPolicy; transitionKnowledge?: TransitionKnowledge; managerKey?: string; /** "Never give up": a little more threat from 75′ while behind (dynamics.ts). */ resolve?: number; formation: Formation; xi: Array<string | null>; bench: string[]; subsUsed: number; boost: number; injury: number; user: boolean; name: string; /** Style tilt: attack and defence multipliers. */ atk?: number; def?: number; /** Team talks count this much more. */ talk?: number; /** The captain (else the best leader on the pitch) and chosen set-piece takers. */ captain?: string; takers?: SetPieceTakers; /** Team instructions (computer-run sides change theirs with the score). */ instr?: Instructions; /** Role and duty per slot. */ roles?: SlotRole[]; /** Shape without the ball, if different. */ defFormation?: Formation; attFormation?: Formation; /** Man-marked by the opponent: gets fewer chances. */ marked?: string; /** Your set-piece routines. */ routines?: Routines; /** A touchline shout in effect, and the minute of the last one. */ shout?: { kind: ShoutKind; until: number; factor: number; fouls: number }; lastShout?: number; /** Opposition instructions the other side has put on this side's players. */ instrOn?: Record<string, OppInstr>; /** Older in-progress matches used a permanent tight-mark boost cost. */ oppositionDynamic?:boolean }
 export interface LiveMatch {
   /** Minutes added at the end of the second half (set when 90 is reached). */
   added?: number;
@@ -104,7 +107,7 @@ const surname = (n: string) => { const i = n.indexOf(' '); return i < 0 ? n : n.
 /** Tired players play worse: full strength above 85%, about −10% at 55%. */
 export const conditionFactor = (c: number) => (c >= 85 ? 1 : 0.7 + c * 0.0035);
 
-export function createLive(seed: number, home: { xi: Player[]; bench: Player[]; formation: Formation; name: string; managerKey?: string; user?: boolean; resolve?: number; tilt?: { atk: number; def: number; talk: number }; captain?: string; takers?: SetPieceTakers; instr?: Instructions; roles?: SlotRole[]; attRoles?: SlotRole[]; defRoles?: SlotRole[]; defFormation?: Formation; attFormation?: Formation; /** One of this side's players man-marked by the opponent. */ marked?: string; routines?: Routines; pressingPlan?: PressingPlan; pressingOverride?: boolean; pressingBase?: PressingPolicy; movementPolicy?: MovementPolicy }, away: typeof home, venue: string, mods: MatchMods = {}): LiveMatch {
+export function createLive(seed: number, home: { xi: Player[]; bench: Player[]; formation: Formation; name: string; managerKey?: string; user?: boolean; resolve?: number; tilt?: { atk: number; def: number; talk: number }; captain?: string; takers?: SetPieceTakers; instr?: Instructions; roles?: SlotRole[]; attRoles?: SlotRole[]; defRoles?: SlotRole[]; defFormation?: Formation; attFormation?: Formation; /** One of this side's players man-marked by the opponent. */ marked?: string; routines?: Routines; pressingPlan?: PressingPlan; pressingOverride?: boolean; pressingBase?: PressingPolicy; movementPolicy?: MovementPolicy; automation?:AutomationPlan; instrOn?:Record<string,OppInstr> }, away: typeof home, venue: string, mods: MatchMods = {}): LiveMatch {
   const prepare = (s: typeof home): typeof home => {
     if (s.user || s.defFormation || s.attRoles || s.defRoles) return s;
     const choice = chooseAIFormation(identityFor(s.managerKey ?? s.name), s.formation, s.xi);
@@ -126,7 +129,7 @@ export function createLive(seed: number, home: { xi: Player[]; bench: Player[]; 
   for (const p of all) if (p.tag && all.some((q) => q !== p && q.name === p.name)) players[p.id].name = pName(p);
   for (const p of home.xi) perf[p.id] = { base: 6.3 + rng.normal(0, 0.3), goals: 0, assists: 0, saves: 0, onAt: 0 };
   for (const p of away.xi) perf[p.id] = { base: 6.3 + rng.normal(0, 0.3), goals: 0, assists: 0, saves: 0, onAt: 0 };
-  const side = (s: typeof home, boost = 1, injury = 1): LiveSide => ({ formation: s.formation, xi: s.xi.map((p) => p.id), bench: s.bench.map((p) => p.id), subsUsed: 0, boost, injury, user: !!s.user, name: s.name, ...(s.user ? { transitionKnowledge: lineupTransitions(s.xi) } : {}), ...(s.managerKey ? { managerKey: s.managerKey } : {}), ...(s.resolve ? { resolve: s.resolve } : {}), ...(s.tilt ? { atk: s.tilt.atk, def: s.tilt.def, talk: s.tilt.talk } : {}), ...(s.captain ? { captain: s.captain } : {}), ...(s.takers ? { takers: s.takers } : {}), ...(s.instr ? { instr: { ...s.instr } } : {}), roles: fixRoles(s.formation, s.roles), ...normalizedPhasePlans(s), ...(s.attFormation && s.attFormation !== s.formation ? { attFormation: s.attFormation } : {}), ...(s.defFormation && s.defFormation !== s.formation ? { defFormation: s.defFormation } : {}), ...(s.marked ? { marked: s.marked } : {}), ...(s.routines ? { routines: s.routines } : {}), ...(s.pressingPlan ? { pressingPlan: resolvePressingPlan(undefined,s.pressingPlan) } : {}), ...(s.pressingOverride!==undefined?{pressingOverride:s.pressingOverride}:{}), ...(s.pressingBase?{pressingBase:{...s.pressingBase}}:{}), ...(s.movementPolicy?{movementPolicy:normalizeMovementPolicy(s.movementPolicy)}:{}) });
+  const side = (s: typeof home, boost = 1, injury = 1): LiveSide => ({ formation: s.formation, xi: s.xi.map((p) => p.id), bench: s.bench.map((p) => p.id), subsUsed: 0, boost, injury, user: !!s.user, name: s.name, ...(s.user&&s.automation?{automation:createAutomation(s.automation,s.instr)}:{}), ...(s.user ? { transitionKnowledge: lineupTransitions(s.xi) } : {}), ...(s.managerKey ? { managerKey: s.managerKey } : {}), ...(s.resolve ? { resolve: s.resolve } : {}), ...(s.tilt ? { atk: s.tilt.atk, def: s.tilt.def, talk: s.tilt.talk } : {}), ...(s.captain ? { captain: s.captain } : {}), ...(s.takers ? { takers: s.takers } : {}), ...(s.instr ? { instr: { ...s.instr } } : {}), roles: fixRoles(s.formation, s.roles), ...normalizedPhasePlans(s), ...(s.attFormation && s.attFormation !== s.formation ? { attFormation: s.attFormation } : {}), ...(s.defFormation && s.defFormation !== s.formation ? { defFormation: s.defFormation } : {}), ...(s.marked ? { marked: s.marked } : {}), ...(s.instrOn?{instrOn:normalizeOppositionInstructions(s.instrOn,new Set([...s.xi,...s.bench].filter(p=>p.pos!=='GK').map(p=>p.id))),oppositionDynamic:true}:{}), ...(s.routines ? { routines: s.routines } : {}), ...(s.pressingPlan ? { pressingPlan: resolvePressingPlan(undefined,s.pressingPlan) } : {}), ...(s.pressingOverride!==undefined?{pressingOverride:s.pressingOverride}:{}), ...(s.pressingBase?{pressingBase:{...s.pressingBase}}:{}), ...(s.movementPolicy?{movementPolicy:normalizeMovementPolicy(s.movementPolicy)}:{}) });
   return {
     rng: rng.state(), minute: 0, done: false, neutral: !!mods.neutral, knockout: !!mods.knockout, venue, ...(mods.derby ? { derby: mods.derby } : {}), ...(mods.conditions ? { cond: mods.conditions } : {}), ...(mods.referee ? { referee: mods.referee } : {}),
     home: side(home, mods.homeBoost, mods.homeInjury), away: side(away, mods.awayBoost, mods.awayInjury),
@@ -330,12 +333,14 @@ function effectsFor(lm: LiveMatch) {
 /** Records a shot for the analysis (your matches only). Open-play chances count as counter-attacks in
     proportion to how much the side counters and how exposed the opponent is; worked out from the minute, not the
     random stream, so recording never changes a result. */
-function recordSetPiece(lm:LiveMatch,side:0|1,kind:SetPieceOutcome['kind'],xg:number,goal:boolean,takerId?:string,receiverId?:string) {
+function recordSetPiece(lm:LiveMatch,side:0|1,kind:SetPieceOutcome['kind'],xg:number,goal:boolean,takerId?:string,receiverId?:string,restartSide?:CornerSide) {
   if(!lm.analysis?.setPieceOutcomes)return;
   const a=side===0?lm.home:lm.away,d=side===0?lm.away:lm.home;
   const k=kind==='corner'?'corner':kind==='free kick'?'fk':kind==='throw-in'?'throwIn':undefined;
   const dk=k==='corner'?'cornerDefence':k==='fk'?'fkDefence':'throwDefence';
-  lm.analysis.setPieceOutcomes.push({side,minute:lm.minute,kind,attackKey:k?routineKey(a.routines??DEFAULT_ROUTINES,k):'penalty',defenceKey:k?routineKey(d.routines??DEFAULT_ROUTINES,dk):'penalty',xg,goal,takerId,receiverId});
+  const ar=k?restartRoutineForSide(a.routines,k,restartSide):a.routines;
+  const dr=k?restartRoutineForSide(d.routines,dk,restartSide):d.routines;
+  lm.analysis.setPieceOutcomes.push({side,minute:lm.minute,kind,attackKey:k?routineKey(ar??DEFAULT_ROUTINES,k):'penalty',defenceKey:k?routineKey(dr??DEFAULT_ROUTINES,dk):'penalty',xg,goal,takerId,receiverId,...(restartSide?{restartSide}:{})});
 }
 function noteRoutine(lm:LiveMatch,si:0|1,kind:RoutineKind,r:Routines|undefined) {
   if(!lm.analysis)return;
@@ -362,7 +367,7 @@ function scorerWeight(s: LiveSide, p: Snap) {
   const sr = phaseRoleAt(s,'attack',i);
   const w = sr ? slotShape(sr).scorer : SCORER_WEIGHT[POS_GROUP[p.pos]] ?? 1;
   const oi = s.instrOn?.[p.id];
-  return s.marked === p.id || oi === 'tight' ? w * 0.55 : oi === 'close' ? w * 0.75 : oi === 'foot' ? w * 0.88 : w;
+  return w*oppositionScorerFactor(s.marked===p.id?'tight':oi,p.fa??p.attrs);
 }
 /** Open-play conversion from an average chance, independent of the team chance-creation rate.
  * Attribute multipliers are deliberately modest because team strength already reflects ability.
@@ -426,9 +431,9 @@ export function aiSubstitutionPlan(lm: LiveMatch, key: SideKey): { offId: string
 }
 
 /** Who takes a set piece: the chosen taker if he's on the pitch, else the best at it. */
-export function setPieceTaker(lm: LiveMatch, s: LiveSide, kind: keyof SetPieceTakers, side?: 'left' | 'right'): Snap | undefined {
+export function setPieceTaker(lm: LiveMatch, s: LiveSide, kind: keyof SetPieceTakers, side?: 'left' | 'right', preferred?:string): Snap | undefined {
   const ids = onPitch(s).filter((id) => POS_GROUP[lm.players[id].pos] !== 'GK');
-  const want = orderedTakers(s.routines,kind,ids,s.takers?.[kind],side)[0];
+  const want = preferred&&ids.includes(preferred)?preferred:orderedTakers(s.routines,kind,ids,s.takers?.[kind],side)[0];
   if (want) return lm.players[want];
   const score = (p: Snap) => (kind === 'pen' ? p.attrs.Penalties + p.attrs.Composure / 2 : kind === 'fk' ? p.attrs['Free Kicks'] : p.attrs.Corners);
   return ids.map((id) => lm.players[id]).sort((a, b) => score(b) - score(a))[0];
@@ -484,6 +489,26 @@ export function foulDiscipline(strictness: number, intensity: number, derby: boo
 }
 
 /** Simulates one minute. */
+function updateAutomation(lm:LiveMatch,key:SideKey){
+  const s=lm[key],state=s.automation;if(!s.user||!state?.enabled)return;
+  const other=lm[key==='home'?'away':'home'],ids=onPitch(s).filter(id=>lm.players[id]?.pos!=='GK');
+  const si=key==='home'?0:1;
+  const next=evaluateAutomation(state,{minute:lm.minute,goalDiff:lm.score[si]-lm.score[1-si],
+    condition:ids.length?ids.reduce((sum,id)=>sum+lm.players[id].condition,0)/ids.length:100,
+    opponentPress:other.instr?.press,opponentLine:other.instr?.line,players:onPitch(s).length,opponentPlayers:onPitch(other).length});
+  if(next)s.instr=next;
+}
+export function setLiveAutomation(lm:LiveMatch,key:SideKey,enabled:boolean){
+  const s=lm[key],state=s.automation;if(lm.done||!s.user||!state||state.enabled===enabled)return;
+  if(!enabled){s.instr=pauseAutomation(state);return;}
+  state.base=withDefaults(s.instr);state.enabled=true;state.active=null;updateAutomation(lm,key);
+}
+export function setLiveInstructions(lm:LiveMatch,key:SideKey,change:Partial<Instructions>){
+  if(lm.done)return;
+  const s=lm[key];s.instr={...withDefaults(s.instr),...change};
+  if(s.automation)manualAutomation(s.automation,s.instr);
+}
+
 export function tick(lm: LiveMatch) {
   if (lm.done) return;
   const rng = createRng(lm.rng);
@@ -491,7 +516,9 @@ export function tick(lm: LiveMatch) {
   const k = lm.step ?? 1, per = k / MATCH_MINUTES;
   const m = (lm.minute = Math.min(lm.added === undefined ? 90 : 90 + lm.added, lm.minute + k));
   const before: [number, number] = [lm.score[0], lm.score[1]];
+  const beforeAutomationXg=lm.analysis&&(lm.home.automation?.enabled||lm.away.automation?.enabled)?[...lm.stats.xg]:undefined;
   const crossed = (t: number) => m - k < t && m >= t;
+  upgradeOppositionCost(lm.home,lm.away);upgradeOppositionCost(lm.away,lm.home);
   const H = strength(lm, lm.home), A = strength(lm, lm.away);
   // computer-run sides set up at kick-off and react to the score on the hour and at 75
   if (crossed(1) || crossed(45) || crossed(60) || crossed(75) || crossed(80) || crossed(85)) for (const key of ['home', 'away'] as const) {
@@ -518,15 +545,19 @@ export function tick(lm: LiveMatch) {
     }
     s.instr = next;
   }
+  updateAutomation(lm,'home');updateAutomation(lm,'away');
   const { eH, eA } = effectsFor(lm);
   const capacity = (s: LiveSide) => pressingCapacity(s.xi.slice(1).flatMap(id => id && lm.players[id] ? [lm.players[id]] : []));
   const capH = capacity(lm.home), capA = capacity(lm.away);
   const pressTargets = (s:LiveSide) => {
     const shape=phaseFormation(s,'attack'),slots=slotsOf(shape),map=shape===s.formation?undefined:shapeMap(s.formation,shape);
-    return s.xi.flatMap((id,i)=>id&&lm.players[id]?[{id,slot:slots[map?.[i]??i],attrs:lm.players[id].fa??lm.players[id].attrs,condition:lm.players[id].condition}]:[]);
+    const def=Object.values(s.instrOn??{}).includes('exploit')?phaseFormation(s,'defence'):shape,defSlots=def===shape?slots:slotsOf(def),defMap=def===shape?map:def===s.formation?undefined:shapeMap(s.formation,def);
+    return s.xi.flatMap((id,i)=>id&&lm.players[id]?[{id,slot:slots[map?.[i]??i],defSlot:defSlots[defMap?.[i]??i],attrs:lm.players[id].fa??lm.players[id].attrs,condition:lm.players[id].condition}]:[]);
   };
-  const trapH = pressingPlanEffects(lm.home.pressingPlan,lm.home.instr,lm.away.instr,capH,pressTargets(lm.away));
-  const trapA = pressingPlanEffects(lm.away.pressingPlan,lm.away.instr,lm.home.instr,capA,pressTargets(lm.home));
+  const targetsH=pressTargets(lm.home),targetsA=pressTargets(lm.away);
+  const trapH = pressingPlanEffects(lm.home.pressingPlan,lm.home.instr,lm.away.instr,capH,targetsA);
+  const trapA = pressingPlanEffects(lm.away.pressingPlan,lm.away.instr,lm.home.instr,capA,targetsH);
+  const oiH=oppositionInstructionEffects(lm.away.instrOn,targetsA,capH),oiA=oppositionInstructionEffects(lm.home.instrOn,targetsH,capA);
   const routeEffect=(s:LiveSide,other:LiveSide,pressure:number)=>{
     if(!hasAdvancedRoutes(s.instr))return advancedRouteEffects(s.instr,other.instr,[],[],pressure);
     const xi=s.xi.map(id=>id&&lm.players[id]?{attrs:lm.players[id].fa??lm.players[id].attrs,condition:lm.players[id].condition}:undefined);
@@ -536,10 +567,10 @@ export function tick(lm: LiveMatch) {
   const spH = H.sp, spA = A.sp;
   // role specials: a sweeper keeper covers a high line; a target forward feeds on wide play
   const transH = transitionModifiers(lm.home.instr, lm.home.transitionKnowledge), transA = transitionModifiers(lm.away.instr, lm.away.transitionKnowledge);
-  const defH = routeH.def * trapH.def * eH.def * transH.recovery * transitionExposure(lm.home.instr, lm.away.instr, capH) * (spH.sweeper && lm.home.instr?.line === 'high' ? 1.03 : 1), defA = routeA.def * trapA.def * eA.def * transA.recovery * transitionExposure(lm.away.instr, lm.home.instr, capA) * (spA.sweeper && lm.away.instr?.line === 'high' ? 1.03 : 1);
-  const atkH = routeH.atk * eH.atk * transH.attack * (spH.target && (lm.home.instr?.width === 'wide' || lm.home.instr?.approach === 'flanks') ? 1.015 : 1);
-  const atkA = routeA.atk * eA.atk * transA.attack * (spA.target && (lm.away.instr?.width === 'wide' || lm.away.instr?.approach === 'flanks') ? 1.015 : 1);
-  const midH = routeH.mid * routeA.oppMid * trapA.mid * H.mid * eH.mid * eA.oppMid * transA.press * pressingAdjustment(lm.away.instr, capA) * Math.pow(0.99, spA.presser), midA = routeA.mid * routeH.oppMid * trapH.mid * A.mid * eA.mid * eH.oppMid * transH.press * pressingAdjustment(lm.home.instr, capH) * Math.pow(0.99, spH.presser);
+  const defH = oiH.ownDefence * routeH.def * trapH.def * eH.def * transH.recovery * transitionExposure(lm.home.instr, lm.away.instr, capH) * (spH.sweeper && lm.home.instr?.line === 'high' ? 1.03 : 1), defA = oiA.ownDefence * routeA.def * trapA.def * eA.def * transA.recovery * transitionExposure(lm.away.instr, lm.home.instr, capA) * (spA.sweeper && lm.away.instr?.line === 'high' ? 1.03 : 1);
+  const atkH = oiH.ownAttack * routeH.atk * eH.atk * transH.attack * (spH.target && (lm.home.instr?.width === 'wide' || lm.home.instr?.approach === 'flanks') ? 1.015 : 1);
+  const atkA = oiA.ownAttack * routeA.atk * eA.atk * transA.attack * (spA.target && (lm.away.instr?.width === 'wide' || lm.away.instr?.approach === 'flanks') ? 1.015 : 1);
+  const midH = oiA.oppMid * routeH.mid * routeA.oppMid * trapA.mid * H.mid * eH.mid * eA.oppMid * transA.press * pressingAdjustment(lm.away.instr, capA) * Math.pow(0.99, spA.presser), midA = oiH.oppMid * routeA.mid * routeH.oppMid * trapH.mid * A.mid * eA.mid * eH.oppMid * transH.press * pressingAdjustment(lm.home.instr, capH) * Math.pow(0.99, spH.presser);
   const reds = (s: LiveSide) => s.xi.filter((x) => !x).length;
   const redH = Math.pow(0.82, reds(lm.home)), redA = Math.pow(0.82, reds(lm.away));
   const tH = lm.home, tA = lm.away;
@@ -552,8 +583,8 @@ export function tick(lm: LiveMatch) {
   const shotVolumes = [tacticalShotVolume(lm.home.instr, lm.away.instr), tacticalShotVolume(lm.away.instr, lm.home.instr)];
   const press = [clamp(attH, 0.6, 1.6), clamp(attA, 0.6, 1.6)] as const;
   lm.stats.possession += clamp(50 + (midH - midA) * 0.45 + rng.normal(2, 6), 25, 75) * k;
-  lm.stats.passAcc[0] += clamp(72 + (H.mid - 100) * 0.25 + passingPressure(lm.home.instr, lm.away.instr, capA) + trapA.pass + routeH.pass + rng.normal(0, 3), 55, 95) * k;
-  lm.stats.passAcc[1] += clamp(72 + (A.mid - 100) * 0.25 + passingPressure(lm.away.instr, lm.home.instr, capH) + trapH.pass + routeA.pass + rng.normal(0, 3), 55, 95) * k;
+  lm.stats.passAcc[0] += clamp(72 + (H.mid - 100) * 0.25 + passingPressure(lm.home.instr, lm.away.instr, capA) + trapA.pass + oiA.oppPass + routeH.pass + rng.normal(0, 3), 55, 95) * k;
+  lm.stats.passAcc[1] += clamp(72 + (A.mid - 100) * 0.25 + passingPressure(lm.away.instr, lm.home.instr, capH) + trapH.pass + oiH.oppPass + routeA.pass + rng.normal(0, 3), 55, 95) * k;
 
   (['home', 'away'] as const).forEach((key, si) => {
     const s = lm[key], other = lm[key === 'home' ? 'away' : 'home'];
@@ -617,84 +648,89 @@ export function tick(lm: LiveMatch) {
       }
     }
     if (rng.chance(0.6 * press[si] * per)) {
-      const tk = setPieceTaker(lm, s, 'fk');
-      const R = s.routines, ff = R ? freeKickFactor(R, aerialOf(lm, s)) : undefined;
-      if(tk){noteRoutine(lm,si as 0|1,'fk',R);noteRoutine(lm,(1-si) as 0|1,'fkDefence',other.routines);}
+      const side:CornerSide|undefined=hasRestartVariants(s.routines,'fk')||hasRestartVariants(other.routines,'fkDefence')?(rng.chance(.5)?'left':'right'):undefined;
+      const R = restartRoutineForSide(s.routines,'fk',side), D=restartRoutineForSide(other.routines,'fkDefence',side), ff = R ? freeKickFactor(R, aerialOf(lm, s)) : undefined;
+      const tk = setPieceTaker(lm,s,'fk',undefined,R?.fkTaker);
+      if(tk){noteRoutine(lm,si as 0|1,'fk',R);noteRoutine(lm,(1-si) as 0|1,'fkDefence',D);}
       const fkDefenders=onPitch(other).map(id=>lm.players[id]).filter(p=>POS_GROUP[p.pos]!=='GK');
-      const protection = defensiveFreeKickFactor(other.routines,R,fkDefenders.map(p=>p.fa??p.attrs))*restartDefenceFactor(other.routines,'fkDefence',R,fkDefenders.map(p=>({id:p.id,attrs:p.fa??p.attrs})));
+      const protection = defensiveFreeKickFactor(D,R,fkDefenders.map(p=>p.fa??p.attrs))*restartDefenceFactor(D,'fkDefence',R,fkDefenders.map(p=>({id:p.id,attrs:p.fa??p.attrs})));
       if (tk && ff && ff.cross) {
         const candidates = recipients.filter((x) => x !== tk);
         if (candidates.length) {
           const header = rng.weighted(candidates, (x) => freeKickRecipientWeight(R!,x.id,x.fa??x.attrs,x.attrs.Heading * (POS_GROUP[x.pos] === 'CB' || POS_GROUP[x.pos] === 'ST' ? 2 : 1)) * specialistReceiverFactor(R,x.id,x.fa??x.attrs,'fk') * restartReceiverFactor(R,'fk',x.id));
-          const p = (R?.fk==='short'?freeKickChance(tk)*0.65:cornerChance(tk)) * ff.cross * protection * restartAttackFactor(R,'fk',candidates.map(p=>({id:p.id,attrs:p.fa??p.attrs}))) * routineLearningFactor(R,'fk') * routineLearningFactor(other.routines,'fkDefence');
+          const p = (R?.fk==='short'?freeKickChance(tk)*0.65:cornerChance(tk)) * ff.cross * protection * restartAttackFactor(R,'fk',candidates.map(p=>({id:p.id,attrs:p.fa??p.attrs}))) * routineLearningFactor(R,'fk') * routineLearningFactor(D,'fkDefence');
           lm.stats.xg[si] += p;
           const scored = rng.chance(setPieceConversion(p, freeKickExecution(R!,header.fa??header.attrs), header.attrs.Composure, reflexes));
-          recordSetPiece(lm,si as 0|1,'free kick',p,scored,tk.id,header.id);
+          recordSetPiece(lm,si as 0|1,'free kick',p,scored,tk.id,header.id,side);
           if (scored) {
             noteChance(lm, si as 0 | 1, 'free kick', true, surname(header.name));
             scoreSetPiece(header, tk, 'goal', R?.fk==='short'?`${tk.name} rolls the free kick to ${header.name}, who fires it home!`:`${tk.name} swings the free kick in and ${header.name} heads home!`);
           } else breakAway(lm, rng, key, R!, m, undefined, tk.id,'fk');
-        } else recordSetPiece(lm,si as 0|1,'free kick',0,false,tk.id);
+        } else recordSetPiece(lm,si as 0|1,'free kick',0,false,tk.id,undefined,side);
       } else if (tk) {
-        const p = freeKickChance(tk) * (ff ? ff.direct : 1) * protection * routineLearningFactor(R,'fk') * routineLearningFactor(other.routines,'fkDefence');
+        const p = freeKickChance(tk) * (ff ? ff.direct : 1) * protection * routineLearningFactor(R,'fk') * routineLearningFactor(D,'fkDefence');
         lm.stats.xg[si] += p;
         const scored = rng.chance(setPieceConversion(p, 10, tk.attrs.Composure, reflexes));
-        recordSetPiece(lm,si as 0|1,'free kick',p,scored,tk.id,tk.id);
+        recordSetPiece(lm,si as 0|1,'free kick',p,scored,tk.id,tk.id,side);
         if (scored) { noteChance(lm, si as 0 | 1, 'free kick', true, surname(tk.name)); scoreSetPiece(tk, undefined, 'goal', `Free kick, 25 yards out... ${tk.name} bends it over the wall and in!`); }
         else if (rng.chance(0.25)) { noteChance(lm, si as 0 | 1, 'free kick', false, surname(tk.name)); lm.stats.shots[si]++; push(lm, { minute: m, type: 'chance', side: key, text: `${tk.name}'s free kick clips the top of the wall.` }); }
       }
     }
     if (rng.chance(5 * press[si] * ef.corners * per)) {
       lm.stats.corners[si]++;
-      noteRoutine(lm,si as 0|1,'corner',s.routines);noteRoutine(lm,(1-si) as 0|1,'cornerDefence',other.routines);
-      const side = s.routines?.takerPriorities?.cornerLeft?.length || s.routines?.takerPriorities?.cornerRight?.length ? (rng.chance(0.5) ? 'left' : 'right') : undefined;
+      const side:CornerSide|undefined = s.routines?.takerPriorities?.cornerLeft?.length || s.routines?.takerPriorities?.cornerRight?.length || hasCornerVariants(s.routines,'attack') || hasCornerVariants(other.routines,'defence') ? (rng.chance(0.5) ? 'left' : 'right') : undefined;
       const tk = setPieceTaker(lm, s, 'corner', side);
-      const R = s.routines;
+      const R = cornerRoutineForSide(s.routines,side,'attack');
+      const D = cornerRoutineForSide(other.routines,side,'defence');
+      noteRoutine(lm,si as 0|1,'corner',R);noteRoutine(lm,(1-si) as 0|1,'cornerDefence',D);
       const candidates = recipients.filter((x) => x !== tk);
       if (tk && candidates.length) {
         const edge = R?.corner === 'edge' || R?.corner === 'second-ball';
-        const outlet = other.routines?.cornerOutlet;
+        const outlet = D?.cornerOutlet;
         const defenders = onPitch(other).map(id=>lm.players[id]).filter(p=>POS_GROUP[p.pos]!=='GK');
         const forward = defenders.find(p=>p.id===outlet);
-        const protection = defensiveCornerFactor(other.routines,R,defenders.filter(p=>p!==forward).map(p=>p.fa??p.attrs),!!forward) * specialistDefenceFactor(other.routines,R,defenders.filter(p=>p!==forward).map(p=>({id:p.id,attrs:p.fa??p.attrs}))) * restartDefenceFactor(other.routines,'cornerDefence',R,defenders.filter(p=>p!==forward).map(p=>({id:p.id,attrs:p.fa??p.attrs})));
-        const p = cornerChance(tk) * (R ? cornerFactor(R, aerialOf(lm, s)) : 1) * (edge ? 1 : we.setPiece) * protection * restartAttackFactor(R,'corner',candidates.map(p=>({id:p.id,attrs:p.fa??p.attrs}))) * routineLearningFactor(R,'corner') * routineLearningFactor(other.routines,'cornerDefence');
+        const protection = defensiveCornerFactor(D,R,defenders.filter(p=>p!==forward).map(p=>p.fa??p.attrs),!!forward) * specialistDefenceFactor(D,R,defenders.filter(p=>p!==forward).map(p=>({id:p.id,attrs:p.fa??p.attrs}))) * restartDefenceFactor(D,'cornerDefence',R,defenders.filter(p=>p!==forward).map(p=>({id:p.id,attrs:p.fa??p.attrs})));
+        const p = cornerChance(tk) * (R ? cornerFactor(R, aerialOf(lm, s)) : 1) * (edge ? 1 : we.setPiece) * protection * restartAttackFactor(R,'corner',candidates.map(p=>({id:p.id,attrs:p.fa??p.attrs}))) * routineLearningFactor(R,'corner') * routineLearningFactor(D,'cornerDefence');
         const shooter = rng.weighted(candidates, (x) => cornerRecipientWeight(R, x.id, x.fa ?? x.attrs, edge ? (x.fa?.['Long Shots'] ?? 10) ** 2 : x.attrs.Heading * (POS_GROUP[x.pos] === 'CB' || POS_GROUP[x.pos] === 'ST' ? 2 : 1) * (roleAt(s, x.id) === 'tf' ? 2 : 1)) * specialistReceiverFactor(R,x.id,x.fa??x.attrs,'corner') * restartReceiverFactor(R,'corner',x.id));
         const execution = cornerExecution(R, shooter.fa ?? shooter.attrs);
         lm.stats.xg[si] += p;
         const scored = rng.chance(setPieceConversion(p, execution, shooter.attrs.Composure, reflexes));
-        recordSetPiece(lm,si as 0|1,'corner',p,scored,tk.id,shooter.id);
+        recordSetPiece(lm,si as 0|1,'corner',p,scored,tk.id,shooter.id,side);
         if (scored) {
           noteChance(lm, si as 0 | 1, 'corner', true, surname(shooter.name));
           scoreSetPiece(shooter, tk, 'goal', R?.corner === 'second-ball' ? `${shooter.name} reacts first to the loose clearance and scores!` : edge ? `A short corner, cut back to ${shooter.name}, who drills it in from the edge of the box!` : `${tk.name} whips in the corner and ${shooter.name} heads it home!`);
         } else if (R || forward) breakAway(lm, rng, key, R ?? {corner:'mixed',fk:'mixed',bodies:'normal'}, m, forward, tk.id);
-      } else recordSetPiece(lm,si as 0|1,'corner',0,false,tk?.id);
+      } else recordSetPiece(lm,si as 0|1,'corner',0,false,tk?.id,undefined,side);
     }
     // Explicitly configured throw-ins simulate a small attacking subset, not all touchline restarts.
-    const throwRoutine = s.routines;
-    if (throwRoutine?.throwIn && throwRoutine.throwIn !== 'mixed' && recipients.length > 1 && rng.chance(3 * press[si] * per)) {
+    if (hasAttackingThrowRoutine(s.routines) && recipients.length > 1 && rng.chance(3 * press[si] * per)) {
+      const side:CornerSide|undefined=hasRestartVariants(s.routines,'throwIn')||hasRestartVariants(other.routines,'throwDefence')?(rng.chance(.5)?'left':'right'):undefined;
+      const throwRoutine=restartRoutineForSide(s.routines,'throwIn',side), D=restartRoutineForSide(other.routines,'throwDefence',side);
+      // Mixed flanks still represent ordinary, unmodeled touchline restarts.
+      if(throwRoutine?.throwIn&&throwRoutine.throwIn!=='mixed'){
       const taker = recipients.find(p=>p.id===throwRoutine.throwTaker) ?? recipients.slice().sort((a,b)=>{
         const quality=(p:Snap)=>throwRoutine.throwIn==='long'?(p.fa?.['Long Throws']??10)+(p.fa?.Strength??10):throwRoutine.throwIn==='quick'?(p.fa?.Decisions??10)+p.attrs.Passing:p.attrs.Passing+(p.fa?.Technique??10);
         return quality(b)-quality(a);
       })[0];
       const receiver = rng.weighted(recipients.filter(p=>p!==taker),p=>throwReceiverWeight(throwRoutine,p.id,p.fa??p.attrs)*restartReceiverFactor(throwRoutine,'throwIn',p.id));
-      noteRoutine(lm,si as 0|1,'throwIn',throwRoutine);noteRoutine(lm,(1-si) as 0|1,'throwDefence',other.routines);
-      const profile = throwInProfile(throwRoutine,taker.fa??taker.attrs,receiver.fa??receiver.attrs,other.routines,onPitch(other).map(id=>lm.players[id]).filter(p=>POS_GROUP[p.pos]!=='GK').map(p=>p.fa??p.attrs));
+      noteRoutine(lm,si as 0|1,'throwIn',throwRoutine);noteRoutine(lm,(1-si) as 0|1,'throwDefence',D);
+      const profile = throwInProfile(throwRoutine,taker.fa??taker.attrs,receiver.fa??receiver.attrs,D,onPitch(other).map(id=>lm.players[id]).filter(p=>POS_GROUP[p.pos]!=='GK').map(p=>p.fa??p.attrs));
       if(rng.chance(profile.retention) && rng.chance(profile.shot)) {
-        const xg=profile.xg*restartAttackFactor(throwRoutine,'throwIn',recipients.filter(p=>p!==taker).map(p=>({id:p.id,attrs:p.fa??p.attrs})))*restartDefenceFactor(other.routines,'throwDefence',throwRoutine,onPitch(other).map(id=>lm.players[id]).filter(p=>POS_GROUP[p.pos]!=='GK').map(p=>({id:p.id,attrs:p.fa??p.attrs})))*routineLearningFactor(throwRoutine,'throwIn')*routineLearningFactor(other.routines,'throwDefence');
+        const xg=profile.xg*restartAttackFactor(throwRoutine,'throwIn',recipients.filter(p=>p!==taker).map(p=>({id:p.id,attrs:p.fa??p.attrs})))*restartDefenceFactor(D,'throwDefence',throwRoutine,onPitch(other).map(id=>lm.players[id]).filter(p=>POS_GROUP[p.pos]!=='GK').map(p=>({id:p.id,attrs:p.fa??p.attrs})))*routineLearningFactor(throwRoutine,'throwIn')*routineLearningFactor(D,'throwDefence');
         lm.stats.xg[si]+=xg;
         const scored=rng.chance(setPieceConversion(xg,profile.execution,receiver.attrs.Composure,reflexes));
-        recordSetPiece(lm,si as 0|1,'throw-in',xg,scored,taker.id,receiver.id);
+        recordSetPiece(lm,si as 0|1,'throw-in',xg,scored,taker.id,receiver.id,side);
         noteChance(lm,si as 0|1,'throw-in',scored,surname(receiver.name));
         if(scored) scoreSetPiece(receiver,taker,'goal',`${receiver.name} scores after a ${throwRoutine.throwIn} throw-in from ${taker.name}!`);
         else {
           lm.stats.shots[si]++;
           if(rng.chance(.3)){lm.stats.onTarget[si]++;if(keeper)lm.perf[keeper.id].saves++;}
         }
-      } else recordSetPiece(lm,si as 0|1,'throw-in',0,false,taker.id,receiver.id);
+      } else recordSetPiece(lm,si as 0|1,'throw-in',0,false,taker.id,receiver.id,side);
+      }
     }
     // closing a player down means more fouls; a shout can fire players up or calm them
-    const closing = Object.values(other.instrOn ?? {}).filter((x) => x === 'close').length;
-    const hard = (1 + 0.06 * ((si === 0 ? H : A).sp.tacklers)) * (s.shout ? s.shout.fouls : 1) * (1 + closing * 0.08) * we.fouls;
+    const hard = (1 + 0.06 * ((si === 0 ? H : A).sp.tacklers)) * (s.shout ? s.shout.fouls : 1) * (si===0?oiH.fouls:oiA.fouls) * we.fouls;
     if (s.shout && m >= s.shout.until) { s.boost = Math.round((s.boost / s.shout.factor) * 10000) / 10000; delete s.shout; }
     // Bookings are outcomes of fouls, not independent incidents.
     if (rng.chance((lm.derby ? 15 : 11) * ef.fouls * hard * per)) {
@@ -737,7 +773,7 @@ export function tick(lm: LiveMatch) {
       if (!id) continue;
       const p = lm.players[id];
       const pp = phaseRoleAt(s,'defence',i)?.pi?.press;
-      p.condition = Math.max(20, p.condition - (0.26 + (20 - p.attrs.Stamina) * 0.012) * ef.fatigue * (si===0?trapH.fatigue:trapA.fatigue) * (pp === 'more' ? 1.2 : pp === 'less' ? 0.9 : 1) * k * we.fatigue);
+      p.condition = Math.max(20, p.condition - (0.26 + (20 - p.attrs.Stamina) * 0.012) * ef.fatigue * (si===0?trapH.fatigue*oiH.fatigue:trapA.fatigue*oiA.fatigue) * (pp === 'more' ? 1.2 : pp === 'less' ? 0.9 : 1) * k * we.fatigue);
     }
     // Computer sides use the three legal substitution windows (60', 70', 80').
     // The first two windows can include a double change; the final window uses the last available slot.
@@ -751,6 +787,13 @@ export function tick(lm: LiveMatch) {
     }
   });
 
+  if(lm.analysis&&beforeAutomationXg)for(const si of [0,1] as const){
+    const state=(si===0?lm.home:lm.away).automation;
+    if(state?.enabled&&state.active!==null){
+      const periods=lm.analysis.automationPeriods??=[[],[]];
+      recordAutomationMinute(periods[si],state,m,{goalsFor:lm.score[si]-before[si],goalsAgainst:lm.score[1-si]-before[1-si],xgFor:lm.stats.xg[si]-beforeAutomationXg[si],xgAgainst:lm.stats.xg[1-si]-beforeAutomationXg[1-si]});
+    }
+  }
   if (lm.analysis) lm.analysis.xg.push([Math.round(lm.stats.xg[0] * 100) / 100, Math.round(lm.stats.xg[1] * 100) / 100]);
   if (crossed(45)) push(lm, { minute: 45, type: 'whistle', text: `Half time: ${lm.home.name} ${lm.score[0]}–${lm.score[1]} ${lm.away.name}.` });
   // late drama: a goal from the 88th minute that wins it or saves it
@@ -837,7 +880,7 @@ export function resetLivePressing(lm:LiveMatch,key:SideKey){
 
 /** Switches a side to another tactic mid-match: the players on the pitch move into the new shape (best fit
     first; a side down to ten leaves an attacking slot empty), with its roles and instructions. */
-export function changeTactic(lm: LiveMatch, key: SideKey, tc: { formation: Formation; defFormation?: Formation; attFormation?: Formation; roles?: SlotRole[]; instr?: Instructions; name?: string; pressing?: PressingPolicy; movement?: MovementPolicy } & PhaseRolePlan) {
+export function changeTactic(lm: LiveMatch, key: SideKey, tc: { formation: Formation; defFormation?: Formation; attFormation?: Formation; roles?: SlotRole[]; instr?: Instructions; name?: string; pressing?: PressingPolicy; movement?: MovementPolicy; automation?:AutomationPlan } & PhaseRolePlan) {
   if (lm.done || !isFormation(tc.formation)) return;
   const s = lm[key];
   const onField = onPitch(s);
@@ -856,7 +899,9 @@ export function changeTactic(lm: LiveMatch, key: SideKey, tc: { formation: Forma
   const improved = improveLineup(xi.map((x) => x ?? ''), slots, onField.map((id) => lm.players[id] as unknown as Player));
   s.xi = improved.map((x) => x || null);
   s.roles = fixRoles(tc.formation, tc.roles);
-  if (tc.instr) s.instr = { ...tc.instr };
+  if (tc.instr) s.instr = { ...tc.instr };else if(s.automation?.enabled)s.instr=pauseAutomation(s.automation);
+  s.automation=s.user?createAutomation(tc.automation,s.instr):undefined;
+  updateAutomation(lm,key);
   s.attFormation = tc.attFormation && tc.attFormation !== tc.formation ? tc.attFormation : undefined;
   s.defFormation = tc.defFormation && tc.defFormation !== tc.formation ? tc.defFormation : undefined;
   const plans=normalizedPhasePlans(tc);s.attRoles=plans.attRoles;s.defRoles=plans.defRoles;
@@ -947,11 +992,11 @@ export const SHOUTS: Array<{ kind: ShoutKind; label: string; desc: string }> = [
   { kind: 'calm', label: 'Calm down', desc: 'Protects a late lead and cools tempers; flat when chasing a game.' },
   { kind: 'focus', label: 'Focus', desc: 'Concentration for the closing stages: best late on.' },
 ];
-export type OppInstr = 'tight' | 'close' | 'foot';
 export const OPP_INSTR: Array<{ id: OppInstr; label: string; desc: string }> = [
   { id: 'tight', label: 'Tight-mark', desc: 'Far fewer chances for him; one of ours is tied up (a small cost).' },
-  { id: 'close', label: 'Close down', desc: 'Fewer chances for him; more fouls from us.' },
-  { id: 'foot', label: 'Show onto weaker foot', desc: 'A smaller cut in his threat, at no cost.' },
+  { id: 'close', label: 'Close down', desc: 'Press his receiving and passing; costs energy and increases foul risk.' },
+  { id: 'foot', label: 'Show onto weaker foot', desc: 'Limit his technical options. Footedness is not modeled yet; technique is a proxy.' },
+  { id: 'exploit', label: 'Target weak defender', desc: 'Focus attacks on his defensive weakness, risking exposure elsewhere.' },
 ];
 export const SHOUT_EVERY = 10, SHOUT_LASTS = 10;
 
@@ -978,16 +1023,22 @@ export function shout(lm: LiveMatch, key: SideKey, kind: ShoutKind): string | nu
   return text;
 }
 
-/** Sets (or clears) an opposition instruction on one of their players (two at most). Tight-marking costs a little. */
+/** Migrate old in-progress touchline instruction costs once. New costs are evaluated only for active targets. */
+function upgradeOppositionCost(us:LiveSide,them:LiveSide){
+  if(them.oppositionDynamic||!them.instrOn)return;
+  const tight=Object.values(them.instrOn).filter(mode=>mode==='tight').length;
+  if(tight)us.boost=Math.round(us.boost/Math.pow(.995,tight)*10000)/10000;
+  them.oppositionDynamic=true;
+}
+/** Sets or clears an opposition instruction; unavailable targets have no match effect. */
 export function setOppInstr(lm: LiveMatch, key: SideKey, playerId: string, instr: OppInstr | null): string | null {
   const us = lm[key], them = lm[key === 'home' ? 'away' : 'home'];
+  upgradeOppositionCost(us,them);
   const cur = { ...(them.instrOn ?? {}) };
-  const had = cur[playerId];
-  if (instr && !had && Object.keys(cur).length >= 2) return 'Two opposition instructions at most.';
-  if (had === 'tight') us.boost = Math.round((us.boost / 0.995) * 10000) / 10000;
+  if(instr&&(!OPP_INSTR_IDS.includes(instr)||!onPitch(them).includes(playerId)||POS_GROUP[lm.players[playerId]?.pos]==='GK'))return 'Choose an opposition outfield player.';
+  if (instr && !cur[playerId] && Object.keys(cur).length >= OPP_INSTRUCTION_LIMIT) return 'Two opposition instructions at most.';
   if (instr) cur[playerId] = instr; else delete cur[playerId];
-  if (instr === 'tight') us.boost = Math.round(us.boost * 0.995 * 10000) / 10000;
-  them.instrOn = cur;
+  them.instrOn = cur;them.oppositionDynamic=true;
   return null;
 }
 

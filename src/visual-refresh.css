@@ -687,3 +687,10 @@ select.fd-input option,select.fd-input--select option { color:var(--ink); backgr
 .set-piece-library .tactical-actions { align-items:flex-end; }
 .set-piece-library__selection { display:flex; gap:10px; justify-content:space-between; align-items:center; flex-wrap:wrap; padding:12px; background:var(--surface-sunken); border:1px solid var(--line); border-radius:8px; }
 .set-piece-library__selection>div:first-child { display:grid; gap:3px; min-width:0; overflow-wrap:anywhere; }
+
+.plan-sharing { display:grid; gap:10px; padding:12px; border:1px solid var(--line); background:var(--surface-sunken); border-radius:10px; min-width:0; }
+.plan-sharing > summary { color:var(--teal); font-weight:750; font-size:13px; cursor:pointer; }
+.plan-sharing[open] > summary { margin-bottom:10px; }
+.plan-sharing > .fd-field { margin:10px 0; min-width:0; }
+.plan-sharing__code { width:100%; min-height:92px; resize:vertical; font-family:monospace; overflow-wrap:anywhere; }
+.plan-sharing .set-piece-library__selection small { overflow-wrap:anywhere; color:var(--ink-muted); }

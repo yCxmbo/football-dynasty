@@ -139,7 +139,7 @@ export function prepFor(s: GameState, f: Fixture): { boost: number; marked?: str
   if (prep?.focus) boost *= focusValue(r.edges[FOCUS.find((x) => x.id === prep.focus)!.edge]);
   boost *= rehearsalBoost(s, f, r);
   const marked = prep?.mark && s.players[prep.mark]?.clubId === r.oppId ? prep.mark : undefined;
-  if (marked) boost *= 0.995; // one of ours is tied up following him
+  if (marked&&prep?.oppositionInstructions===undefined) boost *= 0.995; // one of ours is tied up following him
   return { boost, marked };
 }
 

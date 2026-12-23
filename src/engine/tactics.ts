@@ -1,3 +1,4 @@
+import {normalizeAutomation,type AutomationPlan} from './tactical-automation';
 import { familiarityGain } from './manager';
 /* Tactics: a saved tactical library (formation, roles and duties, instructions), style presets to start from, and
    familiarity. A squad needs time to learn a shape and a way of playing: a new formation or a big change of
@@ -14,7 +15,7 @@ import { phaseFormation, phaseRoleField, phaseRolePlan, normalizedPhasePlans, ty
 
 import { normalizeMovementPolicy, type MovementPolicy } from './positional-movement';
 
-export interface Tactic extends PhaseRolePlan { movement?: MovementPolicy; pressing?: PressingPolicy; /** Optional saved starting XI and ordered substitute preferences. */ lineup?: string[]; bench?: string[]; name: string; formation: Formation; /** A different shape without the ball (none: the same). */ defFormation?: Formation; attFormation?: Formation; roles: SlotRole[]; instr: Instructions; /** How well the squad knows these instructions, 0–100. */ fam: number }
+export interface Tactic extends PhaseRolePlan { automation?: AutomationPlan; movement?: MovementPolicy; pressing?: PressingPolicy; /** Optional saved starting XI and ordered substitute preferences. */ lineup?: string[]; bench?: string[]; name: string; formation: Formation; /** A different shape without the ball (none: the same). */ defFormation?: Formation; attFormation?: Formation; roles: SlotRole[]; instr: Instructions; /** How well the squad knows these instructions, 0–100. */ fam: number }
 export interface TacticsState { slots: Tactic[]; active: number; customFormations?: Formation[] }
 export const MAX_TACTICS = 12;
 export const MAX_CUSTOM_FORMATIONS = 24;
@@ -202,6 +203,15 @@ export function setTacticMovement(s:GameState,change:Partial<MovementPolicy>|nul
   if(JSON.stringify(t.movement)===JSON.stringify(next))return;
   if(next)t.movement=next;else delete t.movement;
   t.fam=Math.max(20,t.fam-2);
+}
+
+export function activeAutomation(s:GameState):AutomationPlan|undefined{
+  const t=s.tactics?.slots[s.tactics.active];
+  return t&&t.formation===s.formation?normalizeAutomation(t.automation):undefined;
+}
+export function setTacticAutomation(s:GameState,raw:AutomationPlan){
+  const plan=normalizeAutomation(raw);if(!plan)return;
+  const ts=tacticsOf(s);ts.slots[ts.active].automation=plan;
 }
 
 /** Switches to another saved tactic. */

@@ -95,11 +95,17 @@ Build on existing advanceDay/newDay rather than replacing them blindly.
   - [ ] Spatial event-driven triggers, marking schemes, block width and engagement refinements, plus long-term tactical balance testing.
 - [x] Advanced statistical build-up routes, goalkeeper distribution targets, counterattack routes and defensive block structure with occupied phase slots, player attributes, fatigue, opponent pressure and bounded match effects.
 - [ ] Spatial ball progression and actual zone-specific passing/transition sequences, including pressure-aware passing lanes and continuous defensive block movement.
-- [ ] Opposition-specific instructions (target weak defenders, marking, pressing, weaker foot and matchup preparation), reusable opponent plans.
+- [x] Fixture-specific individual opposition instructions: two targets, tight marking, targeted pressure, technical-security proxy, and weak-defender targeting; club-scoped reusable opponent plans with explicit recall (CI validation pending).
+- [ ] Model preferred and weaker foot, spatial marking/duels, and track opposition instruction outcomes in match analysis; calibrate targeted pressure and defensive exposure.
 - [x] Custom set-piece pitch layouts for six attacking/defending restart types: drag and keyboard positioning, saved player assignments, geometry-based familiarity, bounded recipient/coverage/counter-risk effects and safe inactive-player fallback.
 - [x] Club-specific named set-piece plan library: snapshot all restart settings, layouts, specialists and ranked takers; load, duplicate, rename, replace and delete without resetting learned familiarity.
-- [ ] Portable shareable set-piece routine import/export, per-side and per-restart variants, actual run paths, ball trajectories and spatial marking assignments in the detailed match engine.
-- [ ] Live tactical changes and substitutions, saved match plans, automatic score/time/fatigue-based adjustments with manager opt-in and manual override.
+- [x] Left/right attacking and defensive corner variants with mirrored editing, distinct delivery/marking/receivers/layouts, match-side selection, outcomes and training familiarity.
+- [x] Left/right attacking and defensive free-kick and throw-in variants: default fallback, mirrored layouts, delivery and defensive modes, receiver/taker preferences, training and flank analytics.
+- [x] Versioned set-piece plan import/export via JSON files and copyable codes; portable layouts and assignments mapped from formation slots, additive import and validation.
+- [ ] Per-restart preset libraries, actual run paths, ball trajectories and spatial marking assignments in the detailed match engine.
+- [x] Live tactical changes and substitutions; per-tactic conditional match plans with up to three ordered score/time/context rules, opt-in, live status and manual override (CI pending).
+- [x] Custom instruction bundles using the full team instruction catalogue; preserve unspecified baseline settings, portable validated responses and match-analysis history of active rules with observed goals/xG (CI pending).
+- [ ] Conditional formation and phase-role changes, comparison across multiple matches and calibration of automatic decisions.
 - [ ] Tactical training sessions for individual roles, phase shapes, team familiarity and set-piece routines; connect to daily training and workload.
 
 ### 3.3. Tactical analysis and coaching — high/medium priority
@@ -112,7 +118,7 @@ Build on existing advanceDay/newDay rather than replacing them blindly.
 - [ ] Post-match heatmaps, pass networks, shot maps, territory, pressing effectiveness and rest-defence/transition analysis using actual recorded events.
 - [ ] Assistant-manager suggestions for roles, lineup, formation, instructions and opponent-specific adjustments, with explanations and trade-offs.
 - [ ] Tactical familiarity and training feedback by phase and role; compare plans and historical results without implying unsupported causation.
-- [ ] Import/export/share tactics using versioned, validated files; include custom shapes, roles and instructions without embedding career-specific player IDs by default.
+- [x] Import/export/share tactics using versioned, validated JSON files and copyable codes; include custom shapes, roles, instructions, movement and pressing policies, without career-specific player IDs or familiarity.
 
 ### 3.4. Integration and acceptance criteria
 

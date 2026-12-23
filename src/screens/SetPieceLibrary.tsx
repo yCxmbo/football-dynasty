@@ -3,6 +3,10 @@ import type {GameState} from '../engine/types';
 import {CORNERS,FREE_KICKS,ROUTINE_KINDS,activeRoutineKeys} from '../engine/routines';
 import {deleteSetPiecePlan,loadSetPiecePlan,renameSetPiecePlan,replaceSetPiecePlan,saveSetPiecePlan,setPiecePlans,validSetPieceName,SET_PIECE_NAME_LIMIT,SET_PIECE_PLAN_LIMIT} from '../engine/set-piece-library';
 import {tr} from '../i18n';
+import PlanSharing from './PlanSharing';
+import {exportSetPieces,readSetPieces,importSetPieces} from '../engine/set-piece-share';
+import {formationLabel} from '../engine/match';
+import {snapshotSetPieces} from '../engine/set-piece-library';
 
 export default function SetPieceLibrary({g,update}:{g:GameState;update:(fn:(d:GameState)=>void)=>void}){
   const [selection,setSelection]=useState(''),[name,setName]=useState(''),[confirm,setConfirm]=useState<'replace'|'delete'|null>(null),[note,setNote]=useState('');
@@ -43,6 +47,7 @@ export default function SetPieceLibrary({g,update}:{g:GameState;update:(fn:(d:Ga
       <button type="button" className="tactical-secondary" onClick={()=>setConfirm('delete')}>{tr("Delete plan")}</button>
     </div></div>}
     {confirm&&picked&&<div className="set-piece-library__selection" role="group" aria-label={tr("Confirm change")}><span>{confirm==='replace'?tr("Overwrite the selected snapshot with the current setup?"):tr("Delete the saved snapshot? Your working setup is unchanged.")}</span><div className="tactical-actions"><button type="button" className="tactical-primary" onClick={()=>{if(confirm==='replace'){update(d=>{replaceSetPiecePlan(d,picked.name);});setNote(tr("Snapshot replaced."));}else{update(d=>{deleteSetPiecePlan(d,picked.name);});choose('');setNote(tr("Snapshot deleted."));}setConfirm(null);}}>{tr("Confirm")}</button><button type="button" className="tactical-secondary" onClick={()=>setConfirm(null)}>{tr("Cancel")}</button></div></div>}
+    <PlanSharing exportPlan={()=>exportSetPieces(g,picked??{name:tr("Current set-piece setup"),settings:snapshotSetPieces(g.routines)})} description={tr("Export the selected plan or current setup. Assignments transfer by formation slot, not player identity; unavailable or non-starting players are omitted. Review assignments before loading the imported plan.")} preview={text=>{const p=readSetPieces(text);return p?{name:p.name,detail:formationLabel(p.formation)}:undefined;}} canImport={text=>plans.length<SET_PIECE_PLAN_LIMIT&&!!readSetPieces(text)} importPlan={text=>update(d=>{importSetPieces(d,text);})}/>
     {note&&<p className="hm-note" role="status">{note}</p>}
     <p className="hm-note">{tr("Plans are club-specific. Delivery settings, positioning, specialist assignments and ranked takers are included. Captain and single primary takers remain unchanged. Learning history is shared with the working setup, not copied into snapshots.")}</p>
   </div>;

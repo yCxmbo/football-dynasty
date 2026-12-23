@@ -100,7 +100,8 @@ Build on existing advanceDay/newDay rather than replacing them blindly.
 - [x] Club-specific named set-piece plan library: snapshot all restart settings, layouts, specialists and ranked takers; load, duplicate, rename, replace and delete without resetting learned familiarity.
 - [x] Left/right attacking and defensive corner variants with mirrored editing, distinct delivery/marking/receivers/layouts, match-side selection, outcomes and training familiarity.
 - [x] Left/right attacking and defensive free-kick and throw-in variants: default fallback, mirrored layouts, delivery and defensive modes, receiver/taker preferences, training and flank analytics.
-- [ ] Portable shareable set-piece routine import/export, per-restart preset libraries, actual run paths, ball trajectories and spatial marking assignments in the detailed match engine.
+- [x] Versioned set-piece plan import/export via JSON files and copyable codes; portable layouts and assignments mapped from formation slots, additive import and validation.
+- [ ] Per-restart preset libraries, actual run paths, ball trajectories and spatial marking assignments in the detailed match engine.
 - [ ] Live tactical changes and substitutions, saved match plans, automatic score/time/fatigue-based adjustments with manager opt-in and manual override.
 - [ ] Tactical training sessions for individual roles, phase shapes, team familiarity and set-piece routines; connect to daily training and workload.
 
@@ -114,7 +115,7 @@ Build on existing advanceDay/newDay rather than replacing them blindly.
 - [ ] Post-match heatmaps, pass networks, shot maps, territory, pressing effectiveness and rest-defence/transition analysis using actual recorded events.
 - [ ] Assistant-manager suggestions for roles, lineup, formation, instructions and opponent-specific adjustments, with explanations and trade-offs.
 - [ ] Tactical familiarity and training feedback by phase and role; compare plans and historical results without implying unsupported causation.
-- [ ] Import/export/share tactics using versioned, validated files; include custom shapes, roles and instructions without embedding career-specific player IDs by default.
+- [x] Import/export/share tactics using versioned, validated JSON files and copyable codes; include custom shapes, roles, instructions, movement and pressing policies, without career-specific player IDs or familiarity.
 
 ### 3.4. Integration and acceptance criteria
 

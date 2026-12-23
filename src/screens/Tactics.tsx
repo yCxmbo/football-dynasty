@@ -5,6 +5,9 @@ import { recommendPresets } from '../engine/preset-suitability';
 import { pName } from '../engine/namesakes';
 import { RotationCard } from './Rotation';
 import SetPieces from './SetPieces';
+import PlanSharing from './PlanSharing';
+import {exportTactic,readTactic} from '../engine/tactic-share';
+import {canImportTactic,importTactic} from '../engine/tactic-import';
 import OppReport from './OppReport';
 import type { Screen } from './shared';
 import { applyPreset, nextUserFixture, setDefFormation, setInstructions, setRole, useTactic } from '../engine/game';
@@ -102,6 +105,7 @@ export default function Tactics({ g, go, update, onChange, onAutoRotate, liveNot
           <button type="button" className="pg-link tactical-remove" disabled={ts.slots.length<=1} onClick={()=>{if(window.confirm(tr("Delete this tactic?")))update(d=>{deleteTactic(d,tacticsOf(d).active);});}}>{tr("Delete")}</button>
           <div className="tactical-familiarity"><span>{tr("Familiarity")} · {famWord(fam)}</span><strong>{fam}%</strong><progress max={100} value={fam} aria-label={tr("Familiarity")}/></div>
         </div>
+        <PlanSharing exportPlan={()=>exportTactic(ts.slots[ts.active])} description={tr("Export the selected tactic with its shapes, roles and instructions. Player selection and familiarity are excluded.")} preview={text=>{const p=readTactic(text);return p?{name:p.name,detail:[p.formation,p.attFormation,p.defFormation].filter((f):f is Formation=>!!f).map(formationLabel).join(' / ')}:undefined;}} canImport={text=>{const p=readTactic(text);return !!p&&canImportTactic(g,p);}} importPlan={text=>update(d=>{importTactic(d,text);})}/>
         <div className="tactical-shapes">
           <TacticalSelect label={tr("Base formation")} value={g.formation} options={options} onChange={v=>update(d=>saveActive(d,{formation:v as Formation}))}/>
           <TacticalSelect label={tr("With the ball")} value={g.attFormation??''} options={phaseOptions} onChange={v=>update(d=>saveActive(d,{attFormation:(v as Formation)||null}))}/>

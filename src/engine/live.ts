@@ -1,3 +1,4 @@
+import {recordScoreState,type MatchScoreStates} from './opposition-score-state';
 import {recordTacticalPeriod} from './tactical-performance';
 import {createAutomation,evaluateAutomation,pauseAutomation,manualAutomation,recordAutomationMinute,remapAutomationXi,resolvedAutomationPhases,snapshotAutomationPhases,type AutomationPlan,type LiveAutomation} from './tactical-automation';
 import { positionalMovement, normalizeMovementPolicy, type MovementPolicy } from './positional-movement';
@@ -88,6 +89,8 @@ export interface LiveMatch {
   sideOf: Record<string, SideKey>;
   /** Recorded for your matches: xG by minute and where each shot came from. */
   analysis?: MatchAnalysis;
+  /** Compact score-state observations for both sides, retained for detailed AI matches too. */
+  scoreStates?: MatchScoreStates;
 }
 
 export const MAX_SUBS = 5;
@@ -136,7 +139,7 @@ export function createLive(seed: number, home: { xi: Player[]; bench: Player[]; 
     home: side(home, mods.homeBoost, mods.homeInjury), away: side(away, mods.awayBoost, mods.awayInjury),
     score: [0, 0], events: [{ minute: 0, order: 0, type: 'whistle', text: (mods.derby ? `Derby day: ${mods.derby}. Kick-off at ${venue}, and the noise is deafening.` : mods.neutral ? 'Kick-off at the national stadium.' : `Kick-off at ${venue}.`) + (mods.conditions && mods.conditions.weather !== 'clear' && mods.conditions.weather !== 'cloudy' ? ` ${WEATHER_WORD[mods.conditions.weather]}, ${mods.conditions.temp}°C, ${mods.conditions.pitch} pitch.` : '') + (mods.referee ? ` Referee: ${mods.referee.name}.` : '') }], order: 1,
     stats: { shots: [0, 0], onTarget: [0, 0], xg: [0, 0], corners: [0, 0], fouls: [0, 0], possession: 0, passAcc: [0, 0] },
-    players, perf, sideOf,
+    players, perf, sideOf, scoreStates:[{},{}],
     ...(home.user || away.user ? { analysis: { xg: [[0, 0]], chances: [], setPieceOutcomes: [], tacticalPeriods: [[],[]] } as MatchAnalysis } : {}),
   };
 }
@@ -536,7 +539,7 @@ export function tick(lm: LiveMatch) {
   const previousMinute=lm.minute;
   const m = (lm.minute = Math.min(lm.added === undefined ? 90 : 90 + lm.added, lm.minute + k));
   const before: [number, number] = [lm.score[0], lm.score[1]];
-  const beforeAutomationXg=lm.analysis&&(lm.analysis.tacticalPeriods||lm.home.automation?.enabled||lm.away.automation?.enabled)?[...lm.stats.xg]:undefined;
+  const beforeAutomationXg: [number,number]|undefined=lm.scoreStates||(lm.analysis&&(lm.analysis.tacticalPeriods||lm.home.automation?.enabled||lm.away.automation?.enabled))?[...lm.stats.xg]:undefined;
   const crossed = (t: number) => m - k < t && m >= t;
   upgradeOppositionCost(lm.home,lm.away);upgradeOppositionCost(lm.away,lm.home);
   let H = strength(lm, lm.home), A = strength(lm, lm.away);
@@ -808,6 +811,7 @@ export function tick(lm: LiveMatch) {
     }
   });
 
+  if(lm.scoreStates&&beforeAutomationXg)recordScoreState(lm.scoreStates,m-previousMinute,before,lm.score,beforeAutomationXg,lm.stats.xg,[lm.home,lm.away]);
   if(lm.analysis&&beforeAutomationXg)for(const si of [0,1] as const){
     const side=si===0?lm.home:lm.away,state=side.automation;
     const outcome={goalsFor:lm.score[si]-before[si],goalsAgainst:lm.score[1-si]-before[1-si],xgFor:lm.stats.xg[si]-beforeAutomationXg[si],xgAgainst:lm.stats.xg[1-si]-beforeAutomationXg[1-si]};
@@ -949,6 +953,7 @@ export function toResult(lm: LiveMatch, homeId: string, awayId: string): { resul
   const winnerId = lm.knockout ? (lm.score[0] !== lm.score[1] ? (lm.score[0] > lm.score[1] ? homeId : awayId) : lm.pens && lm.pens[1] > lm.pens[0] ? awayId : homeId) : undefined;
   return {
     result: {
+      ...(lm.scoreStates?{scoreStates:lm.scoreStates}:{}),
       tacticalSnapshot: { model:'live', sides:[{formation:lm.home.formation,passing:lm.home.instr?.passing,press:lm.home.instr?.press,mentality:lm.home.instr?.mentality},{formation:lm.away.formation,passing:lm.away.instr?.passing,press:lm.away.instr?.press,mentality:lm.away.instr?.mentality}] },
       score: [...lm.score] as [number, number], pens: lm.pens, winnerId,
       events: [...lm.events].sort((a, b) => a.minute - b.minute || a.order - b.order),

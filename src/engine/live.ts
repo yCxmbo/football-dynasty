@@ -1,4 +1,4 @@
-import {createAutomation,evaluateAutomation,pauseAutomation,manualAutomation,recordAutomationMinute,type AutomationPlan,type LiveAutomation} from './tactical-automation';
+import {createAutomation,evaluateAutomation,pauseAutomation,manualAutomation,recordAutomationMinute,resolvedAutomationPhases,snapshotAutomationPhases,type AutomationPlan,type LiveAutomation} from './tactical-automation';
 import { positionalMovement, normalizeMovementPolicy, type MovementPolicy } from './positional-movement';
 import { roleMovement } from './role-movement';
 import { effectOf, styleFactor, WEATHER_WORD, type Conditions } from './weather';
@@ -129,7 +129,7 @@ export function createLive(seed: number, home: { xi: Player[]; bench: Player[]; 
   for (const p of all) if (p.tag && all.some((q) => q !== p && q.name === p.name)) players[p.id].name = pName(p);
   for (const p of home.xi) perf[p.id] = { base: 6.3 + rng.normal(0, 0.3), goals: 0, assists: 0, saves: 0, onAt: 0 };
   for (const p of away.xi) perf[p.id] = { base: 6.3 + rng.normal(0, 0.3), goals: 0, assists: 0, saves: 0, onAt: 0 };
-  const side = (s: typeof home, boost = 1, injury = 1): LiveSide => ({ formation: s.formation, xi: s.xi.map((p) => p.id), bench: s.bench.map((p) => p.id), subsUsed: 0, boost, injury, user: !!s.user, name: s.name, ...(s.user&&s.automation?{automation:createAutomation(s.automation,s.instr)}:{}), ...(s.user ? { transitionKnowledge: lineupTransitions(s.xi) } : {}), ...(s.managerKey ? { managerKey: s.managerKey } : {}), ...(s.resolve ? { resolve: s.resolve } : {}), ...(s.tilt ? { atk: s.tilt.atk, def: s.tilt.def, talk: s.tilt.talk } : {}), ...(s.captain ? { captain: s.captain } : {}), ...(s.takers ? { takers: s.takers } : {}), ...(s.instr ? { instr: { ...s.instr } } : {}), roles: fixRoles(s.formation, s.roles), ...normalizedPhasePlans(s), ...(s.attFormation && s.attFormation !== s.formation ? { attFormation: s.attFormation } : {}), ...(s.defFormation && s.defFormation !== s.formation ? { defFormation: s.defFormation } : {}), ...(s.marked ? { marked: s.marked } : {}), ...(s.instrOn?{instrOn:normalizeOppositionInstructions(s.instrOn,new Set([...s.xi,...s.bench].filter(p=>p.pos!=='GK').map(p=>p.id))),oppositionDynamic:true}:{}), ...(s.routines ? { routines: s.routines } : {}), ...(s.pressingPlan ? { pressingPlan: resolvePressingPlan(undefined,s.pressingPlan) } : {}), ...(s.pressingOverride!==undefined?{pressingOverride:s.pressingOverride}:{}), ...(s.pressingBase?{pressingBase:{...s.pressingBase}}:{}), ...(s.movementPolicy?{movementPolicy:normalizeMovementPolicy(s.movementPolicy)}:{}) });
+  const side = (s: typeof home, boost = 1, injury = 1): LiveSide => ({ formation: s.formation, xi: s.xi.map((p) => p.id), bench: s.bench.map((p) => p.id), subsUsed: 0, boost, injury, user: !!s.user, name: s.name, ...(s.user&&s.automation?{automation:createAutomation(s.automation,s.instr,s)}:{}), ...(s.user ? { transitionKnowledge: lineupTransitions(s.xi) } : {}), ...(s.managerKey ? { managerKey: s.managerKey } : {}), ...(s.resolve ? { resolve: s.resolve } : {}), ...(s.tilt ? { atk: s.tilt.atk, def: s.tilt.def, talk: s.tilt.talk } : {}), ...(s.captain ? { captain: s.captain } : {}), ...(s.takers ? { takers: s.takers } : {}), ...(s.instr ? { instr: { ...s.instr } } : {}), roles: fixRoles(s.formation, s.roles), ...normalizedPhasePlans(s), ...(s.attFormation && s.attFormation !== s.formation ? { attFormation: s.attFormation } : {}), ...(s.defFormation && s.defFormation !== s.formation ? { defFormation: s.defFormation } : {}), ...(s.marked ? { marked: s.marked } : {}), ...(s.instrOn?{instrOn:normalizeOppositionInstructions(s.instrOn,new Set([...s.xi,...s.bench].filter(p=>p.pos!=='GK').map(p=>p.id))),oppositionDynamic:true}:{}), ...(s.routines ? { routines: s.routines } : {}), ...(s.pressingPlan ? { pressingPlan: resolvePressingPlan(undefined,s.pressingPlan) } : {}), ...(s.pressingOverride!==undefined?{pressingOverride:s.pressingOverride}:{}), ...(s.pressingBase?{pressingBase:{...s.pressingBase}}:{}), ...(s.movementPolicy?{movementPolicy:normalizeMovementPolicy(s.movementPolicy)}:{}) });
   return {
     rng: rng.state(), minute: 0, done: false, neutral: !!mods.neutral, knockout: !!mods.knockout, venue, ...(mods.derby ? { derby: mods.derby } : {}), ...(mods.conditions ? { cond: mods.conditions } : {}), ...(mods.referee ? { referee: mods.referee } : {}),
     home: side(home, mods.homeBoost, mods.homeInjury), away: side(away, mods.awayBoost, mods.awayInjury),
@@ -489,24 +489,39 @@ export function foulDiscipline(strictness: number, intensity: number, derby: boo
 }
 
 /** Simulates one minute. */
-function updateAutomation(lm:LiveMatch,key:SideKey){
-  const s=lm[key],state=s.automation;if(!s.user||!state?.enabled)return;
+function applyAutomationPhases(s:LiveSide,rule?:import('./tactical-automation').AutomationRule):boolean{
+  const state=s.automation;if(!state?.phaseBase)return false;
+  const next=resolvedAutomationPhases(s,state.phaseBase,rule);
+  if(JSON.stringify(snapshotAutomationPhases(s))===JSON.stringify(next))return false;
+  s.attFormation=next.attFormation;s.defFormation=next.defFormation;s.attRoles=next.attRoles;s.defRoles=next.defRoles;
+  strengthCache.delete(s);staticCache.delete(s);
+  return true;
+}
+function pauseForManualChange(s:LiveSide){
+  const state=s.automation;if(!state)return;
+  if(state.phaseBase)state.phaseBase=snapshotAutomationPhases(s);
+  manualAutomation(state,withDefaults(s.instr));
+}
+function updateAutomation(lm:LiveMatch,key:SideKey):boolean{
+  const s=lm[key],state=s.automation;if(!s.user||!state?.enabled)return false;
   const other=lm[key==='home'?'away':'home'],ids=onPitch(s).filter(id=>lm.players[id]?.pos!=='GK');
   const si=key==='home'?0:1;
   const next=evaluateAutomation(state,{minute:lm.minute,goalDiff:lm.score[si]-lm.score[1-si],
     condition:ids.length?ids.reduce((sum,id)=>sum+lm.players[id].condition,0)/ids.length:100,
     opponentPress:other.instr?.press,opponentLine:other.instr?.line,players:onPitch(s).length,opponentPlayers:onPitch(other).length});
-  if(next)s.instr=next;
+  if(!next)return false;
+  s.instr=next;
+  return applyAutomationPhases(s,state.active===null?undefined:state.plan.rules[state.active]);
 }
 export function setLiveAutomation(lm:LiveMatch,key:SideKey,enabled:boolean){
   const s=lm[key],state=s.automation;if(lm.done||!s.user||!state||state.enabled===enabled)return;
-  if(!enabled){s.instr=pauseAutomation(state);return;}
-  state.base=withDefaults(s.instr);state.enabled=true;state.active=null;updateAutomation(lm,key);
+  if(!enabled){s.instr=pauseAutomation(state);applyAutomationPhases(s);return;}
+  state.base=withDefaults(s.instr);if(state.phaseBase)state.phaseBase=snapshotAutomationPhases(s);state.enabled=true;state.active=null;updateAutomation(lm,key);
 }
 export function setLiveInstructions(lm:LiveMatch,key:SideKey,change:Partial<Instructions>){
   if(lm.done)return;
   const s=lm[key];s.instr={...withDefaults(s.instr),...change};
-  if(s.automation)manualAutomation(s.automation,s.instr);
+  if(s.automation)pauseForManualChange(s);
 }
 
 export function tick(lm: LiveMatch) {
@@ -519,7 +534,7 @@ export function tick(lm: LiveMatch) {
   const beforeAutomationXg=lm.analysis&&(lm.home.automation?.enabled||lm.away.automation?.enabled)?[...lm.stats.xg]:undefined;
   const crossed = (t: number) => m - k < t && m >= t;
   upgradeOppositionCost(lm.home,lm.away);upgradeOppositionCost(lm.away,lm.home);
-  const H = strength(lm, lm.home), A = strength(lm, lm.away);
+  let H = strength(lm, lm.home), A = strength(lm, lm.away);
   // computer-run sides set up at kick-off and react to the score on the hour and at 75
   if (crossed(1) || crossed(45) || crossed(60) || crossed(75) || crossed(80) || crossed(85)) for (const key of ['home', 'away'] as const) {
     const s = lm[key];
@@ -545,7 +560,8 @@ export function tick(lm: LiveMatch) {
     }
     s.instr = next;
   }
-  updateAutomation(lm,'home');updateAutomation(lm,'away');
+  if(updateAutomation(lm,'home'))H=strength(lm,lm.home);
+  if(updateAutomation(lm,'away'))A=strength(lm,lm.away);
   const { eH, eA } = effectsFor(lm);
   const capacity = (s: LiveSide) => pressingCapacity(s.xi.slice(1).flatMap(id => id && lm.players[id] ? [lm.players[id]] : []));
   const capH = capacity(lm.home), capA = capacity(lm.away);
@@ -861,6 +877,7 @@ export function changePhaseShape(lm: LiveMatch, key: SideKey, phase: 'attack' | 
   if (s[field] === next) return;
   s[field] = next;
   delete s[phaseRoleField(phase)];
+  if(s.automation)pauseForManualChange(s);
   strengthCache.delete(s);
   staticCache.delete(s);
 }
@@ -900,11 +917,11 @@ export function changeTactic(lm: LiveMatch, key: SideKey, tc: { formation: Forma
   s.xi = improved.map((x) => x || null);
   s.roles = fixRoles(tc.formation, tc.roles);
   if (tc.instr) s.instr = { ...tc.instr };else if(s.automation?.enabled)s.instr=pauseAutomation(s.automation);
-  s.automation=s.user?createAutomation(tc.automation,s.instr):undefined;
-  updateAutomation(lm,key);
   s.attFormation = tc.attFormation && tc.attFormation !== tc.formation ? tc.attFormation : undefined;
   s.defFormation = tc.defFormation && tc.defFormation !== tc.formation ? tc.defFormation : undefined;
   const plans=normalizedPhasePlans(tc);s.attRoles=plans.attRoles;s.defRoles=plans.defRoles;
+  s.automation=s.user?createAutomation(tc.automation,s.instr,s):undefined;
+  updateAutomation(lm,key);
   // Fixture and explicit touchline overrides take precedence, including legacy saved matches.
   s.movementPolicy=tc.movement?normalizeMovementPolicy(tc.movement):undefined;
   s.pressingBase=tc.pressing?{...tc.pressing}:undefined;

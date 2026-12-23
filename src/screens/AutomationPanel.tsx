@@ -1,9 +1,11 @@
-import {AUTOMATION_ACTIONS,AUTOMATION_CONTEXTS,AUTOMATION_SCORES,DEFAULT_AUTOMATION_RULE,MAX_AUTOMATION_RULES,automationResponse,normalizeAutomation,type AutomationPlan,type AutomationRule} from '../engine/tactical-automation';
+import {AUTOMATION_ACTIONS,AUTOMATION_CONTEXTS,AUTOMATION_SCORES,DEFAULT_AUTOMATION_RULE,MAX_AUTOMATION_RULES,automationResponse,normalizeAutomation,type AutomationPlan,type AutomationRule,type AutomationPhaseOverride} from '../engine/tactical-automation';
 import {DEFAULT_INSTRUCTIONS,INSTRUCTION_OPTIONS,type Instructions} from '../engine/instructions';
 import {tr} from '../i18n';
-import TacticalSelect from './TacticalSelect';
+import TacticalSelect,{formationOption} from './TacticalSelect';
+import {formationLabel,slotsOf,type Formation} from '../engine/match';
+import {DUTY_NAME,rolesFor,type Duty} from '../engine/roles';
 
-export default function AutomationPanel({value,onChange}:{value?:AutomationPlan;onChange:(p:AutomationPlan)=>void}){
+export default function AutomationPanel({value,onChange,formations}:{value?:AutomationPlan;onChange:(p:AutomationPlan)=>void;formations:Formation[]}){
   const p=normalizeAutomation(value)??{enabled:false,rules:[]};
   const edit=(i:number,change:Partial<AutomationRule>)=>onChange({...p,rules:p.rules.map((r,j)=>i===j?{...r,...change}:r)});
   const chooseAction=(i:number,action:AutomationRule['action'])=>{
@@ -35,9 +37,10 @@ export default function AutomationPanel({value,onChange}:{value?:AutomationPlan;
       </div>
       <p className="hm-note">{tr(AUTOMATION_ACTIONS.find(a=>a.value===r.action)!.desc)}</p>
       {r.action==='custom'&&<CustomResponse value={r.change??{}} onChange={change=>edit(i,{change})}/>}
+      <div className="pressing-policy-grid">{(['attack','defence'] as const).map(phase=><PhaseOverride key={phase} phase={phase} value={r.phases?.[phase]} formations={formations} onChange={v=>{const phases={...r.phases};if(v)phases[phase]=v;else delete phases[phase];edit(i,{phases:Object.keys(phases).length?phases:undefined});}}/>)}</div>
     </div>)}
     <div className="tactical-library__head"><span className="hm-note">{p.rules.length}/{MAX_AUTOMATION_RULES}</span><button type="button" className="tactical-secondary" disabled={p.rules.length>=MAX_AUTOMATION_RULES} onClick={()=>onChange({...p,rules:[...p.rules,{...DEFAULT_AUTOMATION_RULE}]})}>{tr("Add rule")}</button></div>
-    <p className="hm-note">{tr("Editing team instructions live pauses automation for that match. Saved tactics and the rules themselves are unchanged.")}</p>
+    <p className="hm-note">{tr("Editing team instructions or phase shapes live pauses automation. Saved tactics and rules are unchanged.")}</p>
   </section>;
 }
 
@@ -56,5 +59,30 @@ function CustomResponse({value,onChange}:{value:Partial<Instructions>;onChange:(
       {selected.map(o=><TacticalSelect key={o.key} label={tr(o.label)} value={String(value[o.key])} options={[{value:'',label:tr("Keep baseline")},...o.options.map(v=>({value:v.value,label:tr(v.label),detail:tr(v.desc)}))]} onChange={v=>change(o.key,v)}/>)}
       {unused.length>0&&<TacticalSelect label={tr("Add instruction override")} value="" placeholder={tr("Choose an instruction")} options={unused.map(o=>({value:o.key,label:tr(o.label),detail:tr(o.phase)}))} onChange={v=>{const opt=unused.find(o=>o.key===v);if(opt)change(opt.key,String(DEFAULT_INSTRUCTIONS[opt.key]??opt.options[0].value));}}/>}
     </div>
+  </div>;
+}
+
+function PhaseOverride({phase,value,formations,onChange}:{phase:'attack'|'defence';value?:AutomationPhaseOverride;formations:Formation[];onChange:(v?:AutomationPhaseOverride)=>void}){
+  const editRole=(slot:number,v:string)=>{
+    if(!value)return;
+    const roles=(value.roles??[]).filter(r=>r.slot!==slot);
+    if(v){
+      const [role,duty]=v.split('|'),def=rolesFor(slotsOf(value.formation)[slot]).find(r=>r.id===role);
+      if(!def||!def.duties.includes(duty as Duty))return;
+      roles.push({slot,role,duty:duty as Duty});
+    }
+    onChange({...value,roles});
+  };
+  return <div className="tac-field">
+    <TacticalSelect label={phase==='attack'?tr("Conditional shape with the ball"):tr("Conditional shape without the ball")} value={value?.formation??''}
+      options={[{value:'',label:tr("Keep baseline")},...formations.map(f=>formationOption(f))]} onChange={v=>{if(v!==value?.formation)onChange(v?{formation:v as Formation}:undefined);}}/>
+    {value&&<details><summary className="fd-label">{tr("Conditional roles and duties")} · {formationLabel(value.formation)} · {value.roles?.length??0}/11</summary>
+      <div className="pressing-policy-grid">{slotsOf(value.formation).map((slot,i)=>{
+        const role=value.roles?.find(r=>r.slot===i);
+        return <TacticalSelect key={i} label={slot+' · '+(i+1)} value={role?role.role+'|'+role.duty:''}
+          options={[{value:'',label:tr("Inherit role")},...rolesFor(slot).flatMap(r=>r.duties.map(d=>({value:r.id+'|'+d,label:tr(r.name)+' · '+tr(DUTY_NAME[d]),detail:tr(r.desc)})))]} onChange={v=>editRole(i,v)}/>;
+      })}</div>
+      <p className="hm-note">{tr("Unchanged slots inherit compatible roles from the baseline phase. Player selection does not change.")}</p>
+    </details>}
   </div>;
 }

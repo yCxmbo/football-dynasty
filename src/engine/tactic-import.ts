@@ -1,10 +1,11 @@
+import {automationFormations} from './tactical-automation';
 import {customShape,type Formation} from './match';
 import {MAX_TACTICS,MAX_CUSTOM_FORMATIONS,tacticsOf} from './tactics';
 import type {GameState} from './types';
 import {uniqueShareName} from './share-format';
 import {readTactic,type PortableTactic} from './tactic-share';
 
-const newShapes=(s:GameState,p:PortableTactic)=>[...new Set([p.formation,p.attFormation,p.defFormation].filter((f):f is Formation=>!!f&&!!customShape(f)))].filter(f=>!s.tactics?.customFormations?.includes(f));
+const newShapes=(s:GameState,p:PortableTactic)=>[...new Set([p.formation,p.attFormation,p.defFormation,...automationFormations(p.automation)].filter((f):f is Formation=>!!f&&!!customShape(f)))].filter(f=>!s.tactics?.customFormations?.includes(f));
 export function canImportTactic(s:GameState,p:PortableTactic):boolean{
   return (s.tactics?.slots.length??3)<MAX_TACTICS&&(s.tactics?.customFormations?.length??0)+newShapes(s,p).length<=MAX_CUSTOM_FORMATIONS;
 }

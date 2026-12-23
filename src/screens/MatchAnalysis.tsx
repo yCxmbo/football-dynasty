@@ -1,3 +1,5 @@
+import {formationLabel,slotsOf} from '../engine/match';
+import {ROLE_BY_ID,DUTY_NAME} from '../engine/roles';
 import { useEffect, useRef, useState } from 'react';
 import { analysisNotes, bySource } from '../engine/analysis';
 import {INSTRUCTION_OPTIONS,type Instructions} from '../engine/instructions';
@@ -107,6 +109,7 @@ export default function MatchAnalysis({ a, names, shorts, us, instr, live }: { a
             <td>{p.from}′{p.to!==p.from?'–'+p.to+'′':''}</td>
             <td><strong>{tr(AUTOMATION_ACTIONS.find(x=>x.value===p.action)?.label??p.action)}</strong><div className="hm-note">{tr("Priority {0}",{0:p.rule+1})}</div>
               {p.action==='custom'&&<div className="hm-note">{Object.entries(p.change).map(([k,v])=>{const o=INSTRUCTION_OPTIONS.find(x=>x.key===k);return o?tr(o.label)+': '+tr(o.options.find(x=>x.value===v)?.label??v):k+': '+v;}).join(' · ')||tr("Keep baseline")}</div>}
+              {(['attack','defence'] as const).map(phase=>{const override=p.phases?.[phase];return override?<div key={phase} className="hm-note"><strong>{tr(phase==='attack'?'With the ball':'Without the ball')}: {formationLabel(override.formation)}</strong>{override.roles?.length?<span> · {override.roles.map(r=>slotsOf(override.formation)[r.slot]+' '+(r.slot+1)+': '+tr(ROLE_BY_ID[r.role]?.name??r.role)+' / '+tr(DUTY_NAME[r.duty])).join(' · ')}</span>:null}</div>:null;})}
             </td>
             <td className="fd-num">{p.goalsFor} / {p.goalsAgainst}</td><td className="fd-num">{p.xgFor.toFixed(2)} / {p.xgAgainst.toFixed(2)}</td>
           </tr>)}

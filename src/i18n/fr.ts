@@ -3911,4 +3911,10 @@ export const fr: Record<string, string> = {
   "xG for / against": "xG pour / contre",
   "Custom response": "Réponse personnalisée",
   "Override only the team instructions you choose.": "Modifiez uniquement les consignes d’équipe de votre choix.",
+  "Editing team instructions or phase shapes live pauses automation. Saved tactics and rules are unchanged.": "Modifier les consignes ou les formations de phase en direct suspend l’automatisation. Les tactiques et règles enregistrées restent inchangées.",
+  "Conditional shape with the ball": "Formation conditionnelle avec le ballon",
+  "Conditional shape without the ball": "Formation conditionnelle sans le ballon",
+  "Conditional roles and duties": "Rôles et tâches conditionnels",
+  "Inherit role": "Hériter du rôle",
+  "Unchanged slots inherit compatible roles from the baseline phase. Player selection does not change.": "Les postes inchangés héritent des rôles compatibles de la phase de base. La sélection des joueurs ne change pas.",
 };

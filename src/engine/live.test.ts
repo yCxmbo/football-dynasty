@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { nextUserFixture, newGame, playMatchday, squadOf, startUserMatch, userFixture, userLineup } from './game';
-import {setTacticAutomation,tacticsOf} from './tactics';
-import { changeTactic,setLiveAutomation,setLiveInstructions,MAX_SUBS, openPlayConversion, penaltyConversion, setPieceConversion, runToEnd, substitute, tick, toResult } from './live';
+import {saveActive,setTacticAutomation,tacticsOf} from './tactics';
+import { changePhaseShape,changeTactic,setLiveAutomation,setLiveInstructions,MAX_SUBS, openPlayConversion, penaltyConversion, setPieceConversion, runToEnd, substitute, tick, toResult } from './live';
 import type { GameState } from './types';
 
 const game = () => newGame({ seed: 77, userClubId: 'ash', managerName: 'Test', currency: 'EUR' });
@@ -10,15 +10,18 @@ const toUserMatch = (s: GameState) => { while (!userFixture(s)) playMatchday(s);
 describe('live match', () => {
   it('carries conditional plans into the match, applies score-relative changes and respects manual controls',()=>{
     const s=game();toUserMatch(s);
-    const plan={enabled:true,rules:[{after:10,score:'trailing',context:'any',action:'custom',change:{mentality:'attacking',press:'low'}}]} as const;
-    setTacticAutomation(s,{enabled:plan.enabled,rules:[...plan.rules]});
+    saveActive(s,{attFormation:'4-3-3',defFormation:'4-4-1-1'});
+    setTacticAutomation(s,{enabled:true,rules:[{after:10,score:'trailing',context:'any',action:'custom',change:{mentality:'attacking',press:'low'},phases:{attack:{formation:'3-4-3',roles:[{slot:0,role:'sk',duty:'S'}]},defence:{formation:'5-4-1'}}}]});
     const lm=startUserMatch(s)!,key=lm.home.user?'home':'away',other=key==='home'?'away':'home',si=key==='home'?0:1;
     const baseline={...lm[key].instr!};lm.minute=9;lm.score[1-si]=1;tick(lm);
     expect(lm[key].instr?.mentality).toBe('attacking');expect(lm[key].instr?.press).toBe('low');
+    expect(lm[key].attFormation??lm[key].formation).toBe('3-4-3');expect(lm[key].defFormation??lm[key].formation).toBe('5-4-1');
+    expect(lm[key].attRoles?.[0]).toEqual({role:'sk',duty:'S'});
     expect(lm.analysis?.automationPeriods?.[si]).toHaveLength(1);
     expect(lm.analysis?.automationPeriods?.[si][0]).toMatchObject({from:10,to:10,rule:0,action:'custom',change:{mentality:'attacking',press:'low'}});
     expect(lm[other].automation).toBeUndefined();
-    setLiveAutomation(lm,key,false);expect(lm[key].instr).toEqual(baseline);
+    const xi=[...lm[key].xi];setLiveAutomation(lm,key,false);expect(lm[key].instr).toEqual(baseline);
+    expect(lm[key].attFormation??lm[key].formation).toBe('4-3-3');expect(lm[key].defFormation??lm[key].formation).toBe('4-4-1-1');expect(lm[key].xi).toEqual(xi);
     lm.score[si]=0;lm.score[1-si]=2;setLiveAutomation(lm,key,true);
     expect(lm[key].instr?.mentality).toBe('attacking');
     setLiveInstructions(lm,key,{tempo:'slow'});tick(lm);
@@ -27,6 +30,8 @@ describe('live match', () => {
     expect(lm.analysis?.automationPeriods?.[si]).toHaveLength(1);
     expect(toResult(lm,'home','away').result.analysis?.automationPeriods?.[si][0].from).toBe(10);
     expect(tacticsOf(s).slots[tacticsOf(s).active].automation?.enabled).toBe(true);
+    setLiveAutomation(lm,key,true);changePhaseShape(lm,key,'defence','4-2-4');
+    expect(lm[key].automation?.enabled).toBe(false);expect(lm[key].defFormation??lm[key].formation).toBe('4-2-4');
     changeTactic(lm,key,{...tacticsOf(s).slots[1],automation:undefined});
     expect(lm[key].automation).toBeUndefined();
   });

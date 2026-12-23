@@ -2,6 +2,7 @@ import { positionalMovement, normalizeMovementPolicy, type MovementPolicy } from
 import { roleMovement } from './role-movement';
 import { effectOf, styleFactor, WEATHER_WORD, type Conditions } from './weather';
 import { pName } from './namesakes';
+import { restartAttackFactor, restartDefenceFactor, restartReceiverFactor, restartCounterFactor } from './restart-layout';
 import { aerial, cornerFactor, cornerRecipientWeight, cornerExecution, defensiveCornerFactor, cornerCounterRisk, counterRisk, freeKickFactor, freeKickRecipientWeight, freeKickExecution, defensiveFreeKickFactor, throwInProfile, throwReceiverWeight, orderedTakers, specialistReceiverFactor, specialistDefenceFactor, specialistCounterCover, DEFAULT_ROUTINES, routineKey, routineLearningFactor, type RoutineKind, type Routines } from './routines';
 import { partnershipMap, unitCohesion, type PartnershipMap } from './partnerships';
 import { learnedRoleFactor, roleKnowledge, type RoleKnowledge } from './role-familiarity';
@@ -619,19 +620,20 @@ export function tick(lm: LiveMatch) {
       const tk = setPieceTaker(lm, s, 'fk');
       const R = s.routines, ff = R ? freeKickFactor(R, aerialOf(lm, s)) : undefined;
       if(tk){noteRoutine(lm,si as 0|1,'fk',R);noteRoutine(lm,(1-si) as 0|1,'fkDefence',other.routines);}
-      const protection = defensiveFreeKickFactor(other.routines,R,onPitch(other).map(id=>lm.players[id]).filter(p=>POS_GROUP[p.pos]!=='GK').map(p=>p.fa??p.attrs));
+      const fkDefenders=onPitch(other).map(id=>lm.players[id]).filter(p=>POS_GROUP[p.pos]!=='GK');
+      const protection = defensiveFreeKickFactor(other.routines,R,fkDefenders.map(p=>p.fa??p.attrs))*restartDefenceFactor(other.routines,'fkDefence',R,fkDefenders.map(p=>({id:p.id,attrs:p.fa??p.attrs})));
       if (tk && ff && ff.cross) {
         const candidates = recipients.filter((x) => x !== tk);
         if (candidates.length) {
-          const header = rng.weighted(candidates, (x) => freeKickRecipientWeight(R!,x.id,x.fa??x.attrs,x.attrs.Heading * (POS_GROUP[x.pos] === 'CB' || POS_GROUP[x.pos] === 'ST' ? 2 : 1)) * specialistReceiverFactor(R,x.id,x.fa??x.attrs,'fk'));
-          const p = (R?.fk==='short'?freeKickChance(tk)*0.65:cornerChance(tk)) * ff.cross * protection * routineLearningFactor(R,'fk') * routineLearningFactor(other.routines,'fkDefence');
+          const header = rng.weighted(candidates, (x) => freeKickRecipientWeight(R!,x.id,x.fa??x.attrs,x.attrs.Heading * (POS_GROUP[x.pos] === 'CB' || POS_GROUP[x.pos] === 'ST' ? 2 : 1)) * specialistReceiverFactor(R,x.id,x.fa??x.attrs,'fk') * restartReceiverFactor(R,'fk',x.id));
+          const p = (R?.fk==='short'?freeKickChance(tk)*0.65:cornerChance(tk)) * ff.cross * protection * restartAttackFactor(R,'fk',candidates.map(p=>({id:p.id,attrs:p.fa??p.attrs}))) * routineLearningFactor(R,'fk') * routineLearningFactor(other.routines,'fkDefence');
           lm.stats.xg[si] += p;
           const scored = rng.chance(setPieceConversion(p, freeKickExecution(R!,header.fa??header.attrs), header.attrs.Composure, reflexes));
           recordSetPiece(lm,si as 0|1,'free kick',p,scored,tk.id,header.id);
           if (scored) {
             noteChance(lm, si as 0 | 1, 'free kick', true, surname(header.name));
             scoreSetPiece(header, tk, 'goal', R?.fk==='short'?`${tk.name} rolls the free kick to ${header.name}, who fires it home!`:`${tk.name} swings the free kick in and ${header.name} heads home!`);
-          } else breakAway(lm, rng, key, R!, m, undefined, tk.id);
+          } else breakAway(lm, rng, key, R!, m, undefined, tk.id,'fk');
         } else recordSetPiece(lm,si as 0|1,'free kick',0,false,tk.id);
       } else if (tk) {
         const p = freeKickChance(tk) * (ff ? ff.direct : 1) * protection * routineLearningFactor(R,'fk') * routineLearningFactor(other.routines,'fkDefence');
@@ -654,9 +656,9 @@ export function tick(lm: LiveMatch) {
         const outlet = other.routines?.cornerOutlet;
         const defenders = onPitch(other).map(id=>lm.players[id]).filter(p=>POS_GROUP[p.pos]!=='GK');
         const forward = defenders.find(p=>p.id===outlet);
-        const protection = defensiveCornerFactor(other.routines,R,defenders.filter(p=>p!==forward).map(p=>p.fa??p.attrs),!!forward) * specialistDefenceFactor(other.routines,R,defenders.filter(p=>p!==forward).map(p=>({id:p.id,attrs:p.fa??p.attrs})));
-        const p = cornerChance(tk) * (R ? cornerFactor(R, aerialOf(lm, s)) : 1) * (edge ? 1 : we.setPiece) * protection * routineLearningFactor(R,'corner') * routineLearningFactor(other.routines,'cornerDefence');
-        const shooter = rng.weighted(candidates, (x) => cornerRecipientWeight(R, x.id, x.fa ?? x.attrs, edge ? (x.fa?.['Long Shots'] ?? 10) ** 2 : x.attrs.Heading * (POS_GROUP[x.pos] === 'CB' || POS_GROUP[x.pos] === 'ST' ? 2 : 1) * (roleAt(s, x.id) === 'tf' ? 2 : 1)) * specialistReceiverFactor(R,x.id,x.fa??x.attrs,'corner'));
+        const protection = defensiveCornerFactor(other.routines,R,defenders.filter(p=>p!==forward).map(p=>p.fa??p.attrs),!!forward) * specialistDefenceFactor(other.routines,R,defenders.filter(p=>p!==forward).map(p=>({id:p.id,attrs:p.fa??p.attrs}))) * restartDefenceFactor(other.routines,'cornerDefence',R,defenders.filter(p=>p!==forward).map(p=>({id:p.id,attrs:p.fa??p.attrs})));
+        const p = cornerChance(tk) * (R ? cornerFactor(R, aerialOf(lm, s)) : 1) * (edge ? 1 : we.setPiece) * protection * restartAttackFactor(R,'corner',candidates.map(p=>({id:p.id,attrs:p.fa??p.attrs}))) * routineLearningFactor(R,'corner') * routineLearningFactor(other.routines,'cornerDefence');
+        const shooter = rng.weighted(candidates, (x) => cornerRecipientWeight(R, x.id, x.fa ?? x.attrs, edge ? (x.fa?.['Long Shots'] ?? 10) ** 2 : x.attrs.Heading * (POS_GROUP[x.pos] === 'CB' || POS_GROUP[x.pos] === 'ST' ? 2 : 1) * (roleAt(s, x.id) === 'tf' ? 2 : 1)) * specialistReceiverFactor(R,x.id,x.fa??x.attrs,'corner') * restartReceiverFactor(R,'corner',x.id));
         const execution = cornerExecution(R, shooter.fa ?? shooter.attrs);
         lm.stats.xg[si] += p;
         const scored = rng.chance(setPieceConversion(p, execution, shooter.attrs.Composure, reflexes));
@@ -674,11 +676,11 @@ export function tick(lm: LiveMatch) {
         const quality=(p:Snap)=>throwRoutine.throwIn==='long'?(p.fa?.['Long Throws']??10)+(p.fa?.Strength??10):throwRoutine.throwIn==='quick'?(p.fa?.Decisions??10)+p.attrs.Passing:p.attrs.Passing+(p.fa?.Technique??10);
         return quality(b)-quality(a);
       })[0];
-      const receiver = rng.weighted(recipients.filter(p=>p!==taker),p=>throwReceiverWeight(throwRoutine,p.id,p.fa??p.attrs));
+      const receiver = rng.weighted(recipients.filter(p=>p!==taker),p=>throwReceiverWeight(throwRoutine,p.id,p.fa??p.attrs)*restartReceiverFactor(throwRoutine,'throwIn',p.id));
       noteRoutine(lm,si as 0|1,'throwIn',throwRoutine);noteRoutine(lm,(1-si) as 0|1,'throwDefence',other.routines);
       const profile = throwInProfile(throwRoutine,taker.fa??taker.attrs,receiver.fa??receiver.attrs,other.routines,onPitch(other).map(id=>lm.players[id]).filter(p=>POS_GROUP[p.pos]!=='GK').map(p=>p.fa??p.attrs));
       if(rng.chance(profile.retention) && rng.chance(profile.shot)) {
-        const xg=profile.xg*routineLearningFactor(throwRoutine,'throwIn')*routineLearningFactor(other.routines,'throwDefence');
+        const xg=profile.xg*restartAttackFactor(throwRoutine,'throwIn',recipients.filter(p=>p!==taker).map(p=>({id:p.id,attrs:p.fa??p.attrs})))*restartDefenceFactor(other.routines,'throwDefence',throwRoutine,onPitch(other).map(id=>lm.players[id]).filter(p=>POS_GROUP[p.pos]!=='GK').map(p=>({id:p.id,attrs:p.fa??p.attrs})))*routineLearningFactor(throwRoutine,'throwIn')*routineLearningFactor(other.routines,'throwDefence');
         lm.stats.xg[si]+=xg;
         const scored=rng.chance(setPieceConversion(xg,profile.execution,receiver.attrs.Composure,reflexes));
         recordSetPiece(lm,si as 0|1,'throw-in',xg,scored,taker.id,receiver.id);
@@ -994,9 +996,10 @@ function aerialOf(lm: LiveMatch, s: LiveSide) {
   return aerial(onPitch(s).map((id) => lm.players[id]).filter((p) => POS_GROUP[p.pos] !== 'GK').map((p) => p.fa ?? (p.attrs as Record<string, number>)));
 }
 /** With many players forward, a failed set piece can leave you open: the other side may break and score. */
-function breakAway(lm: LiveMatch, rng: Rng, key: SideKey, r: Routines, m: number, outlet?: Snap, takerId?: string) {
+function breakAway(lm: LiveMatch, rng: Rng, key: SideKey, r: Routines, m: number, outlet?: Snap, takerId?: string, kind:'corner'|'fk'='corner') {
   const risk = (outlet ? cornerCounterRisk(r,outlet.fa??outlet.attrs) : counterRisk(r)) * specialistCounterCover(r,onPitch(lm[key]).filter(id=>POS_GROUP[lm.players[id].pos]!=='GK' && id!==takerId).map(id=>({id,attrs:lm.players[id].fa??lm.players[id].attrs})));
-  if (!risk || !rng.chance(risk)) return;
+  const adjustedRisk=risk*restartCounterFactor(r,kind,onPitch(lm[key]).filter(id=>POS_GROUP[lm.players[id].pos]!=='GK'&&id!==takerId).map(id=>({id,attrs:lm.players[id].fa??lm.players[id].attrs})));
+  if (!adjustedRisk || !rng.chance(adjustedRisk)) return;
   const ok: SideKey = key === 'home' ? 'away' : 'home', oi = ok === 'home' ? 0 : 1;
   const runners = onPitch(lm[ok]).map((id) => lm.players[id]).filter((p) => POS_GROUP[p.pos] !== 'GK');
   const sc = rng.weighted(runners, (p) => (scorerWeight(lm[ok], p) + 0.1) * (p.id===outlet?.id?3:1));

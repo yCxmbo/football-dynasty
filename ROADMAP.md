@@ -96,7 +96,8 @@ Build on existing advanceDay/newDay rather than replacing them blindly.
 - [x] Advanced statistical build-up routes, goalkeeper distribution targets, counterattack routes and defensive block structure with occupied phase slots, player attributes, fatigue, opponent pressure and bounded match effects.
 - [ ] Spatial ball progression and actual zone-specific passing/transition sequences, including pressure-aware passing lanes and continuous defensive block movement.
 - [ ] Opposition-specific instructions (target weak defenders, marking, pressing, weaker foot and matchup preparation), reusable opponent plans.
-- [ ] Custom set-piece pitch designer for attacking and defensive corners, free kicks and throw-ins, with assignments, routines and engine-tested outcomes.
+- [x] Custom set-piece pitch layouts for six attacking/defending restart types: drag and keyboard positioning, saved player assignments, geometry-based familiarity, bounded recipient/coverage/counter-risk effects and safe inactive-player fallback.
+- [ ] Named shareable set-piece libraries, per-side variants, actual run paths, ball trajectories and spatial marking assignments in the detailed match engine.
 - [ ] Live tactical changes and substitutions, saved match plans, automatic score/time/fatigue-based adjustments with manager opt-in and manual override.
 - [ ] Tactical training sessions for individual roles, phase shapes, team familiarity and set-piece routines; connect to daily training and workload.
 

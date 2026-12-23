@@ -12,7 +12,7 @@ export const USER_KEYS = [
   'tactics', 'familiarity', 'vision', 'mentoring', 'talks', 'playerTrust', 'playerTrustDate', 'managerUnrest', 'lastComplaintResponse', 'matchPrep', 'fans', 'agents', 'rivals', 'matchPricing', 'youthLeagues', 'deadline',
   'scenario', 'sponsors', 'loans', 'guide', 'prefs', 'simStop', 'legends', 'youth', 'youthRegions', 'routines', 'affiliates', 'network', 'press',
   'course', 'reviews', 'savedSearches', 'managerProfile', 'clauses', 'injuryLog', 'meeting', 'defFormation', 'roles', 'instructions', 'setPieces',
-  'achievements', 'summer', 'promises', 'staff', 'staffPool', 'recruitmentScouts', 'specialistMarket', 'directorRecruitment', 'career', 'inbox', 'lineup', 'autoRotate', 'formation', 'manager', 'knowledge',
+  'achievements', 'summer', 'promises', 'staff', 'staffPool', 'recruitmentScouts', 'specialistMarket', 'directorRecruitment', 'staffOffice', 'career', 'inbox', 'lineup', 'autoRotate', 'formation', 'manager', 'knowledge',
   'scouting', 'shortlist', 'transferListed', 'bids', 'negotiations', 'training', 'ledger', 'lastLedger', 'lastUserFixtureId', 'inHouse', 'stories', 'playerGoals', 'contests', 'lateShows', 'rotationKeep', 'leaders', 'fansAbroad', 'tourLag',
 ] as const satisfies ReadonlyArray<keyof GameState>;
 export type UserKey = (typeof USER_KEYS)[number];

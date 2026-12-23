@@ -6,6 +6,8 @@ import { ROLES, SPECIALISTS, ALL_STAFF_ROLES, isSpecialist, specialistSkills, sp
 import type { GameState } from '../engine/types';
 import { toCur } from '../store';
 import { tr } from '../i18n';
+import TacticalSelect from './TacticalSelect';
+import {staffOfficeOf,staffAdvertFee,staffAdvertBlock,postStaffAdvert,setTechnicalMandate,technicalWageLimit,prepareTechnicalDraft,technicalDraftBlock,discardTechnicalDraft,approveTechnicalDraft} from '../engine/staff-office';
 
 function ScoutProfile({member}:{member:StaffMember}){return <div style={{display:'flex',gap:12,flexWrap:'wrap'}}>{(['current','potential','observation'] as const).map(skill=><span key={skill} title={tr(skill==='current'?'Judging current ability':skill==='potential'?'Judging potential':'Observation')}><small className="fd-muted">{tr(skill==='current'?'Judging current ability':skill==='potential'?'Judging potential':'Observation')}</small> <strong>{scoutSkill(member,skill)}/20</strong></span>)}</div>;}
 
@@ -26,6 +28,7 @@ function impact(g: GameState, role: StaffRole) {
     case 'performanceAnalyst': return tr("Rehearsal gain {0}",{0:pct(analystRehearsalFactor(g)-1)});
     case 'sportsScientist': return tr("Training injury risk {0}",{0:pct(scienceInjuryFactor(g)-1)});
     case 'directorOfFootball': return tr("Transfer proposal desk");
+    case 'technicalDirector': return tr("Staff recruitment desk");
   }
 }
 
@@ -42,6 +45,10 @@ export default function Staff({ g, update }: { g: GameState; update: (fn: (d: Ga
   const current = g.staff?.[role];
   const scouts=g.recruitmentScouts??[],capacity=maxRecruitmentScouts(g);
   const specialists=SPECIALISTS.filter(r=>g.staff?.[r.role]).length;
+  const office=staffOfficeOf(g),td=g.staff?.technicalDirector,draft=office?.draft;
+  const draftMember=draft?(draft.kind==='hire'?g.staffPool?.find(m=>m.id===draft.memberId):g.staff?.[draft.role]):undefined;
+  const draftBlocked=draft?technicalDraftBlock(g,draft):undefined;
+  const roleTitle=(v:StaffRole)=>tr(ALL_STAFF_ROLES.find(r=>r.role===v)?.title??v);
   const expiring=employedStaff(g).filter(m=>staffDaysLeft(g,m)<=90).length;
   const terms=(m:StaffMember,renew=false)=>({years,wage:Math.round((renew?staffAskingWage(m):m.wage)*wagePercent/100)});
   const contractInfo=(m:StaffMember)=><><div>{staffContract(g,m).expires}</div>{staffDaysLeft(g,m)<=90&&<span className="fd-warn">{tr("Contract expires soon")}</span>}</>;
@@ -54,7 +61,7 @@ export default function Staff({ g, update }: { g: GameState; update: (fn: (d: Ga
         <p className="hm-note" style={{ margin: 0 }}>{tr("Staff wages ")}{money(staffWageBill(g))}{tr(" a week. Rated 1–20: 10 is average, better staff help and weaker ones hold the club back. ")}{club.name}{tr(" can attract staff rated up to ")}{top}.</p>
       </div>
 
-      {note&&<p className={(note==='Offer accepted'||note==='Staff member dismissed')?'fd-muted':'fd-warn'} role="status">{tr(note)}</p>}
+      {note&&<p className={(['Offer accepted','Staff member dismissed','Job advertisement posted','Staff responsibilities updated','Staff proposal ready'].includes(note))?'fd-muted':'fd-warn'} role="status">{tr(note)}</p>}
       <div className="recruit-metrics"><MetricCard label={tr("Staff")} value={Object.values(g.staff??{}).filter(Boolean).length+scouts.length}/><MetricCard label={tr("Recruitment scouts")} value={scouts.length+'/'+capacity} tone="teal"/><MetricCard label={tr("Staff wages per week")} value={money(staffWageBill(g))}/><MetricCard label={tr("Contracts expiring within 90 days")} value={expiring}/><MetricCard label={tr("Specialist positions")} value={specialists+'/'+SPECIALISTS.length}/></div>
       <section className="pg-card">
         <h2 className="pg-h">{tr("Staff contract offers")}</h2>
@@ -88,6 +95,33 @@ export default function Staff({ g, update }: { g: GameState; update: (fn: (d: Ga
         {!scouts.length&&<p className="hm-note">{tr("Hire additional scouts to run independent recruitment assignments.")}</p>}
       </section>
 
+      <section className="pg-card" aria-labelledby="staff-office-title">
+        <h2 className="pg-h" id="staff-office-title">{tr("Staff recruitment desk")}</h2>
+        <TacticalSelect label={tr("Staff position")} value={role} onChange={v=>{setRole(v as StaffRole);setNote('');}} options={ALL_STAFF_ROLES.map(r=>({value:r.role,label:tr(r.title)}))}/>
+        <div className="pg-row" style={{margin:'12px 0',flexWrap:'wrap'}}>
+          <div><strong>{tr("Job advertisement")}</strong><p className="hm-note">{tr("Advertise a staff position for seven days to attract new applicants.")}</p></div>
+          {office?.advert?<div><strong>{roleTitle(office.advert.role)}</strong><div className="fd-muted">{tr("Closes")} · {office.advert.closes}</div></div>:<FD.Button variant="secondary" disabled={!!staffAdvertBlock(g,role)} onClick={()=>{if(window.confirm(tr("Post a job advertisement for {0}?",{0:money(staffAdvertFee(g))})))execute(d=>postStaffAdvert(d,role),'Job advertisement posted');}}>{tr("Advertise position")} · {money(staffAdvertFee(g))}</FD.Button>}
+        </div>
+        {!office?.advert&&staffAdvertBlock(g,role)&&<p className="hm-note">{tr(staffAdvertBlock(g,role))}</p>}
+        <div style={{borderTop:'1px solid var(--border)',paddingTop:12}}>
+          <h3 className="pg-h">{tr("Technical director")}{td?' · '+td.name:''}</h3>
+          {!td?<p className="hm-note">{tr("Appoint a technical director for staff hiring and renewal recommendations.")} <button className="pg-link" onClick={()=>setRole('technicalDirector')}>{tr("Find staff")}</button></p>:<>
+            <p className="hm-note">{tr("Weekly reviews cover essential vacancies and expiring contracts. All appointments require your approval.")}</p>
+            <div style={{display:'flex',gap:16,flexWrap:'wrap',marginBottom:12}}>
+              <div><div className="fd-label">{tr("Staff responsibility")}</div><div style={{display:'flex',gap:4}}>{[false,true].map(weekly=><FD.Button key={String(weekly)} size="sm" variant={!!office?.weekly===weekly?'primary':'secondary'} onClick={()=>execute(d=>setTechnicalMandate(d,weekly,office?.wageShare??25),'Staff responsibilities updated')}>{tr(weekly?'Weekly proposals':'On request')}</FD.Button>)}</div></div>
+              <div><div className="fd-label">{tr("Maximum weekly wage increase")} · {money(technicalWageLimit(g))}</div><div style={{display:'flex',gap:4}}>{([10,25,50] as const).map(share=><FD.Button key={share} size="sm" variant={(office?.wageShare??25)===share?'primary':'secondary'} onClick={()=>execute(d=>setTechnicalMandate(d,!!office?.weekly,share),'Staff responsibilities updated')}>{share}%</FD.Button>)}</div><p className="hm-note">{tr("Share of the current staff payroll")}</p></div>
+            </div>
+            {draft?<div style={{border:'1px solid var(--border)',borderRadius:8,padding:12}}>
+              <strong>{tr("Awaiting manager approval")} · {draft.kind==='hire'?tr("Hire"):tr("Renew contract")}</strong>
+              <p>{draftMember?.name??tr("Unavailable candidate")} · {roleTitle(draft.role)} · {draftMember?.rating??'—'}/20</p>
+              <div className="recruit-metrics"><MetricCard label={tr("Weekly wage")} value={money(draft.offer.wage)}/><MetricCard label={tr("Contract length")} value={tr("{0} yr",{0:draft.offer.years})}/></div>
+              {draftBlocked&&<p className="fd-warn">{tr(draftBlocked)}</p>}
+              <div className="pg-row"><FD.Button disabled={!!draftBlocked} onClick={()=>execute(approveTechnicalDraft)}>{tr("Approve staff proposal")}</FD.Button><FD.Button variant="secondary" onClick={()=>update(discardTechnicalDraft)}>{tr("Discard proposal")}</FD.Button></div>
+            </div>:<FD.Button disabled={role==='technicalDirector'} onClick={()=>execute(d=>prepareTechnicalDraft(d,role),'Staff proposal ready')}>{tr("Request staff proposal")} · {roleTitle(role)}</FD.Button>}
+          </>}
+          {office?.lastResult&&<p className="hm-note">{tr("Last approved staff proposal")}: {office.lastResult.memberName} · {tr(office.lastResult.kind==='hire'?'Hire':'Renew contract')} · {office.lastResult.date}</p>}
+        </div>
+      </section>
       <section className="pg-card">
         <h2 className="pg-h">{tr("Candidates · ")}{tr(ALL_STAFF_ROLES.find((r) => r.role === role)!.title)}</h2>
         <p className="hm-note" style={{ marginTop: 0 }}>

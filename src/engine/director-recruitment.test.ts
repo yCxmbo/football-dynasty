@@ -16,8 +16,8 @@ function game(){
 describe('director recruitment',()=>{
   it('upgrades existing specialist markets without replacing old candidates or adding payroll',()=>{
     const s=newGame({seed:47,userClubId:'ash',managerName:'T',currency:'EUR'});
-    s.staffPool=s.staffPool!.filter(x=>x.role!=='directorOfFootball');
-    s.specialistMarket=s.specialistMarket!.replace(/:v2$/,'');
+    s.staffPool=s.staffPool!.filter(x=>x.role!=='directorOfFootball'&&x.role!=='technicalDirector');
+    s.specialistMarket=s.specialistMarket!.replace(/:v3$/,'');
     const old=s.staffPool.map(x=>x.id),bill=staffWageBill(s),rng=s.rngState;
     migrate(s);expect(s.staffPool!.filter(x=>x.role!=='directorOfFootball').map(x=>x.id)).toEqual(old);
     expect(s.staffPool!.filter(x=>x.role==='directorOfFootball')).toHaveLength(3);

@@ -1,3 +1,5 @@
+import RestartLayoutDesigner from './RestartLayoutDesigner';
+import { restartAttackFactor, restartDefenceFactor } from '../engine/restart-layout';
 import SetPieceAnalytics from './SetPieceAnalytics';
 import { pName } from '../engine/namesakes';
 import { useState } from 'react';
@@ -52,6 +54,7 @@ export default function SetPieces({ g, update }: { g: GameState; update: (fn: (d
       {note ? <p className="fd-warn" role="status" style={{ marginBottom: 0 }}>{note}</p> : null}
       <TakerPriorities g={g} update={update} players={ft} />
       <Routines g={g} update={update} />
+      <RestartLayoutDesigner g={g} update={update}/>
       <SpecialistAssignments g={g} update={update} players={ft} />
       <SetPieceAnalytics g={g} />
     </section>
@@ -64,7 +67,7 @@ function Routines({ g, update }: { g: GameState; update: (fn: (d: GameState) => 
   const xi = g.lineup.map((id) => g.players[id]).filter((p) => p && p.pos !== 'GK');
   const taker = (takersOf(g).corner && g.players[takersOf(g).corner!]) || xi.slice().sort((a, b) => (b.attributes.Corners ?? 10) - (a.attributes.Corners ?? 10))[0];
   const set = (c: Partial<R>) => update((d) => { d.routines = { ...(d.routines ?? DEFAULT_ROUTINES), ...c }; });
-  const est = (c: R['corner']) => estimateCorners({ ...r, corner: c }, taker?.attributes.Corners ?? 10, xi.map((p) => p.attributes));
+  const est = (c: R['corner']) => estimateCorners({ ...r, corner: c }, taker?.attributes.Corners ?? 10, xi.map((p) => p.attributes))*restartAttackFactor({...r,corner:c},'corner',xi.filter(p=>p.id!==taker?.id).map(p=>({id:p.id,attrs:p.attributes})));
   const seg = <T extends string>(label: string, value: T, opts: Array<{ id: T; label: string; desc: string }>, onPick: (v: T) => void, extra?: (id: T) => string) => (
     <div className="fd-field">
       <span className="fd-field__label">{tr(label)}</span>
@@ -159,7 +162,7 @@ function Routines({ g, update }: { g: GameState; update: (fn: (d: GameState) => 
       </div>
       <p className="hm-note">Estimated opposition corner conversion modifier with your selected XI (before finishing and goalkeeper effects):</p>
       <div style={{overflowX:'auto'}}><table className="fd-mini"><thead><tr><th>Opposition routine</th><th>Conversion modifier</th></tr></thead><tbody>
-        {CORNERS.map(o=>{const factor=defensiveCornerFactor(r,{...DEFAULT_ROUTINES,corner:o.id},xi.filter(p=>p.id!==r.cornerOutlet).map(p=>p.attributes),xi.some(p=>p.id===r.cornerOutlet))*specialistDefenceFactor(r,{...DEFAULT_ROUTINES,corner:o.id},xi.filter(p=>p.id!==r.cornerOutlet).map(p=>({id:p.id,attrs:p.attributes})));return <tr key={o.id}><td>{tr(o.label)}</td><td className={factor<1?'pred-up':factor>1?'pred-down':'fd-muted'}>{factor>1?'+':''}{((factor-1)*100).toFixed(1)}%</td></tr>;})}
+        {CORNERS.map(o=>{const factor=defensiveCornerFactor(r,{...DEFAULT_ROUTINES,corner:o.id},xi.filter(p=>p.id!==r.cornerOutlet).map(p=>p.attributes),xi.some(p=>p.id===r.cornerOutlet))*specialistDefenceFactor(r,{...DEFAULT_ROUTINES,corner:o.id},xi.filter(p=>p.id!==r.cornerOutlet).map(p=>({id:p.id,attrs:p.attributes})))*restartDefenceFactor(r,'cornerDefence',{...DEFAULT_ROUTINES,corner:o.id},xi.filter(p=>p.id!==r.cornerOutlet).map(p=>({id:p.id,attrs:p.attributes})));return <tr key={o.id}><td>{tr(o.label)}</td><td className={factor<1?'pred-up':factor>1?'pred-down':'fd-muted'}>{factor>1?'+':''}{((factor-1)*100).toFixed(1)}%</td></tr>;})}
       </tbody></table></div>
     </div>
   );

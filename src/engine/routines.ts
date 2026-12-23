@@ -1,9 +1,10 @@
 /* Set-piece routines for your side: where corners go, whether free kicks are shot or crossed, and how many
    players go forward. The defaults ("mixed", "normal") are exactly the old behaviour. */
+import { restartLayoutKey, type RestartLayout } from './restart-layout';
 export type CornerRoutine = 'mixed' | 'near' | 'far' | 'short' | 'edge' | 'central' | 'second-ball';
 export type FreeKickRoutine = 'mixed' | 'shoot' | 'cross' | 'near' | 'far' | 'short';
 export type Bodies = 'fewer' | 'normal' | 'more';
-export interface Routines { familiarity?: { clubId: string; scores: Record<string,number> }; specialists?: Partial<Record<SpecialistDuty,string>>; takerPriorities?: Partial<Record<TakerPriorityKind, string[]>>; throwIn?: 'mixed' | 'short' | 'long' | 'quick'; throwTarget?: string; throwTaker?: string; throwDefence?: 'mixed' | 'press' | 'aerial' | 'compact'; fkTarget?: string; fkDefence?: 'mixed' | 'wall' | 'aerial' | 'short-cover'; cornerMarking?: 'mixed' | 'zonal' | 'man' | 'hybrid'; cornerPosts?: 'none' | 'near' | 'far' | 'both'; cornerOutlet?: string; cornerTarget?: string; cornerDelivery?: 'mixed' | 'inswing' | 'outswing'; corner: CornerRoutine; fk: FreeKickRoutine; bodies: Bodies }
+export interface Routines { layouts?: Partial<Record<RoutineKind,RestartLayout>>; familiarity?: { clubId: string; scores: Record<string,number> }; specialists?: Partial<Record<SpecialistDuty,string>>; takerPriorities?: Partial<Record<TakerPriorityKind, string[]>>; throwIn?: 'mixed' | 'short' | 'long' | 'quick'; throwTarget?: string; throwTaker?: string; throwDefence?: 'mixed' | 'press' | 'aerial' | 'compact'; fkTarget?: string; fkDefence?: 'mixed' | 'wall' | 'aerial' | 'short-cover'; cornerMarking?: 'mixed' | 'zonal' | 'man' | 'hybrid'; cornerPosts?: 'none' | 'near' | 'far' | 'both'; cornerOutlet?: string; cornerTarget?: string; cornerDelivery?: 'mixed' | 'inswing' | 'outswing'; corner: CornerRoutine; fk: FreeKickRoutine; bodies: Bodies }
 export const DEFAULT_ROUTINES: Routines = { corner: 'mixed', fk: 'mixed', bodies: 'normal' };
 
 export const CORNERS: Array<{ id: CornerRoutine; label: string; desc: string }> = [
@@ -229,7 +230,8 @@ export const ROUTINE_KINDS: RoutineKind[]=['corner','fk','throwIn','cornerDefenc
 /** Key by actual routine settings, not player IDs; switching plans retains previously learned knowledge. */
 export function routineKey(r:Routines,kind:RoutineKind):string {
   const settings=kind==='corner'?[r.corner,r.cornerDelivery??'mixed',r.bodies]:kind==='fk'?[r.fk,r.bodies]:kind==='throwIn'?[r.throwIn??'mixed']:kind==='cornerDefence'?[r.cornerMarking??'mixed',r.cornerPosts??'none']:kind==='fkDefence'?[r.fkDefence??'mixed']:[r.throwDefence??'mixed'];
-  return [kind,...settings].join(':');
+  const layout=restartLayoutKey(r.layouts?.[kind]);
+  return [kind,...settings,...(layout?['layout',layout]:[])].join(':');
 }
 export function routineKnowledge(r:Routines|undefined,kind:RoutineKind,clubId?:string):number {
   if(!r?.familiarity||(clubId!==undefined&&r.familiarity.clubId!==clubId))return 50;

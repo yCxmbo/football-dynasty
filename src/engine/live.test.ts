@@ -18,6 +18,9 @@ describe('live match', () => {
     expect(lm[key].attFormation??lm[key].formation).toBe('3-4-3');expect(lm[key].defFormation??lm[key].formation).toBe('5-4-1');
     expect(lm[key].attRoles?.[0]).toEqual({role:'sk',duty:'S'});
     expect(lm.analysis?.automationPeriods?.[si]).toHaveLength(1);
+    expect(lm.analysis?.tacticalPeriods?.[si]).toHaveLength(1);
+    expect(lm.analysis?.tacticalPeriods?.[si][0]).toMatchObject({from:10,to:10,attack:'3-4-3',defence:'5-4-1'});
+    expect(lm.analysis?.tacticalPeriods?.[1-si]).toEqual([]);
     expect(lm.analysis?.automationPeriods?.[si][0]).toMatchObject({from:10,to:10,rule:0,action:'custom',change:{mentality:'attacking',press:'low'}});
     expect(lm[other].automation).toBeUndefined();
     const xi=[...lm[key].xi];setLiveAutomation(lm,key,false);expect(lm[key].instr).toEqual(baseline);

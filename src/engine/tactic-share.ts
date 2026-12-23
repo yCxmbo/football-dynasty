@@ -1,3 +1,4 @@
+import {normalizeAutomation,type AutomationPlan} from './tactical-automation';
 import {choice,encodeShare,envelope,object,shareName} from './share-format';
 import {isFormation,slotsOf,type Formation} from './match';
 import {PLAYER_INSTR,ROLE_BY_ID,fixRoles,type SlotRole,type PlayerInstr} from './roles';
@@ -49,11 +50,12 @@ function pressing(v:unknown):PressingPolicy{
   const raw=object(v);
   return normalizePressingPolicy({trap:choice(raw.trap,['none','central','wide','left','right']),distribution:choice(raw.distribution,['normal','force-long']),trigger:choice(raw.trigger??'none',['none','poor-control','short-build-up','fatigued']),commitment:choice(raw.commitment??'balanced',['balanced','controlled','aggressive'])});
 }
+function automation(v:unknown):AutomationPlan{const plan=normalizeAutomation(v);if(!plan)throw Error('invalid');return plan;}
 function parseTactic(value:unknown):PortableTactic{
   const p=object(value),base=formation(p.formation),att=p.attFormation===undefined?undefined:formation(p.attFormation),def=p.defFormation===undefined?undefined:formation(p.defFormation);
   return {name:shareName(p.name,24),formation:base,...(att?{attFormation:att}:{}),...(def?{defFormation:def}:{}),roles:roles(p.roles,base),instr:instructions(p.instr),
     ...(p.attRoles===undefined?{}:{attRoles:roles(p.attRoles,att??base)}),...(p.defRoles===undefined?{}:{defRoles:roles(p.defRoles,def??base)}),
-    ...(p.movement===undefined?{}:{movement:movement(p.movement)}),...(p.pressing===undefined?{}:{pressing:pressing(p.pressing)})};
+    ...(p.automation===undefined?{}:{automation:automation(p.automation)}),...(p.movement===undefined?{}:{movement:movement(p.movement)}),...(p.pressing===undefined?{}:{pressing:pressing(p.pressing)})};
 }
 export function exportTactic(t:Tactic):string{
   // Explicitly reconstruct portable fields. Player selection and familiarity never travel.

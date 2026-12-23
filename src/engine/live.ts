@@ -1,3 +1,4 @@
+import {createAutomation,evaluateAutomation,pauseAutomation,manualAutomation,type AutomationPlan,type LiveAutomation} from './tactical-automation';
 import { positionalMovement, normalizeMovementPolicy, type MovementPolicy } from './positional-movement';
 import { roleMovement } from './role-movement';
 import { effectOf, styleFactor, WEATHER_WORD, type Conditions } from './weather';
@@ -17,7 +18,7 @@ import { pressingPlanEffects, resolvePressingPlan, type PressingPlan, type Press
 import { pressingCapacity, pressingAdjustment, transitionExposure, passingPressure } from './pressing';
 import { openPlayShotProfile, tacticalShotVolume } from './chance-quality';
 import { advancedRouteEffects, hasAdvancedRoutes, routeOutlets } from './build-up';
-import { adaptToMatch, aiInstructions, instructionEffects, type Instructions } from './instructions';
+import { adaptToMatch, aiInstructions, instructionEffects, withDefaults, type Instructions } from './instructions';
 /* Minute-by-minute match engine. Every match runs through it: the user's match is ticked live
    (so substitutions change the outcome), every other match is ticked straight to full time.
    A LiveMatch is plain data so it can sit in React state and be cloned cheaply. */
@@ -66,7 +67,7 @@ export function starsFor(p: Snap, role: string) {
 interface Perf { base: number; goals: number; assists: number; saves: number; card?: 'yellow' | 'red'; onAt: number; offAt?: number; injured?: boolean }
 type SideKey = 'home' | 'away';
 export interface SetPieceTakers { pen?: string; fk?: string; corner?: string }
-export interface LiveSide extends PhaseRolePlan { pressingPlan?: PressingPlan; pressingOverride?: boolean; pressingBase?: PressingPolicy; movementPolicy?: MovementPolicy; transitionKnowledge?: TransitionKnowledge; managerKey?: string; /** "Never give up": a little more threat from 75′ while behind (dynamics.ts). */ resolve?: number; formation: Formation; xi: Array<string | null>; bench: string[]; subsUsed: number; boost: number; injury: number; user: boolean; name: string; /** Style tilt: attack and defence multipliers. */ atk?: number; def?: number; /** Team talks count this much more. */ talk?: number; /** The captain (else the best leader on the pitch) and chosen set-piece takers. */ captain?: string; takers?: SetPieceTakers; /** Team instructions (computer-run sides change theirs with the score). */ instr?: Instructions; /** Role and duty per slot. */ roles?: SlotRole[]; /** Shape without the ball, if different. */ defFormation?: Formation; attFormation?: Formation; /** Man-marked by the opponent: gets fewer chances. */ marked?: string; /** Your set-piece routines. */ routines?: Routines; /** A touchline shout in effect, and the minute of the last one. */ shout?: { kind: ShoutKind; until: number; factor: number; fouls: number }; lastShout?: number; /** Opposition instructions the other side has put on this side's players. */ instrOn?: Record<string, OppInstr>; /** Older in-progress matches used a permanent tight-mark boost cost. */ oppositionDynamic?:boolean }
+export interface LiveSide extends PhaseRolePlan { automation?:LiveAutomation; pressingPlan?: PressingPlan; pressingOverride?: boolean; pressingBase?: PressingPolicy; movementPolicy?: MovementPolicy; transitionKnowledge?: TransitionKnowledge; managerKey?: string; /** "Never give up": a little more threat from 75′ while behind (dynamics.ts). */ resolve?: number; formation: Formation; xi: Array<string | null>; bench: string[]; subsUsed: number; boost: number; injury: number; user: boolean; name: string; /** Style tilt: attack and defence multipliers. */ atk?: number; def?: number; /** Team talks count this much more. */ talk?: number; /** The captain (else the best leader on the pitch) and chosen set-piece takers. */ captain?: string; takers?: SetPieceTakers; /** Team instructions (computer-run sides change theirs with the score). */ instr?: Instructions; /** Role and duty per slot. */ roles?: SlotRole[]; /** Shape without the ball, if different. */ defFormation?: Formation; attFormation?: Formation; /** Man-marked by the opponent: gets fewer chances. */ marked?: string; /** Your set-piece routines. */ routines?: Routines; /** A touchline shout in effect, and the minute of the last one. */ shout?: { kind: ShoutKind; until: number; factor: number; fouls: number }; lastShout?: number; /** Opposition instructions the other side has put on this side's players. */ instrOn?: Record<string, OppInstr>; /** Older in-progress matches used a permanent tight-mark boost cost. */ oppositionDynamic?:boolean }
 export interface LiveMatch {
   /** Minutes added at the end of the second half (set when 90 is reached). */
   added?: number;
@@ -106,7 +107,7 @@ const surname = (n: string) => { const i = n.indexOf(' '); return i < 0 ? n : n.
 /** Tired players play worse: full strength above 85%, about −10% at 55%. */
 export const conditionFactor = (c: number) => (c >= 85 ? 1 : 0.7 + c * 0.0035);
 
-export function createLive(seed: number, home: { xi: Player[]; bench: Player[]; formation: Formation; name: string; managerKey?: string; user?: boolean; resolve?: number; tilt?: { atk: number; def: number; talk: number }; captain?: string; takers?: SetPieceTakers; instr?: Instructions; roles?: SlotRole[]; attRoles?: SlotRole[]; defRoles?: SlotRole[]; defFormation?: Formation; attFormation?: Formation; /** One of this side's players man-marked by the opponent. */ marked?: string; routines?: Routines; pressingPlan?: PressingPlan; pressingOverride?: boolean; pressingBase?: PressingPolicy; movementPolicy?: MovementPolicy; instrOn?:Record<string,OppInstr> }, away: typeof home, venue: string, mods: MatchMods = {}): LiveMatch {
+export function createLive(seed: number, home: { xi: Player[]; bench: Player[]; formation: Formation; name: string; managerKey?: string; user?: boolean; resolve?: number; tilt?: { atk: number; def: number; talk: number }; captain?: string; takers?: SetPieceTakers; instr?: Instructions; roles?: SlotRole[]; attRoles?: SlotRole[]; defRoles?: SlotRole[]; defFormation?: Formation; attFormation?: Formation; /** One of this side's players man-marked by the opponent. */ marked?: string; routines?: Routines; pressingPlan?: PressingPlan; pressingOverride?: boolean; pressingBase?: PressingPolicy; movementPolicy?: MovementPolicy; automation?:AutomationPlan; instrOn?:Record<string,OppInstr> }, away: typeof home, venue: string, mods: MatchMods = {}): LiveMatch {
   const prepare = (s: typeof home): typeof home => {
     if (s.user || s.defFormation || s.attRoles || s.defRoles) return s;
     const choice = chooseAIFormation(identityFor(s.managerKey ?? s.name), s.formation, s.xi);
@@ -128,7 +129,7 @@ export function createLive(seed: number, home: { xi: Player[]; bench: Player[]; 
   for (const p of all) if (p.tag && all.some((q) => q !== p && q.name === p.name)) players[p.id].name = pName(p);
   for (const p of home.xi) perf[p.id] = { base: 6.3 + rng.normal(0, 0.3), goals: 0, assists: 0, saves: 0, onAt: 0 };
   for (const p of away.xi) perf[p.id] = { base: 6.3 + rng.normal(0, 0.3), goals: 0, assists: 0, saves: 0, onAt: 0 };
-  const side = (s: typeof home, boost = 1, injury = 1): LiveSide => ({ formation: s.formation, xi: s.xi.map((p) => p.id), bench: s.bench.map((p) => p.id), subsUsed: 0, boost, injury, user: !!s.user, name: s.name, ...(s.user ? { transitionKnowledge: lineupTransitions(s.xi) } : {}), ...(s.managerKey ? { managerKey: s.managerKey } : {}), ...(s.resolve ? { resolve: s.resolve } : {}), ...(s.tilt ? { atk: s.tilt.atk, def: s.tilt.def, talk: s.tilt.talk } : {}), ...(s.captain ? { captain: s.captain } : {}), ...(s.takers ? { takers: s.takers } : {}), ...(s.instr ? { instr: { ...s.instr } } : {}), roles: fixRoles(s.formation, s.roles), ...normalizedPhasePlans(s), ...(s.attFormation && s.attFormation !== s.formation ? { attFormation: s.attFormation } : {}), ...(s.defFormation && s.defFormation !== s.formation ? { defFormation: s.defFormation } : {}), ...(s.marked ? { marked: s.marked } : {}), ...(s.instrOn?{instrOn:normalizeOppositionInstructions(s.instrOn,new Set([...s.xi,...s.bench].filter(p=>p.pos!=='GK').map(p=>p.id))),oppositionDynamic:true}:{}), ...(s.routines ? { routines: s.routines } : {}), ...(s.pressingPlan ? { pressingPlan: resolvePressingPlan(undefined,s.pressingPlan) } : {}), ...(s.pressingOverride!==undefined?{pressingOverride:s.pressingOverride}:{}), ...(s.pressingBase?{pressingBase:{...s.pressingBase}}:{}), ...(s.movementPolicy?{movementPolicy:normalizeMovementPolicy(s.movementPolicy)}:{}) });
+  const side = (s: typeof home, boost = 1, injury = 1): LiveSide => ({ formation: s.formation, xi: s.xi.map((p) => p.id), bench: s.bench.map((p) => p.id), subsUsed: 0, boost, injury, user: !!s.user, name: s.name, ...(s.user&&s.automation?{automation:createAutomation(s.automation,s.instr)}:{}), ...(s.user ? { transitionKnowledge: lineupTransitions(s.xi) } : {}), ...(s.managerKey ? { managerKey: s.managerKey } : {}), ...(s.resolve ? { resolve: s.resolve } : {}), ...(s.tilt ? { atk: s.tilt.atk, def: s.tilt.def, talk: s.tilt.talk } : {}), ...(s.captain ? { captain: s.captain } : {}), ...(s.takers ? { takers: s.takers } : {}), ...(s.instr ? { instr: { ...s.instr } } : {}), roles: fixRoles(s.formation, s.roles), ...normalizedPhasePlans(s), ...(s.attFormation && s.attFormation !== s.formation ? { attFormation: s.attFormation } : {}), ...(s.defFormation && s.defFormation !== s.formation ? { defFormation: s.defFormation } : {}), ...(s.marked ? { marked: s.marked } : {}), ...(s.instrOn?{instrOn:normalizeOppositionInstructions(s.instrOn,new Set([...s.xi,...s.bench].filter(p=>p.pos!=='GK').map(p=>p.id))),oppositionDynamic:true}:{}), ...(s.routines ? { routines: s.routines } : {}), ...(s.pressingPlan ? { pressingPlan: resolvePressingPlan(undefined,s.pressingPlan) } : {}), ...(s.pressingOverride!==undefined?{pressingOverride:s.pressingOverride}:{}), ...(s.pressingBase?{pressingBase:{...s.pressingBase}}:{}), ...(s.movementPolicy?{movementPolicy:normalizeMovementPolicy(s.movementPolicy)}:{}) });
   return {
     rng: rng.state(), minute: 0, done: false, neutral: !!mods.neutral, knockout: !!mods.knockout, venue, ...(mods.derby ? { derby: mods.derby } : {}), ...(mods.conditions ? { cond: mods.conditions } : {}), ...(mods.referee ? { referee: mods.referee } : {}),
     home: side(home, mods.homeBoost, mods.homeInjury), away: side(away, mods.awayBoost, mods.awayInjury),
@@ -488,6 +489,26 @@ export function foulDiscipline(strictness: number, intensity: number, derby: boo
 }
 
 /** Simulates one minute. */
+function updateAutomation(lm:LiveMatch,key:SideKey){
+  const s=lm[key],state=s.automation;if(!s.user||!state?.enabled)return;
+  const other=lm[key==='home'?'away':'home'],ids=onPitch(s).filter(id=>lm.players[id]?.pos!=='GK');
+  const si=key==='home'?0:1;
+  const next=evaluateAutomation(state,{minute:lm.minute,goalDiff:lm.score[si]-lm.score[1-si],
+    condition:ids.length?ids.reduce((sum,id)=>sum+lm.players[id].condition,0)/ids.length:100,
+    opponentPress:other.instr?.press,opponentLine:other.instr?.line,players:onPitch(s).length,opponentPlayers:onPitch(other).length});
+  if(next)s.instr=next;
+}
+export function setLiveAutomation(lm:LiveMatch,key:SideKey,enabled:boolean){
+  const s=lm[key],state=s.automation;if(lm.done||!s.user||!state||state.enabled===enabled)return;
+  if(!enabled){s.instr=pauseAutomation(state);return;}
+  state.base=withDefaults(s.instr);state.enabled=true;state.active=null;updateAutomation(lm,key);
+}
+export function setLiveInstructions(lm:LiveMatch,key:SideKey,change:Partial<Instructions>){
+  if(lm.done)return;
+  const s=lm[key];s.instr={...withDefaults(s.instr),...change};
+  if(s.automation)manualAutomation(s.automation,s.instr);
+}
+
 export function tick(lm: LiveMatch) {
   if (lm.done) return;
   const rng = createRng(lm.rng);
@@ -523,6 +544,7 @@ export function tick(lm: LiveMatch) {
     }
     s.instr = next;
   }
+  updateAutomation(lm,'home');updateAutomation(lm,'away');
   const { eH, eA } = effectsFor(lm);
   const capacity = (s: LiveSide) => pressingCapacity(s.xi.slice(1).flatMap(id => id && lm.players[id] ? [lm.players[id]] : []));
   const capH = capacity(lm.home), capA = capacity(lm.away);
@@ -850,7 +872,7 @@ export function resetLivePressing(lm:LiveMatch,key:SideKey){
 
 /** Switches a side to another tactic mid-match: the players on the pitch move into the new shape (best fit
     first; a side down to ten leaves an attacking slot empty), with its roles and instructions. */
-export function changeTactic(lm: LiveMatch, key: SideKey, tc: { formation: Formation; defFormation?: Formation; attFormation?: Formation; roles?: SlotRole[]; instr?: Instructions; name?: string; pressing?: PressingPolicy; movement?: MovementPolicy } & PhaseRolePlan) {
+export function changeTactic(lm: LiveMatch, key: SideKey, tc: { formation: Formation; defFormation?: Formation; attFormation?: Formation; roles?: SlotRole[]; instr?: Instructions; name?: string; pressing?: PressingPolicy; movement?: MovementPolicy; automation?:AutomationPlan } & PhaseRolePlan) {
   if (lm.done || !isFormation(tc.formation)) return;
   const s = lm[key];
   const onField = onPitch(s);
@@ -869,7 +891,9 @@ export function changeTactic(lm: LiveMatch, key: SideKey, tc: { formation: Forma
   const improved = improveLineup(xi.map((x) => x ?? ''), slots, onField.map((id) => lm.players[id] as unknown as Player));
   s.xi = improved.map((x) => x || null);
   s.roles = fixRoles(tc.formation, tc.roles);
-  if (tc.instr) s.instr = { ...tc.instr };
+  if (tc.instr) s.instr = { ...tc.instr };else if(s.automation?.enabled)s.instr=pauseAutomation(s.automation);
+  s.automation=s.user?createAutomation(tc.automation,s.instr):undefined;
+  updateAutomation(lm,key);
   s.attFormation = tc.attFormation && tc.attFormation !== tc.formation ? tc.attFormation : undefined;
   s.defFormation = tc.defFormation && tc.defFormation !== tc.formation ? tc.defFormation : undefined;
   const plans=normalizedPhasePlans(tc);s.attRoles=plans.attRoles;s.defRoles=plans.defRoles;

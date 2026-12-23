@@ -3917,4 +3917,6 @@ export const pt: Record<string, string> = {
   "Conditional roles and duties": "Funções e deveres condicionais",
   "Inherit role": "Herdar função",
   "Unchanged slots inherit compatible roles from the baseline phase. Player selection does not change.": "Posições sem alterações herdam funções compatíveis da fase de base. A seleção de jogadores não muda.",
+  "Conditional base formation": "Formação base condicional",
+  "Players move using a reversible position map. Substitutes and empty slots are retained.": "Os jogadores se movem usando um mapa de posições reversível. Substitutos e posições vazias são mantidos.",
 };

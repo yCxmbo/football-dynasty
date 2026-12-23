@@ -1,4 +1,4 @@
-import {createAutomation,evaluateAutomation,pauseAutomation,manualAutomation,recordAutomationMinute,resolvedAutomationPhases,snapshotAutomationPhases,type AutomationPlan,type LiveAutomation} from './tactical-automation';
+import {createAutomation,evaluateAutomation,pauseAutomation,manualAutomation,recordAutomationMinute,remapAutomationXi,resolvedAutomationPhases,snapshotAutomationPhases,type AutomationPlan,type LiveAutomation} from './tactical-automation';
 import { positionalMovement, normalizeMovementPolicy, type MovementPolicy } from './positional-movement';
 import { roleMovement } from './role-movement';
 import { effectOf, styleFactor, WEATHER_WORD, type Conditions } from './weather';
@@ -493,6 +493,9 @@ function applyAutomationPhases(s:LiveSide,rule?:import('./tactical-automation').
   const state=s.automation;if(!state?.phaseBase)return false;
   const next=resolvedAutomationPhases(s,state.phaseBase,rule);
   if(JSON.stringify(snapshotAutomationPhases(s))===JSON.stringify(next))return false;
+  const target=next.baseFormation??s.formation;
+  if(target!==s.formation){s.xi=remapAutomationXi(s.xi,state.phaseBase.baseFormation??s.formation,s.formation,target);s.formation=target;}
+  s.roles=next.baseRoles??s.roles;
   s.attFormation=next.attFormation;s.defFormation=next.defFormation;s.attRoles=next.attRoles;s.defRoles=next.defRoles;
   strengthCache.delete(s);staticCache.delete(s);
   return true;

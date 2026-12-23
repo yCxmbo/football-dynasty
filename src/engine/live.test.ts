@@ -36,6 +36,27 @@ describe('live match', () => {
     expect(lm[key].automation).toBeUndefined();
   });
 
+  it('switches the base formation without losing current players, and restores their mapped slots after pause',()=>{
+    const s=game();toUserMatch(s);const base=s.formation, target=base==='4-2-4'?'5-4-1':'4-2-4';
+    setTacticAutomation(s,{enabled:true,rules:[{after:0,score:'trailing',context:'any',action:'custom',phases:{base:{formation:target,roles:[{slot:0,role:'sk',duty:'S'}]}}}]});
+    const lm=startUserMatch(s)!,key=lm.home.user?'home':'away',si=key==='home'?0:1;
+    const initial=[...lm[key].xi],baseRoles=structuredClone(lm[key].roles);
+    // Activate through the public controls at the same match minute, without stochastic match events.
+    setLiveAutomation(lm,key,false);lm.score[1-si]=1;setLiveAutomation(lm,key,true);
+    expect(lm[key].formation).toBe(target);expect(lm[key].roles?.[0]).toEqual({role:'sk',duty:'S'});
+    expect(lm[key].xi.filter(Boolean).sort()).toEqual(initial.filter(Boolean).sort());
+    const off=lm[key].xi.find(id=>id&&lm.players[id].pos!=='GK')!;
+    const on=lm[key].bench.find(id=>!lm.perf[id])!;
+    expect(substitute(lm,key,off,on)).toBeNull();
+    const sent=lm[key].xi.find(id=>id&&id!==on&&lm.players[id].pos!=='GK')!;
+    lm[key].xi[lm[key].xi.indexOf(sent)]=null;lm.perf[sent].card='red';lm.perf[sent].offAt=lm.minute;
+    const restored=JSON.parse(JSON.stringify(lm)) as typeof lm;
+    setLiveAutomation(restored,key,false);
+    expect(restored[key].formation).toBe(base);expect(restored[key].roles).toEqual(baseRoles);
+    expect(restored[key].xi).toEqual(initial.map(id=>id===off?on:id===sent?null:id));
+    expect(restored[key].subsUsed).toBe(1);expect(restored.perf[sent].card).toBe('red');
+  });
+
   it('a substitution swaps the player, counts, and shows up in the stored result', () => {
     const s = game();
     toUserMatch(s);

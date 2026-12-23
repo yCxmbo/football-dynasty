@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {normalizeAutomationPhases,automationFormations,resolvedAutomationPhases,snapshotAutomationPhases,recordAutomationMinute,normalizeAutomationChange,automationResponse,createAutomation,evaluateAutomation,manualAutomation,pauseAutomation,normalizeAutomation,matchingAutomationRule,type AutomationPlan,type AutomationSituation} from './tactical-automation';
+import {remapAutomationXi,normalizeAutomationPhases,automationFormations,resolvedAutomationPhases,snapshotAutomationPhases,recordAutomationMinute,normalizeAutomationChange,automationResponse,createAutomation,evaluateAutomation,manualAutomation,pauseAutomation,normalizeAutomation,matchingAutomationRule,type AutomationPlan,type AutomationSituation} from './tactical-automation';
 import {fixRoles} from './roles';
 import {DEFAULT_INSTRUCTIONS} from './instructions';
 
@@ -83,6 +83,31 @@ describe('conditional tactics',()=>{
     const restored=resolvedAutomationPhases({...source,...next},JSON.parse(JSON.stringify(baseline)));
     expect(restored).toEqual(baseline);
     expect(source.defFormation).toBe('4-4-1-1');
+  });
+  it('remaps base formation reversibly through multiple rules, preserving current players and vacancies',()=>{
+    const anchor='4-3-3',first='5-4-1',second='4-2-4';
+    const original:(string|null)[]=Array.from({length:11},(_,i)=>'p'+i);
+    original[4]=null;
+    const a=remapAutomationXi(original,anchor,anchor,first);
+    expect(a[0]).toBe('p0');
+    expect(a.filter(x=>x!==null).sort()).toEqual(original.filter(x=>x!==null).sort());
+    a[a.indexOf('p8')]='sub';
+    const b=remapAutomationXi(a,anchor,first,second);
+    const restored=remapAutomationXi(b,anchor,second,anchor);
+    expect(restored).toEqual(original.map(x=>x==='p8'?'sub':x));
+    expect(remapAutomationXi(restored,anchor,anchor,anchor)).toEqual(restored);
+  });
+  it('restores baseline base roles after a rule and keeps configured phase shapes distinct',()=>{
+    const source={formation:'4-3-3' as const,roles:fixRoles('4-3-3'),defFormation:'4-4-1-1' as const};
+    const baseline=snapshotAutomationPhases(source);
+    const rule:AutomationPlan['rules'][number]={after:60,score:'trailing',context:'any',action:'chase',phases:{base:{formation:'4-2-4',roles:[{slot:0,role:'sk',duty:'S'}]}}};
+    expect(automationFormations({enabled:true,rules:[rule]})).toEqual(['4-2-4']);
+    const changed=resolvedAutomationPhases(source,baseline,rule);
+    expect(changed.baseFormation).toBe('4-2-4');expect(changed.baseRoles?.[0]).toEqual({role:'sk',duty:'S'});
+    expect(changed.attFormation).toBeUndefined();expect(changed.defFormation).toBe('4-4-1-1');
+    const next={...source,...changed,formation:changed.baseFormation!,roles:changed.baseRoles};
+    expect(resolvedAutomationPhases(next,JSON.parse(JSON.stringify(baseline)))).toEqual(baseline);
+    expect(normalizeAutomationPhases({base:{formation:'4-2-4',roles:[{slot:0,role:'cd',duty:'D'}]}})).toBeUndefined();
   });
   it('validates bounds and contextual rules rather than trusting imported values',()=>{
     expect(normalizeAutomation({...plan,rules:[...plan.rules,plan.rules[0]]})).toBeUndefined();

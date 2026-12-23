@@ -1,3 +1,4 @@
+import {recordScoreState,type MatchScoreStates} from './opposition-score-state';
 import {recordTacticalPeriod} from './tactical-performance';
 import {createAutomation,evaluateAutomation,pauseAutomation,manualAutomation,recordAutomationMinute,remapAutomationXi,resolvedAutomationPhases,snapshotAutomationPhases,type AutomationPlan,type LiveAutomation} from './tactical-automation';
 import { positionalMovement, normalizeMovementPolicy, type MovementPolicy } from './positional-movement';
@@ -9,6 +10,7 @@ export type {OppInstr} from './opposition-plan';
 import { restartAttackFactor, restartDefenceFactor, restartReceiverFactor, restartCounterFactor } from './restart-layout';
 import { aerial, cornerFactor, cornerRecipientWeight, cornerExecution, defensiveCornerFactor, cornerCounterRisk, counterRisk, freeKickFactor, freeKickRecipientWeight, freeKickExecution, defensiveFreeKickFactor, throwInProfile, throwReceiverWeight, orderedTakers, specialistReceiverFactor, specialistDefenceFactor, specialistCounterCover, DEFAULT_ROUTINES, routineKey, routineLearningFactor, cornerRoutineForSide, hasCornerVariants, restartRoutineForSide, hasRestartVariants, hasAttackingThrowRoutine, type CornerSide, type RoutineKind, type Routines } from './routines';
 import { partnershipMap, unitCohesion, type PartnershipMap } from './partnerships';
+import {phaseKnowledge,phaseReadiness,phaseReadinessFactor,type PhaseKnowledge} from './phase-familiarity';
 import { learnedRoleFactor, roleKnowledge, type RoleKnowledge } from './role-familiarity';
 import { normalizedPhasePlans, phaseFormation, phaseRoleAt, phaseRoleField, phaseRolesInXiOrder, type PhaseRolePlan, type RolePhase } from './phase-roles';
 import { bestRoles, fixRoles, instrEffect, ROLE_BY_ID, roleFactor, roleStars, slotShape, type SlotRole } from './roles';
@@ -32,6 +34,7 @@ const KEY_ATTRS = ['Finishing', 'Passing', 'Aggression', 'Composure', 'Penalties
 export interface Snap {
   partnerships?: PartnershipMap;
   roleKnowledge?: RoleKnowledge;
+  phaseKnowledge?:PhaseKnowledge;
   id: string; name: string; number: number; pos: string; positions: Player['positions']; ability: number; morale: Player['morale'];
   attrs: Record<(typeof KEY_ATTRS)[number], number>; injuryProneness: number; condition: number;
   /** Character: big-match temperament, this match's form (consistency), a leader, a hothead. */ bigMatches?: number; form?: number; leader?: boolean; hothead?: boolean;
@@ -55,6 +58,7 @@ export const snap = (p: Player): Snap => ({
   rs: {}, fa: p.attributes,
   ...(partnershipMap(p) ? { partnerships: { ...partnershipMap(p) } } : {}),
   ...(roleKnowledge(p) ? { roleKnowledge: structuredClone(roleKnowledge(p)) } : {}),
+  ...(phaseKnowledge(p)?{phaseKnowledge:structuredClone(phaseKnowledge(p))}:{}),
 });
 
 /** A player's suitability for a role, cached on his match snapshot. */
@@ -88,6 +92,8 @@ export interface LiveMatch {
   sideOf: Record<string, SideKey>;
   /** Recorded for your matches: xG by minute and where each shot came from. */
   analysis?: MatchAnalysis;
+  /** Compact score-state observations for both sides, retained for detailed AI matches too. */
+  scoreStates?: MatchScoreStates;
 }
 
 export const MAX_SUBS = 5;
@@ -136,7 +142,7 @@ export function createLive(seed: number, home: { xi: Player[]; bench: Player[]; 
     home: side(home, mods.homeBoost, mods.homeInjury), away: side(away, mods.awayBoost, mods.awayInjury),
     score: [0, 0], events: [{ minute: 0, order: 0, type: 'whistle', text: (mods.derby ? `Derby day: ${mods.derby}. Kick-off at ${venue}, and the noise is deafening.` : mods.neutral ? 'Kick-off at the national stadium.' : `Kick-off at ${venue}.`) + (mods.conditions && mods.conditions.weather !== 'clear' && mods.conditions.weather !== 'cloudy' ? ` ${WEATHER_WORD[mods.conditions.weather]}, ${mods.conditions.temp}°C, ${mods.conditions.pitch} pitch.` : '') + (mods.referee ? ` Referee: ${mods.referee.name}.` : '') }], order: 1,
     stats: { shots: [0, 0], onTarget: [0, 0], xg: [0, 0], corners: [0, 0], fouls: [0, 0], possession: 0, passAcc: [0, 0] },
-    players, perf, sideOf,
+    players, perf, sideOf, scoreStates:[{},{}],
     ...(home.user || away.user ? { analysis: { xg: [[0, 0]], chances: [], setPieceOutcomes: [], tacticalPeriods: [[],[]] } as MatchAnalysis } : {}),
   };
 }
@@ -178,7 +184,7 @@ export function liveTacticalStrength(lm:LiveMatch,key:SideKey) { return strength
 /** The parts of a side's strength that only change with its eleven, roles or formation: each slot's value before
     fatigue, its share of each unit, role bonuses, specials and the captain. */
 interface PhaseStrength { base: number[]; cw: [number[],number[],number[]]; wsum: [number,number,number]; bonus: [number,number,number]; movement: ReturnType<typeof roleMovement>; gkBase: number }
-interface StaticStrength { attackPhase?: PhaseStrength; defencePhase?: PhaseStrength; cohesion: ReturnType<typeof unitCohesion>; movement: ReturnType<typeof roleMovement>; attackingFit?: number; out?: { ratio: number[]; depth: number }; base: number[]; cw: [number[], number[], number[]]; wsum: [number, number, number]; bonus: [number, number, number]; gkBase: number; leaderOn: boolean; L: number; defIdx: number[]; sp: ReturnType<typeof roleSpecials> }
+interface StaticStrength { attackReadiness?:number;defenceReadiness?:number; attackPhase?: PhaseStrength; defencePhase?: PhaseStrength; cohesion: ReturnType<typeof unitCohesion>; movement: ReturnType<typeof roleMovement>; attackingFit?: number; out?: { ratio: number[]; depth: number }; base: number[]; cw: [number[], number[], number[]]; wsum: [number, number, number]; bonus: [number, number, number]; gkBase: number; leaderOn: boolean; L: number; defIdx: number[]; sp: ReturnType<typeof roleSpecials> }
 const staticCache = new WeakMap<LiveSide, { xi: Array<string | null>; roles?: SlotRole[]; formation: Formation; def?: Formation; att?: Formation; val: StaticStrength }>();
 function staticStrength(lm: LiveMatch, s: LiveSide): StaticStrength {
   const c = staticCache.get(s);
@@ -265,6 +271,7 @@ function staticStrength(lm: LiveMatch, s: LiveSide): StaticStrength {
   const cap = captainOnPitch(lm, s);
   const val: StaticStrength = {
     attackPhase, defencePhase,
+    ...(s.user?{attackReadiness:phaseReadinessFactor(phaseReadiness(s.xi.flatMap(id=>id&&lm.players[id]?[lm.players[id].phaseKnowledge]:[]),'attack',phaseFormation(s,'attack'))),defenceReadiness:phaseReadinessFactor(phaseReadiness(s.xi.flatMap(id=>id&&lm.players[id]?[lm.players[id].phaseKnowledge]:[]),'defence',phaseFormation(s,'defence')))}:{}),
     cohesion: unitCohesion(s.formation, s.xi, Object.fromEntries(s.xi.filter((id): id is string => !!id).map(id => [id, lm.players[id].partnerships]))),
     movement: plannedMovement??roleMovement(roles.map((role, i) => s.xi[i] ? role : undefined)), attackingFit, out, base, cw, wsum, bonus, gkBase: pre(s.xi[0], 0) * roleFactor(gkStars) * learnedRoleFactor(s.xi[0] ? lm.players[s.xi[0]].roleKnowledge : undefined, roles[0]),
     leaderOn: s.xi.some((id) => id && lm.players[id].leader), L: cap ? cap.attrs.Leadership : 10,
@@ -315,7 +322,7 @@ function computeStrength(lm: LiveMatch, s: LiveSide) {
     const phaseMid=(p:PhaseStrength)=>unit(1,p)*p.movement.midfield*(1+st.cohesion.midfield*0.01);
     mid=((ap?phaseMid(ap):mid)+(dp?phaseMid(dp):mid))/2;
   }
-  return { gk: (dp?.gkBase??st.gkBase) * cond[0] * k, defence: defence * k, mid: mid * k, attack: attack * k, defIdx: st.defIdx, sp: st.sp };
+  return { gk: (dp?.gkBase??st.gkBase) * cond[0] * k, defence: defence * k*(st.defenceReadiness??1), mid: mid * k, attack: attack * k*(st.attackReadiness??1), defIdx: st.defIdx, sp: st.sp };
 }
 
 const onPitch = (s: LiveSide) => s.xi.filter((x): x is string => !!x);
@@ -536,7 +543,7 @@ export function tick(lm: LiveMatch) {
   const previousMinute=lm.minute;
   const m = (lm.minute = Math.min(lm.added === undefined ? 90 : 90 + lm.added, lm.minute + k));
   const before: [number, number] = [lm.score[0], lm.score[1]];
-  const beforeAutomationXg=lm.analysis&&(lm.analysis.tacticalPeriods||lm.home.automation?.enabled||lm.away.automation?.enabled)?[...lm.stats.xg]:undefined;
+  const beforeAutomationXg: [number,number]|undefined=lm.scoreStates||(lm.analysis&&(lm.analysis.tacticalPeriods||lm.home.automation?.enabled||lm.away.automation?.enabled))?[...lm.stats.xg]:undefined;
   const crossed = (t: number) => m - k < t && m >= t;
   upgradeOppositionCost(lm.home,lm.away);upgradeOppositionCost(lm.away,lm.home);
   let H = strength(lm, lm.home), A = strength(lm, lm.away);
@@ -808,6 +815,7 @@ export function tick(lm: LiveMatch) {
     }
   });
 
+  if(lm.scoreStates&&beforeAutomationXg)recordScoreState(lm.scoreStates,m-previousMinute,before,lm.score,beforeAutomationXg,lm.stats.xg,[lm.home,lm.away]);
   if(lm.analysis&&beforeAutomationXg)for(const si of [0,1] as const){
     const side=si===0?lm.home:lm.away,state=side.automation;
     const outcome={goalsFor:lm.score[si]-before[si],goalsAgainst:lm.score[1-si]-before[1-si],xgFor:lm.stats.xg[si]-beforeAutomationXg[si],xgAgainst:lm.stats.xg[1-si]-beforeAutomationXg[1-si]};
@@ -949,6 +957,7 @@ export function toResult(lm: LiveMatch, homeId: string, awayId: string): { resul
   const winnerId = lm.knockout ? (lm.score[0] !== lm.score[1] ? (lm.score[0] > lm.score[1] ? homeId : awayId) : lm.pens && lm.pens[1] > lm.pens[0] ? awayId : homeId) : undefined;
   return {
     result: {
+      ...(lm.scoreStates?{scoreStates:lm.scoreStates}:{}),
       tacticalSnapshot: { model:'live', sides:[{formation:lm.home.formation,passing:lm.home.instr?.passing,press:lm.home.instr?.press,mentality:lm.home.instr?.mentality},{formation:lm.away.formation,passing:lm.away.instr?.passing,press:lm.away.instr?.press,mentality:lm.away.instr?.mentality}] },
       score: [...lm.score] as [number, number], pens: lm.pens, winnerId,
       events: [...lm.events].sort((a, b) => a.minute - b.minute || a.order - b.order),

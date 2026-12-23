@@ -1,6 +1,6 @@
 import { ROUTINE_KINDS, routineKnowledge } from '../engine/routines';
 import { projectedTrainingFatigue } from '../engine/training-load';
-import { movementTrainingPlan } from '../engine/movement-training';
+import PhaseReadinessPanel from './PhaseReadinessPanel';
 import { pName } from '../engine/namesakes';
 import { FD } from '../ds';
 import { squadOf, youthScale, leagueScale } from '../engine/game';
@@ -79,7 +79,7 @@ export default function Training({ g, update }: { g: GameState; update: (fn: (d:
         <div className="fd-seg" role="group" aria-label="Tactical movement focus">
           {(['balanced', 'attack', 'defence'] as const).map(f => <button key={f} type="button" aria-pressed={(t.movementFocus ?? 'balanced') === f} className={'fd-seg__opt' + ((t.movementFocus ?? 'balanced') === f ? ' is-on' : '')} onClick={() => update(d => { d.training.movementFocus = f; })}>{f === 'balanced' ? tr("Balanced") : f === 'attack' ? tr("Attack") : tr("Defence")}</button>)}
         </div>
-        {movementTrainingPlan(g).map(p => <div key={p.shape} className="pg-row"><strong>{p.shape}</strong><span className="fd-muted">+{Math.min(6,p.gain).toFixed(1)} / week</span></div>)}
+        <PhaseReadinessPanel g={g} details/>
       </section>
       <section className="pg-card">
         <h2 className="pg-h">Set-piece training focus</h2>

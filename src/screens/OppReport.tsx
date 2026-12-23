@@ -1,6 +1,9 @@
 import { useId, useState } from 'react';
 import { oppositionConfidence, confidenceLabel, estimateRange } from '../engine/opposition-confidence';
 import OppHistory from './OppHistory';
+import {OppStateAdvice} from './OppScoreStates';
+import {historicalMatches} from '../engine/opposition-history';
+import {summarizeScoreStates} from '../engine/opposition-score-state';
 import { DEFAULT_PRESSING_PLAN, resolvePressingPlan, normalizePressingPolicy, type PressingPlan } from '../engine/pressing-traps';
 import { activePressingPolicy } from '../engine/tactics';
 import PressingPolicyPanel from './PressingPolicyPanel';
@@ -113,6 +116,8 @@ export default function OppReport({ g, f, go, compact, update }: { g: GameState;
           </>:null}</div>
           <div role="tabpanel" id={uid+'-panel-prep'} aria-labelledby={uid+'-prep'} tabIndex={0} hidden={tab!=='prep'}>{tab==='prep'?<>
           <OppRecommendations g={g} report={r} update={update} defaultOpen />
+          <p className="hm-note">{tr('Based on the last 10 competitive matches.')}</p>
+          <OppStateAdvice report={summarizeScoreStates(historicalMatches(g.fixtures,r.oppId,f).slice(0,10))}/>
           {!update?<p className="hm-note">Match preparation controls are available on the Tactics screen.</p>:null}
           {update ? <><Prep g={g} f={f} r={r} update={update} /><OppositionPlan g={g} f={f} r={r} update={update}/><PressingPrep g={g} f={f} r={r} update={update} /></> : null}
           </>:null}</div>

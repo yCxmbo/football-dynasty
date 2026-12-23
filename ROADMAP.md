@@ -109,13 +109,15 @@ Build on existing advanceDay/newDay rather than replacing them blindly.
 - [x] Conditional base formation and slot-role remapping anchored to the baseline shape; retain current players and vacancies, restore positions, support custom shape import and match history (CI pending).
 - [x] Multi-match tactical performance comparisons: actual base/phase usage, goals and xG per 90, response groups, sample coverage and competitive match windows (CI pending).
 - [ ] Long-term calibration of automated decisions, score-state/opposition-adjusted comparisons and multi-season tactical archives.
-- [ ] Tactical training sessions for individual roles, phase shapes, team familiarity and set-piece routines; connect to daily training and workload.
+- [x] Phase-specific player formation rehearsal, assigned attack/defence role and duty training, bounded phase performance effects, fatigue-adjusted gains and actual daily tactical sessions in independent careers (CI pending).
+- [ ] Daily set-piece and transition rehearsals, dedicated session allocation and squad-level familiarity calibration.
 
 ### 3.3. Tactical analysis and coaching — high/medium priority
 
 - [x] Phase-aware pre-match shape analysis: projected forward passing routes, advanced lane occupancy, defensive cover, role suitability and contextual coaching suggestions.
 - [x] Opposition matchup board: mirrored likely XI against our phase shapes, projected lane overloads, nearest defensive matchups, scouting-confidence-gated attribute estimates and optional instruction adjustments.
-- [ ] Add pressure-aware opponent matchup estimates using recorded opposition shape, pressing and transition events; calibrate tactical recommendations.
+- [x] Recorded opponent score-state performance for detailed simulations: elapsed minutes, goals/xG per 90, formation usage and instructed high press/high line/counter tendencies; sample-gated preparation advice (CI pending).
+- [ ] Add pressure-aware opponent matchup estimates using spatial pressing and transition events; calibrate historical tactical recommendations and profile storage.
 - [x] Planned movement combinations and forward passing-route diagrams, clearly distinguished from observed match data.
 - [ ] Visual shape transitions and pressing zones; continuous movement visualization requires spatial match events.
 - [ ] Post-match heatmaps, pass networks, shot maps, territory, pressing effectiveness and rest-defence/transition analysis using actual recorded events.

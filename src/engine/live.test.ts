@@ -221,6 +221,10 @@ describe('open-play shot conversion', () => {
       expect(lm.stats.shots[i]).toBeGreaterThanOrEqual(lm.stats.onTarget[i]);
       expect(lm.stats.onTarget[i]).toBeGreaterThanOrEqual(lm.score[i]);
       expect(lm.stats.xg[i]).toBeGreaterThanOrEqual(0);
+      const states=Object.values(lm.scoreStates?.[i]??{});
+      expect(states.reduce((sum,v)=>sum+v.minutes,0)).toBe(lm.minute);
+      expect(states.reduce((sum,v)=>sum+v.gf,0)).toBe(lm.score[i]);
+      expect(states.reduce((sum,v)=>sum+v.xg,0)).toBeCloseTo(lm.stats.xg[i]);
     }
   });
 });

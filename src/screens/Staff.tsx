@@ -2,7 +2,7 @@ import MetricCard from '../components/ui/MetricCard';
 import { useState } from 'react';
 import { FD } from '../ds';
 import { nationName } from '../engine/nations';
-import { ROLES, developmentBoost, hire, hireRecruitmentScout,dismissRecruitmentScout,maxRecruitmentScouts,scoutSkill, type StaffMember, injuryLengthFactor, maxRatingFor, moraleRecoveryChance, recoveryBonus, scoutPerMatchday, staffWageBill, youthPotentialBonus, type StaffRole } from '../engine/staff';
+import { ROLES, developmentBoost, hire, hireRecruitmentScout,dismissRecruitmentScout,maxRecruitmentScouts,scoutSkill, staffContract, staffDaysLeft, staffAskingWage, terminationPayment, renewStaff, employedStaff, type StaffMember, injuryLengthFactor, maxRatingFor, moraleRecoveryChance, recoveryBonus, scoutPerMatchday, staffWageBill, youthPotentialBonus, type StaffRole } from '../engine/staff';
 import type { GameState } from '../engine/types';
 import { toCur } from '../store';
 import { tr } from '../i18n';
@@ -27,6 +27,8 @@ function impact(g: GameState, role: StaffRole) {
 export default function Staff({ g, update }: { g: GameState; update: (fn: (d: GameState) => void) => void }) {
   const [role, setRole] = useState<StaffRole>('coach');
   const [note, setNote] = useState('');
+  const [years, setYears] = useState(2);
+  const [wagePercent, setWagePercent] = useState(100);
   const club = g.clubs[g.userClubId];
   const top = maxRatingFor(club.reputation);
   const cur = g.currency;
@@ -34,7 +36,11 @@ export default function Staff({ g, update }: { g: GameState; update: (fn: (d: Ga
   const pool = (g.staffPool ?? []).filter((m) => m.role === role);
   const current = g.staff?.[role];
   const scouts=g.recruitmentScouts??[],capacity=maxRecruitmentScouts(g);
-  const execute=(action:(d:GameState)=>string|null)=>{let err:string|null=null;update(d=>{err=action(d);});setTimeout(()=>setNote(err??''),0);};
+  const expiring=employedStaff(g).filter(m=>staffDaysLeft(g,m)<=90).length;
+  const terms=(m:StaffMember,renew=false)=>({years,wage:Math.round((renew?staffAskingWage(m):m.wage)*wagePercent/100)});
+  const contractInfo=(m:StaffMember)=><><div>{staffContract(g,m).expires}</div>{staffDaysLeft(g,m)<=90&&<span className="fd-warn">{tr("Contract expires soon")}</span>}</>;
+  const execute=(action:(d:GameState)=>string|null,success='Offer accepted')=>{let err:string|null=null;update(d=>{err=action(d);});setTimeout(()=>setNote(err??success),0);};
+  const renewal=(m:StaffMember)=><FD.Button size="sm" variant="ghost" onClick={()=>execute(d=>renewStaff(d,m.id,terms(m,true)))}>{tr("Renew contract")} · {money(terms(m,true).wage)}{tr("/wk")}</FD.Button>;
   return (
     <div className="pg-stack" style={{ gap: 16 }}>
       <div>
@@ -42,11 +48,19 @@ export default function Staff({ g, update }: { g: GameState; update: (fn: (d: Ga
         <p className="hm-note" style={{ margin: 0 }}>{tr("Staff wages ")}{money(staffWageBill(g))}{tr(" a week. Rated 1–20: 10 is average, better staff help and weaker ones hold the club back. ")}{club.name}{tr(" can attract staff rated up to ")}{top}.</p>
       </div>
 
-      {note&&<p className="fd-warn" role="alert">{tr(note)}</p>}
-      <div className="recruit-metrics"><MetricCard label={tr("Staff")} value={Object.values(g.staff??{}).filter(Boolean).length+scouts.length}/><MetricCard label={tr("Recruitment scouts")} value={scouts.length+'/'+capacity} tone="teal"/><MetricCard label={tr("Staff wages per week")} value={money(staffWageBill(g))}/></div>
+      {note&&<p className={(note==='Offer accepted'||note==='Staff member dismissed')?'fd-muted':'fd-warn'} role="status">{tr(note)}</p>}
+      <div className="recruit-metrics"><MetricCard label={tr("Staff")} value={Object.values(g.staff??{}).filter(Boolean).length+scouts.length}/><MetricCard label={tr("Recruitment scouts")} value={scouts.length+'/'+capacity} tone="teal"/><MetricCard label={tr("Staff wages per week")} value={money(staffWageBill(g))}/><MetricCard label={tr("Contracts expiring within 90 days")} value={expiring}/></div>
+      <section className="pg-card">
+        <h2 className="pg-h">{tr("Staff contract offers")}</h2>
+        <p className="hm-note">{tr("Set the terms for hiring and renewing staff. Offers below the asking wage can be refused.")}</p>
+        <div style={{display:'flex',flexWrap:'wrap',gap:18}}>
+          <div><div className="fd-muted">{tr("Contract length")}</div><div style={{display:'flex',gap:4}}>{[1,2,3].map(n=><FD.Button key={n} size="sm" variant={years===n?'primary':'secondary'} onClick={()=>setYears(n)}>{tr("{0} yr",{0:n})}</FD.Button>)}</div></div>
+          <div><div className="fd-muted">{tr("Offer as share of asking wage")}</div><div style={{display:'flex',gap:4}}>{[90,100,110,120].map(n=><FD.Button key={n} size="sm" variant={wagePercent===n?'primary':'secondary'} onClick={()=>setWagePercent(n)}>{n}%</FD.Button>)}</div></div>
+        </div>
+      </section>
       <section className="pg-card">
         <h2 className="pg-h">{tr("Department heads")}</h2>
-        <div className="fd-table-wrap"><table className="fd-mini staff-table"><thead><tr><th>{tr("Role")}</th><th>{tr("Name")}</th><th>{tr("Rating")}</th><th>{tr("Effect now")}</th><th className="fd-num">{tr("Wage")}</th></tr></thead><tbody>
+        <div className="fd-table-wrap"><table className="fd-mini staff-table"><thead><tr><th>{tr("Role")}</th><th>{tr("Name")}</th><th>{tr("Rating")}</th><th>{tr("Effect now")}</th><th className="fd-num">{tr("Wage")}</th><th>{tr("Expires")}</th><th>{tr("Contract")}</th></tr></thead><tbody>
           {ROLES.map((r) => {
             const m = g.staff?.[r.role];
             return (
@@ -55,7 +69,7 @@ export default function Staff({ g, update }: { g: GameState; update: (fn: (d: Ga
                 <td>{m ? <>{m.name}{m.legend ? <span className="fd-tag fd-tag--gold" style={{ marginLeft: 6 }}>{tr("Club legend")}</span> : null}<div className="fd-muted" style={{ fontSize: 12 }}>{nationName(m.nationality)} · {m.age}</div></> : <span className="fd-muted">{tr("Vacant")}</span>}</td>
                 <td>{m ? <span title={`${m.rating}/20`}><FD.StarRating value={stars(m.rating)} size={13} /> <span className="fd-muted">{m.rating}</span></span> : '—'}</td>
                 <td className="fd-muted">{impact(g, r.role)}</td>
-                <td className="fd-num">{m ? money(m.wage) : '—'}</td>
+                <td className="fd-num">{m ? money(m.wage) : '—'}</td><td>{m?contractInfo(m):'—'}</td><td>{m?renewal(m):null}</td>
               </tr>
             );
           })}
@@ -63,14 +77,14 @@ export default function Staff({ g, update }: { g: GameState; update: (fn: (d: Ga
       </section>
       <section className="pg-card"><div className="pg-row"><h2 className="pg-h">{tr("Recruitment department")}</h2><button type="button" className="pg-link" onClick={()=>{setRole('scout');setNote('');}}>{tr("Find scouts")}</button></div>
         {g.staff?.scout&&<div className="pg-row"><div><strong>{g.staff.scout.name}</strong><div className="fd-muted">{tr("Chief scout")}</div><ScoutProfile member={g.staff.scout}/></div><strong>{money(g.staff.scout.wage)}{tr("/wk")}</strong></div>}
-        {scouts.map(m=><div key={m.id} className="pg-row" style={{borderTop:'1px solid var(--border)',padding:'12px 0'}}><div><strong>{m.name}</strong><div className="fd-muted">{g.network?.assignments.some(a=>a.scoutId===m.id)?tr("On assignment"):tr("Available for assignment")} · {nationName(m.nationality)}</div><ScoutProfile member={m}/></div><div><strong>{money(m.wage)}{tr("/wk")}</strong><FD.Button size="sm" variant="ghost" onClick={()=>{if(window.confirm(tr("Dismiss this scout for eight weeks of wages?")))execute(d=>dismissRecruitmentScout(d,m.id));}}>{tr("Dismiss")}</FD.Button></div></div>)}
+        {scouts.map(m=><div key={m.id} className="pg-row" style={{borderTop:'1px solid var(--border)',padding:'12px 0'}}><div><strong>{m.name}</strong><div className="fd-muted">{g.network?.assignments.some(a=>a.scoutId===m.id)?tr("On assignment"):tr("Available for assignment")} · {nationName(m.nationality)}</div><ScoutProfile member={m}/></div><div><strong>{money(m.wage)}{tr("/wk")}</strong>{contractInfo(m)}{renewal(m)}<FD.Button size="sm" variant="ghost" onClick={()=>{if(window.confirm(tr("Dismiss this scout for {0}?",{0:money(terminationPayment(g,m))})))execute(d=>dismissRecruitmentScout(d,m.id),'Staff member dismissed');}}>{tr("Dismiss")}</FD.Button></div></div>)}
         {!scouts.length&&<p className="hm-note">{tr("Hire additional scouts to run independent recruitment assignments.")}</p>}
       </section>
 
       <section className="pg-card">
         <h2 className="pg-h">{tr("Candidates · ")}{ROLES.find((r) => r.role === role)!.title}</h2>
         <p className="hm-note" style={{ marginTop: 0 }}>
-          {current ? tr("Hiring replaces {0} ({1}), who is paid off with eight weeks' wages ({2}).", { 0: current.name, 1: current.rating, 2: money(current.wage * 8) }) : tr("The role is vacant.")} New candidates come onto the market each summer.
+          {current ? tr("Hiring replaces {0} with a termination payment of {1}.", { 0: current.name, 1: money(terminationPayment(g,current)) }) : tr("The role is vacant.")} New candidates come onto the market each summer.
         </p>
 
         {pool.length ? (
@@ -79,15 +93,15 @@ export default function Staff({ g, update }: { g: GameState; update: (fn: (d: Ga
               <tr key={m.id}>
                 <td>{m.name}{m.legend ? <span className="fd-tag fd-tag--gold" style={{ marginLeft: 6 }} title={tr("A club legend: the fans will love it")}>{tr("Club legend")}</span> : null}<div className="fd-muted" style={{ fontSize: 12 }}>{nationName(m.nationality)} · {m.age}</div></td>
                 <td><FD.StarRating value={stars(m.rating)} size={13} /> <span className="fd-muted">{m.rating}</span>{role==='scout'&&<ScoutProfile member={m}/>}</td>
-                <td className="fd-num">{money(m.wage)}{tr("/wk")}</td>
+                <td className="fd-num">{money(m.wage)}{tr("/wk")}<div className="fd-muted">{tr("Offer")}: {money(terms(m).wage)}{tr("/wk")}</div></td>
                 <td style={{ textAlign: 'right' }}>
                   {m.rating > top ? <span className="fd-muted">{tr("Wants a bigger club")}</span>
                     : <FD.Button size="sm" variant={current && m.rating <= current.rating ? 'ghost' : 'primary'} onClick={() => {
                         let err: string | null = null;
-                        update((d) => { err = hire(d, m.id); });
-                        setTimeout(() => setNote(err ?? ''), 0);
-                      }}>{tr(role==='scout'?'Replace chief scout':'Hire')}</FD.Button>}
-                  {role==='scout'&&m.rating<=top&&<FD.Button size="sm" variant="secondary" disabled={scouts.length>=capacity} onClick={()=>execute(d=>hireRecruitmentScout(d,m.id))}>{tr("Hire as scout")}</FD.Button>}
+                        update((d) => { err = hire(d, m.id,terms(m)); });
+                        setTimeout(() => setNote(err ?? 'Offer accepted'), 0);
+                      }}>{tr(role==='scout'&&current?'Replace chief scout':'Hire')}</FD.Button>}
+                  {role==='scout'&&m.rating<=top&&<FD.Button size="sm" variant="secondary" disabled={scouts.length>=capacity} onClick={()=>execute(d=>hireRecruitmentScout(d,m.id,terms(m)))}>{tr("Hire as scout")}</FD.Button>}
                 </td>
               </tr>
             ))}

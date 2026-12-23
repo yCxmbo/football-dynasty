@@ -20,7 +20,7 @@ const DAY = 86_400_000;
 const addDays = (iso: string, n: number) => new Date(Date.parse(iso) + n * DAY).toISOString().slice(0, 10);
 function hash(t: string) { let h = 2166136261; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
 
-export const chiefAssignmentCapacity=(s:GameState)=>2+Math.floor(staffRating(s,'scout')/8);
+export const chiefAssignmentCapacity=(s:GameState)=>s.staff?.scout?2+Math.floor(staffRating(s,'scout')/8):0;
 export const maxAssignments=(s:GameState)=>chiefAssignmentCapacity(s)+(s.recruitmentScouts??[]).length;
 export const objectiveLabel=(v:RecruitmentObjective='any')=>({any:'Any recruitment need',starter:'Immediate starter',prospect:'Future prospect',depth:'Squad depth'}[v]);
 export const assignments = (s: GameState) => (s.network ??= { assignments: [], recs: [], seq: 0 });

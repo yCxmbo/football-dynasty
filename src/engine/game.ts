@@ -104,7 +104,7 @@ import { facilitiesOf, finishBuilding, trainingFacilityBoost, youthFacilityBonus
 import { dailyTransferRequest, weeklyMood, settlePlayingPromises, recordPlayingPromiseAppearances } from './media';
 import { atmosphere, atmosphereFactor, weeklyDynamics } from './dynamics';
 import { judgeVision, maybeTakeover, takeoverClub, renewVisionIfDone, visionOf } from './vision';
-import { developmentBoost, initStaff, injuryLengthFactor, moraleRecoveryChance, recoveryBonus, refreshIndependentLegendPool, refreshPool, youthPotentialBonus } from './staff';
+import { developmentBoost, ensureStaffContracts, initStaff, progressStaffContracts, injuryLengthFactor, moraleRecoveryChance, recoveryBonus, refreshIndependentLegendPool, refreshPool, youthPotentialBonus } from './staff';
 import { career, compensation, makeOffers, managerWage, midSeasonVerdict, seasonVerdict, vacanciesAfterSeason } from './career';
 import { NATION, nationCode, nationName } from './nations';
 import { reserveNames } from './namepools';
@@ -567,6 +567,7 @@ export function playMatchday(state: GameState, live?: { fixtureId: string; lm: L
     if (seasonOver(state) || state.career?.sacked) return undefined;
   }
   const date = state.calendar[state.matchday - 1]?.date;
+  if(date) staffContractNews(state,date);
   const f = withSquadIndex(state, () => {
     const r = playSlot(state, live);
     // the day is over: tomorrow is next
@@ -845,8 +846,19 @@ function deliverScoutingReports(state: GameState) {
   { const found = scoutingNetworkDay(state); if (found.length) addMessage(state, { category: 'scouting', from: 'Chief scout', subject: `Scouting reports: ${found.length === 1 ? 'new recommendations' : `${found.length} assignments report`}`, body: [...found, 'They are on the Scouting screen, graded against our squad.'], link: { screen: 'scouting', label: 'See recommendations' } }); }
 }
 
+function staffContractNews(state:GameState,date:string) {
+  forEachHuman(state,()=>{
+    for(const {member,expired} of progressStaffContracts(state,date)) addMessage(state,{
+      category:'board',from:member.name,subject:expired?'Staff contract expired':'Staff contract expires soon',
+      body:[expired?'The staff member has left the club and is available to hire again.':'Review this contract on the Staff screen before it expires.'],
+      link:{screen:'staff',label:'Staff'},
+    });
+  });
+}
+
 function newDay(state: GameState) {
   if (seasonOver(state)) return;
+  staffContractNews(state,today(state));
   let winter = new Map<string, string[]>(state.independentDailyProgress?.winterDeals ?? []);
   if (hasIndependentLiveCalendar(state) && !state.independentDailyProgress) forEachHuman(state, () => {
     scheduleDailyEvent(state, { id: 'training:' + state.userClubId + ':' + today(state), kind: 'training', subjectId: state.userClubId, date: today(state), minute: 540 });
@@ -1395,6 +1407,7 @@ function rollover(state: GameState) {
   state.matchday = 1;
   delete state.today;
   resolveRoundConflicts(state);
+  staffContractNews(state,today(state));
   state.rngState = rng.state();
   for (const p of Object.values(state.players)) { p.caStart = p.ability; p.progress = {}; p.condition = 95; }
   makePredictions(state);
@@ -1601,6 +1614,7 @@ export function migrate(state: GameState): GameState {
   career(state);
   profileOf(state);
   if (!state.staff) initStaff(state, createRng(state.rngState ^ 0x5eed));
+  forEachHuman(state,()=>ensureStaffContracts(state));
   managers(state);
   ensureFamiliarity(state);
   if (!state.predictions) withSquadIndex(state, () => makePredictions(state));

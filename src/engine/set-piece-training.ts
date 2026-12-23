@@ -11,7 +11,6 @@ export function setPieceTrainingWeek(s:GameState,squad:Player[]) {
   const gain=Math.min(6,count*2)*({low:.8,normal:1,high:1.2}[s.training.intensity])*readiness;
   const focus=s.training.setPieceFocus??'balanced';
   for(const kind of ROUTINE_KINDS){
-    if(kind==='throwIn'&&(!r.throwIn||r.throwIn==='mixed'))continue;
     const phase=kind.endsWith('Defence')?'defence':'attack';
     const keys=activeRoutineKeys(r,kind);
     for(const key of keys)learnRoutineKey(r,s.userClubId,key,gain*(focus==='balanced'?.6:focus===phase?1:.25)/keys.length);

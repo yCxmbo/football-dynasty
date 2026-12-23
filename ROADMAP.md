@@ -99,7 +99,8 @@ Build on existing advanceDay/newDay rather than replacing them blindly.
 - [x] Custom set-piece pitch layouts for six attacking/defending restart types: drag and keyboard positioning, saved player assignments, geometry-based familiarity, bounded recipient/coverage/counter-risk effects and safe inactive-player fallback.
 - [x] Club-specific named set-piece plan library: snapshot all restart settings, layouts, specialists and ranked takers; load, duplicate, rename, replace and delete without resetting learned familiarity.
 - [x] Left/right attacking and defensive corner variants with mirrored editing, distinct delivery/marking/receivers/layouts, match-side selection, outcomes and training familiarity.
-- [ ] Portable shareable set-piece routine import/export, side-specific free kicks and throw-ins, per-restart preset libraries, actual run paths, ball trajectories and spatial marking assignments in the detailed match engine.
+- [x] Left/right attacking and defensive free-kick and throw-in variants: default fallback, mirrored layouts, delivery and defensive modes, receiver/taker preferences, training and flank analytics.
+- [ ] Portable shareable set-piece routine import/export, per-restart preset libraries, actual run paths, ball trajectories and spatial marking assignments in the detailed match engine.
 - [ ] Live tactical changes and substitutions, saved match plans, automatic score/time/fatigue-based adjustments with manager opt-in and manual override.
 - [ ] Tactical training sessions for individual roles, phase shapes, team familiarity and set-piece routines; connect to daily training and workload.
 

@@ -104,7 +104,7 @@ import { facilitiesOf, finishBuilding, trainingFacilityBoost, youthFacilityBonus
 import { dailyTransferRequest, weeklyMood, settlePlayingPromises, recordPlayingPromiseAppearances } from './media';
 import { atmosphere, atmosphereFactor, weeklyDynamics } from './dynamics';
 import { judgeVision, maybeTakeover, takeoverClub, renewVisionIfDone, visionOf } from './vision';
-import { developmentBoost, ensureStaffContracts, initStaff, progressStaffContracts, injuryLengthFactor, moraleRecoveryChance, recoveryBonus, refreshIndependentLegendPool, refreshPool, youthPotentialBonus } from './staff';
+import { developmentBoost, specialistDevelopmentFactors, ensureSpecialistMarket, ensureStaffContracts, initStaff, progressStaffContracts, injuryLengthFactor, moraleRecoveryChance, recoveryBonus, refreshIndependentLegendPool, refreshPool, youthPotentialBonus } from './staff';
 import { career, compensation, makeOffers, managerWage, midSeasonVerdict, seasonVerdict, vacanciesAfterSeason } from './career';
 import { NATION, nationCode, nationName } from './nations';
 import { reserveNames } from './namepools';
@@ -665,6 +665,7 @@ function playSlot(state: GameState, live?: { fixtureId: string; lm: LiveMatch })
   const globalWeek = leagueWeek && claimWeeklySimulation(state, slot.week);
   if (globalWeek) {
     const devTable: Record<string, number[]> = {};
+    const specialistTable:Record<string,Record<string,number>>={};
     forEachHuman(state, () => {
     if (leagueIds.has(state.clubs[state.userClubId]?.league ?? '')) noteCourse(state);
     if (!hasIndependentLiveCalendar(state)) for (const p of squadOf(state, state.userClubId)) if (p.morale === 'low' && rng.chance(moraleRecoveryChance(state) + moraleBonus(state))) p.morale = 'ok';
@@ -680,6 +681,7 @@ function playSlot(state: GameState, live?: { fixtureId: string; lm: LiveMatch })
     { const learned = positionTrainingWeek(state); if (learned.length) addMessage(state, { category: 'training', from: 'Head coach', role: 'Training ground', subject: learned[0].replace(/\.$/, ''), body: learned }); }
     for (const msg of trainingWeek(rng, state, squadOf(state, state.userClubId), hasIndependentLiveCalendar(state))) addMessage(state, { category: 'training', from: 'Head coach', role: 'Training ground', subject: 'Training update', body: [msg] });
     // each manager's training, staff and facilities, by age, for the development step below
+    specialistTable[state.userClubId]=specialistDevelopmentFactors(state);
     { const ue = effects(state.training); devTable[state.userClubId] = Array.from({ length: 50 }, (_, age) => ue.development * developmentBoost(state) * trainingFacilityBoost(state) * youthDevelopmentBoost(state, age) * youthCoaching(state, age)); }
     });
     // about five development steps a season, whatever the league length (small steps would round away)
@@ -689,7 +691,7 @@ function playSlot(state: GameState, live?: { fixtureId: string; lm: LiveMatch })
         if (p.clubId === FREE_AGENT) continue;
         const mine = devTable[p.clubId];
         const focus = p.clubId === state.userClubId ? state.training.focus[p.id] : mine ? otherCtx(state, p.clubId)?.training?.focus[p.id] : undefined;
-        developStep(rng, p, 0.6 / Math.floor(state.leagueWeeks / every), (mine ? mine[Math.min(49, p.age)] : feederDevelopment(state, p)) * youthPlayFactor(state, p), focus);
+        developStep(rng, p, 0.6 / Math.floor(state.leagueWeeks / every), (mine ? mine[Math.min(49, p.age)]*(specialistTable[p.clubId]?.[p.pos]??1) : feederDevelopment(state, p)) * youthPlayFactor(state, p), focus);
       }
     }
     // a board that has lost all faith acts before the season is out
@@ -848,6 +850,7 @@ function deliverScoutingReports(state: GameState) {
 
 function staffContractNews(state:GameState,date:string) {
   forEachHuman(state,()=>{
+    ensureSpecialistMarket(state,date);
     for(const {member,expired} of progressStaffContracts(state,date)) addMessage(state,{
       category:'board',from:member.name,subject:expired?'Staff contract expired':'Staff contract expires soon',
       body:[expired?'The staff member has left the club and is available to hire again.':'Review this contract on the Staff screen before it expires.'],
@@ -961,15 +964,15 @@ function newDay(state: GameState) {
           });
         }
         if (minute >= 1080 && state.independentDevelopmentDate !== today(state)) {
-          const plans: Record<string, { factors: number[]; training: GameState['training'] }> = {};
+          const plans: Record<string, { factors: number[]; specialists:Record<string,number>; training: GameState['training'] }> = {};
           forEachHuman(state, () => {
             const ue = effects(state.training);
-            plans[state.userClubId] = { training: state.training, factors: Array.from({ length: 50 }, (_, age) => ue.development * developmentBoost(state) * trainingFacilityBoost(state) * youthDevelopmentBoost(state, age) * youthCoaching(state, age)) };
+            plans[state.userClubId] = { training: state.training, specialists:specialistDevelopmentFactors(state), factors: Array.from({ length: 50 }, (_, age) => ue.development * developmentBoost(state) * trainingFacilityBoost(state) * youthDevelopmentBoost(state, age) * youthCoaching(state, age)) };
           });
           applyDailyDevelopment(state, today(state), p => {
             const plan = plans[p.clubId];
             return {
-              factor: (plan ? plan.factors[Math.min(49, p.age)] * trainingLearningFactor(plan.training, p) : feederDevelopment(state, p)) * youthPlayFactor(state, p) * playingTimeDevelopmentFactor(p, today(state)),
+              factor: (plan ? plan.factors[Math.min(49, p.age)] * (plan.specialists[p.pos]??1) * trainingLearningFactor(plan.training, p) : feederDevelopment(state, p)) * youthPlayFactor(state, p) * playingTimeDevelopmentFactor(p, today(state)),
               focus: plan?.training.focus[p.id],
               session: state.independentTrainingSessions?.[p.clubId],
             };
@@ -1614,7 +1617,7 @@ export function migrate(state: GameState): GameState {
   career(state);
   profileOf(state);
   if (!state.staff) initStaff(state, createRng(state.rngState ^ 0x5eed));
-  forEachHuman(state,()=>ensureStaffContracts(state));
+  forEachHuman(state,()=>{ensureStaffContracts(state);ensureSpecialistMarket(state);});
   managers(state);
   ensureFamiliarity(state);
   if (!state.predictions) withSquadIndex(state, () => makePredictions(state));

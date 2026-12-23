@@ -1,3 +1,4 @@
+import { analystRehearsalFactor } from './staff';
 /* The assistant's opposition report: the opponent's likely eleven, form, danger men and absentees, where the
    game will be won or lost unit by unit, and a suggested formation (lining up in it gives a small edge). */
 import { pName } from './namesakes';
@@ -179,6 +180,6 @@ export function oppositionTrainingWeek(s: GameState, squad: Player[]) {
   const manager = managerOf(s,oppId);
   const formation = isHuman(s,oppId)?base:oppositionIdentity(manager?.id??oppId,manager?.name,base,eligible,s.lineup.map(id=>s.players[id]).filter(Boolean),s.instructions).formation;
   const readiness = fit.reduce((n,p)=>n+(0.5+Math.max(0,Math.min(100,p.condition??100))/200)*trainingLearningFactor(s.training,p),0)/fit.length;
-  const gain = Math.min(100,count*35)*({low:0.8,normal:1,high:1.2}[s.training.intensity])*readiness;
+  const gain = Math.min(100,count*35)*({low:0.8,normal:1,high:1.2}[s.training.intensity])*readiness*analystRehearsalFactor(s);
   prep.rehearsed = {focus:prep.focus,formation:s.formation,opponentFormation:formation,managerKey:managerOf(s,oppId)?.id ?? oppId,points:Math.min(100,rehearsalProgress(s,f,{oppId,formation})+gain)};
 }

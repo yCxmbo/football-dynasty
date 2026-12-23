@@ -16,7 +16,7 @@ describe('specialist staff',()=>{
     const pool=s.staffPool!.map(m=>m.id);
     ensureSpecialistMarket(s);expect(s.staffPool!.map(m=>m.id)).toEqual(pool);
     ensureSpecialistMarket(s,'2032-07-01');
-    expect(s.staffPool!.filter(m=>m.id.startsWith('specialist:ash:2032:'))).toHaveLength(15);
+    expect(s.staffPool!.filter(m=>m.id.startsWith('specialist:ash:2032:'))).toHaveLength(SPECIALISTS.length*3);
     expect(staffWageBill(s)).toBe(bill);expect(s.rngState).toBe(rng);expect(s.nextId).toBe(id);
   });
   it('migrates older saves without hiring optional staff or changing core salaries',()=>{

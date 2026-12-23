@@ -14,7 +14,8 @@ import type { GameState } from '../engine/types';
 import { toCur } from '../store';
 import type { Screen } from './shared';
 import { PlayerRow, PlayerTable, WindowBanner } from './Transfers';
-import { tr } from '../i18n';
+import { tr, trMsg } from '../i18n';
+import { directorOf, directorCandidates, directorLimits, DEFAULT_MANDATE, setDirectorMandate, prepareDirectorDraft, directorDraftBlock, discardDirectorDraft, submitDirectorDraft, type DirectorShare, type DirectorMandate } from '../engine/director-recruitment';
 import MetricCard from '../components/ui/MetricCard';
 
 export default function Scouting({ g, go, update }: { g: GameState; go: (s: Screen, id?: string) => void; update: (fn: (d: GameState) => void) => void }) {
@@ -32,6 +33,7 @@ export default function Scouting({ g, go, update }: { g: GameState; go: (s: Scre
         <MetricCard label={tr("Bids for your players")} value={bids.length} tone={bids.length ? "warning" : "default"} />
         <MetricCard label={tr("Your transfer list")} value={listed.length} />
       </div>
+      <DirectorDesk g={g} go={go} update={update}/>
       <Network g={g} go={go} update={update} />
       <section>
         <h2 className="pg-h">{tr("Scouting")} · {scouting.length}/{MAX_SCOUTING}</h2>
@@ -76,6 +78,45 @@ export default function Scouting({ g, go, update }: { g: GameState; go: (s: Scre
       </section>
     </div>
   );
+}
+
+function DirectorDesk({g,go,update}:{g:GameState;go:(s:Screen,id?:string)=>void;update:(fn:(d:GameState)=>void)=>void}){
+  const [selected,setSelected]=useState('');
+  const [note,setNote]=useState('');
+  const member=g.staff?.directorOfFootball;
+  const state=directorOf(g),mandate=state?.mandate??DEFAULT_MANDATE;
+  const candidates=member?directorCandidates(g):[];
+  const target=candidates.some(p=>p.id===selected)?selected:candidates[0]?.id??'';
+  const draft=state?.draft,player=draft?g.players[draft.playerId]:undefined;
+  const blocked=draft?directorDraftBlock(g,draft):undefined;
+  const limits=directorLimits(g,mandate);
+  const money=(n:number)=>FD.formatMoney(toCur(n,g.currency),g.currency);
+  const action=(fn:(d:GameState)=>string|null)=>{let err:string|null=null;update(d=>{err=fn(d);});setTimeout(()=>setNote(err??''),0);};
+  const change=(m:Partial<DirectorMandate>)=>action(d=>setDirectorMandate(d,{...(directorOf(d)?.mandate??DEFAULT_MANDATE),...m}));
+  const shares:DirectorShare[]=[25,50,100];
+  if(!member)return <section className="pg-card"><div className="pg-row"><h2 className="pg-h">{tr("Director of football")}</h2><FD.Button size="sm" variant="secondary" onClick={()=>go('staff')}>{tr("Find staff")}</FD.Button></div><p className="hm-note">{tr("Appoint a director to prepare transfer offers for your approval.")}</p></section>;
+  return <section className="pg-card" aria-labelledby="director-desk">
+    <div className="pg-row" style={{justifyContent:'space-between'}}><div><h2 className="pg-h" id="director-desk">{tr("Director of football")} · {member.name}</h2><p className="hm-note">{tr("Offers are never submitted without your approval.")}</p></div><FD.Button size="sm" variant="ghost" onClick={()=>go('staff')}>{tr("Staff")}</FD.Button></div>
+    <div className="recruit-metrics"><MetricCard label={tr("Director cash ceiling")} value={money(limits.cash)} tone="teal"/><MetricCard label={tr("Director weekly wage ceiling")} value={money(limits.wage)}/><MetricCard label={tr("Known recruitment targets")} value={candidates.length}/></div>
+    <div style={{display:'flex',gap:16,flexWrap:'wrap',margin:'12px 0'}}>
+      <div><div className="fd-label">{tr("Recruitment responsibility")}</div><div style={{display:'flex',gap:4}}>{(['manual','weekly'] as const).map(mode=><FD.Button key={mode} size="sm" variant={mandate.mode===mode?'primary':'secondary'} onClick={()=>change({mode})}>{tr(mode==='manual'?'On request':'Weekly proposals')}</FD.Button>)}</div></div>
+      <div><div className="fd-label">{tr("Share of available transfer cash")}</div><div style={{display:'flex',gap:4}}>{shares.map(v=><FD.Button key={v} size="sm" variant={mandate.feeShare===v?'primary':'secondary'} onClick={()=>change({feeShare:v})}>{v}%</FD.Button>)}</div></div>
+      <div><div className="fd-label">{tr("Share of remaining wage budget")}</div><div style={{display:'flex',gap:4}}>{shares.map(v=><FD.Button key={v} size="sm" variant={mandate.wageShare===v?'primary':'secondary'} onClick={()=>change({wageShare:v})}>{v}%</FD.Button>)}</div></div>
+    </div>
+    {note&&<p className="fd-warn" role="alert">{trMsg(note)}</p>}
+    {draft?<div style={{border:'1px solid var(--border)',borderRadius:8,padding:12}}>
+      <div className="pg-row"><strong>{tr("Awaiting manager approval")}</strong><span className="fd-muted">{formatDate(draft.date)}</span></div>
+      <button className="pg-link" onClick={()=>go('player',draft.playerId)}>{player?pName(player):tr("Unavailable player")}</button><span className="fd-muted"> · {player?.pos} · {player?.age}</span>
+      <div className="recruit-metrics" style={{margin:'10px 0'}}><MetricCard label={tr("Transfer fee")} value={money(draft.terms.fee)}/><MetricCard label={tr("Agent fees")} value={money(draft.terms.agentFee)}/><MetricCard label={tr("Weekly wage")} value={money(draft.terms.wage)}/><MetricCard label={tr("Contract length")} value={tr("{0} yr",{0:draft.terms.years})}/></div>
+      <p className="hm-note">{tr("All fees paid upfront.")} · {tr(draft.terms.role)} · {tr(draft.terms.contractType)} · {tr("Total upfront cost")}: {money(draft.terms.fee+draft.terms.agentFee+draft.terms.signingBonus)}</p>
+      {blocked&&<p className="fd-warn" role="status">{trMsg(blocked)}</p>}
+      <div className="pg-row"><FD.Button disabled={!!blocked} onClick={()=>{if(window.confirm(tr("Submit this transfer offer with the displayed terms?")))action(submitDirectorDraft);}}>{tr("Approve and submit offer")}</FD.Button><FD.Button variant="secondary" onClick={()=>{update(discardDirectorDraft);setNote('');}}>{tr("Discard proposal")}</FD.Button></div>
+    </div>:<div className="pg-row" style={{alignItems:'end',flexWrap:'wrap'}}>
+      {candidates.length?<TacticalSelect label={tr("Recruitment target")} value={target} onChange={setSelected} options={candidates.map(p=>({value:p.id,label:pName(p)+' · '+p.pos+' · '+knowledgeOf(g,p)+'%'}))}/>:<p className="hm-note">{tr("Shortlist or scout players to at least 60% knowledge to request a proposal.")}</p>}
+      <FD.Button disabled={!target||!windowOpen(g)} onClick={()=>action(d=>prepareDirectorDraft(d,target))}>{tr("Request proposal")}</FD.Button>
+    </div>}
+    {state?.lastResult&&<div className="pg-row" style={{marginTop:12}}><div><strong>{tr("Last submitted offer")}: {g.players[state.lastResult.playerId]?.name??tr("Unavailable player")}</strong><p className="hm-note">{trMsg(state.lastResult.outcome.message)}</p></div><FD.Button size="sm" variant="secondary" onClick={()=>go('offer',state.lastResult!.playerId)}>{tr("View offer")}</FD.Button></div>}
+  </section>;
 }
 
 const POS = ['GK', 'CB', 'LB', 'RB', 'DM', 'CM', 'AM', 'LW', 'RW', 'ST'];

@@ -1,3 +1,4 @@
+import { directorReviewDay } from './director-recruitment';
 import { progressContractRequest } from './contract-requests';
 import { wantsOut } from './contracts';
 import { applyAITransferRequests } from './ai-dissatisfaction';
@@ -1019,6 +1020,8 @@ function newDayFor(state: GameState) {
   for (const { p, kept } of checkContractPromises(state)) addMessage(state, { category: 'media', from: p.name, role: 'Player', playerId: p.id, subject: kept ? `${pName(p)}: “You kept your word”` : `${pName(p)}: “You promised me a signing”`,
     body: [kept ? `${pName(p)} is pleased: you promised a quality signing when he signed his contract, and one has arrived.` : `When ${pName(p)} signed his contract you promised a quality signing this window. None arrived. He is unhappy and will remember it the next time you talk contracts.`] });
   if (!hasIndependentLiveCalendar(state)) deliverScoutingReports(state);
+  const draft=directorReviewDay(state);
+  if(draft)addMessage(state,{category:'scouting',from:state.staff?.directorOfFootball?.name??'Director of football',subject:'Director has prepared a transfer offer',body:['Review the proposed fee and contract terms on the Scouting screen. No offer has been submitted.'],playerId:draft.playerId,link:{screen:'scouting',label:'Review director proposal'}});
   { // the day before your match (or on the day): the pre-match press conference
     const nf = nextUserFixture(state);
     const nd = nf ? state.calendar[nf.matchday - 1]?.date : undefined;

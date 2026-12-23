@@ -10,7 +10,7 @@ import { recordInjury, injuryDurationText } from './medical';
 import { ROLE_BY_ID } from './roles';
 import { ATTRIBUTE_GROUPS, POS_GROUP, POSITION_WEIGHTS, abilityTracker, clamp } from './ratings';
 import type { Rng } from './rng';
-import { trainingInjuryFactor } from './staff';
+import { trainingInjuryFactor, scienceInjuryFactor } from './staff';
 import type { Day, GameState, Intensity, Player, SessionType, Training } from './types';
 
 export const DAYS: Day[] = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -101,7 +101,7 @@ export function trainingWeek(rng: Rng, s: GameState, squad: Player[], dailyWorkl
   const e = effects(s.training);
   const out: string[] = [];
   const fit = squad.filter((p) => p.injuredFor === 0 && p.squad === 'First team');
-  if (fit.length && rng.chance(e.trainingInjury * trainingInjuryFactor(s))) {
+  if (fit.length && rng.chance(e.trainingInjury * trainingInjuryFactor(s) * scienceInjuryFactor(s))) {
     const p = rng.weighted(fit, individualInjuryWeight);
     p.injuredFor = rng.int(1, 3);
     recordInjury(s, p, 'training');

@@ -6,11 +6,13 @@ import { dateOf } from './windows';
    Chief scout: scouting speed. Youth coach: youth intake. Assistant: low morale recovers. */
 import { nameFor } from './namepools';
 import { generatedNationality } from './nations';
-import type { Rng } from './rng';
+import { createRng, type Rng } from './rng';
 import type { GameState } from './types';
 
-export type StaffRole = 'assistant' | 'coach' | 'fitness' | 'physio' | 'scout' | 'youth';
-export const ROLES: Array<{ role: StaffRole; title: string; effect: string }> = [
+export type CoreStaffRole = 'assistant' | 'coach' | 'fitness' | 'physio' | 'scout' | 'youth';
+export type SpecialistRole = 'attackingCoach'|'defensiveCoach'|'goalkeepingCoach'|'performanceAnalyst'|'sportsScientist';
+export type StaffRole = CoreStaffRole | SpecialistRole;
+export const ROLES: Array<{ role: CoreStaffRole; title: string; effect: string }> = [
   { role: 'assistant', title: 'Assistant manager', effect: 'Unhappy players recover their morale sooner.' },
   { role: 'coach', title: 'First-team coach', effect: 'Players develop faster in training.' },
   { role: 'fitness', title: 'Fitness coach', effect: 'Faster recovery between matches, fewer training injuries.' },
@@ -19,6 +21,15 @@ export const ROLES: Array<{ role: StaffRole; title: string; effect: string }> = 
   { role: 'youth', title: 'Youth coach', effect: 'Better youngsters in the yearly intake.' },
 ];
 
+export const SPECIALISTS: ReadonlyArray<{role:SpecialistRole;title:string;effect:string;skills:readonly [string,string]}> = [
+  {role:'attackingCoach',title:'Attacking coach',effect:'Improves development of attacking midfielders, wingers and forwards.',skills:['Attacking coaching','Technical coaching']},
+  {role:'defensiveCoach',title:'Defensive coach',effect:'Improves development of defenders and defensive midfielders.',skills:['Defensive coaching','Tactical coaching']},
+  {role:'goalkeepingCoach',title:'Goalkeeping coach',effect:'Improves goalkeeper development.',skills:['Goalkeeper coaching','Handling coaching']},
+  {role:'performanceAnalyst',title:'Performance analyst',effect:'Accelerates fixture-specific opposition rehearsal.',skills:['Tactical analysis','Data analysis']},
+  {role:'sportsScientist',title:'Sports scientist',effect:'Reduces training injury risk.',skills:['Sports science','Load management']},
+];
+export const ALL_STAFF_ROLES=[...ROLES,...SPECIALISTS];
+export const isSpecialist=(role:StaffRole):role is SpecialistRole=>SPECIALISTS.some(x=>x.role===role);
 export interface StaffContract { signed: string; expires: string; warned?: boolean }
 export interface StaffOffer { years: number; wage: number }
 export interface StaffMember { id: string; name: string; nationality: string; age: number; role: StaffRole; rating: number; wage: number; /** One of your club's legends, back on the staff. */ legend?: boolean; formerPlayerId?: string; contract?: StaffContract }
@@ -38,6 +49,8 @@ export function initStaff(s: GameState, rng: Rng) {
   const top = maxRatingFor(c.reputation);
   s.staff = {};
   s.recruitmentScouts=[];
+  delete s.specialistMarket;
+  s.staffPool=[];
   for (const { role } of ROLES) s.staff[role] = person(rng, s, role, Math.max(3, Math.min(top, Math.round(top - 4 + rng.normal(0, 2)))), c.country);
   ensureStaffContracts(s);
   refreshPool(s, rng);
@@ -46,10 +59,13 @@ export function initStaff(s: GameState, rng: Rng) {
 /** Candidates on the market (refreshed each summer). */
 export function refreshPool(s: GameState, rng: Rng) {
   const c = s.clubs[s.userClubId];
+  const specialists=(s.staffPool??[]).filter(m=>isSpecialist(m.role));
   s.staffPool = [];
   for (const { role } of ROLES) for (let i = 0; i < 4; i++) s.staffPool.push(person(rng, s, role, Math.max(2, Math.min(20, Math.round(rng.normal(11, 4.5)))), rng.chance(0.5) ? c.country : undefined));
   s.staffPool.sort((a, b) => b.rating - a.rating);
   s.staffPool.unshift(...legendCandidates(s, staffWage)); // club legends first
+  s.staffPool.push(...specialists);
+  ensureSpecialistMarket(s);
 }
 
 /** Refresh independent former-player candidates without rerolling normal staff or consuming RNG. */
@@ -130,16 +146,66 @@ export function progressStaffContracts(s:GameState,date=contractDate(s)):StaffCo
   return events;
 }
 
+/** A separate, deterministic market for optional jobs. No world RNG, nextId or wage changes. */
+export function ensureSpecialistMarket(s:GameState,date=contractDate(s)){
+  const c=s.clubs[s.userClubId];if(!c)return;
+  const year=Number(date.slice(0,4))-(date.slice(5)< '07-01'?1:0);
+  const key=c.id+':'+year;
+  if(s.specialistMarket===key)return;
+  let hash=s.seed|0;for(const ch of key)hash=Math.imul(hash^ch.charCodeAt(0),16777619);
+  const rng=createRng(hash);
+  const pool=(s.staffPool??[]).filter(m=>!isSpecialist(m.role));
+  const hired=new Set(employedStaff(s).map(m=>m.id));
+  for(const {role} of SPECIALISTS)for(let i=0;i<3;i++){
+    const id=`specialist:${key}:${role}:${i}`;
+    if(hired.has(id))continue;
+    const nationality=generatedNationality(rng,rng.chance(0.5)?c.country:undefined);
+    // At least one candidate is within reach of a modest club.
+    const rating=Math.max(2,Math.min(i===0?maxRatingFor(c.reputation):20,Math.round(rng.normal(10,3))));
+    pool.push({id,name:nameFor(rng,nationality),nationality,age:rng.int(34,64),role,rating,wage:staffWage(rating)});
+  }
+  s.staffPool=pool;s.specialistMarket=key;
+}
+/** Optional roles always add a modest benefit vs. an empty role. Their two stable specialties determine its strength. */
+export function specialistSkills(m:StaffMember):Array<{label:string;rating:number}>{
+  const role=SPECIALISTS.find(r=>r.role===m.role);
+  return role?role.skills.map(label=>({label,rating:staffSkill(m,label)})):[];
+}
+function specialistQuality(s:GameState,role:SpecialistRole){
+  const m=s.staff?.[role];
+  if(!m)return 0;
+  const skills=specialistSkills(m);
+  return skills.reduce((n,v)=>n+v.rating,0)/Math.max(1,skills.length);
+}
+export const specialistDevelopmentBoost=(s:GameState,role:'attackingCoach'|'defensiveCoach'|'goalkeepingCoach')=>1+specialistQuality(s,role)*0.005;
+export function specialistDevelopmentFactors(s:GameState):Record<string,number>{
+  const attack=specialistDevelopmentBoost(s,'attackingCoach'),defence=specialistDevelopmentBoost(s,'defensiveCoach');
+  return {GK:specialistDevelopmentBoost(s,'goalkeepingCoach'),CB:defence,LB:defence,RB:defence,LWB:defence,RWB:defence,DM:defence,AM:attack,LM:attack,RM:attack,LW:attack,RW:attack,ST:attack};
+}
+export const analystRehearsalFactor=(s:GameState)=>1+specialistQuality(s,'performanceAnalyst')*0.01;
+export const scienceInjuryFactor=(s:GameState)=>1-specialistQuality(s,'sportsScientist')*0.005;
+/** Optional specialists may be dismissed without having to appoint a replacement. */
+export function dismissSpecialist(s:GameState,id:string):string|null{
+  const m=employedStaff(s).find(x=>x.id===id&&isSpecialist(x.role));
+  if(!m)return 'That staff member is no longer employed.';
+  const c=s.clubs[s.userClubId],payoff=terminationPayment(s,m);
+  if(c.balance<payoff)return 'The club cannot afford the termination payment.';
+  c.balance-=payoff;if(s.ledger)s.ledger.expenses.staff+=payoff;
+  if(s.staff?.[m.role]?.id===id)delete s.staff[m.role];
+  return null;
+}
+
 export const staffWageBill = (s: GameState) => Object.values(s.staff ?? {}).reduce((a, m) => a + (m?.wage ?? 0), 0)+(s.recruitmentScouts??[]).reduce((n,m)=>n+m.wage,0);
 export const maxRecruitmentScouts=(s:GameState)=>Math.max(1,Math.min(4,Math.floor((s.clubs[s.userClubId]?.reputation??0)/25)+1));
 /** Stable specialties derived from the candidate identity, without advancing career RNG or migrating saves. */
 export type ScoutSkill='current'|'potential'|'observation';
-export function scoutSkill(m:StaffMember|undefined,skill:ScoutSkill):number{
+function staffSkill(m:StaffMember|undefined,skill:string):number{
   if(!m)return 10;
   let hash=2166136261;
   for(const c of m.id+':'+skill){hash^=c.charCodeAt(0);hash=Math.imul(hash,16777619);}
   return Math.max(1,Math.min(20,m.rating+((hash>>>0)%7)-3));
 }
+export const scoutSkill=(m:StaffMember|undefined,skill:ScoutSkill)=>staffSkill(m,skill);
 export const scoutFor=(s:GameState,id?:string)=>id?s.recruitmentScouts?.find(m=>m.id===id):s.staff?.scout;
 export function hireRecruitmentScout(s:GameState,id:string,offer?:StaffOffer):string|null{
   const m=s.staffPool?.find(x=>x.id===id&&x.role==='scout'),c=s.clubs[s.userClubId];
@@ -178,7 +244,7 @@ export function hire(s: GameState, id: string, offer?:StaffOffer): string | null
   c.balance -= payoff;
   if (payoff && s.ledger) s.ledger.expenses.staff += payoff;
   (s.staff ??= {})[m.role] = signStaff(s,m,terms);
-  if (m.legend) { const f = fansOf(s); f.mood = Math.min(100, f.mood + 4); f.notes = [`${m.name} returns to the club as ${ROLES.find((r) => r.role === m.role)!.title.toLowerCase()}`, ...f.notes].slice(0, 6); }
+  if (m.legend) { const f = fansOf(s); f.mood = Math.min(100, f.mood + 4); f.notes = [`${m.name} returns to the club as ${ALL_STAFF_ROLES.find((r) => r.role === m.role)!.title.toLowerCase()}`, ...f.notes].slice(0, 6); }
   s.staffPool = s.staffPool!.filter((x) => x.id !== id);
   return null;
 }

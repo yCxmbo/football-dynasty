@@ -506,6 +506,8 @@ export interface GameState {
   staffPool?: import('./staff').StaffMember[];
   /** Additional scouts employed by the current manager's club. */
   recruitmentScouts?: import('./staff').StaffMember[];
+  /** Club and market year for optional specialist staff candidates. */
+  specialistMarket?: string;
   /** Your career across clubs: board trust, offers, vacancies, past clubs. */
   career?: import('./career').CareerState;
   inbox: InboxMessage[];

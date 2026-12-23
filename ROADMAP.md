@@ -168,8 +168,9 @@ Football Manager-inspired presentation, using original or appropriately licensed
 ## 7. Recruitment and staff development
 
 - [x] Recruitment department with additional paid scouts, role-based recruitment skills, individual assignment capacity, geographic and player-profile recruitment briefs (PR #309 merged; CI passed).
-- [x] Dated staff contracts with one-to-three-year wage offers, renewal, 90-day expiry notifications, vacancies, scout assignment recall and capped termination payments; migrate existing staff without rerolling (CI pending).
-- [ ] Job advertisements, deeper multi-round negotiations, expanded coaching, analysts, medical and recruitment roles with distinct specialist attributes.
+- [x] Dated staff contracts with one-to-three-year wage offers, renewal, 90-day expiry notifications, vacancies, scout assignment recall and capped termination payments; migrate existing staff without rerolling (PR #310 merged; CI passed).
+- [x] Optional attacking, defensive and goalkeeper coaches, performance analyst and sports scientist with stable skill pairs, annual market, paid contracts, vacancy/dismissal and bounded position-specific development, opposition rehearsal and training injury effects (CI pending).
+- [ ] Job advertisements, deeper multi-round negotiations, specialist coaching workload and assignments, expanded medical and recruitment roles.
 - [ ] Scouting budgets/packages, regional knowledge, travel and coverage; configurable report queues and multi-match player reports, uncertainty that changes over time.
 - [ ] Recruitment meetings, positional needs, succession planning, transfer targets and comparison reports; director of football and delegated negotiations.
 - [ ] Staff responsibilities, coaching assignments, workload balancing, staff development and recommendations; AI staff recruitment and career progression.

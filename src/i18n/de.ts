@@ -3962,4 +3962,6 @@ export const de: Record<string, string> = {
   "Assistant: phase readiness is balanced.": "Co-Trainer: Die Phasenvorbereitung ist ausgewogen.",
   "Starting XI rehearsal details": "Übungsdetails der Startelf",
   "Phase knowledge starts at 50%; actual gains depend on condition, fatigue and workload. Scheduled gains assume all tactical sessions take place.": "Phasenkenntnis beginnt bei 50 %; der Fortschritt hängt von Kondition, Ermüdung und Belastung ab. Der geplante Fortschritt setzt voraus, dass alle Taktikeinheiten stattfinden.",
+  "All matches": "Alle Spiele",
+  "High line": "Hohe Abwehrlinie",
 };

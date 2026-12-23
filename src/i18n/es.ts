@@ -3962,4 +3962,6 @@ export const es: Record<string, string> = {
   "Assistant: phase readiness is balanced.": "Asistente: la preparación de ambas fases está equilibrada.",
   "Starting XI rehearsal details": "Detalles del ensayo del once titular",
   "Phase knowledge starts at 50%; actual gains depend on condition, fatigue and workload. Scheduled gains assume all tactical sessions take place.": "El conocimiento por fase empieza en el 50%; las ganancias dependen de la condición, la fatiga y la carga. Las ganancias programadas suponen que se realizan todas las sesiones tácticas.",
+  "All matches": "Todos los partidos",
+  "High line": "Línea alta",
 };

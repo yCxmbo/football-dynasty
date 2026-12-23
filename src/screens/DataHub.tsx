@@ -1,3 +1,4 @@
+import TacticalPerformance from './TacticalPerformance';
 import { pName } from '../engine/namesakes';
 import { useState } from 'react';
 import { dataHub, type MatchLine, type SourceLine } from '../engine/datahub';
@@ -5,7 +6,7 @@ import type { GameState } from '../engine/types';
 import type { Screen } from './shared';
 import { tr } from '../i18n';
 
-const SRC: Record<string, string> = { open: 'Open play', counter: 'Counters', corner: 'Corners', 'free kick': 'Free kicks', penalty: 'Penalties' };
+const SRC: Record<string, string> = { open: 'Open play', counter: 'Counters', corner: 'Corners', 'free kick': 'Free kicks', penalty: 'Penalties', 'throw-in': 'Throw-ins' };
 const sign = (n: number) => (n > 0 ? `+${n.toFixed(1)}` : n.toFixed(1));
 
 /** Your season in numbers: xG match by match, finishing and keeping against xG, where chances come from, and how
@@ -26,6 +27,7 @@ export default function DataHub({ g, go }: { g: GameState; go: (s: Screen, id?: 
       </div>
       <XgChart ms={d.matches} go={go} />
       <Sources rows={d.sources} />
+      <TacticalPerformance fixtures={g.fixtures} clubId={g.userClubId}/>
       <section className="pg-card">
         <h2 className="pg-h">{tr("Your players")}</h2>
         <div className="fd-table-wrap"><table className="fd-table">

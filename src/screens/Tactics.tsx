@@ -1,3 +1,4 @@
+import {automationFormations} from '../engine/tactical-automation';
 import { partnershipMap, unitCohesion } from '../engine/partnerships';
 import PresetBrowser from './PresetBrowser';
 import PresetComparison from './PresetComparison';
@@ -115,7 +116,7 @@ export default function Tactics({ g, go, update, onChange, onAutoRotate, liveNot
         </div>
         <div className="tactical-library__footer"><button type="button" className="tactical-secondary" disabled={(ts.customFormations?.length??0)>=MAX_CUSTOM_FORMATIONS} onClick={()=>setDesigning(v=>!v)}>{designing?tr("Close formation editor"):tr("Create custom formation")}</button><span className="hm-note">{ts.customFormations?.length??0}/{MAX_CUSTOM_FORMATIONS} · {tr("Saved custom formations")}</span></div>
         {!!ts.customFormations?.length&&<details className="tactical-custom-manager"><summary>{tr("Manage custom formations")}</summary>{ts.customFormations.map(f=>{
-          const used=ts.slots.some(t=>[t.formation,t.attFormation,t.defFormation].includes(f))||[g.formation,g.attFormation,g.defFormation].includes(f);
+          const used=ts.slots.some(t=>[t.formation,t.attFormation,t.defFormation,...automationFormations(t.automation)].includes(f))||[g.formation,g.attFormation,g.defFormation].includes(f);
           return <div className="tactical-custom-row" key={f}><FormationThumbnail formation={f}/><strong>{formationLabel(f)}</strong><button type="button" className="pg-link" disabled={used} onClick={()=>update(d=>{removeCustomFormation(d,f);})}>{used?tr("In use"):tr("Remove")}</button></div>;
         })}</details>}
       </section>
@@ -124,7 +125,7 @@ export default function Tactics({ g, go, update, onChange, onAutoRotate, liveNot
         onSwap={(l) => onChange(g.formation, l.slice(0, slots.length))} onRole={(i, r) => update((d) => setRole(d, i, r))} onPhaseRole={(phase,i,r)=>update(d=>setPhaseRole(d,phase,i,r))} onResetPhase={phase=>update(d=>resetPhaseRoles(d,phase))} />
 
       <MovementPlanPanel tactic={ts.slots[ts.active]} xi={g.lineup} players={g.players} onChange={v=>update(d=>setTacticMovement(d,v))}/>
-      <AutomationPanel value={ts.slots[ts.active].automation} onChange={v=>update(d=>setTacticAutomation(d,v))}/>
+      <AutomationPanel formations={shapes} value={ts.slots[ts.active].automation} onChange={v=>update(d=>setTacticAutomation(d,v))}/>
 
       <section className="pg-card tactical-bench-plan">
         <div className="tactical-library__head"><div><h2 className="pg-h">{tr("Matchday bench")} · {trMsg(ts.slots[ts.active].name)}</h2>

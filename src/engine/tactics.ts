@@ -1,4 +1,4 @@
-import {normalizeAutomation,type AutomationPlan} from './tactical-automation';
+import {automationFormations,normalizeAutomation,type AutomationPlan} from './tactical-automation';
 import { familiarityGain } from './manager';
 /* Tactics: a saved tactical library (formation, roles and duties, instructions), style presets to start from, and
    familiarity. A squad needs time to learn a shape and a way of playing: a new formation or a big change of
@@ -250,7 +250,7 @@ export function renameTactic(s: GameState, index: number, name: string) {
  * Include shapes referenced by tactics or the active lineup for migrated saves. */
 export function availableFormations(s: Pick<GameState,'tactics'|'formation'|'attFormation'|'defFormation'>): Formation[] {
   return [...new Set<Formation>([...BUILTIN_FORMATIONS,...(s.tactics?.customFormations ?? []),
-    ...[s.formation,s.attFormation,s.defFormation,...(s.tactics?.slots.flatMap(t=>[t.formation,t.attFormation,t.defFormation]) ?? [])].filter((f): f is Formation=>!!f && isFormation(f))])].filter(isFormation);
+    ...[s.formation,s.attFormation,s.defFormation,...(s.tactics?.slots.flatMap(t=>[t.formation,t.attFormation,t.defFormation,...automationFormations(t.automation)]) ?? [])].filter((f): f is Formation=>!!f && isFormation(f))])].filter(isFormation);
 }
 export function registerCustomFormation(s: GameState, formation: Formation): boolean {
   if (!customShape(formation)) return false;
@@ -263,7 +263,7 @@ export function registerCustomFormation(s: GameState, formation: Formation): boo
 /** A referenced formation remains available to every saved tactic. */
 export function removeCustomFormation(s: GameState,formation: Formation): boolean {
   const ts=tacticsOf(s);
-  if (activeShapes(s).includes(formation) || ts.slots.some(t=>[t.formation,t.attFormation,t.defFormation].includes(formation))) return false;
+  if (activeShapes(s).includes(formation) || ts.slots.some(t=>[t.formation,t.attFormation,t.defFormation,...automationFormations(t.automation)].includes(formation))) return false;
   if (!ts.customFormations?.includes(formation)) return false;
   ts.customFormations=ts.customFormations.filter(f=>f!==formation);
   return true;

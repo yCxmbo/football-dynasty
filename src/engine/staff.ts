@@ -1,5 +1,6 @@
 import { legendCandidates } from './legends';
 import { fansOf } from './fans';
+import { dateOf } from './windows';
 /* Your backroom staff. Each role is rated 1–20; 10 is neutral, better staff help, worse staff hurt.
    Coach: development. Fitness coach: recovery and training injuries. Physio: injury length.
    Chief scout: scouting speed. Youth coach: youth intake. Assistant: low morale recovers. */
@@ -18,7 +19,9 @@ export const ROLES: Array<{ role: StaffRole; title: string; effect: string }> = 
   { role: 'youth', title: 'Youth coach', effect: 'Better youngsters in the yearly intake.' },
 ];
 
-export interface StaffMember { id: string; name: string; nationality: string; age: number; role: StaffRole; rating: number; wage: number; /** One of your club's legends, back on the staff. */ legend?: boolean; formerPlayerId?: string }
+export interface StaffContract { signed: string; expires: string; warned?: boolean }
+export interface StaffOffer { years: number; wage: number }
+export interface StaffMember { id: string; name: string; nationality: string; age: number; role: StaffRole; rating: number; wage: number; /** One of your club's legends, back on the staff. */ legend?: boolean; formerPlayerId?: string; contract?: StaffContract }
 
 export const staffWage = (rating: number) => Math.round((rating * rating * 140 + 800) / 100) * 100;
 /** The best a club can attract: smaller clubs can't sign top staff. */
@@ -36,6 +39,7 @@ export function initStaff(s: GameState, rng: Rng) {
   s.staff = {};
   s.recruitmentScouts=[];
   for (const { role } of ROLES) s.staff[role] = person(rng, s, role, Math.max(3, Math.min(top, Math.round(top - 4 + rng.normal(0, 2)))), c.country);
+  ensureStaffContracts(s);
   refreshPool(s, rng);
 }
 
@@ -64,6 +68,68 @@ export const scoutPerMatchday = (s: GameState) => 15 + staffRating(s, 'scout'); 
 export const youthPotentialBonus = (s: GameState) => (staffRating(s, 'youth') - 10) * 1.6; // ±16 potential
 export const moraleRecoveryChance = (s: GameState) => staffRating(s, 'assistant') / 40;
 
+const STAFF_DAY = 86_400_000;
+const contractDate = (s: GameState) => dateOf(s) || `${s.year}-07-01`;
+function termEnds(date: string, years: number) {
+  const d = new Date(date + 'T00:00:00Z');
+  const month = d.getUTCMonth();
+  d.setUTCFullYear(d.getUTCFullYear() + years);
+  if (d.getUTCMonth() !== month) d.setUTCDate(0); // Feb 29 -> Feb 28
+  return d.toISOString().slice(0,10);
+}
+export const employedStaff = (s: GameState): StaffMember[] => [...Object.values(s.staff ?? {}).filter((m): m is StaffMember=>!!m), ...(s.recruitmentScouts ?? [])];
+export const staffContract = (s: GameState, m: StaffMember): StaffContract => m.contract ?? { signed: contractDate(s), expires: termEnds(contractDate(s), 2) };
+/** Legacy careers receive two years of remaining security, without changing their wage or RNG. */
+export function ensureStaffContracts(s: GameState) {
+  for (const m of employedStaff(s)) m.contract ??= staffContract(s,m);
+}
+export const staffDaysLeft = (s: GameState, m: StaffMember) => Math.max(0,Math.round((Date.parse(staffContract(s,m).expires)-Date.parse(contractDate(s)))/STAFF_DAY));
+export const terminationPayment = (s: GameState,m:StaffMember) => m.wage*Math.min(8,Math.ceil(staffDaysLeft(s,m)/7));
+export const staffAskingWage = (m: StaffMember) => Math.max(m.wage,staffWage(m.rating));
+function validateOffer(offer: StaffOffer, minimum: number): string|null {
+  if(!Number.isInteger(offer.years)||offer.years<1||offer.years>3||!Number.isSafeInteger(offer.wage)||offer.wage<=0||offer.wage>minimum*2) return 'Choose valid staff contract terms.';
+  if(offer.wage<minimum) return 'The staff member rejected the wage offer.';
+  return null;
+}
+function signStaff(s:GameState,m:StaffMember,offer:StaffOffer): StaffMember {
+  const signed=contractDate(s);
+  return {...m,wage:offer.wage,contract:{signed,expires:termEnds(signed,offer.years)}};
+}
+export function renewStaff(s:GameState,id:string,offer:StaffOffer):string|null {
+  const m=employedStaff(s).find(x=>x.id===id);
+  if(!m)return 'That staff member is no longer employed.';
+  const err=validateOffer(offer,staffAskingWage(m)); if(err)return err;
+  const renewed=signStaff(s,m,offer);
+  if(renewed.contract!.expires<=staffContract(s,m).expires)return 'The offer must extend the existing contract.';
+  if(offer.wage>m.wage&&s.clubs[s.userClubId].balance<(offer.wage-m.wage)*8)return 'The club cannot afford the staff wage increase.';
+  m.wage=renewed.wage;m.contract=renewed.contract;
+  return null;
+}
+export interface StaffContractEvent { member: StaffMember; expired: boolean }
+/** Process once per contract, independent of season schedules. Reports remain after scouts depart. */
+export function progressStaffContracts(s:GameState,date=contractDate(s)):StaffContractEvent[] {
+  ensureStaffContracts(s);
+  const events:StaffContractEvent[]=[];
+  for(const m of employedStaff(s)){
+    const c=m.contract!;
+    if(date>=c.expires){
+      const chief=s.staff?.scout?.id===m.id;
+      if(s.staff?.[m.role]?.id===m.id)delete s.staff[m.role];
+      s.recruitmentScouts=s.recruitmentScouts?.filter(x=>x.id!==m.id);
+      if(s.network)s.network.assignments=s.network.assignments.filter(a=>a.scoutId!==m.id&&!(chief&&!a.scoutId));
+      // Expired employees are free agents. Avoid duplicate entries (including former-player candidates).
+      if(!s.staffPool?.some(x=>x.id===m.id)){
+        const {contract,...candidate}=m;
+        (s.staffPool??=[]).push(candidate);
+      }
+      events.push({member:m,expired:true});
+    }else if(!c.warned&&Date.parse(c.expires)-Date.parse(date)<=90*STAFF_DAY){
+      c.warned=true;events.push({member:m,expired:false});
+    }
+  }
+  return events;
+}
+
 export const staffWageBill = (s: GameState) => Object.values(s.staff ?? {}).reduce((a, m) => a + (m?.wage ?? 0), 0)+(s.recruitmentScouts??[]).reduce((n,m)=>n+m.wage,0);
 export const maxRecruitmentScouts=(s:GameState)=>Math.max(1,Math.min(4,Math.floor((s.clubs[s.userClubId]?.reputation??0)/25)+1));
 /** Stable specialties derived from the candidate identity, without advancing career RNG or migrating saves. */
@@ -75,13 +141,14 @@ export function scoutSkill(m:StaffMember|undefined,skill:ScoutSkill):number{
   return Math.max(1,Math.min(20,m.rating+((hash>>>0)%7)-3));
 }
 export const scoutFor=(s:GameState,id?:string)=>id?s.recruitmentScouts?.find(m=>m.id===id):s.staff?.scout;
-export function hireRecruitmentScout(s:GameState,id:string):string|null{
+export function hireRecruitmentScout(s:GameState,id:string,offer?:StaffOffer):string|null{
   const m=s.staffPool?.find(x=>x.id===id&&x.role==='scout'),c=s.clubs[s.userClubId];
   if(!m)return 'That candidate is no longer available.';
   if((s.recruitmentScouts??[]).length>=maxRecruitmentScouts(s))return 'The recruitment department has no vacant scout positions.';
   if(m.rating>maxRatingFor(c.reputation))return 'This scout wants a bigger club.';
-  if(c.balance<m.wage*8)return 'The club cannot afford another scout.';
-  (s.recruitmentScouts??=[]).push(m);
+  const terms=offer??{years:2,wage:m.wage};const err=validateOffer(terms,m.wage);if(err)return err;
+  if(c.balance<terms.wage*8)return 'The club cannot afford another scout.';
+  (s.recruitmentScouts??=[]).push(signStaff(s,m,terms));
   if(m.legend){const fans=fansOf(s);fans.mood=Math.min(100,fans.mood+4);}
   s.staffPool=s.staffPool!.filter(x=>x.id!==id);
   return null;
@@ -90,7 +157,7 @@ export function dismissRecruitmentScout(s:GameState,id:string):string|null{
   const m=s.recruitmentScouts?.find(x=>x.id===id),c=s.clubs[s.userClubId];
   if(!m)return 'That scout is no longer employed.';
   if(s.network?.assignments.some(a=>a.scoutId===id))return 'Recall this scout from their assignment first.';
-  const payoff=m.wage*8;
+  const payoff=terminationPayment(s,m);
   if(c.balance< payoff)return 'The club cannot afford the termination payment.';
   c.balance-=payoff;if(s.ledger)s.ledger.expenses.staff+=payoff;
   s.recruitmentScouts=s.recruitmentScouts!.filter(x=>x.id!==id);
@@ -98,17 +165,19 @@ export function dismissRecruitmentScout(s:GameState,id:string):string|null{
 }
 
 /** Hires a candidate, replacing whoever held the role (paid off with eight weeks' wages). */
-export function hire(s: GameState, id: string): string | null {
+export function hire(s: GameState, id: string, offer?:StaffOffer): string | null {
   const m = s.staffPool?.find((x) => x.id === id);
   if (!m) return 'That candidate is no longer available.';
   const c = s.clubs[s.userClubId];
   if (m.rating > maxRatingFor(c.reputation)) return `${m.name} wants a bigger club than ${c.name}.`;
   const old = s.staff?.[m.role];
-  const payoff = old ? old.wage * 8 : 0;
+  const terms=offer??{years:2,wage:m.wage};const err=validateOffer(terms,m.wage);if(err)return err;
+  const payoff = old ? terminationPayment(s,old) : 0;
   if (c.balance < payoff) return `Paying off ${old!.name} (${Math.round(payoff / 1000)}k) would put the club in debt.`;
+  if(terms.wage>(old?.wage??0)&&c.balance-payoff<(terms.wage-(old?.wage??0))*8)return 'The club cannot afford the staff wage increase.';
   c.balance -= payoff;
   if (payoff && s.ledger) s.ledger.expenses.staff += payoff;
-  (s.staff ??= {})[m.role] = m;
+  (s.staff ??= {})[m.role] = signStaff(s,m,terms);
   if (m.legend) { const f = fansOf(s); f.mood = Math.min(100, f.mood + 4); f.notes = [`${m.name} returns to the club as ${ROLES.find((r) => r.role === m.role)!.title.toLowerCase()}`, ...f.notes].slice(0, 6); }
   s.staffPool = s.staffPool!.filter((x) => x.id !== id);
   return null;

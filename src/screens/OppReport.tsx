@@ -6,6 +6,8 @@ import { activePressingPolicy } from '../engine/tactics';
 import PressingPolicyPanel from './PressingPolicyPanel';
 import OppMatchups from './OppMatchups';
 import OppRecommendations from './OppRecommendations';
+import OppositionPlan from './OppositionPlan';
+import {fixtureOppositionInstructions} from '../engine/opposition-plan';
 import OppPlayerThreats from './OppPlayerThreats';
 import { IDENTITY_LABELS } from '../engine/opposition-identity';
 import { forecast } from '../engine/game';
@@ -74,7 +76,7 @@ export default function OppReport({ g, f, go, compact, update }: { g: GameState;
             <div className="opp__pitch" role="img" aria-label={tr('Likely eleven: {0}', { 0: r.xi.map((x) => `${x.name} (${x.slot})`).join(', ') })}>
               {r.xi.map((x, i) => {
                 const [left, top] = layoutOf(r.formation)[i] ?? [50, 50];
-                const marked = prep?.mark === x.id, danger = r.danger.some((d) => d.id === x.id);
+                const marked = fixtureOppositionInstructions(g,f)[x.id]==='tight', danger = r.danger.some((d) => d.id === x.id);
                 return <span key={x.id} className={'opp__dot' + (danger ? ' is-danger' : '') + (marked ? ' is-marked' : '')} style={{ left: left + '%', top: (100 - top) + '%' }}><i />{x.name.split(' ').slice(-1)[0]}</span>;
               })}
             </div>
@@ -112,7 +114,7 @@ export default function OppReport({ g, f, go, compact, update }: { g: GameState;
           <div role="tabpanel" id={uid+'-panel-prep'} aria-labelledby={uid+'-prep'} tabIndex={0} hidden={tab!=='prep'}>{tab==='prep'?<>
           <OppRecommendations g={g} report={r} update={update} defaultOpen />
           {!update?<p className="hm-note">Match preparation controls are available on the Tactics screen.</p>:null}
-          {update ? <><Prep g={g} f={f} r={r} update={update} /><PressingPrep g={g} f={f} r={r} update={update} /></> : null}
+          {update ? <><Prep g={g} f={f} r={r} update={update} /><OppositionPlan g={g} f={f} r={r} update={update}/><PressingPrep g={g} f={f} r={r} update={update} /></> : null}
           </>:null}</div>
         </>
       ) : null}
@@ -123,7 +125,6 @@ export default function OppReport({ g, f, go, compact, update }: { g: GameState;
 /** Match preparation: where to focus, and who to man-mark. */
 function Prep({ g, f, r, update }: { g: GameState; f: Fixture; r: NonNullable<ReturnType<typeof oppositionReport>>; update: (fn: (d: GameState) => void) => void }) {
   const prep = g.matchPrep?.fixtureId === f.id ? g.matchPrep : undefined;
-  const candidates = [...r.danger.map((d) => ({ id: d.id, name: d.name, why: r.xi.some((x) => x.id === d.id) ? d.why : tr("{0}; may not start", { 0: d.why }) })), ...r.xi.filter((x) => x.slot !== 'GK' && !r.danger.some((d) => d.id === x.id)).map((x) => ({ id: x.id, name: x.name, why: x.slot }))];
   const pct = (v: number) => { const d = Math.round((v - 1) * 1000) / 10; return d > 0 ? `+${d}%` : `${d}%`; };
   return (
     <div className="opp__prep">
@@ -137,13 +138,6 @@ function Prep({ g, f, r, update }: { g: GameState; f: Fixture; r: NonNullable<Re
       </div>
       {prep?.focus ? (() => { const x = FOCUS.find((y) => y.id === prep.focus)!; const e = r.edges[x.edge]; return <p className={'hm-note ' + (e >= 4 ? 'pred-up' : e < 0 ? 'pred-down' : '')} style={{ margin: 0 }}>{e >= 4 ? tr("Good call: we have the edge there (+{0}). Worth {1}.", { 0: e, 1: pct(focusValue(e)) }) : e < 0 ? tr("Risky: they are stronger there ({0}). Costs {1}.", { 0: e, 1: pct(focusValue(e)) }) : tr("Little in it there ({0}{1}): a small gain at best.", { 0: e > 0 ? '+' : '', 1: e })}</p>; })() : null}
       {prep?.focus ? <div className="tac-field"><span className="fd-label">Opponent-specific rehearsal · {Math.round(rehearsalProgress(g,f,r))}%</span><progress max={100} value={rehearsalProgress(g,f,r)} aria-label="Opponent-specific rehearsal" /><p className="hm-note" style={{ margin: 0 }}>Expected shape: {r.formation} · Rehearsal bonus: {pct(rehearsalBoost(g,f,r))}. Match preparation sessions build progress while this focus and formation remain selected.</p></div> : null}
-      <label className="tac-field"><span className="fd-label">{tr("Man-mark")}</span>
-        <select className="fd-input" value={prep?.mark ?? ''} aria-label={tr("Man-mark a player")} onChange={(e) => { const v = e.target.value; update((d) => setPrep(d, f.id, { mark: v || null })); }}>
-          <option value="">{tr("Nobody")}</option>
-          {candidates.map((c) => <option key={c.id} value={c.id}>{c.name} ({c.why})</option>)}
-        </select>
-      </label>
-      {prep?.mark ? <p className="hm-note" style={{ margin: 0 }}>{tr("He'll get far fewer chances, but tying up one of ours costs a little elsewhere (−0.5%). Worth it against a player who scores the goals.")}</p> : null}
     </div>
   );
 }

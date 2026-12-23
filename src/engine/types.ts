@@ -421,7 +421,9 @@ export interface GameState {
   /** Your last one-to-one with each player, and the last team meeting. */
   talks?: Record<string, import('./talks').TalkRecord>;
   /** Preparation for your next match: a focus and a player to man-mark. */
-  matchPrep?: { pressingPlan?: import('./pressing-traps').PressingPlan; rehearsed?: { focus: import('./opposition').Focus; formation: Formation; opponentFormation: Formation; managerKey: string; points: number }; fixtureId: string; focus?: import('./opposition').Focus; mark?: string };
+  /** Explicitly recalled opponent plans, kept separate for each managed club. */
+  oppositionPlans?:Record<string,Record<string,import('./opposition-plan').SavedOppositionPlan>>;
+  matchPrep?: { oppositionInstructions?:import('./opposition-plan').OppositionInstructions; pressingPlan?: import('./pressing-traps').PressingPlan; rehearsed?: { focus: import('./opposition').Focus; formation: Formation; opponentFormation: Formation; managerKey: string; points: number }; fixtureId: string; focus?: import('./opposition').Focus; mark?: string };
   /** Your supporters' mood and ticket prices. */
   fans?: import('./fans').Fans;
   /** League points taken off clubs this season (a scenario's). */

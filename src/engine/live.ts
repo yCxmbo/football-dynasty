@@ -2,6 +2,8 @@ import { positionalMovement, normalizeMovementPolicy, type MovementPolicy } from
 import { roleMovement } from './role-movement';
 import { effectOf, styleFactor, WEATHER_WORD, type Conditions } from './weather';
 import { pName } from './namesakes';
+import { normalizeOppositionInstructions, oppositionInstructionEffects, oppositionScorerFactor, OPP_INSTRUCTION_LIMIT, OPP_INSTR_IDS, type OppInstr } from './opposition-plan';
+export type {OppInstr} from './opposition-plan';
 import { restartAttackFactor, restartDefenceFactor, restartReceiverFactor, restartCounterFactor } from './restart-layout';
 import { aerial, cornerFactor, cornerRecipientWeight, cornerExecution, defensiveCornerFactor, cornerCounterRisk, counterRisk, freeKickFactor, freeKickRecipientWeight, freeKickExecution, defensiveFreeKickFactor, throwInProfile, throwReceiverWeight, orderedTakers, specialistReceiverFactor, specialistDefenceFactor, specialistCounterCover, DEFAULT_ROUTINES, routineKey, routineLearningFactor, cornerRoutineForSide, hasCornerVariants, restartRoutineForSide, hasRestartVariants, hasAttackingThrowRoutine, type CornerSide, type RoutineKind, type Routines } from './routines';
 import { partnershipMap, unitCohesion, type PartnershipMap } from './partnerships';
@@ -64,7 +66,7 @@ export function starsFor(p: Snap, role: string) {
 interface Perf { base: number; goals: number; assists: number; saves: number; card?: 'yellow' | 'red'; onAt: number; offAt?: number; injured?: boolean }
 type SideKey = 'home' | 'away';
 export interface SetPieceTakers { pen?: string; fk?: string; corner?: string }
-export interface LiveSide extends PhaseRolePlan { pressingPlan?: PressingPlan; pressingOverride?: boolean; pressingBase?: PressingPolicy; movementPolicy?: MovementPolicy; transitionKnowledge?: TransitionKnowledge; managerKey?: string; /** "Never give up": a little more threat from 75′ while behind (dynamics.ts). */ resolve?: number; formation: Formation; xi: Array<string | null>; bench: string[]; subsUsed: number; boost: number; injury: number; user: boolean; name: string; /** Style tilt: attack and defence multipliers. */ atk?: number; def?: number; /** Team talks count this much more. */ talk?: number; /** The captain (else the best leader on the pitch) and chosen set-piece takers. */ captain?: string; takers?: SetPieceTakers; /** Team instructions (computer-run sides change theirs with the score). */ instr?: Instructions; /** Role and duty per slot. */ roles?: SlotRole[]; /** Shape without the ball, if different. */ defFormation?: Formation; attFormation?: Formation; /** Man-marked by the opponent: gets fewer chances. */ marked?: string; /** Your set-piece routines. */ routines?: Routines; /** A touchline shout in effect, and the minute of the last one. */ shout?: { kind: ShoutKind; until: number; factor: number; fouls: number }; lastShout?: number; /** Opposition instructions the other side has put on this side's players. */ instrOn?: Record<string, OppInstr> }
+export interface LiveSide extends PhaseRolePlan { pressingPlan?: PressingPlan; pressingOverride?: boolean; pressingBase?: PressingPolicy; movementPolicy?: MovementPolicy; transitionKnowledge?: TransitionKnowledge; managerKey?: string; /** "Never give up": a little more threat from 75′ while behind (dynamics.ts). */ resolve?: number; formation: Formation; xi: Array<string | null>; bench: string[]; subsUsed: number; boost: number; injury: number; user: boolean; name: string; /** Style tilt: attack and defence multipliers. */ atk?: number; def?: number; /** Team talks count this much more. */ talk?: number; /** The captain (else the best leader on the pitch) and chosen set-piece takers. */ captain?: string; takers?: SetPieceTakers; /** Team instructions (computer-run sides change theirs with the score). */ instr?: Instructions; /** Role and duty per slot. */ roles?: SlotRole[]; /** Shape without the ball, if different. */ defFormation?: Formation; attFormation?: Formation; /** Man-marked by the opponent: gets fewer chances. */ marked?: string; /** Your set-piece routines. */ routines?: Routines; /** A touchline shout in effect, and the minute of the last one. */ shout?: { kind: ShoutKind; until: number; factor: number; fouls: number }; lastShout?: number; /** Opposition instructions the other side has put on this side's players. */ instrOn?: Record<string, OppInstr>; /** Older in-progress matches used a permanent tight-mark boost cost. */ oppositionDynamic?:boolean }
 export interface LiveMatch {
   /** Minutes added at the end of the second half (set when 90 is reached). */
   added?: number;
@@ -104,7 +106,7 @@ const surname = (n: string) => { const i = n.indexOf(' '); return i < 0 ? n : n.
 /** Tired players play worse: full strength above 85%, about −10% at 55%. */
 export const conditionFactor = (c: number) => (c >= 85 ? 1 : 0.7 + c * 0.0035);
 
-export function createLive(seed: number, home: { xi: Player[]; bench: Player[]; formation: Formation; name: string; managerKey?: string; user?: boolean; resolve?: number; tilt?: { atk: number; def: number; talk: number }; captain?: string; takers?: SetPieceTakers; instr?: Instructions; roles?: SlotRole[]; attRoles?: SlotRole[]; defRoles?: SlotRole[]; defFormation?: Formation; attFormation?: Formation; /** One of this side's players man-marked by the opponent. */ marked?: string; routines?: Routines; pressingPlan?: PressingPlan; pressingOverride?: boolean; pressingBase?: PressingPolicy; movementPolicy?: MovementPolicy }, away: typeof home, venue: string, mods: MatchMods = {}): LiveMatch {
+export function createLive(seed: number, home: { xi: Player[]; bench: Player[]; formation: Formation; name: string; managerKey?: string; user?: boolean; resolve?: number; tilt?: { atk: number; def: number; talk: number }; captain?: string; takers?: SetPieceTakers; instr?: Instructions; roles?: SlotRole[]; attRoles?: SlotRole[]; defRoles?: SlotRole[]; defFormation?: Formation; attFormation?: Formation; /** One of this side's players man-marked by the opponent. */ marked?: string; routines?: Routines; pressingPlan?: PressingPlan; pressingOverride?: boolean; pressingBase?: PressingPolicy; movementPolicy?: MovementPolicy; instrOn?:Record<string,OppInstr> }, away: typeof home, venue: string, mods: MatchMods = {}): LiveMatch {
   const prepare = (s: typeof home): typeof home => {
     if (s.user || s.defFormation || s.attRoles || s.defRoles) return s;
     const choice = chooseAIFormation(identityFor(s.managerKey ?? s.name), s.formation, s.xi);
@@ -126,7 +128,7 @@ export function createLive(seed: number, home: { xi: Player[]; bench: Player[]; 
   for (const p of all) if (p.tag && all.some((q) => q !== p && q.name === p.name)) players[p.id].name = pName(p);
   for (const p of home.xi) perf[p.id] = { base: 6.3 + rng.normal(0, 0.3), goals: 0, assists: 0, saves: 0, onAt: 0 };
   for (const p of away.xi) perf[p.id] = { base: 6.3 + rng.normal(0, 0.3), goals: 0, assists: 0, saves: 0, onAt: 0 };
-  const side = (s: typeof home, boost = 1, injury = 1): LiveSide => ({ formation: s.formation, xi: s.xi.map((p) => p.id), bench: s.bench.map((p) => p.id), subsUsed: 0, boost, injury, user: !!s.user, name: s.name, ...(s.user ? { transitionKnowledge: lineupTransitions(s.xi) } : {}), ...(s.managerKey ? { managerKey: s.managerKey } : {}), ...(s.resolve ? { resolve: s.resolve } : {}), ...(s.tilt ? { atk: s.tilt.atk, def: s.tilt.def, talk: s.tilt.talk } : {}), ...(s.captain ? { captain: s.captain } : {}), ...(s.takers ? { takers: s.takers } : {}), ...(s.instr ? { instr: { ...s.instr } } : {}), roles: fixRoles(s.formation, s.roles), ...normalizedPhasePlans(s), ...(s.attFormation && s.attFormation !== s.formation ? { attFormation: s.attFormation } : {}), ...(s.defFormation && s.defFormation !== s.formation ? { defFormation: s.defFormation } : {}), ...(s.marked ? { marked: s.marked } : {}), ...(s.routines ? { routines: s.routines } : {}), ...(s.pressingPlan ? { pressingPlan: resolvePressingPlan(undefined,s.pressingPlan) } : {}), ...(s.pressingOverride!==undefined?{pressingOverride:s.pressingOverride}:{}), ...(s.pressingBase?{pressingBase:{...s.pressingBase}}:{}), ...(s.movementPolicy?{movementPolicy:normalizeMovementPolicy(s.movementPolicy)}:{}) });
+  const side = (s: typeof home, boost = 1, injury = 1): LiveSide => ({ formation: s.formation, xi: s.xi.map((p) => p.id), bench: s.bench.map((p) => p.id), subsUsed: 0, boost, injury, user: !!s.user, name: s.name, ...(s.user ? { transitionKnowledge: lineupTransitions(s.xi) } : {}), ...(s.managerKey ? { managerKey: s.managerKey } : {}), ...(s.resolve ? { resolve: s.resolve } : {}), ...(s.tilt ? { atk: s.tilt.atk, def: s.tilt.def, talk: s.tilt.talk } : {}), ...(s.captain ? { captain: s.captain } : {}), ...(s.takers ? { takers: s.takers } : {}), ...(s.instr ? { instr: { ...s.instr } } : {}), roles: fixRoles(s.formation, s.roles), ...normalizedPhasePlans(s), ...(s.attFormation && s.attFormation !== s.formation ? { attFormation: s.attFormation } : {}), ...(s.defFormation && s.defFormation !== s.formation ? { defFormation: s.defFormation } : {}), ...(s.marked ? { marked: s.marked } : {}), ...(s.instrOn?{instrOn:normalizeOppositionInstructions(s.instrOn,new Set([...s.xi,...s.bench].filter(p=>p.pos!=='GK').map(p=>p.id))),oppositionDynamic:true}:{}), ...(s.routines ? { routines: s.routines } : {}), ...(s.pressingPlan ? { pressingPlan: resolvePressingPlan(undefined,s.pressingPlan) } : {}), ...(s.pressingOverride!==undefined?{pressingOverride:s.pressingOverride}:{}), ...(s.pressingBase?{pressingBase:{...s.pressingBase}}:{}), ...(s.movementPolicy?{movementPolicy:normalizeMovementPolicy(s.movementPolicy)}:{}) });
   return {
     rng: rng.state(), minute: 0, done: false, neutral: !!mods.neutral, knockout: !!mods.knockout, venue, ...(mods.derby ? { derby: mods.derby } : {}), ...(mods.conditions ? { cond: mods.conditions } : {}), ...(mods.referee ? { referee: mods.referee } : {}),
     home: side(home, mods.homeBoost, mods.homeInjury), away: side(away, mods.awayBoost, mods.awayInjury),
@@ -364,7 +366,7 @@ function scorerWeight(s: LiveSide, p: Snap) {
   const sr = phaseRoleAt(s,'attack',i);
   const w = sr ? slotShape(sr).scorer : SCORER_WEIGHT[POS_GROUP[p.pos]] ?? 1;
   const oi = s.instrOn?.[p.id];
-  return s.marked === p.id || oi === 'tight' ? w * 0.55 : oi === 'close' ? w * 0.75 : oi === 'foot' ? w * 0.88 : w;
+  return w*oppositionScorerFactor(s.marked===p.id?'tight':oi,p.fa??p.attrs);
 }
 /** Open-play conversion from an average chance, independent of the team chance-creation rate.
  * Attribute multipliers are deliberately modest because team strength already reflects ability.
@@ -494,6 +496,7 @@ export function tick(lm: LiveMatch) {
   const m = (lm.minute = Math.min(lm.added === undefined ? 90 : 90 + lm.added, lm.minute + k));
   const before: [number, number] = [lm.score[0], lm.score[1]];
   const crossed = (t: number) => m - k < t && m >= t;
+  upgradeOppositionCost(lm.home,lm.away);upgradeOppositionCost(lm.away,lm.home);
   const H = strength(lm, lm.home), A = strength(lm, lm.away);
   // computer-run sides set up at kick-off and react to the score on the hour and at 75
   if (crossed(1) || crossed(45) || crossed(60) || crossed(75) || crossed(80) || crossed(85)) for (const key of ['home', 'away'] as const) {
@@ -525,10 +528,13 @@ export function tick(lm: LiveMatch) {
   const capH = capacity(lm.home), capA = capacity(lm.away);
   const pressTargets = (s:LiveSide) => {
     const shape=phaseFormation(s,'attack'),slots=slotsOf(shape),map=shape===s.formation?undefined:shapeMap(s.formation,shape);
-    return s.xi.flatMap((id,i)=>id&&lm.players[id]?[{id,slot:slots[map?.[i]??i],attrs:lm.players[id].fa??lm.players[id].attrs,condition:lm.players[id].condition}]:[]);
+    const def=Object.values(s.instrOn??{}).includes('exploit')?phaseFormation(s,'defence'):shape,defSlots=def===shape?slots:slotsOf(def),defMap=def===shape?map:def===s.formation?undefined:shapeMap(s.formation,def);
+    return s.xi.flatMap((id,i)=>id&&lm.players[id]?[{id,slot:slots[map?.[i]??i],defSlot:defSlots[defMap?.[i]??i],attrs:lm.players[id].fa??lm.players[id].attrs,condition:lm.players[id].condition}]:[]);
   };
-  const trapH = pressingPlanEffects(lm.home.pressingPlan,lm.home.instr,lm.away.instr,capH,pressTargets(lm.away));
-  const trapA = pressingPlanEffects(lm.away.pressingPlan,lm.away.instr,lm.home.instr,capA,pressTargets(lm.home));
+  const targetsH=pressTargets(lm.home),targetsA=pressTargets(lm.away);
+  const trapH = pressingPlanEffects(lm.home.pressingPlan,lm.home.instr,lm.away.instr,capH,targetsA);
+  const trapA = pressingPlanEffects(lm.away.pressingPlan,lm.away.instr,lm.home.instr,capA,targetsH);
+  const oiH=oppositionInstructionEffects(lm.away.instrOn,targetsA,capH),oiA=oppositionInstructionEffects(lm.home.instrOn,targetsH,capA);
   const routeEffect=(s:LiveSide,other:LiveSide,pressure:number)=>{
     if(!hasAdvancedRoutes(s.instr))return advancedRouteEffects(s.instr,other.instr,[],[],pressure);
     const xi=s.xi.map(id=>id&&lm.players[id]?{attrs:lm.players[id].fa??lm.players[id].attrs,condition:lm.players[id].condition}:undefined);
@@ -538,10 +544,10 @@ export function tick(lm: LiveMatch) {
   const spH = H.sp, spA = A.sp;
   // role specials: a sweeper keeper covers a high line; a target forward feeds on wide play
   const transH = transitionModifiers(lm.home.instr, lm.home.transitionKnowledge), transA = transitionModifiers(lm.away.instr, lm.away.transitionKnowledge);
-  const defH = routeH.def * trapH.def * eH.def * transH.recovery * transitionExposure(lm.home.instr, lm.away.instr, capH) * (spH.sweeper && lm.home.instr?.line === 'high' ? 1.03 : 1), defA = routeA.def * trapA.def * eA.def * transA.recovery * transitionExposure(lm.away.instr, lm.home.instr, capA) * (spA.sweeper && lm.away.instr?.line === 'high' ? 1.03 : 1);
-  const atkH = routeH.atk * eH.atk * transH.attack * (spH.target && (lm.home.instr?.width === 'wide' || lm.home.instr?.approach === 'flanks') ? 1.015 : 1);
-  const atkA = routeA.atk * eA.atk * transA.attack * (spA.target && (lm.away.instr?.width === 'wide' || lm.away.instr?.approach === 'flanks') ? 1.015 : 1);
-  const midH = routeH.mid * routeA.oppMid * trapA.mid * H.mid * eH.mid * eA.oppMid * transA.press * pressingAdjustment(lm.away.instr, capA) * Math.pow(0.99, spA.presser), midA = routeA.mid * routeH.oppMid * trapH.mid * A.mid * eA.mid * eH.oppMid * transH.press * pressingAdjustment(lm.home.instr, capH) * Math.pow(0.99, spH.presser);
+  const defH = oiH.ownDefence * routeH.def * trapH.def * eH.def * transH.recovery * transitionExposure(lm.home.instr, lm.away.instr, capH) * (spH.sweeper && lm.home.instr?.line === 'high' ? 1.03 : 1), defA = oiA.ownDefence * routeA.def * trapA.def * eA.def * transA.recovery * transitionExposure(lm.away.instr, lm.home.instr, capA) * (spA.sweeper && lm.away.instr?.line === 'high' ? 1.03 : 1);
+  const atkH = oiH.ownAttack * routeH.atk * eH.atk * transH.attack * (spH.target && (lm.home.instr?.width === 'wide' || lm.home.instr?.approach === 'flanks') ? 1.015 : 1);
+  const atkA = oiA.ownAttack * routeA.atk * eA.atk * transA.attack * (spA.target && (lm.away.instr?.width === 'wide' || lm.away.instr?.approach === 'flanks') ? 1.015 : 1);
+  const midH = oiA.oppMid * routeH.mid * routeA.oppMid * trapA.mid * H.mid * eH.mid * eA.oppMid * transA.press * pressingAdjustment(lm.away.instr, capA) * Math.pow(0.99, spA.presser), midA = oiH.oppMid * routeA.mid * routeH.oppMid * trapH.mid * A.mid * eA.mid * eH.oppMid * transH.press * pressingAdjustment(lm.home.instr, capH) * Math.pow(0.99, spH.presser);
   const reds = (s: LiveSide) => s.xi.filter((x) => !x).length;
   const redH = Math.pow(0.82, reds(lm.home)), redA = Math.pow(0.82, reds(lm.away));
   const tH = lm.home, tA = lm.away;
@@ -554,8 +560,8 @@ export function tick(lm: LiveMatch) {
   const shotVolumes = [tacticalShotVolume(lm.home.instr, lm.away.instr), tacticalShotVolume(lm.away.instr, lm.home.instr)];
   const press = [clamp(attH, 0.6, 1.6), clamp(attA, 0.6, 1.6)] as const;
   lm.stats.possession += clamp(50 + (midH - midA) * 0.45 + rng.normal(2, 6), 25, 75) * k;
-  lm.stats.passAcc[0] += clamp(72 + (H.mid - 100) * 0.25 + passingPressure(lm.home.instr, lm.away.instr, capA) + trapA.pass + routeH.pass + rng.normal(0, 3), 55, 95) * k;
-  lm.stats.passAcc[1] += clamp(72 + (A.mid - 100) * 0.25 + passingPressure(lm.away.instr, lm.home.instr, capH) + trapH.pass + routeA.pass + rng.normal(0, 3), 55, 95) * k;
+  lm.stats.passAcc[0] += clamp(72 + (H.mid - 100) * 0.25 + passingPressure(lm.home.instr, lm.away.instr, capA) + trapA.pass + oiA.oppPass + routeH.pass + rng.normal(0, 3), 55, 95) * k;
+  lm.stats.passAcc[1] += clamp(72 + (A.mid - 100) * 0.25 + passingPressure(lm.away.instr, lm.home.instr, capH) + trapH.pass + oiH.oppPass + routeA.pass + rng.normal(0, 3), 55, 95) * k;
 
   (['home', 'away'] as const).forEach((key, si) => {
     const s = lm[key], other = lm[key === 'home' ? 'away' : 'home'];
@@ -701,8 +707,7 @@ export function tick(lm: LiveMatch) {
       }
     }
     // closing a player down means more fouls; a shout can fire players up or calm them
-    const closing = Object.values(other.instrOn ?? {}).filter((x) => x === 'close').length;
-    const hard = (1 + 0.06 * ((si === 0 ? H : A).sp.tacklers)) * (s.shout ? s.shout.fouls : 1) * (1 + closing * 0.08) * we.fouls;
+    const hard = (1 + 0.06 * ((si === 0 ? H : A).sp.tacklers)) * (s.shout ? s.shout.fouls : 1) * (si===0?oiH.fouls:oiA.fouls) * we.fouls;
     if (s.shout && m >= s.shout.until) { s.boost = Math.round((s.boost / s.shout.factor) * 10000) / 10000; delete s.shout; }
     // Bookings are outcomes of fouls, not independent incidents.
     if (rng.chance((lm.derby ? 15 : 11) * ef.fouls * hard * per)) {
@@ -745,7 +750,7 @@ export function tick(lm: LiveMatch) {
       if (!id) continue;
       const p = lm.players[id];
       const pp = phaseRoleAt(s,'defence',i)?.pi?.press;
-      p.condition = Math.max(20, p.condition - (0.26 + (20 - p.attrs.Stamina) * 0.012) * ef.fatigue * (si===0?trapH.fatigue:trapA.fatigue) * (pp === 'more' ? 1.2 : pp === 'less' ? 0.9 : 1) * k * we.fatigue);
+      p.condition = Math.max(20, p.condition - (0.26 + (20 - p.attrs.Stamina) * 0.012) * ef.fatigue * (si===0?trapH.fatigue*oiH.fatigue:trapA.fatigue*oiA.fatigue) * (pp === 'more' ? 1.2 : pp === 'less' ? 0.9 : 1) * k * we.fatigue);
     }
     // Computer sides use the three legal substitution windows (60', 70', 80').
     // The first two windows can include a double change; the final window uses the last available slot.
@@ -955,11 +960,11 @@ export const SHOUTS: Array<{ kind: ShoutKind; label: string; desc: string }> = [
   { kind: 'calm', label: 'Calm down', desc: 'Protects a late lead and cools tempers; flat when chasing a game.' },
   { kind: 'focus', label: 'Focus', desc: 'Concentration for the closing stages: best late on.' },
 ];
-export type OppInstr = 'tight' | 'close' | 'foot';
 export const OPP_INSTR: Array<{ id: OppInstr; label: string; desc: string }> = [
   { id: 'tight', label: 'Tight-mark', desc: 'Far fewer chances for him; one of ours is tied up (a small cost).' },
-  { id: 'close', label: 'Close down', desc: 'Fewer chances for him; more fouls from us.' },
-  { id: 'foot', label: 'Show onto weaker foot', desc: 'A smaller cut in his threat, at no cost.' },
+  { id: 'close', label: 'Close down', desc: 'Press his receiving and passing; costs energy and increases foul risk.' },
+  { id: 'foot', label: 'Show onto weaker foot', desc: 'Limit his technical options. Footedness is not modeled yet; technique is a proxy.' },
+  { id: 'exploit', label: 'Target weak defender', desc: 'Focus attacks on his defensive weakness, risking exposure elsewhere.' },
 ];
 export const SHOUT_EVERY = 10, SHOUT_LASTS = 10;
 
@@ -986,16 +991,22 @@ export function shout(lm: LiveMatch, key: SideKey, kind: ShoutKind): string | nu
   return text;
 }
 
-/** Sets (or clears) an opposition instruction on one of their players (two at most). Tight-marking costs a little. */
+/** Migrate old in-progress touchline instruction costs once. New costs are evaluated only for active targets. */
+function upgradeOppositionCost(us:LiveSide,them:LiveSide){
+  if(them.oppositionDynamic||!them.instrOn)return;
+  const tight=Object.values(them.instrOn).filter(mode=>mode==='tight').length;
+  if(tight)us.boost=Math.round(us.boost/Math.pow(.995,tight)*10000)/10000;
+  them.oppositionDynamic=true;
+}
+/** Sets or clears an opposition instruction; unavailable targets have no match effect. */
 export function setOppInstr(lm: LiveMatch, key: SideKey, playerId: string, instr: OppInstr | null): string | null {
   const us = lm[key], them = lm[key === 'home' ? 'away' : 'home'];
+  upgradeOppositionCost(us,them);
   const cur = { ...(them.instrOn ?? {}) };
-  const had = cur[playerId];
-  if (instr && !had && Object.keys(cur).length >= 2) return 'Two opposition instructions at most.';
-  if (had === 'tight') us.boost = Math.round((us.boost / 0.995) * 10000) / 10000;
+  if(instr&&(!OPP_INSTR_IDS.includes(instr)||!onPitch(them).includes(playerId)||POS_GROUP[lm.players[playerId]?.pos]==='GK'))return 'Choose an opposition outfield player.';
+  if (instr && !cur[playerId] && Object.keys(cur).length >= OPP_INSTRUCTION_LIMIT) return 'Two opposition instructions at most.';
   if (instr) cur[playerId] = instr; else delete cur[playerId];
-  if (instr === 'tight') us.boost = Math.round(us.boost * 0.995 * 10000) / 10000;
-  them.instrOn = cur;
+  them.instrOn = cur;them.oppositionDynamic=true;
   return null;
 }
 

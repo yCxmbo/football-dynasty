@@ -1,4 +1,5 @@
-import {createAutomation,evaluateAutomation,pauseAutomation,manualAutomation,recordAutomationMinute,resolvedAutomationPhases,snapshotAutomationPhases,type AutomationPlan,type LiveAutomation} from './tactical-automation';
+import {recordTacticalPeriod} from './tactical-performance';
+import {createAutomation,evaluateAutomation,pauseAutomation,manualAutomation,recordAutomationMinute,remapAutomationXi,resolvedAutomationPhases,snapshotAutomationPhases,type AutomationPlan,type LiveAutomation} from './tactical-automation';
 import { positionalMovement, normalizeMovementPolicy, type MovementPolicy } from './positional-movement';
 import { roleMovement } from './role-movement';
 import { effectOf, styleFactor, WEATHER_WORD, type Conditions } from './weather';
@@ -136,7 +137,7 @@ export function createLive(seed: number, home: { xi: Player[]; bench: Player[]; 
     score: [0, 0], events: [{ minute: 0, order: 0, type: 'whistle', text: (mods.derby ? `Derby day: ${mods.derby}. Kick-off at ${venue}, and the noise is deafening.` : mods.neutral ? 'Kick-off at the national stadium.' : `Kick-off at ${venue}.`) + (mods.conditions && mods.conditions.weather !== 'clear' && mods.conditions.weather !== 'cloudy' ? ` ${WEATHER_WORD[mods.conditions.weather]}, ${mods.conditions.temp}°C, ${mods.conditions.pitch} pitch.` : '') + (mods.referee ? ` Referee: ${mods.referee.name}.` : '') }], order: 1,
     stats: { shots: [0, 0], onTarget: [0, 0], xg: [0, 0], corners: [0, 0], fouls: [0, 0], possession: 0, passAcc: [0, 0] },
     players, perf, sideOf,
-    ...(home.user || away.user ? { analysis: { xg: [[0, 0]], chances: [], setPieceOutcomes: [] } as MatchAnalysis } : {}),
+    ...(home.user || away.user ? { analysis: { xg: [[0, 0]], chances: [], setPieceOutcomes: [], tacticalPeriods: [[],[]] } as MatchAnalysis } : {}),
   };
 }
 
@@ -493,6 +494,9 @@ function applyAutomationPhases(s:LiveSide,rule?:import('./tactical-automation').
   const state=s.automation;if(!state?.phaseBase)return false;
   const next=resolvedAutomationPhases(s,state.phaseBase,rule);
   if(JSON.stringify(snapshotAutomationPhases(s))===JSON.stringify(next))return false;
+  const target=next.baseFormation??s.formation;
+  if(target!==s.formation){s.xi=remapAutomationXi(s.xi,state.phaseBase.baseFormation??s.formation,s.formation,target);s.formation=target;}
+  s.roles=next.baseRoles??s.roles;
   s.attFormation=next.attFormation;s.defFormation=next.defFormation;s.attRoles=next.attRoles;s.defRoles=next.defRoles;
   strengthCache.delete(s);staticCache.delete(s);
   return true;
@@ -529,9 +533,10 @@ export function tick(lm: LiveMatch) {
   const rng = createRng(lm.rng);
   // computer-only matches step two minutes at a time (each chance scaled to match); yours go minute by minute
   const k = lm.step ?? 1, per = k / MATCH_MINUTES;
+  const previousMinute=lm.minute;
   const m = (lm.minute = Math.min(lm.added === undefined ? 90 : 90 + lm.added, lm.minute + k));
   const before: [number, number] = [lm.score[0], lm.score[1]];
-  const beforeAutomationXg=lm.analysis&&(lm.home.automation?.enabled||lm.away.automation?.enabled)?[...lm.stats.xg]:undefined;
+  const beforeAutomationXg=lm.analysis&&(lm.analysis.tacticalPeriods||lm.home.automation?.enabled||lm.away.automation?.enabled)?[...lm.stats.xg]:undefined;
   const crossed = (t: number) => m - k < t && m >= t;
   upgradeOppositionCost(lm.home,lm.away);upgradeOppositionCost(lm.away,lm.home);
   let H = strength(lm, lm.home), A = strength(lm, lm.away);
@@ -804,10 +809,12 @@ export function tick(lm: LiveMatch) {
   });
 
   if(lm.analysis&&beforeAutomationXg)for(const si of [0,1] as const){
-    const state=(si===0?lm.home:lm.away).automation;
+    const side=si===0?lm.home:lm.away,state=side.automation;
+    const outcome={goalsFor:lm.score[si]-before[si],goalsAgainst:lm.score[1-si]-before[1-si],xgFor:lm.stats.xg[si]-beforeAutomationXg[si],xgAgainst:lm.stats.xg[1-si]-beforeAutomationXg[1-si]};
+    if(side.user&&lm.analysis.tacticalPeriods)recordTacticalPeriod(lm.analysis.tacticalPeriods[si],{base:side.formation,attack:phaseFormation(side,'attack'),defence:phaseFormation(side,'defence')},previousMinute+1,m,outcome);
     if(state?.enabled&&state.active!==null){
       const periods=lm.analysis.automationPeriods??=[[],[]];
-      recordAutomationMinute(periods[si],state,m,{goalsFor:lm.score[si]-before[si],goalsAgainst:lm.score[1-si]-before[1-si],xgFor:lm.stats.xg[si]-beforeAutomationXg[si],xgAgainst:lm.stats.xg[1-si]-beforeAutomationXg[1-si]});
+      recordAutomationMinute(periods[si],state,m,outcome);
     }
   }
   if (lm.analysis) lm.analysis.xg.push([Math.round(lm.stats.xg[0] * 100) / 100, Math.round(lm.stats.xg[1] * 100) / 100]);

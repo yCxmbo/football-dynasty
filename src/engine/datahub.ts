@@ -7,7 +7,7 @@ export interface MatchLine { id: string; n: number; opp: string; home: boolean; 
 export interface SourceLine { src: ChanceSource; chances: number; goals: number; chancesA: number; goalsA: number }
 export interface PlayerLine { id: string; name: string; pos: string; apps: number; minutes: number; rating: number; goals: number; assists: number }
 
-const SOURCES: ChanceSource[] = ['open', 'counter', 'corner', 'free kick', 'penalty'];
+const SOURCES: ChanceSource[] = ['open', 'counter', 'corner', 'free kick', 'penalty', 'throw-in'];
 
 export function dataHub(s: GameState) {
   const us = s.userClubId;

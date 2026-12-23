@@ -106,7 +106,9 @@ Build on existing advanceDay/newDay rather than replacing them blindly.
 - [x] Live tactical changes and substitutions; per-tactic conditional match plans with up to three ordered score/time/context rules, opt-in, live status and manual override (CI pending).
 - [x] Custom instruction bundles using the full team instruction catalogue; preserve unspecified baseline settings, portable validated responses and match-analysis history of active rules with observed goals/xG (CI pending).
 - [x] Conditional in-possession and out-of-possession formations with optional slot-specific role/duty overrides, current XI unchanged; baseline restoration and portable custom formation references (CI pending).
-- [ ] Conditional base formation remapping, comparison across multiple matches and calibration of automatic decisions.
+- [x] Conditional base formation and slot-role remapping anchored to the baseline shape; retain current players and vacancies, restore positions, support custom shape import and match history (CI pending).
+- [x] Multi-match tactical performance comparisons: actual base/phase usage, goals and xG per 90, response groups, sample coverage and competitive match windows (CI pending).
+- [ ] Long-term calibration of automated decisions, score-state/opposition-adjusted comparisons and multi-season tactical archives.
 - [ ] Tactical training sessions for individual roles, phase shapes, team familiarity and set-piece routines; connect to daily training and workload.
 
 ### 3.3. Tactical analysis and coaching — high/medium priority

@@ -18,8 +18,8 @@ export type AutomationScore=typeof AUTOMATION_SCORES[number]['value'];
 export type AutomationContext=typeof AUTOMATION_CONTEXTS[number]['value'];
 export type AutomationAction=typeof AUTOMATION_ACTIONS[number]['value'];
 export interface AutomationPhaseOverride {formation:Formation;roles?:Array<{slot:number;role:string;duty:Duty}>}
-export interface AutomationPhases {attack?:AutomationPhaseOverride;defence?:AutomationPhaseOverride}
-export interface AutomationPhaseBase extends PhaseRolePlan {attFormation?:Formation;defFormation?:Formation}
+export interface AutomationPhases {base?:AutomationPhaseOverride;attack?:AutomationPhaseOverride;defence?:AutomationPhaseOverride}
+export interface AutomationPhaseBase extends PhaseRolePlan {baseFormation?:Formation;baseRoles?:SlotRole[];attFormation?:Formation;defFormation?:Formation}
 export interface AutomationRule {after:number;score:AutomationScore;context:AutomationContext;action:AutomationAction;change?:Partial<Instructions>;phases?:AutomationPhases}
 export interface AutomationPlan {enabled:boolean;rules:AutomationRule[]}
 export interface AutomationSituation {minute:number;goalDiff:number;condition:number;opponentPress?:Instructions['press'];opponentLine?:Instructions['line'];players:number;opponentPlayers:number}
@@ -58,33 +58,52 @@ export function normalizeAutomationPhases(raw:unknown):AutomationPhases|undefine
   if(!record(raw))return;
   const out:AutomationPhases={};
   for(const key of Object.keys(raw)){
-    if(key!=='attack'&&key!=='defence')return;
+    if(key!=='base'&&key!=='attack'&&key!=='defence')return;
     const phase=normalizePhase(raw[key]);if(!phase)return;
     out[key]=phase;
   }
   return out;
 }
 export function automationFormations(plan?:AutomationPlan):Formation[]{
-  return (normalizeAutomation(plan)?.rules??[]).flatMap(r=>[r.phases?.attack?.formation,r.phases?.defence?.formation].filter((v):v is Formation=>!!v));
+  return (normalizeAutomation(plan)?.rules??[]).flatMap(r=>[r.phases?.base?.formation,r.phases?.attack?.formation,r.phases?.defence?.formation].filter((v):v is Formation=>!!v));
 }
 export function snapshotAutomationPhases(s:PhaseRoleSource):AutomationPhaseBase{
-  return {attFormation:s.attFormation,defFormation:s.defFormation,attRoles:s.attRoles?structuredClone(s.attRoles):undefined,defRoles:s.defRoles?structuredClone(s.defRoles):undefined};
+  return {baseFormation:s.formation,baseRoles:fixRoles(s.formation,s.roles),attFormation:s.attFormation,defFormation:s.defFormation,attRoles:s.attRoles?structuredClone(s.attRoles):undefined,defRoles:s.defRoles?structuredClone(s.defRoles):undefined};
+}
+/** A reversible mapping anchored to the original formation. Only currently occupied slots move:
+ * substitutions and vacancies carry through every transition, without storing a stale XI. */
+export function remapAutomationXi<T>(xi:readonly T[],anchor:Formation,from:Formation,to:Formation):T[]{
+  if(from===to)return [...xi];
+  const fromMap=shapeMap(anchor,from),toMap=shapeMap(anchor,to),next:T[]=[];
+  fromMap.forEach((slot,i)=>{next[toMap[i]]=xi[slot];});
+  return next;
+}
+function mappedRoles(from:Formation,to:Formation,prior:SlotRole[],overrides?:AutomationPhaseOverride['roles']):SlotRole[]{
+  const mapped:SlotRole[]=[];
+  shapeMap(from,to).forEach((j,i)=>{mapped[j]=prior[i];});
+  const next=fixRoles(to,mapped);
+  for(const r of overrides??[])next[r.slot]={role:r.role,duty:r.duty};
+  return next;
 }
 /** Map the baseline phase roles to the selected shape, then apply only explicitly chosen roles. */
 export function automationPhaseRoles(base:PhaseRoleSource,phase:RolePhase,override:AutomationPhaseOverride):SlotRole[]{
-  const old=phaseFormation(base,phase),prior=phaseRolePlan(base,phase),mapped:SlotRole[]=[];
-  shapeMap(old,override.formation).forEach((j,i)=>{mapped[j]=prior[i];});
-  const next=fixRoles(override.formation,mapped);
-  for(const r of override.roles??[])next[r.slot]={role:r.role,duty:r.duty};
-  return next;
+  return mappedRoles(phaseFormation(base,phase),override.formation,phaseRolePlan(base,phase),override.roles);
 }
 export function resolvedAutomationPhases(source:PhaseRoleSource,baseline:AutomationPhaseBase,rule?:AutomationRule):AutomationPhaseBase{
-  // Explicit undefined fields matter after JSON reload: an absent baseline field means the base shape.
-  const base:PhaseRoleSource={formation:source.formation,roles:source.roles,attFormation:baseline.attFormation,defFormation:baseline.defFormation,attRoles:baseline.attRoles,defRoles:baseline.defRoles},out=snapshotAutomationPhases(base);
+  // Legacy phase-only runtime saves have no base snapshot, but their base shape never changed.
+  const base:PhaseRoleSource={formation:baseline.baseFormation??source.formation,roles:baseline.baseRoles??source.roles,attFormation:baseline.attFormation,defFormation:baseline.defFormation,attRoles:baseline.attRoles,defRoles:baseline.defRoles};
+  const out=snapshotAutomationPhases(base),override=rule?.phases?.base;
+  const target=override?.formation??base.formation;
+  out.baseFormation=target;
+  if(override)out.baseRoles=mappedRoles(base.formation,target,fixRoles(base.formation,base.roles),override.roles);
   for(const phase of ['attack','defence'] as const){
-    const override=rule?.phases?.[phase];if(!override)continue;
-    if(phase==='attack'){out.attFormation=override.formation===base.formation?undefined:override.formation;out.attRoles=automationPhaseRoles(base,phase,override);}
-    else{out.defFormation=override.formation===base.formation?undefined:override.formation;out.defRoles=automationPhaseRoles(base,phase,override);}
+    const change=rule?.phases?.[phase],configured=phase==='attack'?base.attFormation:base.defFormation;
+    // Explicit baseline phase shapes stay fixed. Phases following the base follow the new base.
+    const shape=change?.formation??configured??target;
+    const prior=phase==='attack'?base.attRoles:base.defRoles;
+    const roles=change?automationPhaseRoles(base,phase,change):prior&&shape!==phaseFormation(base,phase)?mappedRoles(phaseFormation(base,phase),shape,prior):prior?structuredClone(prior):undefined;
+    if(phase==='attack'){out.attFormation=shape===target?undefined:shape;out.attRoles=roles;}
+    else{out.defFormation=shape===target?undefined:shape;out.defRoles=roles;}
   }
   return out;
 }

@@ -109,7 +109,8 @@ Build on existing advanceDay/newDay rather than replacing them blindly.
 - [x] Conditional base formation and slot-role remapping anchored to the baseline shape; retain current players and vacancies, restore positions, support custom shape import and match history (CI pending).
 - [x] Multi-match tactical performance comparisons: actual base/phase usage, goals and xG per 90, response groups, sample coverage and competitive match windows (CI pending).
 - [ ] Long-term calibration of automated decisions, score-state/opposition-adjusted comparisons and multi-season tactical archives.
-- [ ] Tactical training sessions for individual roles, phase shapes, team familiarity and set-piece routines; connect to daily training and workload.
+- [x] Phase-specific player formation rehearsal, assigned attack/defence role and duty training, bounded phase performance effects, fatigue-adjusted gains and actual daily tactical sessions in independent careers (CI pending).
+- [ ] Daily set-piece and transition rehearsals, dedicated session allocation and squad-level familiarity calibration.
 
 ### 3.3. Tactical analysis and coaching — high/medium priority
 

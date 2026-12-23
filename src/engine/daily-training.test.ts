@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { newGame, advanceDay, today } from './game';
 import { defaultTraining } from './training';
 import { applyDailyTraining, dailyTrainingLoad } from './daily-training';
+import {phaseKnowledge,phaseShapeKnowledge} from './phase-familiarity';
 import { squadOf } from './index';
 
 const opts = { seed: 73, userClubId: 'ash', managerName: 'Training', currency: 'EUR' as const, experimentalIndependentRollover: true };
@@ -33,6 +34,23 @@ describe('daily training workload', () => {
     const before = squadOf(loaded, 'ash').map(p => p.trainingFatigue);
     expect(applyDailyTraining(loaded, 'ash', date, squadOf(loaded, 'ash'))).toBe(false);
     expect(squadOf(loaded, 'ash').map(p => p.trainingFatigue)).toEqual(before);
+  });
+  it('rehearses only actual tactical days, not match or recovery days',()=>{
+    const s=newGame(opts),squad=squadOf(s,'ash'),p=squad.find(p=>p.squad==='First team')!;
+    p.injuredFor=0;
+    s.training.week={Mon:['tactical'],Tue:['tactical'],Wed:['tactical'],Thu:['tactical'],Fri:['tactical'],Sat:['tactical'],Sun:['tactical']};
+    s.fixtures=[];
+    const shape=s.attFormation??s.formation,initial=phaseShapeKnowledge(phaseKnowledge(p),'attack',shape);
+    expect(applyDailyTraining(s,'ash','2026-08-03',squad)).toBe(true);
+    const learned=phaseShapeKnowledge(phaseKnowledge(p),'attack',shape);
+    expect(learned).toBeGreaterThan(initial);
+    expect(applyDailyTraining(s,'ash','2026-08-03',squad)).toBe(false);
+    s.fixtures=[{id:'match',date:'2026-08-04',matchday:1,homeId:'ash',awayId:'other',comp:'league',round:'League'}];
+    expect(applyDailyTraining(s,'ash','2026-08-04',squad)).toBe(true);
+    expect(phaseShapeKnowledge(phaseKnowledge(p),'attack',shape)).toBe(learned);
+    s.fixtures[0].result={score:[0,0]} as typeof s.fixtures[0]['result'];
+    expect(applyDailyTraining(s,'ash','2026-08-05',squad)).toBe(true);
+    expect(phaseShapeKnowledge(phaseKnowledge(p),'attack',shape)).toBe(learned);
   });
   it('executes scheduled workload in live experimental progression only', () => {
     const s = newGame(opts);

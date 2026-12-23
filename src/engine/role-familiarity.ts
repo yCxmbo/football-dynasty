@@ -1,6 +1,9 @@
+import {attackingShare} from './movement-training';
+import {phaseFormation,phaseRolePlan} from './phase-roles';
+import {shapeMap} from './match';
 import { trainingLearningFactor } from './training-load';
 import type { GameState, Player } from './types';
-import { ROLE_BY_ID, fixRoles, type SlotRole } from './roles';
+import { ROLE_BY_ID, type SlotRole } from './roles';
 import { fitFor, slotsOf } from './match';
 export type RoleKnowledge = NonNullable<Player['roleKnowledge']>;
 export function roleKnowledge(p: Player): RoleKnowledge | undefined {
@@ -18,24 +21,29 @@ export function learnRole(p: Player, r: SlotRole, gain: number) {
   k.duties[key] = Math.min(100, (k.duties[key] ?? 50) + gain);
   p.roleKnowledge = k;
 }
-export function roleTrainingWeek(s: GameState, squad: Player[]) {
-  const count = Object.values(s.training.week).flat().filter(x => x === 'tactical').length;
-  const gain = Math.min(4, count) * ({low:0.8,normal:1,high:1.2}[s.training.intensity]);
-  if (!gain) return;
-  const roles = fixRoles(s.formation, s.roles), slots = slotsOf(s.formation);
-  for (const p of squad) {
-    if (p.clubId !== s.userClubId || p.squad !== 'First team' || p.injuredFor > 0) continue;
-    const focus = s.training.focus[p.id];
-    const explicit = focus?.startsWith('role:') ? ROLE_BY_ID[focus.slice(5)] : undefined;
-    const candidates = slots.map((slot,i)=>({r:roles[i],fit:fitFor(p,slot)})).filter(x => x.fit >= 0.9 && (!explicit || x.r.role === explicit.id)).sort((a,b)=>b.fit-a.fit);
-    const selected = candidates[0];
-    const readiness = 0.5 + Math.max(0, Math.min(100,p.condition ?? 100))/200;
-    if (selected) learnRole(p, selected.r, gain * readiness * trainingLearningFactor(s.training,p));
-    else if (explicit && explicit.slots.some(slot => fitFor(p,slot as Parameters<typeof fitFor>[1]) >= 0.9)) {
-      // A focused role outside the current formation learns the role, not an invented duty.
-      const k = roleKnowledge(p) ?? { clubId:p.clubId,roles:{},duties:{} };
-      k.roles[explicit.id] = Math.min(100,(k.roles[explicit.id] ?? 50)+gain*readiness*trainingLearningFactor(s.training,p));
-      p.roleKnowledge=k;
+export function roleTrainingWeek(s:GameState,squad:Player[],fraction=1){
+  const count=Object.values(s.training.week).flat().filter(x=>x==='tactical').length;
+  const gain=Math.min(4,count)*({low:.8,normal:1,high:1.2}[s.training.intensity])*Math.max(0,Math.min(1,fraction));
+  if(!gain)return;
+  const active=s.tactics?.slots[s.tactics.active],source={formation:s.formation,attFormation:s.attFormation,defFormation:s.defFormation,roles:s.roles,attRoles:active?.attRoles,defRoles:active?.defRoles};
+  const share=attackingShare(s),plans=(['attack','defence'] as const).map(phase=>{
+    const formation=phaseFormation(source,phase);
+    return {phase,roles:phaseRolePlan(source,phase),slots:slotsOf(formation),map:shapeMap(s.formation,formation),share:phase==='attack'?share:1-share};
+  });
+  for(const p of squad){
+    if(p.clubId!==s.userClubId||p.squad!=='First team'||p.injuredFor>0)continue;
+    const focus=s.training.focus[p.id],explicit=focus?.startsWith('role:')?ROLE_BY_ID[focus.slice(5)]:undefined;
+    const baseIndex=s.lineup?.indexOf(p.id)??-1;
+    const readiness=.5+Math.max(0,Math.min(100,p.condition??100))/200,points=gain*readiness*trainingLearningFactor(s.training,p);
+    for(const plan of plans){
+      const assigned=baseIndex>=0?plan.map[baseIndex]:undefined;
+      const candidates=plan.slots.map((slot,i)=>({r:plan.roles[i],fit:fitFor(p,slot),assigned:i===assigned})).filter(x=>x.fit>=.9&&(!explicit||x.r.role===explicit.id)).sort((a,b)=>Number(b.assigned)-Number(a.assigned)||b.fit-a.fit);
+      const selected=candidates[0],amount=points*plan.share;
+      if(selected)learnRole(p,selected.r,amount);
+      else if(explicit&&explicit.slots.some(slot=>fitFor(p,slot as Parameters<typeof fitFor>[1])>=.9)){
+        const k=roleKnowledge(p)??{clubId:p.clubId,roles:{},duties:{}};
+        k.roles[explicit.id]=Math.min(100,(k.roles[explicit.id]??50)+amount);p.roleKnowledge=k;
+      }
     }
   }
 }

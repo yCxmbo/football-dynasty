@@ -93,9 +93,9 @@ export function developStep(rng: Rng, p: Player, share: number, factor: number, 
 /** Weekly side effects of the user's plan: training injuries and morale. Returns messages. */
 export function trainingWeek(rng: Rng, s: GameState, squad: Player[], dailyWorkload = false): string[] {
   if (!dailyWorkload) trainingLoadWeek(s.training, squad);
-  movementTrainingWeek(s, squad);
+  // Independent careers rehearse only sessions that actually take place on each date.
+  if(!dailyWorkload){movementTrainingWeek(s,squad);roleTrainingWeek(s,squad);}
   transitionTrainingWeek(s, squad);
-  roleTrainingWeek(s, squad);
   setPieceTrainingWeek(s, squad);
   oppositionTrainingWeek(s, squad);
   const e = effects(s.training);

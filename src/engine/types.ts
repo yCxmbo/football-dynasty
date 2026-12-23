@@ -62,6 +62,8 @@ export interface Player {
   roleKnowledge?: { clubId: string; roles: Record<string, number>; duties: Record<string, number> };
   transitionKnowledge?: { clubId: string; counter: number; recovery: number; press: number };
   tacticalKnowledge?: { clubId: string; formations: Record<string, number> };
+  /** Separate rehearsal knowledge for each phase; does not carry to a new club. */
+  phaseKnowledge?: {clubId:string;attack:Record<string,number>;defence:Record<string,number>};
   suspendedFor: number; // matchdays
   yellowCards: number;
   captain?: boolean;

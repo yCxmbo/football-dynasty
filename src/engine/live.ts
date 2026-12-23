@@ -10,6 +10,7 @@ export type {OppInstr} from './opposition-plan';
 import { restartAttackFactor, restartDefenceFactor, restartReceiverFactor, restartCounterFactor } from './restart-layout';
 import { aerial, cornerFactor, cornerRecipientWeight, cornerExecution, defensiveCornerFactor, cornerCounterRisk, counterRisk, freeKickFactor, freeKickRecipientWeight, freeKickExecution, defensiveFreeKickFactor, throwInProfile, throwReceiverWeight, orderedTakers, specialistReceiverFactor, specialistDefenceFactor, specialistCounterCover, DEFAULT_ROUTINES, routineKey, routineLearningFactor, cornerRoutineForSide, hasCornerVariants, restartRoutineForSide, hasRestartVariants, hasAttackingThrowRoutine, type CornerSide, type RoutineKind, type Routines } from './routines';
 import { partnershipMap, unitCohesion, type PartnershipMap } from './partnerships';
+import {phaseKnowledge,phaseReadiness,phaseReadinessFactor,type PhaseKnowledge} from './phase-familiarity';
 import { learnedRoleFactor, roleKnowledge, type RoleKnowledge } from './role-familiarity';
 import { normalizedPhasePlans, phaseFormation, phaseRoleAt, phaseRoleField, phaseRolesInXiOrder, type PhaseRolePlan, type RolePhase } from './phase-roles';
 import { bestRoles, fixRoles, instrEffect, ROLE_BY_ID, roleFactor, roleStars, slotShape, type SlotRole } from './roles';
@@ -33,6 +34,7 @@ const KEY_ATTRS = ['Finishing', 'Passing', 'Aggression', 'Composure', 'Penalties
 export interface Snap {
   partnerships?: PartnershipMap;
   roleKnowledge?: RoleKnowledge;
+  phaseKnowledge?:PhaseKnowledge;
   id: string; name: string; number: number; pos: string; positions: Player['positions']; ability: number; morale: Player['morale'];
   attrs: Record<(typeof KEY_ATTRS)[number], number>; injuryProneness: number; condition: number;
   /** Character: big-match temperament, this match's form (consistency), a leader, a hothead. */ bigMatches?: number; form?: number; leader?: boolean; hothead?: boolean;
@@ -56,6 +58,7 @@ export const snap = (p: Player): Snap => ({
   rs: {}, fa: p.attributes,
   ...(partnershipMap(p) ? { partnerships: { ...partnershipMap(p) } } : {}),
   ...(roleKnowledge(p) ? { roleKnowledge: structuredClone(roleKnowledge(p)) } : {}),
+  ...(phaseKnowledge(p)?{phaseKnowledge:structuredClone(phaseKnowledge(p))}:{}),
 });
 
 /** A player's suitability for a role, cached on his match snapshot. */
@@ -181,7 +184,7 @@ export function liveTacticalStrength(lm:LiveMatch,key:SideKey) { return strength
 /** The parts of a side's strength that only change with its eleven, roles or formation: each slot's value before
     fatigue, its share of each unit, role bonuses, specials and the captain. */
 interface PhaseStrength { base: number[]; cw: [number[],number[],number[]]; wsum: [number,number,number]; bonus: [number,number,number]; movement: ReturnType<typeof roleMovement>; gkBase: number }
-interface StaticStrength { attackPhase?: PhaseStrength; defencePhase?: PhaseStrength; cohesion: ReturnType<typeof unitCohesion>; movement: ReturnType<typeof roleMovement>; attackingFit?: number; out?: { ratio: number[]; depth: number }; base: number[]; cw: [number[], number[], number[]]; wsum: [number, number, number]; bonus: [number, number, number]; gkBase: number; leaderOn: boolean; L: number; defIdx: number[]; sp: ReturnType<typeof roleSpecials> }
+interface StaticStrength { attackReadiness?:number;defenceReadiness?:number; attackPhase?: PhaseStrength; defencePhase?: PhaseStrength; cohesion: ReturnType<typeof unitCohesion>; movement: ReturnType<typeof roleMovement>; attackingFit?: number; out?: { ratio: number[]; depth: number }; base: number[]; cw: [number[], number[], number[]]; wsum: [number, number, number]; bonus: [number, number, number]; gkBase: number; leaderOn: boolean; L: number; defIdx: number[]; sp: ReturnType<typeof roleSpecials> }
 const staticCache = new WeakMap<LiveSide, { xi: Array<string | null>; roles?: SlotRole[]; formation: Formation; def?: Formation; att?: Formation; val: StaticStrength }>();
 function staticStrength(lm: LiveMatch, s: LiveSide): StaticStrength {
   const c = staticCache.get(s);
@@ -268,6 +271,7 @@ function staticStrength(lm: LiveMatch, s: LiveSide): StaticStrength {
   const cap = captainOnPitch(lm, s);
   const val: StaticStrength = {
     attackPhase, defencePhase,
+    ...(s.user?{attackReadiness:phaseReadinessFactor(phaseReadiness(s.xi.flatMap(id=>id&&lm.players[id]?[lm.players[id].phaseKnowledge]:[]),'attack',phaseFormation(s,'attack'))),defenceReadiness:phaseReadinessFactor(phaseReadiness(s.xi.flatMap(id=>id&&lm.players[id]?[lm.players[id].phaseKnowledge]:[]),'defence',phaseFormation(s,'defence')))}:{}),
     cohesion: unitCohesion(s.formation, s.xi, Object.fromEntries(s.xi.filter((id): id is string => !!id).map(id => [id, lm.players[id].partnerships]))),
     movement: plannedMovement??roleMovement(roles.map((role, i) => s.xi[i] ? role : undefined)), attackingFit, out, base, cw, wsum, bonus, gkBase: pre(s.xi[0], 0) * roleFactor(gkStars) * learnedRoleFactor(s.xi[0] ? lm.players[s.xi[0]].roleKnowledge : undefined, roles[0]),
     leaderOn: s.xi.some((id) => id && lm.players[id].leader), L: cap ? cap.attrs.Leadership : 10,
@@ -318,7 +322,7 @@ function computeStrength(lm: LiveMatch, s: LiveSide) {
     const phaseMid=(p:PhaseStrength)=>unit(1,p)*p.movement.midfield*(1+st.cohesion.midfield*0.01);
     mid=((ap?phaseMid(ap):mid)+(dp?phaseMid(dp):mid))/2;
   }
-  return { gk: (dp?.gkBase??st.gkBase) * cond[0] * k, defence: defence * k, mid: mid * k, attack: attack * k, defIdx: st.defIdx, sp: st.sp };
+  return { gk: (dp?.gkBase??st.gkBase) * cond[0] * k, defence: defence * k*(st.defenceReadiness??1), mid: mid * k, attack: attack * k*(st.attackReadiness??1), defIdx: st.defIdx, sp: st.sp };
 }
 
 const onPitch = (s: LiveSide) => s.xi.filter((x): x is string => !!x);

@@ -104,7 +104,8 @@ Build on existing advanceDay/newDay rather than replacing them blindly.
 - [x] Versioned set-piece plan import/export via JSON files and copyable codes; portable layouts and assignments mapped from formation slots, additive import and validation.
 - [ ] Per-restart preset libraries, actual run paths, ball trajectories and spatial marking assignments in the detailed match engine.
 - [x] Live tactical changes and substitutions; per-tactic conditional match plans with up to three ordered score/time/context rules, opt-in, live status and manual override (CI pending).
-- [ ] Custom instruction bundles, conditional formation changes, match-plan history and post-match outcome analysis; calibrate automatic decisions.
+- [x] Custom instruction bundles using the full team instruction catalogue; preserve unspecified baseline settings, portable validated responses and match-analysis history of active rules with observed goals/xG (CI pending).
+- [ ] Conditional formation and phase-role changes, comparison across multiple matches and calibration of automatic decisions.
 - [ ] Tactical training sessions for individual roles, phase shapes, team familiarity and set-piece routines; connect to daily training and workload.
 
 ### 3.3. Tactical analysis and coaching — high/medium priority

@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {createAutomation,evaluateAutomation,manualAutomation,pauseAutomation,normalizeAutomation,matchingAutomationRule,type AutomationPlan,type AutomationSituation} from './tactical-automation';
+import {recordAutomationMinute,normalizeAutomationChange,automationResponse,createAutomation,evaluateAutomation,manualAutomation,pauseAutomation,normalizeAutomation,matchingAutomationRule,type AutomationPlan,type AutomationSituation} from './tactical-automation';
 import {DEFAULT_INSTRUCTIONS} from './instructions';
 
 const plan:AutomationPlan={enabled:true,rules:[{after:60,score:'any',context:'tired',action:'conserve'},{after:70,score:'leading',context:'any',action:'protect'},{after:70,score:'trailing',context:'any',action:'chase'}]};
@@ -32,6 +32,37 @@ describe('conditional tactics',()=>{
     expect(evaluateAutomation(saved,situation)).toBeUndefined();
     saved.enabled=true;evaluateAutomation(saved,situation);
     expect(evaluateAutomation(saved,{...situation,goalDiff:0})?.tempo).toBe('fast');
+  });
+  it('supports custom overrides and preserves settings not named by the rule',()=>{
+    const base={...DEFAULT_INSTRUCTIONS,tempo:'slow' as const,passing:'short' as const};
+    const p:AutomationPlan={enabled:true,rules:[{after:60,score:'leading',context:'any',action:'custom',change:{tempo:'fast',press:'low',buildUpRoute:'wide'}}]};
+    const state=createAutomation(p,base)!;
+    const next=evaluateAutomation(state,situation);
+    expect(next).toEqual({...base,tempo:'fast',press:'low',buildUpRoute:'wide'});
+    expect(evaluateAutomation(state,{...situation,goalDiff:0})).toEqual(base);
+    expect(p.rules[0].change).toEqual({tempo:'fast',press:'low',buildUpRoute:'wide'});
+    expect(automationResponse({...p.rules[0],change:{}})).toEqual({});
+    expect(normalizeAutomationChange({tempo:'invalid'})).toBeUndefined();
+    expect(normalizeAutomationChange({unknown:'fast'})).toBeUndefined();
+    expect(normalizeAutomation({...p,rules:[{...p.rules[0],change:{press:'invalid'}}]})).toBeUndefined();
+    expect(normalizeAutomation({...p,rules:[{...p.rules[0],action:'protect'}]})).toBeUndefined();
+  });
+  it('records only contiguous active minutes and separates reactivations and manual control',()=>{
+    const p:AutomationPlan={enabled:true,rules:[{after:70,score:'leading',context:'any',action:'custom',change:{press:'low'}}]};
+    const state=createAutomation(p)!;
+    const periods:import('./tactical-automation').AutomationPeriod[]=[];
+    const outcome={goalsFor:0,goalsAgainst:0,xgFor:.1,xgAgainst:.2};
+    evaluateAutomation(state,situation);
+    recordAutomationMinute(periods,state,75,outcome);
+    recordAutomationMinute(periods,state,76,{...outcome,goalsFor:1});
+    expect(periods).toHaveLength(1);
+    expect(periods[0]).toMatchObject({from:75,to:76,goalsFor:1,xgFor:.2,change:{press:'low'}});
+    evaluateAutomation(state,{...situation,minute:77,goalDiff:0});recordAutomationMinute(periods,state,77,outcome);
+    evaluateAutomation(state,{...situation,minute:78});recordAutomationMinute(periods,state,78,outcome);
+    expect(periods).toHaveLength(2);
+    manualAutomation(state,DEFAULT_INSTRUCTIONS);recordAutomationMinute(periods,state,79,outcome);
+    expect(periods[1].to).toBe(78);
+    expect(periods[1].goalsFor).toBe(0);
   });
   it('validates bounds and contextual rules rather than trusting imported values',()=>{
     expect(normalizeAutomation({...plan,rules:[...plan.rules,plan.rules[0]]})).toBeUndefined();

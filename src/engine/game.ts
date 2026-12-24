@@ -70,6 +70,7 @@ import { AUTO_SIGN, makeCandidates, MAX_SIGN, regionFee, signIntake } from './yo
 import { affiliateSummer, feederDevelopment } from './affiliates';
 import { checkContractPromises, summerWages } from './negotiation';
 import { scoutingNetworkDay } from './network';
+import { recordFixtureObservations } from './player-observations';
 import { matchOdds } from './preview';
 import { postMatchConference, preMatchConference } from './press';
 import { archiveReview, noteCourse } from './seasonreview';
@@ -776,6 +777,12 @@ function applyResult(state: GameState, f: Fixture, rng: ReturnType<typeof create
   if (hasIndependentLiveCalendar(state)) forEachHuman(state, () => recordPlayingPromiseAppearances(state, f));
   const r = f.result!;
   const friendly = f.comp === 'friendly';
+  if(!friendly&&(state.playerObservations?.active.length||state.hotSeat?.humans.some(h=>h.ctx?.playerObservations?.active.length))){
+    forEachHuman(state,()=>{
+      for(const report of recordFixtureObservations(state,f))addMessage(state,{category:'scouting',from:report.scoutName,playerId:report.playerId,
+        subject:'Player observation report ready',body:['The requested competitive match observations are complete. Review the recorded performances on the Scouting screen.'],link:{screen:'scouting',label:'View observation report'}});
+    });
+  }
   for (const pr of [...r.ratings.home, ...r.ratings.away]) {
     const p = state.players[pr.playerId];
     if (!p) continue;

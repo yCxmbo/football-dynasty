@@ -10,6 +10,7 @@ import TacticalSelect from './TacticalSelect';
 import {dateOf} from '../engine/windows';
 import {staffDevelopmentOf,staffQualification,qualificationLabel,disciplineLabel,nextStaffCourse,staffCourseBlock,enrollStaffCourse,cancelStaffCourse,staffStudying,type CourseStatus} from '../engine/staff-development';
 import {COACHING_AREAS,coachingPlanOf,coachingWorkload,coachingAreaQuality,eligibleCoaches,useSuggestedCoachingPlan,disableCoachingPlan,setCoachingAssignment} from '../engine/coaching-plan';
+import {staffReviewsOf,staffReviewDaysUntil,staffReviewPreview,recordStaffReview} from '../engine/staff-reviews';
 import {staffOfficeOf,staffAdvertFee,staffAdvertBlock,postStaffAdvert,setTechnicalMandate,technicalWageLimit,prepareTechnicalDraft,technicalDraftBlock,discardTechnicalDraft,approveTechnicalDraft} from '../engine/staff-office';
 
 function ScoutProfile({member}:{member:StaffMember}){return <div style={{display:'flex',gap:12,flexWrap:'wrap'}}>{(['current','potential','observation'] as const).map(skill=><span key={skill} title={tr(skill==='current'?'Judging current ability':skill==='potential'?'Judging potential':'Observation')}><small className="fd-muted">{tr(skill==='current'?'Judging current ability':skill==='potential'?'Judging potential':'Observation')}</small> <strong>{scoutSkill(member,skill)}/20</strong></span>)}</div>;}
@@ -63,6 +64,26 @@ function StaffDevelopmentPanel({g,update}:{g:GameState;update:(fn:(d:GameState)=
     {history.length?<div className="fd-table-wrap"><table className="fd-mini"><thead><tr><th>{tr("Staff member")}</th><th>{tr("Qualification")}</th><th>{tr("Status")}</th><th>{tr("Rating")}</th><th>{tr("Cost")}</th></tr></thead><tbody>{history.slice(0,expanded?40:6).map(c=><tr key={c.id}><td>{c.memberName}</td><td>{tr(qualificationLabel(c.level))}</td><td>{tr(COURSE_STATUS[c.status])} · {c.finished}</td><td>{c.ratingBefore}{c.ratingAfter!==undefined?' → '+c.ratingAfter:''}</td><td>{money(c.cost)}</td></tr>)}</tbody></table></div>:<p className="hm-note">{tr("Completed and cancelled staff courses appear here.")}</p>}
     {history.length>6&&<FD.Button size="sm" variant="ghost" onClick={()=>setExpanded(v=>!v)}>{tr(expanded?'Show less':'Show all courses')}</FD.Button>}
     <p className="hm-note">{tr("Staff on a course retain their existing wage and provide 85% coaching-plan efficiency until completion.")}</p>
+  </section>;
+}
+
+function StaffReviewPanel({g,update}:{g:GameState;update:(fn:(d:GameState)=>void)=>void}){
+  const [date,setDate]=useState(''),[message,setMessage]=useState('');
+  const history=staffReviewsOf(g)?.history??[],remaining=staffReviewDaysUntil(g);
+  const review=history.find(r=>r.date===date)??staffReviewPreview(g);
+  const execute=()=>{let err:string|null=null;update(d=>{err=recordStaffReview(d);});setTimeout(()=>{setMessage(err??'Staff review recorded');setDate('');},0);};
+  return <section className="pg-card" aria-labelledby="staff-review-heading">
+    <div className="pg-row" style={{justifyContent:'space-between',flexWrap:'wrap'}}><h2 className="pg-h" id="staff-review-heading">{tr("Staff performance reviews")}</h2><FD.Button size="sm" disabled={remaining>0||!review.rows.length} onClick={execute}>{tr("Record staff review")}</FD.Button></div>
+    <p className="hm-note">{tr("Review current responsibilities and retained evidence from the last 90 days. Ratings describe staff ability, not results caused by an individual employee.")}</p>
+    <div className="net-form"><TacticalSelect label={tr("Review history")} value={history.some(r=>r.date===date)?date:''} onChange={setDate} options={[{value:'',label:tr("Current staff overview")},...history.map(r=>({value:r.date,label:r.date}))]}/><div className="fd-muted">{remaining?tr("Next review in {0} days",{0:remaining}):tr("Review available")}</div></div>
+    {message&&<p className="hm-note" role="status">{tr(message)}</p>}
+    <div className="fd-table-wrap"><table className="fd-mini"><thead><tr><th>{tr("Staff member")}</th><th>{tr("Rating")}</th><th>{tr("Qualification")}</th><th>{tr("Workload and evidence")}</th><th>{tr("Contract")}</th></tr></thead><tbody>{review.rows.map(r=><tr key={r.memberId}>
+      <td><strong>{r.name}</strong><div className="fd-muted">{tr(ALL_STAFF_ROLES.find(x=>x.role===r.role)?.title??r.role)}</div></td>
+      <td>{r.rating}/20{r.ratingChange!==undefined&&<div className={r.ratingChange>0?'fd-ok':'fd-muted'}>{r.ratingChange>0?'+':''}{r.ratingChange} {tr("Since previous review")}</div>}</td>
+      <td>{tr(qualificationLabel(r.qualification))}{r.studying&&<div className="fd-muted">{tr("Studying")}</div>}{r.coursesCompleted>0&&<div>{tr("{0} courses completed",{0:r.coursesCompleted})}</div>}</td>
+      <td>{r.coaching&&<div className={r.coaching.load>r.coaching.capacity?'fd-warn':'fd-muted'}>{r.coaching.load}/{r.coaching.capacity} · {r.coaching.efficiency}% {tr("Efficiency")}{r.coaching.load>r.coaching.capacity&&<div>{tr("Overloaded")}</div>}</div>}{r.scouting&&<><div>{tr("{0} active assignments",{0:r.scouting.active})}</div><div>{tr("{0} observed matches",{0:r.scouting.observedMatches})} · {tr("{0} completed observation reports",{0:r.scouting.completedReports})}</div></>}{!r.coaching&&!r.scouting?'—':null}</td>
+      <td>{r.contractDays} {tr("Days")}<div>{FD.formatMoney(toCur(r.wage,g.currency),g.currency)}{tr("/wk")}</div>{r.contractDays<=90&&<div className="fd-warn">{tr("Contract expires soon")}</div>}</td>
+    </tr>)}</tbody></table></div>
   </section>;
 }
 
@@ -121,6 +142,7 @@ export default function Staff({ g, update }: { g: GameState; update: (fn: (d: Ga
       <div className="recruit-metrics"><MetricCard label={tr("Staff")} value={Object.values(g.staff??{}).filter(Boolean).length+scouts.length}/><MetricCard label={tr("Recruitment scouts")} value={scouts.length+'/'+capacity} tone="teal"/><MetricCard label={tr("Staff wages per week")} value={money(staffWageBill(g))}/><MetricCard label={tr("Contracts expiring within 90 days")} value={expiring}/><MetricCard label={tr("Specialist positions")} value={specialists+'/'+SPECIALISTS.length}/></div>
       <CoachingAssignments g={g} update={update}/>
       <StaffDevelopmentPanel g={g} update={update}/>
+      <StaffReviewPanel g={g} update={update}/>
       <section className="pg-card">
         <h2 className="pg-h">{tr("Staff contract offers")}</h2>
         <p className="hm-note">{tr("Set the terms for hiring and renewing staff. Offers below the asking wage can be refused.")}</p>

@@ -63,6 +63,11 @@ test('redesigned career, dashboard, player, tactics and recruitment layouts fit 
   await expect(recruitmentAnalysis).toContainText('Players at risk of leaving');
   await expect(recruitmentAnalysis.getByRole('table')).toBeVisible();
   await expect(recruitmentAnalysis.getByRole('columnheader', { name: 'Secure depth' })).toBeVisible();
+  const meeting = page.getByRole('region', { name: 'Recruitment meeting', exact: true });
+  await expect(meeting).toBeVisible();
+  await expect(meeting.getByRole('columnheader', { name: /In two seasons/ })).toBeVisible();
+  await expect(meeting.getByRole('heading', { name: /Meeting agenda/ })).toBeVisible();
+  await expect(meeting.getByRole('heading', { name: /Projected departures/ })).toBeVisible();
   await fitsViewport(page, 'scouting');
   await page.screenshot({ path: info.outputPath('scouting.png') });
   await w.assertClean();

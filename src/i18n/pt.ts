@@ -4291,4 +4291,5 @@ export const pt: Record<string, string> = {
   "These are the additional assignment-specific multipliers. Manage assignments and workload in Staff.": "Estes são os multiplicadores adicionais por atribuição. Gerencie atribuições e carga em Equipe.",
   "Rehearsal gain": "Ganho de preparação",
   "Overloaded coaches are reducing training effectiveness.": "Treinadores sobrecarregados reduzem a eficácia do treinamento.",
+  "Training injury risk": "Risco de lesões no treinamento",
 };

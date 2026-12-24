@@ -22,7 +22,7 @@ describe('scheduled recruitment meetings',()=>{
  it('orders saved priorities using the grouped primary position, without changing the candidates',()=>{
   const s=game();const template=Object.values(s.players).find(p=>p.clubId!=='ash')!;
   s.players.first={...template,id:'first',pos:'CB'};
-  s.players.second={...template,id:'second',pos:'LWB'};
+  s.players.second={...template,id:'second',pos:'LB'};
   s.players.third={...template,id:'third',pos:'ST'};
   s.players.fourth={...template,id:'fourth',pos:'CB'};
   const ids=['first','second','third','fourth'];

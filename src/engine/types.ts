@@ -468,6 +468,8 @@ export interface GameState {
   setPieceLibrary?: Record<string,import('./set-piece-library').SetPiecePlan[]>;
   /** Your feeder clubs and parent club. */
   affiliates?: import('./affiliates').Affiliate[];
+  /** Optional club-scoped scouting coverage, seasonal commitments and geographic familiarity. */
+  scoutingCoverage?: Record<string,import('./scouting-coverage').ScoutingCoverage>;
   /** Scouting assignments and the players they recommended. */
   network?: { assignments: import('./network').Assignment[]; recs: import('./network').Recommendation[]; seq: number };
   /** The press conference waiting for you (before or after your match), if any. */

@@ -9,10 +9,11 @@ import { askingPrice, BASE_KNOWLEDGE } from './transfers';
 import { dateOf } from './windows';
 import { POS_GROUP } from './ratings';
 import type { GameState, Player } from './types';
+import {quoteCoverage,payCoverage,recordCoverage,playerScoutingCountry,countryFamiliarity,type AssignmentCoverage} from './scouting-coverage';
 
 export type RecruitmentObjective='any'|'starter'|'prospect'|'depth';
 export interface Brief { pos?: string; minAge?:number; maxAge?: number; maxPrice?: number; objective?:RecruitmentObjective }
-export interface Assignment { id: string; kind: 'country' | 'league' | 'brief'; target?: string; brief?: Brief; scoutId?:string; from: string; until: string; last: string; found: number }
+export interface Assignment { id: string; kind: 'country' | 'league' | 'brief'; target?: string; brief?: Brief; scoutId?:string; from: string; until: string; last: string; found: number; coverage?:AssignmentCoverage }
 export type Grade = 'A' | 'B' | 'C';
 export interface Recommendation { playerId: string; date: string; assignmentId: string; grade: Grade; why: string; scoutName?:string; observed?:number }
 
@@ -41,8 +42,10 @@ export function addAssignment(s: GameState, a: Pick<Assignment, 'kind' | 'target
   if(a.kind==='country'&&!s.world.countries.some(c=>c.id===a.target))return 'Choose a valid scouting country.';
   if(a.kind==='league'&&!s.world.leagues.some(l=>l.id===a.target))return 'Choose a valid scouting league.';
   const b=a.brief;if(b&&((b.minAge!==undefined&&(!Number.isInteger(b.minAge)||b.minAge<15||b.minAge>40))||(b.maxAge!==undefined&&(!Number.isInteger(b.maxAge)||b.maxAge<15||b.maxAge>40))||(b.minAge??15)>(b.maxAge??40)||(b.maxPrice!==undefined&&(!Number.isFinite(b.maxPrice)||b.maxPrice<0))))return 'Choose valid age and price limits.';
+  const quote=quoteCoverage(s,a,weeks);if(typeof quote==='string')return quote;
   const from = dateOf(s);
-  n.assignments.push({ ...a, id: `as${++n.seq}`, from, until: addDays(from, weeks * 7), last: from, found: 0 });
+  if(quote)payCoverage(s,quote);
+  n.assignments.push({ ...a, id: `as${++n.seq}`, from, until: addDays(from, weeks * 7), last: from, found: 0, ...(quote?{coverage:quote}:{}) });
   return null;
 }
 export function endAssignment(s: GameState, id: string) { const n = assignments(s); n.assignments = n.assignments.filter((a) => a.id !== id); }
@@ -52,6 +55,7 @@ function matches(s: GameState, a: Assignment, p: Player) {
   const b=a.brief??{};
   if(p.clubId===s.userClubId||(p.squad!=='First team'&&b.objective!=='prospect')||p.id.startsWith('nt-')||p.loan)return false;
   const club=s.clubs[p.clubId];
+  if(a.coverage&&(a.coverage.clubId!==s.userClubId||!a.coverage.countries.includes(playerScoutingCountry(s,p)??'')))return false;
   if(a.kind==='country'&&!((club?club.country:'')===a.target||(!club&&p.nationality===a.target)))return false;
   if(a.kind==='league'&&club?.league!==a.target)return false;
   if(b.minAge&&p.age<b.minAge)return false;
@@ -62,17 +66,19 @@ function matches(s: GameState, a: Assignment, p: Player) {
 }
 
 /** How your scout sees a player: true ability blurred by up to ±12 for a poor scout, ±3 for the best. */
-function seen(s: GameState, p: Player, field: 'ability' | 'potential',scoutId?:string) {
-  const err=15-scoutSkill(scoutFor(s,scoutId),field==='ability'?'current':'potential')*.6;
+function seen(s: GameState, p: Player, field: 'ability' | 'potential',scoutId?:string,managed=false) {
+  const country=managed?playerScoutingCountry(s,p):undefined;
+  const familiarity=country?countryFamiliarity(s,country):0;
+  const err=(15-scoutSkill(scoutFor(s,scoutId),field==='ability'?'current':'potential')*.6)*(1-familiarity*.0045);
   const h = (hash(p.id + field + (scoutId??'scout')) % 1000) / 1000 - 0.5;
   return p[field] + h * 2 * err;
 }
 
 /** Grades a player against your squad at his position. */
-export function judge(s: GameState, p: Player, scoutId?:string): { grade: Grade; why: string } {
+export function judge(s: GameState, p: Player, scoutId?:string,managed=false): { grade: Grade; why: string } {
   const mine = squadOf(s, s.userClubId).filter((x) => x.squad === 'First team' && POS_GROUP[x.pos] === POS_GROUP[p.pos]).map((x) => x.ability).sort((a, b) => b - a);
   const bar = mine.length ? mine.slice(0, 2).reduce((a, b) => a + b, 0) / Math.min(2, mine.length) : 60;
-  const ab = seen(s, p, 'ability',scoutId), pot = seen(s, p, 'potential',scoutId);
+  const ab = seen(s, p, 'ability',scoutId,managed), pot = seen(s, p, 'potential',scoutId,managed);
   if (ab >= bar + 4) return { grade: 'A', why: 'Would walk into our team.' };
   if (p.age <= 21 && pot >= bar + 8) return { grade: ab >= bar - 12 ? 'A' : 'B', why: 'A real prospect: could become a star here.' };
   if (ab >= bar - 4) return { grade: 'B', why: 'Would compete for a place.' };
@@ -93,14 +99,20 @@ export function scoutingNetworkDay(s: GameState): string[] {
     const pool = Object.values(s.players).filter((p) => !known.has(p.id) && matches(s, a, p));
     // the best of what the scout watched this week: a sample, then the highest-graded
     const scout=scoutFor(s,a.scoutId),observation=scoutSkill(scout,'observation'),objective=a.brief?.objective??'any';
-    const sample=pool.filter(p=>hash(p.id+today+a.id)%4===0).map(p=>({p,j:judge(s,p,a.scoutId)})).filter(({p,j})=>objective==='starter'?j.why==='Would walk into our team.':objective==='prospect'?p.age<=23&&(j.why==='A real prospect: could become a star here.'||j.why==='One for the future.'):objective==='depth'?j.grade==='B'||j.grade==='C':true);
+    const sample=pool.filter(p=>hash(p.id+today+a.id)%4===0).map(p=>({p,j:judge(s,p,a.scoutId,!!a.coverage)})).filter(({p,j})=>objective==='starter'?j.why==='Would walk into our team.':objective==='prospect'?p.age<=23&&(j.why==='A real prospect: could become a star here.'||j.why==='One for the future.'):objective==='depth'?j.grade==='B'||j.grade==='C':true);
     const order: Record<Grade, number> = { A: 0, B: 1, C: 2 };
-    const picks = sample.sort((x, y) => order[x.j.grade] - order[y.j.grade] || seen(s,y.p,objective==='prospect'?'potential':'ability',a.scoutId)-seen(s,x.p,objective==='prospect'?'potential':'ability',a.scoutId)).slice(0, 2).filter((x) => x.j.grade !== 'C' || a.found === 0);
+    const picks = sample.sort((x, y) => order[x.j.grade] - order[y.j.grade] || seen(s,y.p,objective==='prospect'?'potential':'ability',a.scoutId,!!a.coverage)-seen(s,x.p,objective==='prospect'?'potential':'ability',a.scoutId)).slice(0, 2).filter((x) => x.j.grade !== 'C' || a.found === 0);
     for (const { p, j } of picks) {
-      n.recs.unshift({ playerId: p.id, date: today, assignmentId: a.id, grade:j.grade,why:j.why,scoutName:scout?.name,observed:Math.max(55,45+observation) });
-      s.knowledge[p.id] = Math.max(s.knowledge[p.id]??BASE_KNOWLEDGE,Math.max(55,45+observation));
+      const country=playerScoutingCountry(s,p);
+      const observed=Math.min(85,Math.max(55,45+observation)+(a.coverage&&country?Math.floor(countryFamiliarity(s,country)/10):0));
+      n.recs.unshift({ playerId: p.id, date: today, assignmentId: a.id, grade:j.grade,why:j.why,scoutName:scout?.name,observed });
+      s.knowledge[p.id] = Math.max(s.knowledge[p.id]??BASE_KNOWLEDGE,observed);
       known.add(p.id);
       a.found++;
+    }
+    if(a.coverage){
+      const visited=a.kind==='brief'?picks.flatMap(({p})=>{const country=playerScoutingCountry(s,p);return country?[country]:[];}):a.coverage.countries;
+      recordCoverage(s,a.coverage,visited,observation);
     }
     if (picks.length) out.push(`${picks.map(({ p, j }) => `${pName(p)} (${p.pos}, ${p.age}, ${s.clubs[p.clubId]?.name ?? 'free agent'}): grade ${j.grade}`).join('; ')}.`);
     if (today >= a.until) endAssignment(s, a.id);

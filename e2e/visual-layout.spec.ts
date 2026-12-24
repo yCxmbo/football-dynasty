@@ -68,6 +68,10 @@ test('redesigned career, dashboard, player, tactics and recruitment layouts fit 
   await expect(meeting.getByRole('columnheader', { name: /In two seasons/ })).toBeVisible();
   await expect(meeting.getByRole('heading', { name: /Meeting agenda/ })).toBeVisible();
   await expect(meeting.getByRole('heading', { name: /Projected departures/ })).toBeVisible();
+  const coverage = page.getByRole('region', { name: 'Scouting coverage and budget' });
+  await expect(coverage).toBeVisible();
+  await expect(coverage.getByRole('button', { name: 'Apply coverage' })).toBeVisible();
+  await expect(coverage).toContainText('Unrestricted legacy scouting');
   await fitsViewport(page, 'scouting');
   await page.screenshot({ path: info.outputPath('scouting.png') });
   await w.assertClean();

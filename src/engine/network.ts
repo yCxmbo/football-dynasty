@@ -37,7 +37,7 @@ export function addAssignment(s: GameState, a: Pick<Assignment, 'kind' | 'target
   const n = assignments(s);
   if (n.assignments.length >= maxAssignments(s)) return `Your scouts are all out. A better chief scout can run more assignments (you can run ${maxAssignments(s)}).`;
   if(!Number.isInteger(weeks)||weeks<1||weeks>52)return 'Choose a valid assignment duration.';
-  if(a.scoutId&&(!scoutFor(s,a.scoutId)||n.assignments.some(x=>x.scoutId===a.scoutId)))return 'This scout is not available for another assignment.';
+  if(a.scoutId&&(!scoutFor(s,a.scoutId)||n.assignments.some(x=>x.scoutId===a.scoutId)||s.playerObservations?.active.some(x=>x.scoutId===a.scoutId)))return 'This scout is not available for another assignment.';
   if(!a.scoutId&&n.assignments.filter(x=>!x.scoutId).length>=chiefAssignmentCapacity(s))return 'The chief scout has no free assignment slots.';
   if(a.kind==='country'&&!s.world.countries.some(c=>c.id===a.target))return 'Choose a valid scouting country.';
   if(a.kind==='league'&&!s.world.leagues.some(l=>l.id===a.target))return 'Choose a valid scouting league.';

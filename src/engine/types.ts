@@ -527,6 +527,8 @@ export interface GameState {
   /** Scouting knowledge 0–100 per player at other clubs (own players are always 100). */
   knowledge: Record<string, number>;
   scouting: string[]; // players being scouted (max 5)
+  /** Individual competitive-match observation queue and bounded report archive. */
+  playerObservations?: import('./player-observations').ObservationDesk;
   shortlist: string[];
   transferListed: string[]; // user's players offered for sale
   bids: Bid[];

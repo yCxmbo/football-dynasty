@@ -72,6 +72,10 @@ test('redesigned career, dashboard, player, tactics and recruitment layouts fit 
   await expect(coverage).toBeVisible();
   await expect(coverage.getByRole('button', { name: 'Apply coverage' })).toBeVisible();
   await expect(coverage).toContainText('Unrestricted legacy scouting');
+  const observations = page.getByRole('region', { name: 'Individual match scouting' });
+  await expect(observations).toBeVisible();
+  await expect(observations.getByRole('button', { name: 'Start observation' })).toBeVisible();
+  await expect(observations.getByRole('heading', { name: 'Observation reports' })).toBeVisible();
   await fitsViewport(page, 'scouting');
   await page.screenshot({ path: info.outputPath('scouting.png') });
   await w.assertClean();

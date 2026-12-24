@@ -1,3 +1,4 @@
+import { endScoutObservations } from './player-observations';
 import { legendCandidates } from './legends';
 import { fansOf } from './fans';
 import { dateOf } from './windows';
@@ -140,6 +141,7 @@ export function progressStaffContracts(s:GameState,date=contractDate(s)):StaffCo
       if(s.staffOffice?.draft&&(s.staffOffice.draft.directorId===m.id||s.staffOffice.draft.memberId===m.id))delete s.staffOffice.draft;
       s.recruitmentScouts=s.recruitmentScouts?.filter(x=>x.id!==m.id);
       if(s.network)s.network.assignments=s.network.assignments.filter(a=>a.scoutId!==m.id&&!(chief&&!a.scoutId));
+      endScoutObservations(s,m.id);
       // Expired employees are free agents. Avoid duplicate entries (including former-player candidates).
       if(!s.staffPool?.some(x=>x.id===m.id)){
         const {contract,...candidate}=m;
@@ -235,7 +237,7 @@ export function hireRecruitmentScout(s:GameState,id:string,offer?:StaffOffer):st
 export function dismissRecruitmentScout(s:GameState,id:string):string|null{
   const m=s.recruitmentScouts?.find(x=>x.id===id),c=s.clubs[s.userClubId];
   if(!m)return 'That scout is no longer employed.';
-  if(s.network?.assignments.some(a=>a.scoutId===id))return 'Recall this scout from their assignment first.';
+  if(s.network?.assignments.some(a=>a.scoutId===id)||s.playerObservations?.active.some(a=>a.scoutId===id))return 'Recall this scout from their assignment first.';
   const payoff=terminationPayment(s,m);
   if(c.balance< payoff)return 'The club cannot afford the termination payment.';
   c.balance-=payoff;if(s.ledger)s.ledger.expenses.staff+=payoff;
@@ -256,6 +258,7 @@ export function hire(s: GameState, id: string, offer?:StaffOffer): string | null
   if(terms.wage>(old?.wage??0)&&c.balance-payoff<(terms.wage-(old?.wage??0))*8)return 'The club cannot afford the staff wage increase.';
   c.balance -= payoff;
   if (payoff && s.ledger) s.ledger.expenses.staff += payoff;
+  if(old?.role==='scout'&&old.id!==m.id)endScoutObservations(s,old.id);
   (s.staff ??= {})[m.role] = signStaff(s,m,terms);
   if(m.role==='directorOfFootball'&&s.directorRecruitment?.draft)delete s.directorRecruitment.draft;
   if(s.staffOffice?.draft&&(s.staffOffice.draft.directorId===old?.id||s.staffOffice.draft.role===m.role))delete s.staffOffice.draft;

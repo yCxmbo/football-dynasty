@@ -20,6 +20,7 @@ import MetricCard from '../components/ui/MetricCard';
 import {squadNeeds,recruitmentRanking,type NeedPriority} from '../engine/recruitment-analysis';
 import {projectSquad,projectionNeeds,type PlanningHorizon,type DepartureReason} from '../engine/recruitment-planning';
 import {coverageOf,configureCoverage,coveredCountries,coverageLabel,countryFamiliarity,quoteCoverage,type CoverageScope} from '../engine/scouting-coverage';
+import {observationDesk,observationTargets,availableObservationScouts,startObservation,recallObservation,observationSummary,type ObservationCount,type PlayerObservation,type ObservationStatus} from '../engine/player-observations';
 
 export default function Scouting({ g, go, update }: { g: GameState; go: (s: Screen, id?: string) => void; update: (fn: (d: GameState) => void) => void }) {
   const scouting = g.scouting.map((id) => g.players[id]).filter(Boolean);
@@ -41,6 +42,7 @@ export default function Scouting({ g, go, update }: { g: GameState; go: (s: Scre
       <DirectorDesk g={g} go={go} update={update}/>
       <ScoutingCoveragePanel g={g} update={update}/>
       <Network g={g} go={go} update={update} />
+      <ObservationDeskPanel g={g} go={go} update={update}/>
       <section>
         <h2 className="pg-h">{tr("Scouting")} · {scouting.length}/{MAX_SCOUTING}</h2>
         {scouting.length ? <div className="pg-card sc-list">{scouting.map((p) => (
@@ -185,6 +187,40 @@ const POS = ['GK', 'CB', 'LB', 'RB', 'DM', 'CM', 'AM', 'LW', 'RW', 'ST'];
 const GRADE_TEXT = { A: 'A · top target', B: 'B · worth a look', C: 'C · depth' } as const;
 
 /** Scout assignments and the players they recommend. */
+const OBS_STATUS:Record<ObservationStatus,string>={active:'Watching',completed:'Report complete',recalled:'Recalled','staff-left':'Scout no longer employed',unavailable:'Player unavailable'};
+function ObservationRow({job,g,go,recall}:{job:PlayerObservation;g:GameState;go:(s:Screen,id?:string)=>void;recall?:()=>void}){
+  const p=g.players[job.playerId],summary=observationSummary(job);
+  return <div className="pg-card" style={{marginTop:8}}>
+    <div className="pg-row" style={{justifyContent:'space-between',flexWrap:'wrap'}}><div>{p?<button className="pg-link" onClick={()=>go('player',p.id)}>{pName(p)}</button>:<strong>{tr("Player unavailable")}</strong>}<div className="fd-muted">{job.scoutName} · {formatDate(job.started)}</div></div><span className={job.status==='completed'?'fd-ok':'fd-muted'}>{tr(OBS_STATUS[job.status])} · {summary.matches}/{job.target}</span>{recall&&<FD.Button size="sm" variant="secondary" onClick={recall}>{tr("Recall")}</FD.Button>}</div>
+    <div className="recruit-knowledge" style={{margin:'8px 0'}}><span className="recruit-knowledge__track" aria-hidden="true"><span style={{width:(100*summary.matches/job.target)+'%'}}/></span><span>{summary.matches}/{job.target}</span></div>
+    {summary.matches?<><div className="pg-row" style={{justifyContent:'flex-start',gap:12,flexWrap:'wrap'}}><span>{tr("Average rating")}: <strong>{summary.averageRating?.toFixed(2)}</strong></span><span>{tr("Minutes")}: {summary.minutes}</span><span>{tr("Goals")}: {summary.goals}</span><span>{tr("Assists")}: {summary.assists}</span></div>
+      <details><summary>{tr("Match observation history")}</summary><div className="fd-table-wrap"><table className="fd-mini"><thead><tr><th>{tr("Date")}</th><th>{tr("Opponent")}</th><th>{tr("Minutes")}</th><th>{tr("Rating")}</th><th>{tr("Goals")}</th><th>{tr("Assists")}</th></tr></thead><tbody>{job.observations.map(o=><tr key={o.key}><td>{formatDate(o.date)}</td><td>{g.clubs[o.opponentId]?.name??o.opponentId}</td><td>{o.minutes}</td><td>{o.rating.toFixed(1)}</td><td>{o.goals}</td><td>{o.assists}</td></tr>)}</tbody></table></div></details></>:<p className="hm-note">{tr("No competitive appearances recorded yet.")}</p>}
+  </div>;
+}
+function ObservationDeskPanel({g,go,update}:{g:GameState;go:(s:Screen,id?:string)=>void;update:(fn:(d:GameState)=>void)=>void}){
+  const desk=observationDesk(g);
+  const [player,setPlayer]=useState(''),[scout,setScout]=useState(''),[count,setCount]=useState<ObservationCount>(3),[msg,setMsg]=useState(''),[expanded,setExpanded]=useState(false);
+  const targets=observationTargets(g).filter(p=>!desk.active.some(a=>a.playerId===p.id)),scouts=availableObservationScouts(g);
+  const selected=targets.some(p=>p.id===player)?player:targets[0]?.id??'',assigned=scouts.some(m=>m.id===scout)?scout:scouts[0]?.id??'';
+  const send=()=>{const error=startObservation(structuredClone(g),selected,assigned,count);if(error){setMsg(error);return;}update(d=>{startObservation(d,selected,assigned,count);});setMsg('Observation assignment started.');};
+  return <section className="pg-card" aria-labelledby="observation-desk-heading">
+    <h2 className="pg-h" id="observation-desk-heading">{tr("Individual match scouting")}</h2>
+    <p className="hm-note">{tr("Assign a scout to watch actual competitive appearances. Missed matches and friendlies do not count. Observations supplement the standard player knowledge reports.")}</p>
+    <div className="net-form">
+      <TacticalSelect label={tr("Player")} value={selected} onChange={setPlayer} options={targets.length?targets.map(p=>({value:p.id,label:pName(p)+' · '+p.pos,detail:clubName(g,p.clubId)})):[{value:'',label:tr("No eligible observation targets")}]}/>
+      <TacticalSelect label={tr("Assigned scout")} value={assigned} onChange={setScout} options={scouts.length?scouts.map(m=>({value:m.id,label:m.name,detail:tr("Observation skill")+' '+scoutSkill(m,'observation')+'/20'})):[{value:'',label:tr("No available scout")}]}/>
+      <TacticalSelect label={tr("Matches to observe")} value={String(count)} onChange={v=>setCount(Number(v) as ObservationCount)} options={[1,3,5].map(n=>({value:String(n),label:String(n)}))}/>
+      <FD.Button size="sm" disabled={!selected||!assigned||desk.active.length>=5} onClick={send}>{tr("Start observation")}</FD.Button>
+    </div>
+    {msg&&<p className="hm-note" role="status">{tr(msg)}</p>}
+    <h3 className="pg-h">{tr("Active observations")} · {desk.active.length}/5</h3>
+    {desk.active.length?desk.active.map(job=><ObservationRow key={job.id} job={job} g={g} go={go} recall={()=>update(d=>{recallObservation(d,job.id);})}/>):<p className="hm-note">{tr("No active observations. Shortlist a player to begin.")}</p>}
+    <h3 className="pg-h" style={{marginTop:14}}>{tr("Observation reports")}</h3>
+    {desk.archive.length?desk.archive.slice(0,expanded?40:5).map(job=><ObservationRow key={job.id} job={job} g={g} go={go}/>):<p className="hm-note">{tr("Completed and recalled observations appear here.")}</p>}
+    {desk.archive.length>5&&<FD.Button variant="ghost" size="sm" onClick={()=>setExpanded(v=>!v)}>{tr(expanded?'Show less':'Show all reports')}</FD.Button>}
+  </section>;
+}
+
 function ScoutingCoveragePanel({g,update}:{g:GameState;update:(fn:(d:GameState)=>void)=>void}){
   const plan=coverageOf(g);
   const [scope,setScope]=useState<CoverageScope>(plan?.scope??'domestic');
@@ -258,7 +294,7 @@ function Network({ g, go, update }: { g: GameState; go: (s: Screen, id?: string)
           {kind==='country'&&<TacticalSelect label={tr("Country")} value={selectedTarget||''} onChange={setTarget} options={countries.map(c=>({value:c,label:cname(c)}))}/>}
           {kind==='league'&&<TacticalSelect label={tr("League")} value={selectedTarget||''} onChange={setTarget} options={leagues.map(l=>({value:l.id,label:l.name+' ('+cname(l.country)+')'}))}/>}
           <TacticalSelect label={tr("Recruitment objective")} value={objective} onChange={v=>setObjective(v as RecruitmentObjective)} options={(['any','starter','prospect','depth'] as const).map(v=>({value:v,label:tr(objectiveLabel(v))}))}/>
-          <TacticalSelect label={tr("Assigned scout")} value={scoutId} onChange={setScoutId} options={[{value:'',label:g.staff?.scout?.name??tr("Chief scout"),detail:n.assignments.filter(a=>!a.scoutId).length+'/'+chiefAssignmentCapacity(g)},...(g.recruitmentScouts??[]).filter(m=>!n.assignments.some(a=>a.scoutId===m.id)).map(m=>({value:m.id,label:m.name,detail:tr("Judging current ability")+' '+scoutSkill(m,'current')+' · '+tr("Judging potential")+' '+scoutSkill(m,'potential')}))]}/>
+          <TacticalSelect label={tr("Assigned scout")} value={scoutId} onChange={setScoutId} options={[{value:'',label:g.staff?.scout?.name??tr("Chief scout"),detail:n.assignments.filter(a=>!a.scoutId).length+'/'+chiefAssignmentCapacity(g)},...(g.recruitmentScouts??[]).filter(m=>!n.assignments.some(a=>a.scoutId===m.id)&&!g.playerObservations?.active.some(a=>a.scoutId===m.id)).map(m=>({value:m.id,label:m.name,detail:tr("Judging current ability")+' '+scoutSkill(m,'current')+' · '+tr("Judging potential")+' '+scoutSkill(m,'potential')}))]}/>
           <TacticalSelect label={tr("Position")} value={pos} onChange={setPos} options={[{value:'',label:tr("Any")},...POS.map(p=>({value:p,label:p}))]}/>
           <FD.Field label={tr("Minimum age")}><FD.NumberInput value={minAge} min={15} max={40} onChange={setMinAge} label={tr("Minimum age")}/></FD.Field>
           <FD.Field label={tr("Max age")}><FD.NumberInput value={maxAge} min={15} max={40} onChange={setMaxAge} label={tr("Maximum age")}/></FD.Field>

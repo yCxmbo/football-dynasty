@@ -5,7 +5,8 @@
 import { pName } from './namesakes';
 import { squadOf } from './index';
 import { scoutFor,scoutSkill,staffRating } from './staff';
-import { askingPrice, BASE_KNOWLEDGE } from './transfers';
+import { askingPrice } from './transfers';
+import {recordScoutingIntel} from './scouting-intel';
 import { dateOf } from './windows';
 import { POS_GROUP } from './ratings';
 import type { GameState, Player } from './types';
@@ -106,7 +107,7 @@ export function scoutingNetworkDay(s: GameState): string[] {
       const country=playerScoutingCountry(s,p);
       const observed=Math.min(85,Math.max(55,45+observation)+(a.coverage&&country?Math.floor(countryFamiliarity(s,country)/10):0));
       n.recs.unshift({ playerId: p.id, date: today, assignmentId: a.id, grade:j.grade,why:j.why,scoutName:scout?.name,observed });
-      s.knowledge[p.id] = Math.max(s.knowledge[p.id]??BASE_KNOWLEDGE,observed);
+      recordScoutingIntel(s,p,observed,'network',today);
       known.add(p.id);
       a.found++;
     }

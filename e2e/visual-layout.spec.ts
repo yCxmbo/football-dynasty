@@ -42,6 +42,12 @@ test('redesigned career, dashboard, player, tactics and recruitment layouts fit 
   await expect(page.locator('.recruit-filters')).toBeVisible();
   await fitsViewport(page, 'transfers');
   await page.screenshot({ path: info.outputPath('transfers.png') });
+  await page.locator('.recruit-player').first().click();
+  const evaluation=page.getByRole('region',{name:'Scout evaluation',exact:true});
+  await expect(evaluation).toBeVisible();
+  await expect(evaluation).toContainText('Recruitment suitability');
+  await fitsViewport(page, 'scout evaluation');
+  await goTo(page,'r');
   const offer = page.getByRole('button', { name: 'Offer', exact: true }).filter({ visible: true }).first();
   await expect(offer).toBeEnabled();
   await offer.click();

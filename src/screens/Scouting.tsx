@@ -21,6 +21,7 @@ import {squadNeeds,recruitmentRanking,type NeedPriority} from '../engine/recruit
 import {projectSquad,projectionNeeds,type PlanningHorizon,type DepartureReason} from '../engine/recruitment-planning';
 import {coverageOf,configureCoverage,coveredCountries,coverageLabel,countryFamiliarity,quoteCoverage,type CoverageScope} from '../engine/scouting-coverage';
 import {observationDesk,observationTargets,availableObservationScouts,startObservation,recallObservation,observationSummary,type ObservationCount,type PlayerObservation,type ObservationStatus} from '../engine/player-observations';
+import {scoutingFreshness} from '../engine/scouting-intel';
 
 export default function Scouting({ g, go, update }: { g: GameState; go: (s: Screen, id?: string) => void; update: (fn: (d: GameState) => void) => void }) {
   const scouting = g.scouting.map((id) => g.players[id]).filter(Boolean);
@@ -314,7 +315,7 @@ function Network({ g, go, update }: { g: GameState; go: (s: Screen, id?: string)
             return (
               <tr key={r.playerId} className="fx-click" onClick={() => go('player', p.id)}>
                 <td><strong>{pName(p)}</strong></td><td className="fd-muted">{g.clubs[p.clubId]?.name ?? tr("Free agent")}</td><td><span className="fd-pos">{p.pos}</span></td><td className="fd-num">{p.age}</td>
-                <td><span className={`net-grade net-grade--${r.grade}`}>{GRADE_TEXT[r.grade]}</span> <span className="fd-muted">{tr(r.why)}</span>{r.scoutName&&<div className="fd-muted">{r.scoutName} · {tr("Known")} {knowledgeOf(g,p)}%</div>}</td>
+                <td><span className={`net-grade net-grade--${r.grade}`}>{GRADE_TEXT[r.grade]}</span> <span className="fd-muted">{tr(r.why)}</span>{r.scoutName&&<div className="fd-muted">{r.scoutName} · {tr("Known")} {knowledgeOf(g,p)}%{scoutingFreshness(g,p).freshness==='stale'?' · '+tr("Stale report"):''}</div>}</td>
                 <td className="fd-muted">{formatDate(r.date)}</td>
                 <td onClick={(e) => e.stopPropagation()}><span className="pg-row" style={{ justifyContent: 'flex-end', flexWrap: 'nowrap' }}>
                   <FD.Button size="sm" variant="ghost" onClick={() => update((d) => { if (!d.shortlist.includes(p.id)) d.shortlist.push(p.id); dismiss(d, p.id); })}>{tr("Shortlist")}</FD.Button>

@@ -505,6 +505,8 @@ export interface GameState {
   promises?: import('./media').PlayerPromise[];
   /** Your backroom staff by role, and candidates on the market. */
   staff?: Partial<Record<import('./staff').StaffRole, import('./staff').StaffMember>>;
+  /** Optional club-scoped manual coaching responsibilities. */
+  coachingPlan?: import('./coaching-plan').CoachingPlan;
   staffPool?: import('./staff').StaffMember[];
   /** Additional scouts employed by the current manager's club. */
   recruitmentScouts?: import('./staff').StaffMember[];

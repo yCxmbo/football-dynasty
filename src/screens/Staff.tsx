@@ -10,6 +10,7 @@ import TacticalSelect from './TacticalSelect';
 import {dateOf} from '../engine/windows';
 import {staffDevelopmentOf,staffQualification,qualificationLabel,disciplineLabel,nextStaffCourse,staffCourseBlock,enrollStaffCourse,cancelStaffCourse,staffStudying,type CourseStatus} from '../engine/staff-development';
 import {COACHING_AREAS,coachingPlanOf,coachingWorkload,coachingAreaQuality,eligibleCoaches,useSuggestedCoachingPlan,disableCoachingPlan,setCoachingAssignment} from '../engine/coaching-plan';
+import {staffPersonality,personalityLabel,staffProfessionalReputation,staffCareerOf,staffCareerTrust,suggestedCareerGoal,careerGoalDeadline,promiseStaffCareerGoal,staffRenewalPremium,type CareerGoal} from '../engine/staff-career';
 import {staffReviewsOf,staffReviewDaysUntil,staffReviewPreview,recordStaffReview} from '../engine/staff-reviews';
 import {staffOfficeOf,staffAdvertFee,staffAdvertBlock,postStaffAdvert,setTechnicalMandate,technicalWageLimit,prepareTechnicalDraft,technicalDraftBlock,discardTechnicalDraft,approveTechnicalDraft} from '../engine/staff-office';
 
@@ -65,6 +66,24 @@ function StaffDevelopmentPanel({g,update}:{g:GameState;update:(fn:(d:GameState)=
     {history.length>6&&<FD.Button size="sm" variant="ghost" onClick={()=>setExpanded(v=>!v)}>{tr(expanded?'Show less':'Show all courses')}</FD.Button>}
     <p className="hm-note">{tr("Staff on a course retain their existing wage and provide 85% coaching-plan efficiency until completion.")}</p>
   </section>;
+}
+
+function StaffCareerPanel({g,update}:{g:GameState;update:(fn:(d:GameState)=>void)=>void}){
+ const members=employedStaff(g),[id,setId]=useState(''),[message,setMessage]=useState('');
+ const m=members.find(x=>x.id===id)??members[0],career=m?staffCareerOf(g,m):undefined,goal=m?suggestedCareerGoal(g,m):undefined;
+ const goalText=(x:CareerGoal)=>x.kind==='qualification'?tr("Complete {0}",{0:tr(qualificationLabel(x.target))}):x.kind==='security'?tr("Extend contract through {0}",{0:x.target}):tr("Reach weekly wage of {0}",{0:FD.formatMoney(toCur(x.target,g.currency),g.currency)});
+ const execute=()=>{if(!m)return;let err:string|null=null;update(d=>{err=promiseStaffCareerGoal(d,m.id);});setTimeout(()=>setMessage(err??'Career commitment agreed'),0);};
+ return <section className="pg-card" aria-labelledby="staff-career-heading">
+  <h2 className="pg-h" id="staff-career-heading">{tr("Staff career ambitions")}</h2>
+  <p className="hm-note">{tr("Agree optional career commitments. Fulfilling them builds trust; missed commitments can increase future renewal expectations. Existing wages never change automatically.")}</p>
+  <TacticalSelect label={tr("Staff member")} value={m?.id??''} onChange={setId} options={members.length?members.map(x=>({value:x.id,label:x.name,detail:tr(personalityLabel(staffPersonality(x)))})):[{value:'',label:tr("No employed staff to review.")}]}/>
+  {m&&<><div className="recruit-metrics" style={{marginTop:12}}><MetricCard label={tr("Personality")} value={tr(personalityLabel(staffPersonality(m)))}/><MetricCard label={tr("Professional reputation")} value={staffProfessionalReputation(m)+'/100'}/><MetricCard label={tr("Career trust")} value={staffCareerTrust(g,m)+'/100'}/><MetricCard label={tr("Renewal premium")} value={(staffRenewalPremium(m)*100).toFixed(2)+'%'}/></div>
+  <p className="hm-note">{tr("Professional reputation reflects staff ability and qualifications.")}</p>
+  {career?.active?<div className="pg-row" style={{justifyContent:'space-between',flexWrap:'wrap'}}><div><strong>{goalText(career.active.goal)}</strong><div className="fd-muted">{tr("Deadline")}: {career.active.due}</div></div><span className="fd-tag">{tr("Career commitment active")}</span></div>:goal?<div className="pg-row" style={{justifyContent:'space-between',flexWrap:'wrap'}}><div><strong>{goalText(goal)}</strong><div className="fd-muted">{tr("Deadline")}: {careerGoalDeadline(g,m,goal)}</div></div><FD.Button size="sm" onClick={execute}>{tr("Agree career commitment")}</FD.Button></div>:<p className="hm-note">{tr("No career commitment is currently available.")}</p>}
+  {message&&<p className="hm-note" role="status">{tr(message)}</p>}
+  {!!career?.history.length&&<div className="fd-table-wrap"><table className="fd-mini"><thead><tr><th>{tr("Career commitment")}</th><th>{tr("Status")}</th><th>{tr("Date")}</th></tr></thead><tbody>{career.history.map((h,i)=><tr key={i}><td>{goalText(h.goal)}</td><td className={h.status==='fulfilled'?'fd-ok':'fd-warn'}>{tr(h.status==='fulfilled'?'Staff career promise fulfilled':'Staff career promise missed')}</td><td>{h.finished}</td></tr>)}</tbody></table></div>}
+  </>}
+ </section>;
 }
 
 function StaffReviewPanel({g,update}:{g:GameState;update:(fn:(d:GameState)=>void)=>void}){
@@ -143,6 +162,7 @@ export default function Staff({ g, update }: { g: GameState; update: (fn: (d: Ga
       <CoachingAssignments g={g} update={update}/>
       <StaffDevelopmentPanel g={g} update={update}/>
       <StaffReviewPanel g={g} update={update}/>
+      <StaffCareerPanel g={g} update={update}/>
       <section className="pg-card">
         <h2 className="pg-h">{tr("Staff contract offers")}</h2>
         <p className="hm-note">{tr("Set the terms for hiring and renewing staff. Offers below the asking wage can be refused.")}</p>
@@ -212,7 +232,7 @@ export default function Staff({ g, update }: { g: GameState; update: (fn: (d: Ga
           <div className="fd-table-wrap"><table className="fd-mini"><tbody>
             {pool.map((m) => (
               <tr key={m.id}>
-                <td>{m.name}{m.legend ? <span className="fd-tag fd-tag--gold" style={{ marginLeft: 6 }} title={tr("A club legend: the fans will love it")}>{tr("Club legend")}</span> : null}<div className="fd-muted" style={{ fontSize: 12 }}>{nationName(m.nationality)} · {m.age}</div></td>
+                <td>{m.name}<div className="fd-muted">{tr(personalityLabel(staffPersonality(m)))} · {tr("Professional reputation")} {staffProfessionalReputation(m)}/100</div>{m.legend ? <span className="fd-tag fd-tag--gold" style={{ marginLeft: 6 }} title={tr("A club legend: the fans will love it")}>{tr("Club legend")}</span> : null}<div className="fd-muted" style={{ fontSize: 12 }}>{nationName(m.nationality)} · {m.age}</div></td>
                 <td><FD.StarRating value={stars(m.rating)} size={13} /> <span className="fd-muted">{m.rating}</span>{role==='scout'&&<ScoutProfile member={m}/>}{isSpecialist(role)&&<SpecialistProfile member={m}/>}</td>
                 <td className="fd-num">{money(m.wage)}{tr("/wk")}<div className="fd-muted">{tr("Offer")}: {money(terms(m).wage)}{tr("/wk")}</div></td>
                 <td style={{ textAlign: 'right' }}>

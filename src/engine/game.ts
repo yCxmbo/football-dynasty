@@ -73,6 +73,7 @@ import { scoutingNetworkDay } from './network';
 import { recordFixtureObservations } from './player-observations';
 import {ageScoutingIntel} from './scouting-intel';
 import {progressStaffCourses} from './staff-development';
+import {progressStaffCareers} from './staff-career';
 import { matchOdds } from './preview';
 import { postMatchConference, preMatchConference } from './press';
 import { archiveReview, noteCourse } from './seasonreview';
@@ -870,6 +871,11 @@ function staffContractNews(state:GameState,date:string) {
     for(const course of progressStaffCourses(state,date))addMessage(state,{
       category:'board',from:course.memberName,subject:'Staff qualification completed',
       body:['The staff member completed a qualification course and improved their rating. Their current wage is unchanged.'],
+      link:{screen:'staff',label:'Staff'},
+    });
+    for(const {member,outcome} of progressStaffCareers(state,date))addMessage(state,{
+      category:'board',from:member.name,subject:outcome.status==='fulfilled'?'Staff career promise fulfilled':'Staff career promise missed',
+      body:[outcome.status==='fulfilled'?'The staff member appreciates your support for their career.':'The staff member is disappointed by the missed career commitment. Future renewal expectations may increase.'],
       link:{screen:'staff',label:'Staff'},
     });
   });

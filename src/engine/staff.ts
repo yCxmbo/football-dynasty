@@ -1,3 +1,4 @@
+import {staffRenewalPremium,type StaffCareer} from './staff-career';
 import { endScoutObservations } from './player-observations';
 import {endStaffCourses,type Qualification} from './staff-development';
 import {coachingPlanOf,coachingDevelopmentFactor,coachingFitnessFactor,coachingRehearsalFactor} from './coaching-plan';
@@ -38,7 +39,7 @@ export const ALL_STAFF_ROLES=[...ROLES,...SPECIALISTS];
 export const isSpecialist=(role:StaffRole):role is SpecialistRole=>SPECIALISTS.some(x=>x.role===role);
 export interface StaffContract { signed: string; expires: string; warned?: boolean }
 export interface StaffOffer { years: number; wage: number }
-export interface StaffMember { id: string; name: string; nationality: string; age: number; role: StaffRole; rating: number; wage: number; qualification?:Qualification; /** One of your club's legends, back on the staff. */ legend?: boolean; formerPlayerId?: string; contract?: StaffContract }
+export interface StaffMember { id: string; name: string; nationality: string; age: number; role: StaffRole; rating: number; wage: number; qualification?:Qualification; career?:StaffCareer; /** One of your club's legends, back on the staff. */ legend?: boolean; formerPlayerId?: string; contract?: StaffContract }
 
 export const staffWage = (rating: number) => Math.round((rating * rating * 140 + 800) / 100) * 100;
 /** The best a club can attract: smaller clubs can't sign top staff. */
@@ -109,7 +110,7 @@ export function ensureStaffContracts(s: GameState) {
 }
 export const staffDaysLeft = (s: GameState, m: StaffMember) => Math.max(0,Math.round((Date.parse(staffContract(s,m).expires)-Date.parse(contractDate(s)))/STAFF_DAY));
 export const terminationPayment = (s: GameState,m:StaffMember) => m.wage*Math.min(8,Math.ceil(staffDaysLeft(s,m)/7));
-export const staffAskingWage = (m: StaffMember) => Math.max(m.wage,staffWage(m.rating));
+export const staffAskingWage = (m: StaffMember) => Math.max(m.wage,Math.round(staffWage(m.rating)*(1+staffRenewalPremium(m))));
 function validateOffer(offer: StaffOffer, minimum: number): string|null {
   if(!Number.isInteger(offer.years)||offer.years<1||offer.years>3||!Number.isSafeInteger(offer.wage)||offer.wage<=0||offer.wage>minimum*2) return 'Choose valid staff contract terms.';
   if(offer.wage<minimum) return 'The staff member rejected the wage offer.';
@@ -117,7 +118,7 @@ function validateOffer(offer: StaffOffer, minimum: number): string|null {
 }
 function signStaff(s:GameState,m:StaffMember,offer:StaffOffer): StaffMember {
   const signed=contractDate(s);
-  return {...m,wage:offer.wage,contract:{signed,expires:termEnds(signed,offer.years)}};
+  return {...m,career:m.career?.clubId===s.userClubId?m.career:undefined,wage:offer.wage,contract:{signed,expires:termEnds(signed,offer.years)}};
 }
 export function renewStaff(s:GameState,id:string,offer:StaffOffer):string|null {
   const m=employedStaff(s).find(x=>x.id===id);
@@ -146,7 +147,7 @@ export function progressStaffContracts(s:GameState,date=contractDate(s)):StaffCo
       endScoutObservations(s,m.id);endStaffCourses(s,m.id,date);
       // Expired employees are free agents. Avoid duplicate entries (including former-player candidates).
       if(!s.staffPool?.some(x=>x.id===m.id)){
-        const {contract,...candidate}=m;
+        const {contract,career,...candidate}=m;
         (s.staffPool??=[]).push(candidate);
       }
       events.push({member:m,expired:true});

@@ -174,8 +174,9 @@ Football Manager-inspired presentation, using original or appropriately licensed
 - [ ] Deeper multi-round negotiations, specialist coaching workload and assignments, expanded medical and recruitment roles.
 - [ ] Scouting budgets/packages, regional knowledge, travel and coverage; configurable report queues and multi-match player reports, uncertainty that changes over time.
 - [x] Optional director of football with negotiation/planning skills, manual or weekly approval-ready offers from known shortlist and scout recommendations, bounded cash/wage mandates, stale/eligibility validation and existing transfer negotiation integration (PR #312 merged; CI passed).
-- [x] Formation-aware primary-position squad coverage, loan/contract/retirement exposure, optional recruitment analyst, confidence-bounded known-target comparisons with sample-gated ratings, price/wage estimates and director weekly ranking integration (CI pending).
-- [ ] Recruitment meetings, secondary-position coverage, succession planning over future seasons, richer multi-match comparison reports and multi-round delegated negotiations, contract renewals and final signing authority.
+- [x] Formation-aware primary-position squad coverage, loan/contract/retirement exposure, optional recruitment analyst, confidence-bounded known-target comparisons with sample-gated ratings, price/wage estimates and director weekly ranking integration (PR #314 merged; CI passed).
+- [x] On-demand recruitment meeting, unique-player starter-first allocation including natural/accomplished secondary positions, current/next/two-season succession projections, departure reasons and position-specific advisory targets (CI pending).
+- [ ] Scheduled recruitment meetings and saved recruitment priorities, academy promotions and growth projections, loan-return scenarios, richer multi-match comparison reports and multi-round delegated negotiations, contract renewals and final signing authority.
 - [ ] Staff responsibilities, coaching assignments, workload balancing, staff development and recommendations; AI staff recruitment and career progression.
 
 ## 8. Remaining gameplay roadmap

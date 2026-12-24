@@ -1,6 +1,7 @@
 /** Optional first-team coaching responsibilities, with role suitability and bounded workload effects. */
 import type {GameState} from './types';
 import type {StaffMember,StaffRole} from './staff';
+import {staffStudying} from './staff-development';
 
 export type CoachingArea='attack'|'defence'|'midfield'|'goalkeeping'|'fitness'|'preparation';
 export interface CoachingPlan { clubId:string; assignments:Partial<Record<CoachingArea,string>> }
@@ -26,7 +27,7 @@ export function coachingWorkload(s:GameState,assignments=coachingPlanOf(s)?.assi
   return members.map(member=>{
     const areas=COACHING_AREAS.map(a=>a.id).filter(a=>assignments[a]===member.id);
     const load=areas.length,capacity=CAPACITY[member.role]!,utilization=Math.max(1,load/capacity);
-    return {member,areas,load,capacity,efficiency:Math.max(.4,1/utilization)};
+    return {member,areas,load,capacity,efficiency:Math.max(.4,1/utilization)*(staffStudying(s,member.id) ? 0.85 : 1)};
   });
 }
 export function coachingAreaQuality(s:GameState,area:CoachingArea):number{
@@ -42,7 +43,7 @@ export function suggestedCoachingPlan(s:GameState):CoachingPlan{
   // Assign scarce specialist categories before general development.
   for(const area of ['goalkeeping','fitness','preparation','attack','defence','midfield'] as const){
     const members=eligibleCoaches(s,area),work=coachingWorkload(s,assignments);
-    const score=(m:StaffMember)=>{const w=work.find(w=>w.member.id===m.id)!;return m.rating*(FIT[area][m.role]??0)*Math.max(.4,Math.min(1,w.capacity/(w.load+1)));};
+    const score=(m:StaffMember)=>{const w=work.find(w=>w.member.id===m.id)!;return m.rating*(FIT[area][m.role]??0)*Math.max(.4,Math.min(1,w.capacity/(w.load+1)))*(staffStudying(s,m.id) ? 0.85 : 1);};
     const best=members.sort((a,b)=>score(b)-score(a)||a.id.localeCompare(b.id))[0];
     if(best)assignments[area]=best.id;
   }

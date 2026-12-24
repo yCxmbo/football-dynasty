@@ -72,6 +72,7 @@ import { checkContractPromises, summerWages } from './negotiation';
 import { scoutingNetworkDay } from './network';
 import { recordFixtureObservations } from './player-observations';
 import {ageScoutingIntel} from './scouting-intel';
+import {progressStaffCourses} from './staff-development';
 import { matchOdds } from './preview';
 import { postMatchConference, preMatchConference } from './press';
 import { archiveReview, noteCourse } from './seasonreview';
@@ -864,6 +865,11 @@ function staffContractNews(state:GameState,date:string) {
     for(const {member,expired} of progressStaffContracts(state,date)) addMessage(state,{
       category:'board',from:member.name,subject:expired?'Staff contract expired':'Staff contract expires soon',
       body:[expired?'The staff member has left the club and is available to hire again.':'Review this contract on the Staff screen before it expires.'],
+      link:{screen:'staff',label:'Staff'},
+    });
+    for(const course of progressStaffCourses(state,date))addMessage(state,{
+      category:'board',from:course.memberName,subject:'Staff qualification completed',
+      body:['The staff member completed a qualification course and improved their rating. Their current wage is unchanged.'],
       link:{screen:'staff',label:'Staff'},
     });
   });

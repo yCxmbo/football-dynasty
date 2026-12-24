@@ -19,6 +19,7 @@ import { directorOf, directorCandidates, directorLimits, DEFAULT_MANDATE, setDir
 import MetricCard from '../components/ui/MetricCard';
 import {squadNeeds,recruitmentRanking,type NeedPriority} from '../engine/recruitment-analysis';
 import {projectSquad,projectionNeeds,type PlanningHorizon,type DepartureReason} from '../engine/recruitment-planning';
+import {coverageOf,configureCoverage,coveredCountries,coverageLabel,countryFamiliarity,quoteCoverage,type CoverageScope} from '../engine/scouting-coverage';
 
 export default function Scouting({ g, go, update }: { g: GameState; go: (s: Screen, id?: string) => void; update: (fn: (d: GameState) => void) => void }) {
   const scouting = g.scouting.map((id) => g.players[id]).filter(Boolean);
@@ -38,6 +39,7 @@ export default function Scouting({ g, go, update }: { g: GameState; go: (s: Scre
       <RecruitmentAnalysis g={g} go={go}/>
       <RecruitmentMeeting g={g} go={go}/>
       <DirectorDesk g={g} go={go} update={update}/>
+      <ScoutingCoveragePanel g={g} update={update}/>
       <Network g={g} go={go} update={update} />
       <section>
         <h2 className="pg-h">{tr("Scouting")} · {scouting.length}/{MAX_SCOUTING}</h2>
@@ -183,6 +185,38 @@ const POS = ['GK', 'CB', 'LB', 'RB', 'DM', 'CM', 'AM', 'LW', 'RW', 'ST'];
 const GRADE_TEXT = { A: 'A · top target', B: 'B · worth a look', C: 'C · depth' } as const;
 
 /** Scout assignments and the players they recommend. */
+function ScoutingCoveragePanel({g,update}:{g:GameState;update:(fn:(d:GameState)=>void)=>void}){
+  const plan=coverageOf(g);
+  const [scope,setScope]=useState<CoverageScope>(plan?.scope??'domestic');
+  const [limit,setLimit]=useState(plan?.limit??250000);
+  const [message,setMessage]=useState('');
+  const money=(n:number)=>FD.formatMoney(toCur(n,g.currency),g.currency);
+  const countries=coveredCountries(g,plan?.scope??scope);
+  const all=g.world.countries.slice().sort((a,b)=>countryFamiliarity(g,b.id)-countryFamiliarity(g,a.id)||a.name.localeCompare(b.name));
+  const limits=[...new Set([50000,250000,1000000,5000000,plan?.limit??250000])].sort((a,b)=>a-b);
+  const save=()=>{
+    const error=configureCoverage(structuredClone(g),scope,limit);
+    if(error){setMessage(error);return;}
+    update(d=>{configureCoverage(d,scope,limit);});setMessage('Scouting coverage updated.');
+  };
+  return <section className="pg-card" aria-labelledby="scouting-coverage-heading">
+    <h2 className="pg-h" id="scouting-coverage-heading">{tr("Scouting coverage and budget")}</h2>
+    <p className="hm-note">{tr("Choose an optional coverage package and seasonal assignment budget. Travel costs are paid upfront when a scout is sent; recalling a scout does not refund them.")}</p>
+    {!plan?<p className="hm-note">{tr("Unrestricted legacy scouting is active until you configure a package.")}</p>:<div className="pg-row" style={{justifyContent:'space-between',flexWrap:'wrap'}}><strong>{tr(coverageLabel(plan.scope))} · {plan.year}</strong><span>{tr("Scouting budget")}: {money(plan.limit)}</span><span>{tr("Spent")}: {money(plan.spent)}</span><span>{tr("Remaining")}: {money(Math.max(0,plan.limit-plan.spent))}</span></div>}
+    <div className="net-form">
+      <TacticalSelect label={tr("Coverage package")} value={scope} onChange={v=>setScope(v as CoverageScope)} options={(['domestic','regional','worldwide'] as const).map(v=>({value:v,label:tr(coverageLabel(v)),detail:coveredCountries(g,v).length+' '+tr("Countries")}))}/>
+      <TacticalSelect label={tr("Seasonal scouting budget")} value={String(limit)} onChange={v=>setLimit(Number(v))} options={limits.map(v=>({value:String(v),label:money(v)}))}/>
+      <FD.Button size="sm" onClick={save}>{tr("Apply coverage")}</FD.Button>
+    </div>
+    {message&&<p className="hm-note" role="status">{tr(message)}</p>}
+    <p className="hm-note">{tr("Coverage applies to new network assignments only. Existing assignments, direct player scouting and previously acquired knowledge are preserved.")}</p>
+    <details><summary>{tr("Country familiarity")} · {countries.length} {tr("Countries")}</summary>
+      <p className="hm-note">{tr("Weekly funded scouting builds familiarity in visited countries and improves initial player knowledge from future reports.")}</p>
+      <div className="fd-table-wrap"><table className="fd-mini"><thead><tr><th>{tr("Country")}</th><th>{tr("Country familiarity")}</th><th>{tr("Coverage")}</th></tr></thead><tbody>{all.map(c=><tr key={c.id}><td>{c.name}</td><td>{countryFamiliarity(g,c.id)}%</td><td className={countries.includes(c.id)?'fd-ok':'fd-muted'}>{tr(countries.includes(c.id)?'Covered':'Outside coverage')}</td></tr>)}</tbody></table></div>
+    </details>
+  </section>;
+}
+
 function Network({ g, go, update }: { g: GameState; go: (s: Screen, id?: string) => void; update: (fn: (d: GameState) => void) => void }) {
   const n = g.network ?? { assignments: [], recs: [], seq: 0 };
   const [kind, setKind] = useState<Assignment['kind']>('brief');
@@ -196,11 +230,14 @@ function Network({ g, go, update }: { g: GameState; go: (s: Screen, id?: string)
   const [weeks, setWeeks] = useState(8);
   const [msg, setMsg] = useState('');
   const cname = (c: string) => g.world.countries.find((x) => x.id === c)?.name ?? nationName(c);
-  const countries = [...new Set(Object.values(g.clubs).filter((c) => c.league).map((c) => c.country))].sort((a, b) => cname(a).localeCompare(cname(b)));
-  const leagues = g.world.leagues.slice().sort((a, b) => a.country.localeCompare(b.country) || a.tier - b.tier);
+  const managed=coverageOf(g),allowed=managed?coveredCountries(g,managed.scope):undefined;
+  const countries = [...new Set(Object.values(g.clubs).filter(c=>c.league&&(!allowed||allowed.includes(c.country))).map(c=>c.country))].sort((a,b)=>cname(a).localeCompare(cname(b)));
+  const leagues = g.world.leagues.filter(l=>!allowed||allowed.includes(l.country)).sort((a,b)=>a.country.localeCompare(b.country)||a.tier-b.tier);
+  const selectedTarget=kind==='country'?(countries.includes(target)?target:countries[0]):kind==='league'?(leagues.some(l=>l.id===target)?target:leagues[0]?.id):undefined;
+  const quote=quoteCoverage(g,{kind,target:selectedTarget},weeks);
   const max = maxAssignments(g);
   const send = () => {
-    const a={kind,scoutId:scoutId||undefined,target:kind==='brief'?undefined:target||(kind==='country'?countries[0]:leagues[0]?.id),brief:{...(pos?{pos}:{}),minAge,maxAge,maxPrice:fromCur(maxPrice,g.currency),objective}};
+    const a={kind,scoutId:scoutId||undefined,target:selectedTarget,brief:{...(pos?{pos}:{}),minAge,maxAge,maxPrice:fromCur(maxPrice,g.currency),objective}};
     const err = addAssignment(structuredClone(g), a, weeks);
     if (err) { setMsg(err); return; }
     setMsg('');setScoutId('');
@@ -212,14 +249,14 @@ function Network({ g, go, update }: { g: GameState; go: (s: Screen, id?: string)
       <div className="talk__head"><h2 className="pg-h" id="net-h" style={{ margin: 0 }}>{tr("Scouting network")}</h2><span className="fd-muted talk__meta">{n.assignments.length}/{max} · {tr("Active assignments")}</span></div>
       {n.assignments.length ? (
         <ul className="net-list">{n.assignments.map((a) => (
-          <li key={a.id}><strong>{assignmentLabel(g, a, cname)}</strong><span className="fd-muted">{scoutFor(g,a.scoutId)?.name??tr("Chief scout")} · {formatDate(a.until)} · {a.found} {tr("Recommendations")}</span><FD.Button size="sm" variant="ghost" onClick={() => update((d) => endAssignment(d, a.id))}>{tr("Recall")}</FD.Button></li>
+          <li key={a.id}><strong>{assignmentLabel(g, a, cname)}</strong><span className="fd-muted">{scoutFor(g,a.scoutId)?.name??tr("Chief scout")} · {formatDate(a.until)} · {a.found} {tr("Recommendations")}{a.coverage?' · '+FD.formatMoney(toCur(a.coverage.cost,g.currency),g.currency):''}</span><FD.Button size="sm" variant="ghost" onClick={() => update((d) => endAssignment(d, a.id))}>{tr("Recall")}</FD.Button></li>
         ))}</ul>
       ) : <p className="hm-note" style={{ marginTop: 0 }}>{tr("No scouts on assignment. Send one below: each reports weekly with the players who stood out.")}</p>}
       {n.assignments.length < max ? (
         <div className="net-form">
-          <TacticalSelect label={tr("Assignment type")} value={kind} onChange={v=>{setKind(v as Assignment['kind']);setTarget('');}} options={[{value:'brief',label:tr("Worldwide")},{value:'country',label:tr("A country")},{value:'league',label:tr("A league")}]}/>
-          {kind==='country'&&<TacticalSelect label={tr("Country")} value={target||countries[0]||''} onChange={setTarget} options={countries.map(c=>({value:c,label:cname(c)}))}/>}
-          {kind==='league'&&<TacticalSelect label={tr("League")} value={target||leagues[0]?.id||''} onChange={setTarget} options={leagues.map(l=>({value:l.id,label:l.name+' ('+cname(l.country)+')'}))}/>}
+          <TacticalSelect label={tr("Assignment type")} value={kind} onChange={v=>{setKind(v as Assignment['kind']);setTarget('');}} options={[{value:'brief',label:tr(managed?'Coverage area':'Worldwide')},{value:'country',label:tr("A country")},{value:'league',label:tr("A league")}]}/>
+          {kind==='country'&&<TacticalSelect label={tr("Country")} value={selectedTarget||''} onChange={setTarget} options={countries.map(c=>({value:c,label:cname(c)}))}/>}
+          {kind==='league'&&<TacticalSelect label={tr("League")} value={selectedTarget||''} onChange={setTarget} options={leagues.map(l=>({value:l.id,label:l.name+' ('+cname(l.country)+')'}))}/>}
           <TacticalSelect label={tr("Recruitment objective")} value={objective} onChange={v=>setObjective(v as RecruitmentObjective)} options={(['any','starter','prospect','depth'] as const).map(v=>({value:v,label:tr(objectiveLabel(v))}))}/>
           <TacticalSelect label={tr("Assigned scout")} value={scoutId} onChange={setScoutId} options={[{value:'',label:g.staff?.scout?.name??tr("Chief scout"),detail:n.assignments.filter(a=>!a.scoutId).length+'/'+chiefAssignmentCapacity(g)},...(g.recruitmentScouts??[]).filter(m=>!n.assignments.some(a=>a.scoutId===m.id)).map(m=>({value:m.id,label:m.name,detail:tr("Judging current ability")+' '+scoutSkill(m,'current')+' · '+tr("Judging potential")+' '+scoutSkill(m,'potential')}))]}/>
           <TacticalSelect label={tr("Position")} value={pos} onChange={setPos} options={[{value:'',label:tr("Any")},...POS.map(p=>({value:p,label:p}))]}/>
@@ -227,7 +264,8 @@ function Network({ g, go, update }: { g: GameState; go: (s: Screen, id?: string)
           <FD.Field label={tr("Max age")}><FD.NumberInput value={maxAge} min={15} max={40} onChange={setMaxAge} label={tr("Maximum age")}/></FD.Field>
           <FD.Field label={tr("Max asking price")}><FD.MoneyInput value={maxPrice} onChange={setMaxPrice} currency={g.currency} label={tr("Maximum asking price")}/></FD.Field>
           <TacticalSelect label={tr("Weeks")} value={String(weeks)} onChange={v=>setWeeks(Number(v))} options={[4,8,12].map(w=>({value:String(w),label:w+' '+tr("Weeks")}))}/>
-          <FD.Button icon="scouting" onClick={send}>{tr("Send a scout")}</FD.Button>
+          {managed&&<p className={typeof quote==='string'?'fd-warn':'hm-note'}>{typeof quote==='string'?tr(quote):quote?tr("Estimated assignment cost")+': '+FD.formatMoney(toCur(quote.cost,g.currency),g.currency):''}</p>}
+          <FD.Button icon="scouting" disabled={typeof quote==='string'} onClick={send}>{tr("Send a scout")}</FD.Button>
         </div>
       ) : null}
       {msg ? <p className="fd-warn" role="status">{tr(msg)}</p> : null}

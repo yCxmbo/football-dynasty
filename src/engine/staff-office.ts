@@ -9,7 +9,10 @@ const DAY=86_400_000;
 const addDays=(date:string,n:number)=>new Date(Date.parse(date)+n*DAY).toISOString().slice(0,10);
 export interface StaffAdvert { role:StaffRole; posted:string; closes:string; fee:number; id:string; recruitment:number }
 export interface StaffDraft { directorId:string; role:StaffRole; memberId:string; kind:'hire'|'renew'; date:string; offer:StaffOffer }
-export interface StaffOffice { clubId:string; weekly:boolean; wageShare:10|25|50; lastReview?:string; draft?:StaffDraft; advert?:StaffAdvert; lastAdvert?:Partial<Record<StaffRole,string>>; lastResult?:{memberName:string;kind:'hire'|'renew';date:string} }
+export type TechnicalAuthorityMode='approval'|'renewals'|'vacancies'|'both';
+export interface TechnicalAuthority {directorId:string;mode:Exclude<TechnicalAuthorityMode,'approval'>;weeklyIncreaseLimit:number}
+export interface DelegatedStaffAction {date:string;directorId:string;memberName:string;role:StaffRole;kind:'hire'|'renew';wage:number;increase:number}
+export interface StaffOffice { clubId:string; weekly:boolean; wageShare:10|25|50; lastReview?:string; authority?:TechnicalAuthority; delegatedHistory?:DelegatedStaffAction[]; draft?:StaffDraft; advert?:StaffAdvert; lastAdvert?:Partial<Record<StaffRole,string>>; lastResult?:{memberName:string;kind:'hire'|'renew';date:string} }
 export function staffOfficeOf(s:GameState){return s.staffOffice?.clubId===s.userClubId?s.staffOffice:undefined;}
 function office(s:GameState):StaffOffice{return staffOfficeOf(s)??(s.staffOffice={clubId:s.userClubId,weekly:false,wageShare:25});}
 export const staffAdvertFee=(s:GameState)=>Math.max(1000,Math.round(s.clubs[s.userClubId].reputation*100));
@@ -54,6 +57,34 @@ export function setTechnicalMandate(s:GameState,weekly:boolean,wageShare:10|25|5
   const o=office(s);o.weekly=weekly;o.wageShare=wageShare;return null;
 }
 export const technicalWageLimit=(s:GameState)=>Math.floor(staffWageBill(s)*(staffOfficeOf(s)?.wageShare??25)/100);
+/** An authority is bound to the currently employed director; legacy saves remain approval-only. */
+export function technicalAuthorityOf(s:GameState):TechnicalAuthority|undefined{
+  const a=staffOfficeOf(s)?.authority;return a?.directorId===s.staff?.technicalDirector?.id?a:undefined;
+}
+export function setTechnicalAuthority(s:GameState,mode:TechnicalAuthorityMode):string|null{
+  const td=s.staff?.technicalDirector;if(!td)return 'Appoint a technical director first.';
+  if(!['approval','renewals','vacancies','both'].includes(mode))return 'Choose valid staff responsibilities.';
+  const o=office(s);
+  if(mode==='approval'){delete o.authority;return null;}
+  o.authority={directorId:td.id,mode,weeklyIncreaseLimit:technicalWageLimit(s)};
+  o.weekly=true;return null;
+}
+/** Rolling 30-day spending is charged as incremental weekly wage commitments, even if staff later leave. */
+export function delegatedStaffBudget(s:GameState){
+  const a=technicalAuthorityOf(s),date=dateOf(s);
+  const limit=a?Math.min(a.weeklyIncreaseLimit,technicalWageLimit(s)):0;
+  const used=(staffOfficeOf(s)?.delegatedHistory??[]).filter(x=>x.date<=date&&Date.parse(date)-Date.parse(x.date)<30*DAY).reduce((n,x)=>n+x.increase,0);
+  return {limit,used,remaining:Math.max(0,limit-used)};
+}
+function canDelegate(s:GameState,d:StaffDraft){
+  const a=technicalAuthorityOf(s);
+  if(!a||!staffOfficeOf(s)?.weekly||d.directorId!==a.directorId||technicalDraftBlock(s,d))return false;
+  if(d.kind==='hire'&&(a.mode!=='vacancies'&&a.mode!=='both'||!ROLES.some(r=>r.role===d.role)))return false;
+  if(d.kind==='renew'&&(a.mode!=='renewals'&&a.mode!=='both'||d.role==='technicalDirector'))return false;
+  const increase=Math.max(0,d.offer.wage-(s.staff?.[d.role]?.wage??0));
+  // Keep an additional four weeks of total staff payroll in cash, even for zero-increase renewals.
+  return increase<=delegatedStaffBudget(s).remaining&&s.clubs[s.userClubId].balance>=4*(staffWageBill(s)+increase);
+}
 function affordable(s:GameState,offer:StaffOffer,current?:StaffMember){
   const increase=Math.max(0,offer.wage-(current?.wage??0));
   return increase<=technicalWageLimit(s)&&s.clubs[s.userClubId].balance>=increase*8;
@@ -98,10 +129,27 @@ export function approveTechnicalDraft(s:GameState):string|null{
   o.lastResult={memberName:m.name,kind:d.kind,date:dateOf(s)};delete o.draft;return null;
 }
 /** Weekly reviews prioritize expiring contracts and vacancies in essential roles. Optional hires are on request. */
-export function technicalReviewDay(s:GameState):StaffDraft|undefined{
+export function technicalReviewDay(s:GameState):(StaffDraft&{autoExecuted?:boolean})|undefined{
   const o=staffOfficeOf(s);if(!o?.weekly||!s.staff?.technicalDirector||o.draft)return;
   const date=dateOf(s);if(o.lastReview&&Date.parse(date)-Date.parse(o.lastReview)<7*DAY)return;
   o.lastReview=date;
   const roles=[...employedStaff(s).filter(m=>m.role!=='technicalDirector'&&s.staff?.[m.role]?.id===m.id&&staffDaysLeft(s,m)<=90).sort((a,b)=>staffDaysLeft(s,a)-staffDaysLeft(s,b)).map(m=>m.role),...ROLES.filter(r=>!s.staff?.[r.role]).map(r=>r.role)];
-  for(const role of new Set(roles)){const d=buildTechnicalDraft(s,role);if(typeof d==='string')continue;o.draft=d;return d;}
+  let fallback:StaffDraft|undefined;
+  for(const role of new Set(roles)){
+    const d=buildTechnicalDraft(s,role);if(typeof d==='string')continue;
+    fallback??=d;
+    if(canDelegate(s,d)){
+      o.draft=d;
+      const increase=Math.max(0,d.offer.wage-(s.staff?.[d.role]?.wage??0));
+      const err=approveTechnicalDraft(s);
+      if(!err&&o.lastResult){
+        o.delegatedHistory=[{date,directorId:d.directorId,memberName:o.lastResult.memberName,role:d.role,kind:d.kind,wage:d.offer.wage,increase},...(o.delegatedHistory??[])].slice(0,24);
+        return {...d,autoExecuted:true};
+      }
+      return d; // A failed signing stays pending for explicit review.
+    }
+  }
+  // Only present a manual proposal when no authorized action is possible this week.
+  if(fallback)o.draft=fallback;
+  return fallback;
 }

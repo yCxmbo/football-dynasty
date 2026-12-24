@@ -12,7 +12,7 @@ import {staffDevelopmentOf,staffQualification,qualificationLabel,disciplineLabel
 import {COACHING_AREAS,coachingPlanOf,coachingWorkload,coachingAreaQuality,eligibleCoaches,useSuggestedCoachingPlan,disableCoachingPlan,setCoachingAssignment} from '../engine/coaching-plan';
 import {staffPersonality,personalityLabel,staffProfessionalReputation,staffCareerOf,staffCareerTrust,suggestedCareerGoal,careerGoalDeadline,promiseStaffCareerGoal,staffRenewalPremium,type CareerGoal} from '../engine/staff-career';
 import {staffReviewsOf,staffReviewDaysUntil,staffReviewPreview,recordStaffReview} from '../engine/staff-reviews';
-import {staffOfficeOf,staffAdvertFee,staffAdvertBlock,postStaffAdvert,setTechnicalMandate,technicalWageLimit,prepareTechnicalDraft,technicalDraftBlock,discardTechnicalDraft,approveTechnicalDraft} from '../engine/staff-office';
+import {staffOfficeOf,staffAdvertFee,staffAdvertBlock,postStaffAdvert,setTechnicalMandate,technicalWageLimit,technicalAuthorityOf,setTechnicalAuthority,delegatedStaffBudget,type TechnicalAuthorityMode,prepareTechnicalDraft,technicalDraftBlock,discardTechnicalDraft,approveTechnicalDraft} from '../engine/staff-office';
 
 function ScoutProfile({member}:{member:StaffMember}){return <div style={{display:'flex',gap:12,flexWrap:'wrap'}}>{(['current','potential','observation'] as const).map(skill=><span key={skill} title={tr(skill==='current'?'Judging current ability':skill==='potential'?'Judging potential':'Observation')}><small className="fd-muted">{tr(skill==='current'?'Judging current ability':skill==='potential'?'Judging potential':'Observation')}</small> <strong>{scoutSkill(member,skill)}/20</strong></span>)}</div>;}
 
@@ -142,6 +142,8 @@ export default function Staff({ g, update }: { g: GameState; update: (fn: (d: Ga
   const scouts=g.recruitmentScouts??[],capacity=maxRecruitmentScouts(g);
   const specialists=SPECIALISTS.filter(r=>g.staff?.[r.role]).length;
   const office=staffOfficeOf(g),td=g.staff?.technicalDirector,draft=office?.draft;
+  const authority=technicalAuthorityOf(g),delegatedBudget=delegatedStaffBudget(g);
+  const authorityModes:ReadonlyArray<{id:TechnicalAuthorityMode;label:string}>=[{id:'approval',label:'Manager approval'},{id:'renewals',label:'Delegate renewals'},{id:'vacancies',label:'Delegate essential hires'},{id:'both',label:'Delegate both'}];
   const draftMember=draft?(draft.kind==='hire'?g.staffPool?.find(m=>m.id===draft.memberId):g.staff?.[draft.role]):undefined;
   const draftBlocked=draft?technicalDraftBlock(g,draft):undefined;
   const roleTitle=(v:StaffRole)=>tr(ALL_STAFF_ROLES.find(r=>r.role===v)?.title??v);
@@ -206,11 +208,21 @@ export default function Staff({ g, update }: { g: GameState; update: (fn: (d: Ga
         <div style={{borderTop:'1px solid var(--border)',paddingTop:12}}>
           <h3 className="pg-h">{tr("Technical director")}{td?' · '+td.name:''}</h3>
           {!td?<p className="hm-note">{tr("Appoint a technical director for staff hiring and renewal recommendations.")} <button className="pg-link" onClick={()=>setRole('technicalDirector')}>{tr("Find staff")}</button></p>:<>
-            <p className="hm-note">{tr("Weekly reviews cover essential vacancies and expiring contracts. All appointments require your approval.")}</p>
+            <p className="hm-note">{tr("Weekly reviews cover essential vacancies and expiring contracts. Automatic decisions are optional and limited by your authority.")}</p>
             <div style={{display:'flex',gap:16,flexWrap:'wrap',marginBottom:12}}>
               <div><div className="fd-label">{tr("Staff responsibility")}</div><div style={{display:'flex',gap:4}}>{[false,true].map(weekly=><FD.Button key={String(weekly)} size="sm" variant={!!office?.weekly===weekly?'primary':'secondary'} onClick={()=>execute(d=>setTechnicalMandate(d,weekly,office?.wageShare??25),'Staff responsibilities updated')}>{tr(weekly?'Weekly proposals':'On request')}</FD.Button>)}</div></div>
               <div><div className="fd-label">{tr("Maximum weekly wage increase")} · {money(technicalWageLimit(g))}</div><div style={{display:'flex',gap:4}}>{([10,25,50] as const).map(share=><FD.Button key={share} size="sm" variant={(office?.wageShare??25)===share?'primary':'secondary'} onClick={()=>execute(d=>setTechnicalMandate(d,!!office?.weekly,share),'Staff responsibilities updated')}>{share}%</FD.Button>)}</div><p className="hm-note">{tr("Share of the current staff payroll")}</p></div>
             </div>
+            <div className="net-form" style={{marginBottom:12}}>
+              <TacticalSelect label={tr("Decision authority")} value={authority?.mode??'approval'} onChange={v=>execute(d=>setTechnicalAuthority(d,v as TechnicalAuthorityMode),'Staff responsibilities updated')} options={authorityModes.map(x=>({value:x.id,label:tr(x.label)}))}/>
+              {authority&&<div>
+                <div className="fd-label">{tr("Rolling 30-day weekly wage increase")}</div>
+                <strong>{money(delegatedBudget.used)} / {money(delegatedBudget.limit)}{tr("/wk")}</strong>
+                <div className="fd-muted">{tr("Remaining delegated authority")}: {money(delegatedBudget.remaining)}{tr("/wk")}</div>
+                {!office?.weekly&&<span className="fd-warn">{tr("Delegation paused")}</span>}
+              </div>}
+            </div>
+            {authority&&<p className="hm-note">{tr("Automatic actions require four weeks of projected staff payroll in cash. Existing proposals still need approval; selecting authority again captures the current wage limit.")}</p>}
             {draft?<div style={{border:'1px solid var(--border)',borderRadius:8,padding:12}}>
               <strong>{tr("Awaiting manager approval")} · {draft.kind==='hire'?tr("Hire"):tr("Renew contract")}</strong>
               <p>{draftMember?.name??tr("Unavailable candidate")} · {roleTitle(draft.role)} · {draftMember?.rating??'—'}/20</p>
@@ -219,6 +231,7 @@ export default function Staff({ g, update }: { g: GameState; update: (fn: (d: Ga
               <div className="pg-row"><FD.Button disabled={!!draftBlocked} onClick={()=>execute(approveTechnicalDraft)}>{tr("Approve staff proposal")}</FD.Button><FD.Button variant="secondary" onClick={()=>update(discardTechnicalDraft)}>{tr("Discard proposal")}</FD.Button></div>
             </div>:<FD.Button disabled={role==='technicalDirector'} onClick={()=>execute(d=>prepareTechnicalDraft(d,role),'Staff proposal ready')}>{tr("Request staff proposal")} · {roleTitle(role)}</FD.Button>}
           </>}
+          {!!office?.delegatedHistory?.length&&<><h3 className="pg-h" style={{marginTop:14}}>{tr("Delegated staff action history")}</h3><div className="fd-table-wrap"><table className="fd-mini"><thead><tr><th>{tr("Date")}</th><th>{tr("Staff member")}</th><th>{tr("Contract")}</th><th>{tr("Weekly wage")}</th><th>{tr("Weekly wage increase")}</th></tr></thead><tbody>{office.delegatedHistory.map((a,i)=><tr key={a.date+':'+i}><td>{a.date}</td><td><strong>{a.memberName}</strong><div className="fd-muted">{roleTitle(a.role)}</div></td><td>{tr(a.kind==='hire'?'Hire':'Renew contract')}</td><td>{money(a.wage)}</td><td>{money(a.increase)}</td></tr>)}</tbody></table></div></>}
           {office?.lastResult&&<p className="hm-note">{tr("Last approved staff proposal")}: {office.lastResult.memberName} · {tr(office.lastResult.kind==='hire'?'Hire':'Renew contract')} · {office.lastResult.date}</p>}
         </div>
       </section>

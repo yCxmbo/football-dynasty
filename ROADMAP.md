@@ -183,8 +183,9 @@ Football Manager-inspired presentation, using original or appropriately licensed
 - [x] Optional coaching responsibility plan across attack/defence/midfield/goalkeeping/fitness/opposition preparation, role suitability, workload efficiency, automatic suggestions and direct development/injury/rehearsal effects (PR #319 merged; CI passed).
 - [x] Staff qualification tiers, role-specific funded courses, dated progression and +1 rating completion, contract/cash checks, coaching-study efficiency, course history and inbox notifications (PR #320 merged; CI passed).
 - [x] Monthly staff review snapshots with real retained scouting evidence, workload, qualifications, rating trends and contract warnings; manager approval, bounded history and hot-seat isolation (PR #321 merged; CI passed).
-- [x] Stable staff personalities, qualification/ability reputation indicator, optional dated qualification/security/pay commitments, daily outcomes, trust and bounded renewal premiums; career history and inbox feedback (CI pending).
-- [ ] More staff career ambitions, reputation-aware external job market, additional delegation, AI staff recruitment and career progression.
+- [x] Stable staff personalities, qualification/ability reputation indicator, optional dated qualification/security/pay commitments, daily outcomes, trust and bounded renewal premiums; career history and inbox feedback (PR #322 merged; CI passed).
+- [x] Explicit technical director authority for weekly automatic renewals and/or essential vacancy appointments, rolling wage-increase ceiling, payroll cash reserve, manager-approval fallback, director-specific revocation and action history (CI pending).
+- [ ] Additional delegation for medical, youth, scouting assignments, recruitment scouts, optional specialists and multi-round player negotiations; more staff career ambitions, reputation-aware external job market and AI staff recruitment.
 
 ## 8. Remaining gameplay roadmap
 

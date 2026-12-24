@@ -7,6 +7,7 @@ import type { GameState } from '../engine/types';
 import { toCur } from '../store';
 import { tr } from '../i18n';
 import TacticalSelect from './TacticalSelect';
+import {COACHING_AREAS,coachingPlanOf,coachingWorkload,coachingAreaQuality,eligibleCoaches,useSuggestedCoachingPlan,disableCoachingPlan,setCoachingAssignment} from '../engine/coaching-plan';
 import {staffOfficeOf,staffAdvertFee,staffAdvertBlock,postStaffAdvert,setTechnicalMandate,technicalWageLimit,prepareTechnicalDraft,technicalDraftBlock,discardTechnicalDraft,approveTechnicalDraft} from '../engine/staff-office';
 
 function ScoutProfile({member}:{member:StaffMember}){return <div style={{display:'flex',gap:12,flexWrap:'wrap'}}>{(['current','potential','observation'] as const).map(skill=><span key={skill} title={tr(skill==='current'?'Judging current ability':skill==='potential'?'Judging potential':'Observation')}><small className="fd-muted">{tr(skill==='current'?'Judging current ability':skill==='potential'?'Judging potential':'Observation')}</small> <strong>{scoutSkill(member,skill)}/20</strong></span>)}</div>;}
@@ -24,13 +25,35 @@ function impact(g: GameState, role: StaffRole) {
     case 'scout': return tr("{0}% knowledge a matchday", { 0: scoutPerMatchday(g) });
     case 'youth': return tr("Intake potential {0}{1}", { 0: youthPotentialBonus(g) >= 0 ? '+' : '', 1: Math.round(youthPotentialBonus(g)) });
     case 'assistant': return tr("{0}% weekly morale recovery", { 0: Math.round(moraleRecoveryChance(g) * 100) });
-    case 'attackingCoach': case 'defensiveCoach': case 'goalkeepingCoach': return tr("Development {0}",{0:pct(specialistDevelopmentBoost(g,role)-1)});
-    case 'performanceAnalyst': return tr("Rehearsal gain {0}",{0:pct(analystRehearsalFactor(g)-1)});
+    case 'attackingCoach': case 'defensiveCoach': case 'goalkeepingCoach': return coachingPlanOf(g)?tr("Managed by coaching plan"):tr("Development {0}",{0:pct(specialistDevelopmentBoost(g,role)-1)});
+    case 'performanceAnalyst': return coachingPlanOf(g)?tr("Managed by coaching plan"):tr("Rehearsal gain {0}",{0:pct(analystRehearsalFactor(g)-1)});
     case 'sportsScientist': return tr("Training injury risk {0}",{0:pct(scienceInjuryFactor(g)-1)});
     case 'directorOfFootball': return tr("Transfer proposal desk");
     case 'technicalDirector': return tr("Staff recruitment desk");
     case 'recruitmentAnalyst': return tr("Recruitment analysis");
   }
+}
+
+function CoachingAssignments({g,update}:{g:GameState;update:(fn:(d:GameState)=>void)=>void}){
+  const plan=coachingPlanOf(g),work=coachingWorkload(g);
+  const [message,setMessage]=useState('');
+  const assign=(area:typeof COACHING_AREAS[number]['id'],id:string)=>{let err:string|null=null;update(d=>{err=setCoachingAssignment(d,area,id);});setTimeout(()=>setMessage(err??''),0);};
+  return <section className="pg-card" aria-labelledby="coaching-plan-heading">
+    <div className="pg-row" style={{justifyContent:'space-between',flexWrap:'wrap'}}><h2 className="pg-h" id="coaching-plan-heading">{tr("Coaching responsibilities")}</h2><span className={plan?'fd-ok':'fd-muted'}>{tr(plan?'Manual coaching plan':'Automatic coaching')}</span></div>
+    <p className="hm-note">{tr("Allocate six coaching areas to eligible staff. A coach who exceeds their workload capacity provides reduced benefits to every assigned area.")}</p>
+    {!plan?<><p className="hm-note">{tr("Automatic coaching preserves the existing staff effects. Enable a plan to manage responsibilities and workload.")}</p><FD.Button size="sm" onClick={()=>update(useSuggestedCoachingPlan)}>{tr("Enable coaching plan")}</FD.Button></>:<>
+      <div className="pg-row" style={{justifyContent:'flex-start',flexWrap:'wrap',gap:8}}><FD.Button size="sm" variant="secondary" onClick={()=>update(useSuggestedCoachingPlan)}>{tr("Recommend assignments")}</FD.Button><FD.Button size="sm" variant="ghost" onClick={()=>update(disableCoachingPlan)}>{tr("Return to automatic coaching")}</FD.Button></div>
+      <div className="net-form" style={{marginTop:12}}>{COACHING_AREAS.map(a=>{
+        const members=eligibleCoaches(g,a.id),selected=members.some(m=>m.id===plan.assignments[a.id])?plan.assignments[a.id]!:'';
+        return <div key={a.id}><TacticalSelect label={tr(a.label)} value={selected} onChange={id=>assign(a.id,id)} options={[{value:'',label:tr("Unassigned")},...members.map(m=>({value:m.id,label:m.name,detail:tr(ALL_STAFF_ROLES.find(r=>r.role===m.role)?.title??m.role)+' · '+m.rating+'/20'}))]}/>
+          <p className="hm-note" style={{margin:'4px 0'}}>{tr("Effective coaching quality")}: <strong>{coachingAreaQuality(g,a.id).toFixed(1)}/20</strong></p></div>;
+      })}</div>
+      {message&&<p className="fd-warn" role="status">{tr(message)}</p>}
+      <h3 className="pg-h" style={{marginTop:14}}>{tr("Coaching workload")}</h3>
+      <div className="fd-table-wrap"><table className="fd-mini"><thead><tr><th>{tr("Staff member")}</th><th>{tr("Assigned responsibilities")}</th><th>{tr("Workload")}</th><th>{tr("Efficiency")}</th></tr></thead><tbody>{work.map(w=><tr key={w.member.id}><td><strong>{w.member.name}</strong><div className="fd-muted">{tr(ALL_STAFF_ROLES.find(r=>r.role===w.member.role)?.title??w.member.role)}</div></td><td>{w.areas.map(id=>tr(COACHING_AREAS.find(a=>a.id===id)!.label)).join(' · ')||'—'}</td><td className={w.load>w.capacity?'fd-warn':'fd-muted'}>{w.load}/{w.capacity} · {tr(w.load>w.capacity?'Overloaded':w.load===w.capacity?'At capacity':'Available')}</td><td>{Math.round(w.efficiency*100)}%</td></tr>)}</tbody></table></div>
+      <p className="hm-note">{tr("Development, fitness injury prevention and opposition rehearsal use effective coaching quality. Staff wages and contracts are unchanged.")}</p>
+    </>}
+  </section>;
 }
 
 export default function Staff({ g, update }: { g: GameState; update: (fn: (d: GameState) => void) => void }) {
@@ -64,6 +87,7 @@ export default function Staff({ g, update }: { g: GameState; update: (fn: (d: Ga
 
       {note&&<p className={(['Offer accepted','Staff member dismissed','Job advertisement posted','Staff responsibilities updated','Staff proposal ready'].includes(note))?'fd-muted':'fd-warn'} role="status">{tr(note)}</p>}
       <div className="recruit-metrics"><MetricCard label={tr("Staff")} value={Object.values(g.staff??{}).filter(Boolean).length+scouts.length}/><MetricCard label={tr("Recruitment scouts")} value={scouts.length+'/'+capacity} tone="teal"/><MetricCard label={tr("Staff wages per week")} value={money(staffWageBill(g))}/><MetricCard label={tr("Contracts expiring within 90 days")} value={expiring}/><MetricCard label={tr("Specialist positions")} value={specialists+'/'+SPECIALISTS.length}/></div>
+      <CoachingAssignments g={g} update={update}/>
       <section className="pg-card">
         <h2 className="pg-h">{tr("Staff contract offers")}</h2>
         <p className="hm-note">{tr("Set the terms for hiring and renewing staff. Offers below the asking wage can be refused.")}</p>

@@ -11,6 +11,7 @@ import type { Day, GameState, Intensity, Player, SessionType } from '../engine/t
 import { tr } from '../i18n';
 import { cantPlayInHouse, playInHouse } from '../engine/inhouse';
 import { formatDate } from '../engine/fixtures';
+import {coachingPlanOf,coachingDevelopmentFactor,coachingFitnessFactor,coachingRehearsalFactor,coachingWorkload} from '../engine/coaching-plan';
 
 const focusLabel = (f?: string) => (f?.startsWith('role:') ? `${ROLE_BY_ID[f.slice(5)]?.name ?? tr("Role")} (role)` : f);
 /** Roles a player could train for: those that can be played in his position, and its wide/central equivalents. */
@@ -65,6 +66,12 @@ export default function Training({ g, update }: { g: GameState; update: (fn: (d:
           <div><span className="fd-label">{tr("Suspended")}</span><strong>{first.filter((p) => p.suspendedFor > 0).length}</strong></div>
         </div>
       </section>
+      {coachingPlanOf(g)&&<section className="pg-card" aria-labelledby="training-coaching-heading">
+        <h2 className="pg-h" id="training-coaching-heading">{tr("Coaching plan effects")}</h2>
+        <p className="hm-note">{tr("These are the additional assignment-specific multipliers. Manage assignments and workload in Staff.")}</p>
+        <div className="fd-table-wrap"><table className="fd-mini"><tbody>{(['attack','defence','midfield','goalkeeping'] as const).map((a,i)=><tr key={a}><th>{tr(['Attacking development','Defensive development','Midfield development','Goalkeeper development'][i])}</th><td>{Math.round((coachingDevelopmentFactor(g,a)-1)*1000)/10}%</td></tr>)}<tr><th>{tr("Fitness supervision")}</th><td>{Math.round((coachingFitnessFactor(g)-1)*1000)/10}% · {tr("Training injury risk")}</td></tr><tr><th>{tr("Opposition preparation")}</th><td>+{Math.round((coachingRehearsalFactor(g)-1)*1000)/10}% · {tr("Rehearsal gain")}</td></tr></tbody></table></div>
+        {coachingWorkload(g).some(w=>w.load>w.capacity)&&<p className="fd-warn">{tr("Overloaded coaches are reducing training effectiveness.")}</p>}
+      </section>}
       <FD.TrainingSchedule week={t.week} intensity={t.intensity} onIntensityChange={(v: Intensity) => update((d) => { d.training.intensity = v; })}
         onEditSession={(day: Day, i: number) => cycle(day, i)} focus={presetName ? `${presetName} plan` : tr("Custom plan")} />
       <div className="tg-effects training-effects">

@@ -1,4 +1,5 @@
 import { endScoutObservations } from './player-observations';
+import {coachingPlanOf,coachingDevelopmentFactor,coachingFitnessFactor,coachingRehearsalFactor} from './coaching-plan';
 import { legendCandidates } from './legends';
 import { fansOf } from './fans';
 import { dateOf } from './windows';
@@ -84,7 +85,7 @@ export function refreshIndependentLegendPool(s: GameState) {
 export function staffRating(s: GameState, role: StaffRole) { return s.staff?.[role]?.rating ?? 10; }
 export const developmentBoost = (s: GameState) => 0.85 + staffRating(s, 'coach') * 0.015; // 1 → 0.87, 20 → 1.15
 export const recoveryBonus = (s: GameState) => (staffRating(s, 'fitness') - 10) * 0.12; // condition points per day
-export const trainingInjuryFactor = (s: GameState) => 1.3 - staffRating(s, 'fitness') * 0.03; // 20 → 0.7
+export const trainingInjuryFactor = (s: GameState) => (1.3 - staffRating(s, 'fitness') * 0.03)*(coachingPlanOf(s)?coachingFitnessFactor(s):1); // 20 → 0.7
 export const injuryLengthFactor = (s: GameState) => 1.25 - staffRating(s, 'physio') * 0.025; // 20 → 0.75
 export const scoutPerMatchday = (s: GameState) => 15 + staffRating(s, 'scout'); // 16–35 % a matchday
 export const youthPotentialBonus = (s: GameState) => (staffRating(s, 'youth') - 10) * 1.6; // ±16 potential
@@ -190,12 +191,12 @@ function specialistQuality(s:GameState,role:SpecialistRole){
   const skills=specialistSkills(m);
   return skills.reduce((n,v)=>n+v.rating,0)/Math.max(1,skills.length);
 }
-export const specialistDevelopmentBoost=(s:GameState,role:'attackingCoach'|'defensiveCoach'|'goalkeepingCoach')=>1+specialistQuality(s,role)*0.005;
+export const specialistDevelopmentBoost=(s:GameState,role:'attackingCoach'|'defensiveCoach'|'goalkeepingCoach')=>coachingPlanOf(s)?coachingDevelopmentFactor(s,role==='attackingCoach'?'attack':role==='defensiveCoach'?'defence':'goalkeeping'):1+specialistQuality(s,role)*0.005;
 export function specialistDevelopmentFactors(s:GameState):Record<string,number>{
   const attack=specialistDevelopmentBoost(s,'attackingCoach'),defence=specialistDevelopmentBoost(s,'defensiveCoach');
-  return {GK:specialistDevelopmentBoost(s,'goalkeepingCoach'),CB:defence,LB:defence,RB:defence,LWB:defence,RWB:defence,DM:defence,AM:attack,LM:attack,RM:attack,LW:attack,RW:attack,ST:attack};
+  return {GK:specialistDevelopmentBoost(s,'goalkeepingCoach'),CB:defence,LB:defence,RB:defence,LWB:defence,RWB:defence,DM:defence,AM:attack,LM:attack,RM:attack,LW:attack,RW:attack,ST:attack,...(coachingPlanOf(s)?{CM:coachingDevelopmentFactor(s,'midfield')}:{})};
 }
-export const analystRehearsalFactor=(s:GameState)=>1+specialistQuality(s,'performanceAnalyst')*0.01;
+export const analystRehearsalFactor=(s:GameState)=>coachingPlanOf(s)?coachingRehearsalFactor(s):1+specialistQuality(s,'performanceAnalyst')*0.01;
 export const scienceInjuryFactor=(s:GameState)=>1-specialistQuality(s,'sportsScientist')*0.005;
 /** Optional specialists may be dismissed without having to appoint a replacement. */
 export function dismissSpecialist(s:GameState,id:string):string|null{

@@ -84,5 +84,13 @@ test('redesigned career, dashboard, player, tactics and recruitment layouts fit 
   await expect(observations.getByRole('heading', { name: 'Observation reports' })).toBeVisible();
   await fitsViewport(page, 'scouting');
   await page.screenshot({ path: info.outputPath('scouting.png') });
+  await recruitmentAnalysis.getByRole('button',{name:'Staff',exact:true}).click();
+  const coaching=page.getByRole('region',{name:'Coaching responsibilities',exact:true});
+  await expect(coaching).toBeVisible();
+  await coaching.getByRole('button',{name:'Enable coaching plan'}).click();
+  await expect(coaching.getByRole('heading',{name:'Coaching workload'})).toBeVisible();
+  await expect(coaching.getByRole('button',{name:'Recommend assignments'})).toBeVisible();
+  await fitsViewport(page,'coaching responsibilities');
+  await page.screenshot({path:info.outputPath('coaching-responsibilities.png')});
   await w.assertClean();
 });

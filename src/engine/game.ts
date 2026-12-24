@@ -1045,7 +1045,7 @@ function newDayFor(state: GameState) {
   const replies=progressStaffAdvert(state);
   if(replies)addMessage(state,{category:'board',from:'Staff recruitment',subject:'Staff advertisement applications received',body:['New applicants are available on the Staff screen.'],link:{screen:'staff',label:'Staff'}});
   const staffDraft=technicalReviewDay(state);
-  if(staffDraft)addMessage(state,{category:'board',from:state.staff?.technicalDirector?.name??'Technical director',subject:'Technical director has a staff proposal',body:['Review the suggested appointment or renewal. No contract has been signed.'],link:{screen:'staff',label:'Staff'}});
+  if(staffDraft)addMessage(state,{category:'board',from:state.staff?.technicalDirector?.name??'Technical director',subject:staffDraft.autoExecuted?'Technical director completed a staff action':'Technical director has a staff proposal',body:[staffDraft.autoExecuted?'A staff appointment or renewal was completed within your delegated authority. Review the action history on the Staff screen.':'Review the suggested appointment or renewal. No contract has been signed.'],link:{screen:'staff',label:'Staff'}});
   const draft=directorReviewDay(state);
   if(draft)addMessage(state,{category:'scouting',from:state.staff?.directorOfFootball?.name??'Director of football',subject:'Director has prepared a transfer offer',body:['Review the proposed fee and contract terms on the Scouting screen. No offer has been submitted.'],playerId:draft.playerId,link:{screen:'scouting',label:'Review director proposal'}});
   { // the day before your match (or on the day): the pre-match press conference

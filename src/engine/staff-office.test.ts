@@ -1,7 +1,7 @@
 import {describe,it,expect} from 'vitest';
 import {newGame,migrate,advanceDay} from './game';
 import {hire,maxRatingFor,staffWageBill,dismissSpecialist} from './staff';
-import {staffOfficeOf,staffAdvertFee,postStaffAdvert,progressStaffAdvert,prepareTechnicalDraft,approveTechnicalDraft,technicalReviewDay,setTechnicalMandate,technicalDraftBlock,discardTechnicalDraft} from './staff-office';
+import {staffOfficeOf,staffAdvertFee,postStaffAdvert,progressStaffAdvert,prepareTechnicalDraft,approveTechnicalDraft,technicalReviewDay,setTechnicalMandate,technicalDraftBlock,discardTechnicalDraft,setTechnicalAuthority,technicalAuthorityOf,delegatedStaffBudget} from './staff-office';
 import {dateOf} from './windows';
 
 const game=()=>newGame({seed:47,userClubId:'ash',managerName:'T',currency:'EUR'});
@@ -55,5 +55,34 @@ describe('staff office',()=>{
     expect(prepareTechnicalDraft(s,'coach')).toBeNull();expect(approveTechnicalDraft(s)).toBeNull();expect(staffOfficeOf(s)!.lastResult?.kind).toBe('renew');
     delete s.staff!.coach; s.staffPool=[{id:'new',name:'New',role:'coach',rating:5,wage:500,age:40,nationality:'ENG'}];
     expect(prepareTechnicalDraft(s,'coach')).toBeNull();expect(dismissSpecialist(s,td.id)).toBeNull();expect(staffOfficeOf(s)?.draft).toBeUndefined();
+  });
+  it('auto-renews only with explicit authority and records the signed action once',()=>{
+    const s=game(),td=director(s),m=s.staff!.coach!;
+    m.contract!.expires=new Date(Date.parse(dateOf(s))+30*86400000).toISOString().slice(0,10);
+    expect(setTechnicalAuthority(s,'renewals')).toBeNull();
+    const result=technicalReviewDay(s)!;expect(result.autoExecuted).toBe(true);expect(result.memberId).toBe(m.id);
+    expect(staffOfficeOf(s)?.draft).toBeUndefined();expect(staffOfficeOf(s)?.delegatedHistory).toHaveLength(1);
+    expect(technicalReviewDay(s)).toBeUndefined();expect(staffOfficeOf(s)?.delegatedHistory).toHaveLength(1);
+    migrate(s);expect(technicalAuthorityOf(s)?.directorId).toBe(td.id);
+    expect(dismissSpecialist(s,td.id)).toBeNull();expect(technicalAuthorityOf(s)).toBeUndefined();
+  });
+  it('keeps manual drafts pending and enforces rolling cap and payroll reserve',()=>{
+    const s=game();director(s);
+    delete s.staff!.coach;delete s.staff!.fitness;
+    s.staffPool=[{id:'c',name:'Coach',role:'coach',rating:5,wage:500,age:40,nationality:'ENG'},{id:'f',name:'Fitness',role:'fitness',rating:5,wage:500,age:40,nationality:'ENG'}];
+    expect(prepareTechnicalDraft(s,'coach')).toBeNull();expect(setTechnicalAuthority(s,'both')).toBeNull();
+    expect(technicalReviewDay(s)).toBeUndefined();expect(s.staff!.coach).toBeUndefined();discardTechnicalDraft(s);
+    staffOfficeOf(s)!.authority!.weeklyIncreaseLimit=500;
+    expect(technicalReviewDay(s)?.autoExecuted).toBe(true);expect(delegatedStaffBudget(s).remaining).toBe(0);
+    shift(s,7);const draft=technicalReviewDay(s)!;expect(draft.autoExecuted).toBeUndefined();expect(s.staff!.fitness).toBeUndefined();
+    discardTechnicalDraft(s);shift(s,23);expect(delegatedStaffBudget(s).remaining).toBe(500);
+    s.clubs.ash.balance=500*8;expect(technicalReviewDay(s)?.autoExecuted).toBeUndefined();expect(s.staff!.fitness).toBeUndefined();
+  });
+  it('delegates essential vacancies on daily progression and posts the signed action notification',()=>{
+    const s=game();director(s);delete s.staff!.coach;
+    s.staffPool=[{id:'new',name:'New coach',role:'coach',rating:5,wage:500,age:40,nationality:'ENG'}];
+    expect(setTechnicalAuthority(s,'vacancies')).toBeNull();
+    for(let i=0;i<3;i++)advanceDay(s);
+    expect(Object.values(s.staff??{}).find(m=>m?.role==='coach')?.id).toBe('new');expect(s.inbox.some(m=>m.subject==='Technical director completed a staff action')).toBe(true);
   });
 });

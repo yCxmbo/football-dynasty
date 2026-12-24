@@ -142,6 +142,7 @@ export function progressStaffContracts(s:GameState,date=contractDate(s)):StaffCo
       if(s.staff?.[m.role]?.id===m.id)delete s.staff[m.role];
       if(m.role==='directorOfFootball'&&s.directorRecruitment?.draft?.staffId===m.id)delete s.directorRecruitment.draft;
       if(s.staffOffice?.draft&&(s.staffOffice.draft.directorId===m.id||s.staffOffice.draft.memberId===m.id))delete s.staffOffice.draft;
+      if(s.staffOffice?.authority?.directorId===m.id)delete s.staffOffice.authority;
       s.recruitmentScouts=s.recruitmentScouts?.filter(x=>x.id!==m.id);
       if(s.network)s.network.assignments=s.network.assignments.filter(a=>a.scoutId!==m.id&&!(chief&&!a.scoutId));
       endScoutObservations(s,m.id);endStaffCourses(s,m.id,date);
@@ -211,6 +212,7 @@ export function dismissSpecialist(s:GameState,id:string):string|null{
   endStaffCourses(s,id);
   if(m.role==='directorOfFootball'&&s.directorRecruitment?.draft?.staffId===id)delete s.directorRecruitment.draft;
   if(s.staffOffice?.draft&&(s.staffOffice.draft.directorId===id||s.staffOffice.draft.memberId===id))delete s.staffOffice.draft;
+  if(s.staffOffice?.authority?.directorId===id)delete s.staffOffice.authority;
   return null;
 }
 
@@ -266,6 +268,7 @@ export function hire(s: GameState, id: string, offer?:StaffOffer): string | null
   (s.staff ??= {})[m.role] = signStaff(s,m,terms);
   if(m.role==='directorOfFootball'&&s.directorRecruitment?.draft)delete s.directorRecruitment.draft;
   if(s.staffOffice?.draft&&(s.staffOffice.draft.directorId===old?.id||s.staffOffice.draft.role===m.role))delete s.staffOffice.draft;
+  if(s.staffOffice?.authority?.directorId===old?.id&&s.staffOffice?.authority)delete s.staffOffice.authority;
   if (m.legend) { const f = fansOf(s); f.mood = Math.min(100, f.mood + 4); f.notes = [`${m.name} returns to the club as ${ALL_STAFF_ROLES.find((r) => r.role === m.role)!.title.toLowerCase()}`, ...f.notes].slice(0, 6); }
   s.staffPool = s.staffPool!.filter((x) => x.id !== id);
   return null;

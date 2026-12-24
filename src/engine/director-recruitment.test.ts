@@ -19,10 +19,13 @@ describe('director recruitment',()=>{
     s.staffPool=s.staffPool!.filter(x=>x.role!=='directorOfFootball'&&x.role!=='technicalDirector');
     s.specialistMarket=s.specialistMarket!.replace(/:v3$/,'');
     const old=s.staffPool.map(x=>x.id),bill=staffWageBill(s),rng=s.rngState;
-    migrate(s);expect(s.staffPool!.filter(x=>x.role!=='directorOfFootball').map(x=>x.id)).toEqual(old);
+    migrate(s);
+    expect(s.staffPool!.filter(x=>x.role!=='directorOfFootball'&&x.role!=='technicalDirector').map(x=>x.id)).toEqual(old);
     expect(s.staffPool!.filter(x=>x.role==='directorOfFootball')).toHaveLength(3);
+    expect(s.staffPool!.filter(x=>x.role==='technicalDirector')).toHaveLength(3);
     expect(staffWageBill(s)).toBe(bill);expect(s.rngState).toBe(rng);
-    ensureSpecialistMarket(s);expect(s.staffPool!.filter(x=>x.role==='directorOfFootball')).toHaveLength(3);
+    const migrated=s.staffPool!.map(x=>x.id);
+    ensureSpecialistMarket(s);expect(s.staffPool!.map(x=>x.id)).toEqual(migrated);
   });
   it('plans an opening offer without mutating negotiations, budget, player or RNG until explicitly submitted',()=>{
     const {s,p}=game(),club=s.clubs.ash,balance=club.balance,budget=club.transferBudget,from=p.clubId,rng=s.rngState;

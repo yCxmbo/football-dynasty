@@ -180,8 +180,9 @@ Football Manager-inspired presentation, using original or appropriately licensed
 - [x] Formation-aware primary-position squad coverage, loan/contract/retirement exposure, optional recruitment analyst, confidence-bounded known-target comparisons with sample-gated ratings, price/wage estimates and director weekly ranking integration (PR #314 merged; CI passed).
 - [x] On-demand recruitment meeting, unique-player starter-first allocation including natural/accomplished secondary positions, current/next/two-season succession projections, departure reasons and position-specific advisory targets (PR #315 merged; CI passed).
 - [ ] Scheduled recruitment meetings and saved recruitment priorities, academy promotions and growth projections, loan-return scenarios, richer multi-match comparison reports and multi-round delegated negotiations, contract renewals and final signing authority.
-- [x] Optional coaching responsibility plan across attack/defence/midfield/goalkeeping/fitness/opposition preparation, role suitability, workload efficiency, automatic suggestions and direct development/injury/rehearsal effects (CI pending).
-- [ ] Staff qualifications, development courses, performance reviews, additional delegation, AI staff recruitment and career progression.
+- [x] Optional coaching responsibility plan across attack/defence/midfield/goalkeeping/fitness/opposition preparation, role suitability, workload efficiency, automatic suggestions and direct development/injury/rehearsal effects (PR #319 merged; CI passed).
+- [x] Staff qualification tiers, role-specific funded courses, dated progression and +1 rating completion, contract/cash checks, coaching-study efficiency, course history and inbox notifications (CI pending).
+- [ ] Staff performance reviews, career ambitions and reputation, additional delegation, AI staff recruitment and career progression.
 
 ## 8. Remaining gameplay roadmap
 

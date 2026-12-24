@@ -90,6 +90,10 @@ test('redesigned career, dashboard, player, tactics and recruitment layouts fit 
   await coaching.getByRole('button',{name:'Enable coaching plan'}).click();
   await expect(coaching.getByRole('heading',{name:'Coaching workload'})).toBeVisible();
   await expect(coaching.getByRole('button',{name:'Recommend assignments'})).toBeVisible();
+  const development=page.getByRole('region',{name:'Staff development and qualifications',exact:true});
+  await expect(development).toBeVisible();
+  await expect(development.getByRole('button',{name:'Enroll on course'})).toBeVisible();
+  await expect(development.getByRole('heading',{name:'Course history'})).toBeVisible();
   await fitsViewport(page,'coaching responsibilities');
   await page.screenshot({path:info.outputPath('coaching-responsibilities.png')});
   await w.assertClean();

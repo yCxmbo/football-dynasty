@@ -7,6 +7,8 @@ import type { GameState } from '../engine/types';
 import { toCur } from '../store';
 import { tr } from '../i18n';
 import TacticalSelect from './TacticalSelect';
+import {dateOf} from '../engine/windows';
+import {staffDevelopmentOf,staffQualification,qualificationLabel,disciplineLabel,nextStaffCourse,staffCourseBlock,enrollStaffCourse,cancelStaffCourse,staffStudying,type CourseStatus} from '../engine/staff-development';
 import {COACHING_AREAS,coachingPlanOf,coachingWorkload,coachingAreaQuality,eligibleCoaches,useSuggestedCoachingPlan,disableCoachingPlan,setCoachingAssignment} from '../engine/coaching-plan';
 import {staffOfficeOf,staffAdvertFee,staffAdvertBlock,postStaffAdvert,setTechnicalMandate,technicalWageLimit,prepareTechnicalDraft,technicalDraftBlock,discardTechnicalDraft,approveTechnicalDraft} from '../engine/staff-office';
 
@@ -34,6 +36,36 @@ function impact(g: GameState, role: StaffRole) {
   }
 }
 
+const COURSE_STATUS:Record<CourseStatus,string>={active:'Studying',completed:'Course completed',cancelled:'Course cancelled','staff-left':'Staff member left'};
+function StaffDevelopmentPanel({g,update}:{g:GameState;update:(fn:(d:GameState)=>void)=>void}){
+  const desk=staffDevelopmentOf(g),active=desk?.active??[],history=desk?.archive??[],members=employedStaff(g);
+  const [id,setId]=useState(''),[message,setMessage]=useState(''),[expanded,setExpanded]=useState(false);
+  const candidates=members.filter(m=>!!nextStaffCourse(m)&&!staffStudying(g,m.id));
+  const selected=candidates.find(m=>m.id===id)??candidates[0],quote=selected?nextStaffCourse(selected):undefined;
+  const blocked=selected?staffCourseBlock(g,selected.id):undefined;
+  const money=(n:number)=>FD.formatMoney(toCur(n,g.currency),g.currency);
+  const roleTitle=(role:StaffRole)=>tr(ALL_STAFF_ROLES.find(r=>r.role===role)?.title??role);
+  const execute=(action:(d:GameState)=>string|null,success:string)=>{let err:string|null=null;update(d=>{err=action(d);});setTimeout(()=>setMessage(err??success),0);};
+  const progress=(from:string,to:string)=>Math.max(0,Math.min(100,Math.round((Date.parse(dateOf(g))-Date.parse(from))/Math.max(1,Date.parse(to)-Date.parse(from))*100)))||0;
+  return <section className="pg-card" aria-labelledby="staff-development-heading">
+    <div className="pg-row" style={{justifyContent:'space-between',flexWrap:'wrap'}}><h2 className="pg-h" id="staff-development-heading">{tr("Staff development and qualifications")}</h2><span className="fd-muted">{active.length}/2 · {tr("Active courses")}</span></div>
+    <p className="hm-note">{tr("Fund a qualification course to improve an employee's rating by one point when completed, up to 20. Courses are paid upfront; cancellation or departure does not refund the fee.")}</p>
+    <div className="fd-table-wrap"><table className="fd-mini"><thead><tr><th>{tr("Staff member")}</th><th>{tr("Qualification")}</th><th>{tr("Rating")}</th><th>{tr("Development status")}</th></tr></thead><tbody>{members.map(m=><tr key={m.id}><td><strong>{m.name}</strong><div className="fd-muted">{roleTitle(m.role)}</div></td><td>{tr(qualificationLabel(staffQualification(m)))}</td><td>{m.rating}/20</td><td>{staffStudying(g,m.id)?tr("Studying"):nextStaffCourse(m)?tr("Eligible for next qualification"):tr("Highest qualification")}</td></tr>)}</tbody></table></div>
+    <div className="net-form" style={{marginTop:12}}>
+      <TacticalSelect label={tr("Staff member")} value={selected?.id??''} onChange={setId} options={candidates.length?candidates.map(m=>({value:m.id,label:m.name,detail:roleTitle(m.role)+' · '+tr(qualificationLabel(staffQualification(m)))})):[{value:'',label:tr("No eligible staff for courses")}]}/>
+      {quote&&<div><strong>{tr(disciplineLabel(quote.discipline))}</strong><div className="fd-muted">{tr(qualificationLabel(quote.level))} · {quote.days} {tr("Days")} · {money(quote.cost)}</div></div>}
+      <FD.Button size="sm" disabled={!selected||!!blocked} onClick={()=>selected&&execute(d=>enrollStaffCourse(d,selected.id),'Staff course enrolled')}>{tr("Enroll on course")}</FD.Button>
+    </div>
+    {blocked&&<p className="fd-warn">{tr(blocked)}</p>}{message&&<p className="hm-note" role="status">{tr(message)}</p>}
+    <h3 className="pg-h" style={{marginTop:14}}>{tr("Active courses")}</h3>
+    {active.length?active.map(c=><div key={c.id} className="pg-card" style={{marginTop:8}}><div className="pg-row" style={{justifyContent:'space-between',flexWrap:'wrap'}}><div><strong>{c.memberName}</strong><div className="fd-muted">{tr(qualificationLabel(c.level))} · {tr("Completes")}: {c.due}</div></div><FD.Button size="sm" variant="secondary" onClick={()=>execute(d=>cancelStaffCourse(d,c.id),'Course cancelled')}>{tr("Cancel course")}</FD.Button></div><div className="recruit-knowledge"><span className="recruit-knowledge__track" aria-hidden="true"><span style={{width:progress(c.started,c.due)+'%'}}/></span><span>{progress(c.started,c.due)}%</span></div></div>):<p className="hm-note">{tr("No staff courses in progress.")}</p>}
+    <h3 className="pg-h" style={{marginTop:14}}>{tr("Course history")}</h3>
+    {history.length?<div className="fd-table-wrap"><table className="fd-mini"><thead><tr><th>{tr("Staff member")}</th><th>{tr("Qualification")}</th><th>{tr("Status")}</th><th>{tr("Rating")}</th><th>{tr("Cost")}</th></tr></thead><tbody>{history.slice(0,expanded?40:6).map(c=><tr key={c.id}><td>{c.memberName}</td><td>{tr(qualificationLabel(c.level))}</td><td>{tr(COURSE_STATUS[c.status])} · {c.finished}</td><td>{c.ratingBefore}{c.ratingAfter!==undefined?' → '+c.ratingAfter:''}</td><td>{money(c.cost)}</td></tr>)}</tbody></table></div>:<p className="hm-note">{tr("Completed and cancelled staff courses appear here.")}</p>}
+    {history.length>6&&<FD.Button size="sm" variant="ghost" onClick={()=>setExpanded(v=>!v)}>{tr(expanded?'Show less':'Show all courses')}</FD.Button>}
+    <p className="hm-note">{tr("Staff on a course retain their existing wage and provide 85% coaching-plan efficiency until completion.")}</p>
+  </section>;
+}
+
 function CoachingAssignments({g,update}:{g:GameState;update:(fn:(d:GameState)=>void)=>void}){
   const plan=coachingPlanOf(g),work=coachingWorkload(g);
   const [message,setMessage]=useState('');
@@ -50,7 +82,7 @@ function CoachingAssignments({g,update}:{g:GameState;update:(fn:(d:GameState)=>v
       })}</div>
       {message&&<p className="fd-warn" role="status">{tr(message)}</p>}
       <h3 className="pg-h" style={{marginTop:14}}>{tr("Coaching workload")}</h3>
-      <div className="fd-table-wrap"><table className="fd-mini"><thead><tr><th>{tr("Staff member")}</th><th>{tr("Assigned responsibilities")}</th><th>{tr("Workload")}</th><th>{tr("Efficiency")}</th></tr></thead><tbody>{work.map(w=><tr key={w.member.id}><td><strong>{w.member.name}</strong><div className="fd-muted">{tr(ALL_STAFF_ROLES.find(r=>r.role===w.member.role)?.title??w.member.role)}</div></td><td>{w.areas.map(id=>tr(COACHING_AREAS.find(a=>a.id===id)!.label)).join(' · ')||'—'}</td><td className={w.load>w.capacity?'fd-warn':'fd-muted'}>{w.load}/{w.capacity} · {tr(w.load>w.capacity?'Overloaded':w.load===w.capacity?'At capacity':'Available')}</td><td>{Math.round(w.efficiency*100)}%</td></tr>)}</tbody></table></div>
+      <div className="fd-table-wrap"><table className="fd-mini"><thead><tr><th>{tr("Staff member")}</th><th>{tr("Assigned responsibilities")}</th><th>{tr("Workload")}</th><th>{tr("Efficiency")}</th></tr></thead><tbody>{work.map(w=><tr key={w.member.id}><td><strong>{w.member.name}</strong><div className="fd-muted">{tr(ALL_STAFF_ROLES.find(r=>r.role===w.member.role)?.title??w.member.role)}</div></td><td>{w.areas.map(id=>tr(COACHING_AREAS.find(a=>a.id===id)!.label)).join(' · ')||'—'}</td><td className={w.load>w.capacity?'fd-warn':'fd-muted'}>{w.load}/{w.capacity} · {tr(w.load>w.capacity?'Overloaded':w.load===w.capacity?'At capacity':'Available')}</td><td>{Math.round(w.efficiency*100)}%{staffStudying(g,w.member.id)&&<div className="fd-muted">{tr("Studying")}</div>}</td></tr>)}</tbody></table></div>
       <p className="hm-note">{tr("Development, fitness injury prevention and opposition rehearsal use effective coaching quality. Staff wages and contracts are unchanged.")}</p>
     </>}
   </section>;
@@ -88,6 +120,7 @@ export default function Staff({ g, update }: { g: GameState; update: (fn: (d: Ga
       {note&&<p className={(['Offer accepted','Staff member dismissed','Job advertisement posted','Staff responsibilities updated','Staff proposal ready'].includes(note))?'fd-muted':'fd-warn'} role="status">{tr(note)}</p>}
       <div className="recruit-metrics"><MetricCard label={tr("Staff")} value={Object.values(g.staff??{}).filter(Boolean).length+scouts.length}/><MetricCard label={tr("Recruitment scouts")} value={scouts.length+'/'+capacity} tone="teal"/><MetricCard label={tr("Staff wages per week")} value={money(staffWageBill(g))}/><MetricCard label={tr("Contracts expiring within 90 days")} value={expiring}/><MetricCard label={tr("Specialist positions")} value={specialists+'/'+SPECIALISTS.length}/></div>
       <CoachingAssignments g={g} update={update}/>
+      <StaffDevelopmentPanel g={g} update={update}/>
       <section className="pg-card">
         <h2 className="pg-h">{tr("Staff contract offers")}</h2>
         <p className="hm-note">{tr("Set the terms for hiring and renewing staff. Offers below the asking wage can be refused.")}</p>

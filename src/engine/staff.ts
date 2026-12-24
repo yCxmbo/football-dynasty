@@ -1,4 +1,5 @@
 import { endScoutObservations } from './player-observations';
+import {endStaffCourses,type Qualification} from './staff-development';
 import {coachingPlanOf,coachingDevelopmentFactor,coachingFitnessFactor,coachingRehearsalFactor} from './coaching-plan';
 import { legendCandidates } from './legends';
 import { fansOf } from './fans';
@@ -37,7 +38,7 @@ export const ALL_STAFF_ROLES=[...ROLES,...SPECIALISTS];
 export const isSpecialist=(role:StaffRole):role is SpecialistRole=>SPECIALISTS.some(x=>x.role===role);
 export interface StaffContract { signed: string; expires: string; warned?: boolean }
 export interface StaffOffer { years: number; wage: number }
-export interface StaffMember { id: string; name: string; nationality: string; age: number; role: StaffRole; rating: number; wage: number; /** One of your club's legends, back on the staff. */ legend?: boolean; formerPlayerId?: string; contract?: StaffContract }
+export interface StaffMember { id: string; name: string; nationality: string; age: number; role: StaffRole; rating: number; wage: number; qualification?:Qualification; /** One of your club's legends, back on the staff. */ legend?: boolean; formerPlayerId?: string; contract?: StaffContract }
 
 export const staffWage = (rating: number) => Math.round((rating * rating * 140 + 800) / 100) * 100;
 /** The best a club can attract: smaller clubs can't sign top staff. */
@@ -142,7 +143,7 @@ export function progressStaffContracts(s:GameState,date=contractDate(s)):StaffCo
       if(s.staffOffice?.draft&&(s.staffOffice.draft.directorId===m.id||s.staffOffice.draft.memberId===m.id))delete s.staffOffice.draft;
       s.recruitmentScouts=s.recruitmentScouts?.filter(x=>x.id!==m.id);
       if(s.network)s.network.assignments=s.network.assignments.filter(a=>a.scoutId!==m.id&&!(chief&&!a.scoutId));
-      endScoutObservations(s,m.id);
+      endScoutObservations(s,m.id);endStaffCourses(s,m.id,date);
       // Expired employees are free agents. Avoid duplicate entries (including former-player candidates).
       if(!s.staffPool?.some(x=>x.id===m.id)){
         const {contract,...candidate}=m;
@@ -206,6 +207,7 @@ export function dismissSpecialist(s:GameState,id:string):string|null{
   if(c.balance<payoff)return 'The club cannot afford the termination payment.';
   c.balance-=payoff;if(s.ledger)s.ledger.expenses.staff+=payoff;
   if(s.staff?.[m.role]?.id===id)delete s.staff[m.role];
+  endStaffCourses(s,id);
   if(m.role==='directorOfFootball'&&s.directorRecruitment?.draft?.staffId===id)delete s.directorRecruitment.draft;
   if(s.staffOffice?.draft&&(s.staffOffice.draft.directorId===id||s.staffOffice.draft.memberId===id))delete s.staffOffice.draft;
   return null;
@@ -242,7 +244,7 @@ export function dismissRecruitmentScout(s:GameState,id:string):string|null{
   const payoff=terminationPayment(s,m);
   if(c.balance< payoff)return 'The club cannot afford the termination payment.';
   c.balance-=payoff;if(s.ledger)s.ledger.expenses.staff+=payoff;
-  s.recruitmentScouts=s.recruitmentScouts!.filter(x=>x.id!==id);
+  s.recruitmentScouts=s.recruitmentScouts!.filter(x=>x.id!==id);endStaffCourses(s,id);
   return null;
 }
 
@@ -259,7 +261,7 @@ export function hire(s: GameState, id: string, offer?:StaffOffer): string | null
   if(terms.wage>(old?.wage??0)&&c.balance-payoff<(terms.wage-(old?.wage??0))*8)return 'The club cannot afford the staff wage increase.';
   c.balance -= payoff;
   if (payoff && s.ledger) s.ledger.expenses.staff += payoff;
-  if(old?.role==='scout'&&old.id!==m.id)endScoutObservations(s,old.id);
+  if(old&&old.id!==m.id){endStaffCourses(s,old.id);if(old.role==='scout')endScoutObservations(s,old.id);}
   (s.staff ??= {})[m.role] = signStaff(s,m,terms);
   if(m.role==='directorOfFootball'&&s.directorRecruitment?.draft)delete s.directorRecruitment.draft;
   if(s.staffOffice?.draft&&(s.staffOffice.draft.directorId===old?.id||s.staffOffice.draft.role===m.role))delete s.staffOffice.draft;

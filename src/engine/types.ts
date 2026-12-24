@@ -507,6 +507,8 @@ export interface GameState {
   staff?: Partial<Record<import('./staff').StaffRole, import('./staff').StaffMember>>;
   /** Optional club-scoped manual coaching responsibilities. */
   coachingPlan?: import('./coaching-plan').CoachingPlan;
+  /** Club-funded staff courses and qualification history. */
+  staffDevelopment?: import('./staff-development').StaffDevelopment;
   staffPool?: import('./staff').StaffMember[];
   /** Additional scouts employed by the current manager's club. */
   recruitmentScouts?: import('./staff').StaffMember[];

@@ -1,7 +1,7 @@
 /** Individual scout assignments backed by settled competitive match ratings. */
 import { dateOf } from './windows';
 import { scoutSkill, type StaffMember } from './staff';
-import { BASE_KNOWLEDGE } from './transfers';
+import {effectiveKnowledge,recordScoutingIntel} from './scouting-intel';
 import type { Fixture, GameState } from './types';
 
 export type ObservationCount=1|3|5;
@@ -63,7 +63,7 @@ export function recordFixtureObservations(s:GameState,f:Fixture):PlayerObservati
     if(!rating||!Number.isFinite(rating.rating)||rating.minutes<=0)continue;
     job.observations.push({key,fixtureId:f.id,date:f.date,opponentId:home?f.awayId:f.homeId,minutes:rating.minutes,rating:rating.rating,goals:rating.goals,assists:rating.assists});
     const gain=5+Math.floor(scoutSkill(scout,'observation')/2);
-    s.knowledge[p.id]=Math.min(100,(s.knowledge[p.id]??BASE_KNOWLEDGE)+gain);
+    recordScoutingIntel(s,p,Math.min(100,effectiveKnowledge(s,p,f.date)+gain),'observation',f.date);
     if(job.observations.length>=job.target){const report=close(s,job.id,'completed');if(report)completed.push(report);}
   }
   return completed;

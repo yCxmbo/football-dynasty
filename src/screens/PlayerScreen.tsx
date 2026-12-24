@@ -11,6 +11,7 @@ import { buyBackFor, clauseLines } from '../engine/deals';
 import { PlayerTalk } from './Talks';
 import DevelopmentChart from './DevelopmentChart';
 import PlayerOverview from './PlayerOverview';
+import ScoutEvaluation from './ScoutEvaluation';
 import { useState } from 'react';
 import { FD } from '../ds';
 import { wantsOut } from '../engine/contracts';
@@ -138,6 +139,7 @@ export default function PlayerScreen({ g, id, go, act, update }: { g: GameState;
       <CareerMilestones g={g} p={p} />
       <PlayerClubLegacy g={g} rows={[...(p.independentCareer ?? []),...Object.values(p.independentStats ?? {})]} />
       <PlayerOverview player={p} showAttributes={mine || ours || knowledgeOf(g, p) >= 100} />
+      {!mine&&!ours&&<ScoutEvaluation g={g} p={p}/>}
       {p.loan && (
         <p className="pg-card loan-note">{ours ? tr("On loan at {0} until the summer · {1} apps, {2} goals this season", { 0: g.clubs[p.clubId].name, 1: p.current.apps, 2: p.current.goals }) : tr("On loan from {0} until the summer", { 0: g.clubs[p.loan.from]?.name ?? 'another club' })}{loanClauseText(g, p.loan) ? ` · ${loanClauseText(g, p.loan)}` : ''}</p>
       )}

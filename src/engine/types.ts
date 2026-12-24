@@ -524,6 +524,8 @@ export interface GameState {
   autoRotate?: boolean;
   formation: Formation;
   manager: { since: number; w: number; d: number; l: number; trophies: string[]; /** Manager of the Season awards. */ awards?: string[] };
+  /** Timestamped report confidence; undated knowledge remains compatible with older saves. */
+  scoutingIntel?: Record<string,import('./scouting-intel').ScoutingIntel>;
   /** Scouting knowledge 0–100 per player at other clubs (own players are always 100). */
   knowledge: Record<string, number>;
   scouting: string[]; // players being scouted (max 5)

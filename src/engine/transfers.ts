@@ -14,6 +14,7 @@ import { isHuman, otherCtx } from './humans';
 import { noteJoined, squadOf, wageBillOf } from './index';
 import { aiSaleAssessment, marketFee, spendable } from './market';
 import { scoutPerMatchday } from './staff';
+import {BASE_SCOUTING_KNOWLEDGE,effectiveKnowledge,recordScoutingIntel} from './scouting-intel';
 import { afterTransfer } from './achievements';
 import { fansOnTransfer } from './fans';
 import { signingBlocked } from './rules';
@@ -33,7 +34,7 @@ import { adjustRelationship, agentOf, agentOffer, agentPriceFactor, agentWageFac
 
 export const MAX_SCOUTING = 5;
 export const SCOUT_PER_MATCHDAY = 25;
-export const BASE_KNOWLEDGE = 25;
+export const BASE_KNOWLEDGE = BASE_SCOUTING_KNOWLEDGE;
 export const SQUAD_ROLES = ['Star player', 'Important player', 'Regular starter', 'Squad player', 'Fringe player', 'Hot prospect', 'Youngster'] as const;
 export type SquadRole = (typeof SQUAD_ROLES)[number];
 
@@ -58,8 +59,7 @@ export const userSquad = (s: GameState) => Object.values(s.players).filter((p) =
 export const wageBill = (s: GameState, clubId = s.userClubId) => wageBillOf(s,clubId);
 
 export function knowledgeOf(s: GameState, p: Player) {
-  if (p.clubId === s.userClubId) return 100;
-  return s.knowledge[p.id] ?? BASE_KNOWLEDGE;
+  return effectiveKnowledge(s,p);
 }
 
 /** Ability/potential as the user sees them: ranges that narrow as knowledge grows. */
@@ -334,7 +334,7 @@ export function completeTransfer(s: GameState, p: Player, o: OfferTerms) {
   if (s.experimentalIndependentRollover && s.transferListedAI) s.transferListedAI = s.transferListedAI.filter(id => id !== p.id);
   s.scouting = s.scouting.filter((id) => id !== p.id);
   s.shortlist = s.shortlist.filter((id) => id !== p.id);
-  delete s.knowledge[p.id];
+  delete s.knowledge[p.id];if(s.scoutingIntel)delete s.scoutingIntel[p.id];
   const fee = o.fee ? `${Math.round(o.fee / 1e5) / 10}M` : 'a free transfer';
   inbox(s, { category: 'transfers', from: 'Director of football', subject: `${pName(p)} signs for ${club.name}`, body: [`${pName(p)} (${p.pos}, ${p.age}) joins from ${clubName(s, from)} for ${fee}.`, `Contract until June ${p.contractEnd + 1}, ${Math.round(o.wage / 1000)}k a week, as a ${o.role.toLowerCase()}.`], playerId: p.id });
 }
@@ -570,8 +570,7 @@ export function scoutingTick(s: GameState) {
   for (const id of [...s.scouting]) {
     const p = s.players[id];
     if (!p) { stopScouting(s, id); continue; }
-    const k = Math.min(100, (s.knowledge[id] ?? BASE_KNOWLEDGE) + scoutPerMatchday(s));
-    s.knowledge[id] = k;
+    const k = recordScoutingIntel(s,p,Math.min(100,knowledgeOf(s,p)+scoutPerMatchday(s)),'profile');
     if (k >= 100) {
       stopScouting(s, id);
       inbox(s, { category: 'scouting', from: 'Chief scout', subject: `Full report: ${pName(p)} (${p.age}, ${p.pos}, ${clubName(s, p.clubId)})`, body: [`We now know everything about ${pName(p)}. His attributes and potential are fully scouted.`, `Asking price: about ${Math.round(askingPrice(s, p) / 1e5) / 10}M.`], playerId: p.id });

@@ -71,6 +71,7 @@ import { affiliateSummer, feederDevelopment } from './affiliates';
 import { checkContractPromises, summerWages } from './negotiation';
 import { scoutingNetworkDay } from './network';
 import { recordFixtureObservations } from './player-observations';
+import {ageScoutingIntel} from './scouting-intel';
 import { matchOdds } from './preview';
 import { postMatchConference, preMatchConference } from './press';
 import { archiveReview, noteCourse } from './seasonreview';
@@ -1016,6 +1017,7 @@ function newDay(state: GameState) {
 }
 /** A new day for the manager swapped in: youth candidates, promises, scouting, the pre-match press, badges. */
 function newDayFor(state: GameState) {
+  ageScoutingIntel(state,today(state));
   settleContests(state);
   storyDay(state, today(state), state.calendar[Math.min(state.matchday, state.calendar.length) - 1]?.week ?? 0);
   { // about six weeks before the end: the head of youth presents next season's candidates

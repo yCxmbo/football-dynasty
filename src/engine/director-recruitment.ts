@@ -1,3 +1,4 @@
+import {prioritizeDirectorTargets} from './recruitment-meetings';
 import { recruitmentRanking } from './recruitment-analysis';
 import { agentDemand } from './deals';
 import { isHuman } from './humans';
@@ -99,7 +100,7 @@ export function directorReviewDay(s:GameState):DirectorDraft|undefined{
   const planning= specialistSkills(director)[1]?.rating??director.rating;
   const candidates=directorCandidates(s);
   const ranked=s.staff?.recruitmentAnalyst?recruitmentRanking(s,candidates):[];
-  const ids=ranked.length?ranked.map(r=>r.playerId):candidates.map(p=>p.id);
+  const ids=prioritizeDirectorTargets(s,ranked.length?ranked.map(r=>r.playerId):candidates.map(p=>p.id));
   for(const id of ids.slice(0,Math.min(40,10+planning*2))){
     const p=s.players[id];if(!p)continue;
     // Avoid repeated bids after rejection until the manager deliberately requests another proposal.

@@ -518,6 +518,8 @@ export interface GameState {
   specialistMarket?: string;
   /** Manager's director of football mandate and single approval-ready draft. */
   directorRecruitment?: import('./director-recruitment').DirectorRecruitment;
+  /** Saved recruitment meeting schedule, records and manager position priorities. */
+  recruitmentMeetingPlan?: import('./recruitment-meetings').RecruitmentMeetingPlan;
   /** Club-scoped staff job advertisements and technical director recommendations. */
   staffOffice?: import('./staff-office').StaffOffice;
   /** Your career across clubs: board trust, offers, vacancies, past clubs. */

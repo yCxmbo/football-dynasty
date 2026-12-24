@@ -5,6 +5,7 @@ import TacticalSelect from './TacticalSelect';
 import { addAssignment, assignmentLabel, assignments, dismiss, endAssignment, maxAssignments,chiefAssignmentCapacity,objectiveLabel, type RecruitmentObjective,type Assignment } from '../engine/network';
 import { nationName } from '../engine/nations';
 import { formatDate } from '../engine/fixtures';
+import {dateOf} from '../engine/windows';
 import { fromCur } from '../store';
 import { startScouting } from '../engine/transfers';
 import { bidsFor } from './shared-transfers';
@@ -18,6 +19,7 @@ import { tr, trMsg } from '../i18n';
 import { directorOf, directorCandidates, directorLimits, DEFAULT_MANDATE, setDirectorMandate, prepareDirectorDraft, directorDraftBlock, discardDirectorDraft, submitDirectorDraft, type DirectorShare, type DirectorMandate } from '../engine/director-recruitment';
 import MetricCard from '../components/ui/MetricCard';
 import {squadNeeds,recruitmentRanking,type NeedPriority} from '../engine/recruitment-analysis';
+import {recruitmentMeetingPlanOf,setRecruitmentMeetingSchedule,setRecruitmentPriority,recordRecruitmentMeeting,recruitmentPriority,RECRUITMENT_POSITIONS,type MeetingInterval,type RecruitmentPriority,type RecruitmentPosition} from '../engine/recruitment-meetings';
 import {projectSquad,projectionNeeds,type PlanningHorizon,type DepartureReason} from '../engine/recruitment-planning';
 import {coverageOf,configureCoverage,coveredCountries,coverageLabel,countryFamiliarity,quoteCoverage,type CoverageScope} from '../engine/scouting-coverage';
 import {observationDesk,observationTargets,availableObservationScouts,startObservation,recallObservation,observationSummary,type ObservationCount,type PlayerObservation,type ObservationStatus} from '../engine/player-observations';
@@ -39,7 +41,7 @@ export default function Scouting({ g, go, update }: { g: GameState; go: (s: Scre
         <MetricCard label={tr("Your transfer list")} value={listed.length} />
       </div>
       <RecruitmentAnalysis g={g} go={go}/>
-      <RecruitmentMeeting g={g} go={go}/>
+      <RecruitmentMeeting g={g} go={go} update={update}/>
       <DirectorDesk g={g} go={go} update={update}/>
       <ScoutingCoveragePanel g={g} update={update}/>
       <Network g={g} go={go} update={update} />
@@ -116,8 +118,12 @@ function RecruitmentAnalysis({g,go}:{g:GameState;go:(s:Screen,id?:string)=>void}
 
 const HORIZON_LABEL:Record<PlanningHorizon,string>={0:'Current season',1:'Next season',2:'In two seasons'};
 const DEPARTURE_LABEL:Record<DepartureReason,string>={loan:'Loan return','pre-contract':'Pre-contract departure',retirement:'Announced retirement',contract:'Contract expiry'};
-function RecruitmentMeeting({g,go}:{g:GameState;go:(s:Screen,id?:string)=>void}){
-  const [horizon,setHorizon]=useState<PlanningHorizon>(1);
+function RecruitmentMeeting({g,go,update}:{g:GameState;go:(s:Screen,id?:string)=>void;update:(fn:(d:GameState)=>void)=>void}){
+  const plan=recruitmentMeetingPlanOf(g),horizon=plan?.horizon??1,interval=plan?.interval??0;
+  const [position,setPosition]=useState<RecruitmentPosition>('CB'),[recordDate,setRecordDate]=useState(''),[message,setMessage]=useState('');
+  const schedule=(days:MeetingInterval,h:PlanningHorizon)=>update(d=>{setRecruitmentMeetingSchedule(d,days,h);});
+  const previous=plan?.history.find(m=>m.date===recordDate)??plan?.history[0];
+  const priorityLabels:Record<RecruitmentPriority,string>={normal:'Standard priority',high:'Priority recruitment',avoid:'Exclude from automatic proposals'};
   const forecasts=([0,1,2] as const).map(h=>projectSquad(g,h));
   const projection=forecasts[horizon],brief=projectionNeeds(projection);
   const gaps=projection.lines.filter(l=>l.priority!=='stable');
@@ -127,10 +133,32 @@ function RecruitmentMeeting({g,go}:{g:GameState;go:(s:Screen,id?:string)=>void})
   return <section className="pg-card" aria-labelledby="recruitment-meeting-heading">
     <div className="pg-row" style={{justifyContent:'space-between',flexWrap:'wrap'}}><div><h2 className="pg-h" id="recruitment-meeting-heading">{tr("Recruitment meeting")}</h2><p className="hm-note">{tr("Review squad succession and agree recruitment priorities before making offers.")}</p></div><FD.Button size="sm" variant="secondary" onClick={()=>go('transfers')}>{tr("Player search")}</FD.Button></div>
     <p className="hm-note">{tr("Staff attending")}: {attendees.map(m=>m!.name).join(' · ')||'—'}</p>
+    <div className="net-form" style={{margin:'12px 0'}}>
+      <TacticalSelect label={tr("Meeting schedule")} value={String(interval)} onChange={v=>schedule(Number(v) as MeetingInterval,horizon)} options={[{value:'0',label:tr("On request")},{value:'7',label:tr("Every 7 days")},{value:'30',label:tr("Every 30 days")}]}/>
+      <div><div className="fd-muted">{tr("Next recruitment meeting")}</div><strong>{plan?.nextDate?formatDate(plan.nextDate):'—'}</strong></div>
+      <FD.Button size="sm" disabled={plan?.history[0]?.date===dateOf(g)} onClick={()=>{let recorded=false;update(d=>{recorded=!!recordRecruitmentMeeting(d);});setTimeout(()=>{setMessage(recorded?'Recruitment meeting recorded':'A recruitment meeting has already been recorded today.');if(recorded)setRecordDate('');},0);}}>{tr("Record meeting now")}</FD.Button>
+    </div>
+    {message&&<p className="hm-note" role="status">{tr(message)}</p>}
+    <h3 className="pg-h">{tr("Saved recruitment priorities")}</h3>
+    <p className="hm-note">{tr("Priorities use players' primary positions. The director ranks high-priority targets first and skips excluded positions when preparing automatic proposals. Manual offers remain available.")}</p>
+    <div className="net-form">
+      <TacticalSelect label={tr("Position")} value={position} onChange={v=>setPosition(v as RecruitmentPosition)} options={RECRUITMENT_POSITIONS.map(pos=>({value:pos,label:pos}))}/>
+      <TacticalSelect label={tr("Recruitment priority")} value={recruitmentPriority(g,position)} onChange={v=>update(d=>{setRecruitmentPriority(d,position,v as RecruitmentPriority);})} options={(['normal','high','avoid'] as const).map(p=>({value:p,label:tr(priorityLabels[p])}))}/>
+    </div>
+    <div className="pg-row" style={{margin:'10px 0',flexWrap:'wrap',justifyContent:'flex-start'}}>
+      {RECRUITMENT_POSITIONS.filter(pos=>recruitmentPriority(g,pos)!=='normal').map(pos=><button key={pos} type="button" className="pg-link" onClick={()=>setPosition(pos)}>{pos} · {tr(priorityLabels[recruitmentPriority(g,pos)])}</button>)}
+      {!Object.keys(plan?.priorities??{}).length&&<span className="fd-muted">{tr("All positions have standard priority.")}</span>}
+    </div>
+    {previous&&<div style={{margin:'12px 0'}}><h3 className="pg-h">{tr("Meeting history")}</h3>
+      <TacticalSelect label={tr("Meeting record")} value={previous.date} onChange={setRecordDate} options={(plan?.history??[]).map(r=>({value:r.date,label:formatDate(r.date)+' · '+r.year}))}/>
+      <p className="hm-note">{tr("Staff attending")}: {previous.attendees.join(' · ')||'—'} · {tr("Projected departures")}: {previous.departures}</p>
+      <p className="hm-note">{tr("Saved recruitment priorities")}: {RECRUITMENT_POSITIONS.filter(pos=>previous.priorities[pos]).map(pos=>pos+' · '+tr(priorityLabels[previous.priorities[pos]!])).join(' / ')||tr("All positions have standard priority.")}</p>
+      <div className="fd-table-wrap"><table className="fd-mini"><thead><tr><th>{tr("Position")}</th><th>{tr("Squad depth")}</th><th>{tr("Recruitment need")}</th><th>{tr("Recruitment priority")}</th></tr></thead><tbody>{previous.lines.map(l=><tr key={l.position}><td>{l.position}</td><td>{l.coverage}/{l.target}</td><td>{tr(NEED_LABEL[l.priority])}</td><td>{tr(priorityLabels[previous.priorities[l.position as RecruitmentPosition]??'normal'])}</td></tr>)}</tbody></table></div>
+    </div>}
     <h3 className="pg-h">{tr("Succession outlook")}</h3>
     <p className="hm-note">{tr("Each player fills one slot. Primary, natural and accomplished positions qualify; starters are allocated first. Future seasons assume no renewals, loan extensions, promotions or new signings.")}</p>
     <div className="fd-table-wrap" style={{margin:'12px 0'}}><table className="fd-mini"><thead><tr><th>{tr("Position")}</th>{forecasts.map(p=><th key={p.horizon}>{tr(HORIZON_LABEL[p.horizon])} · {p.year}</th>)}</tr></thead><tbody>{positions.map(pos=><tr key={pos}><td><strong>{pos}</strong></td>{forecasts.map(p=>{const line=p.lines.find(l=>l.position===pos)!;return <td key={p.horizon}><strong className={line.priority==='urgent'?'fd-warn':line.priority==='stable'?'fd-ok':undefined}>{line.coverage}/{line.target}</strong><div className="fd-muted">{tr(NEED_LABEL[line.priority])}</div></td>;})}</tr>)}</tbody></table></div>
-    <TacticalSelect label={tr("Planning horizon")} value={String(horizon)} onChange={v=>setHorizon(Number(v) as PlanningHorizon)} options={([0,1,2] as const).map(h=>({value:String(h),label:tr(HORIZON_LABEL[h])+' · '+forecasts[h].year}))}/>
+    <TacticalSelect label={tr("Planning horizon")} value={String(horizon)} onChange={v=>schedule(interval,Number(v) as PlanningHorizon)} options={([0,1,2] as const).map(h=>({value:String(h),label:tr(HORIZON_LABEL[h])+' · '+forecasts[h].year}))}/>
     <h3 className="pg-h" style={{marginTop:14}}>{tr("Meeting agenda")} · {projection.year}</h3>
     <p className="hm-note">{tr("Starting coverage")}: {projection.slots.filter(s=>s.starter&&s.playerId).length}/11 · {tr("Secondary-position cover")}: {projection.slots.filter(s=>s.playerId&&s.secondary).length}</p>
     {gaps.length?<div className="fd-table-wrap"><table className="fd-mini"><thead><tr><th>{tr("Position")}</th><th>{tr("Recruitment need")}</th><th>{tr("Squad depth")}</th><th>{tr("Suggested target")}</th><th>{tr("Recommended action")}</th></tr></thead><tbody>{gaps.map(l=>{

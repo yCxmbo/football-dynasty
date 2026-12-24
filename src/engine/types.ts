@@ -509,6 +509,8 @@ export interface GameState {
   coachingPlan?: import('./coaching-plan').CoachingPlan;
   /** Club-funded staff courses and qualification history. */
   staffDevelopment?: import('./staff-development').StaffDevelopment;
+  /** Advisory monthly staff review snapshots for the current club. */
+  staffReviews?: import('./staff-reviews').StaffReviews;
   staffPool?: import('./staff').StaffMember[];
   /** Additional scouts employed by the current manager's club. */
   recruitmentScouts?: import('./staff').StaffMember[];

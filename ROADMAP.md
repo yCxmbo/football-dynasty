@@ -170,11 +170,12 @@ Football Manager-inspired presentation, using original or appropriately licensed
 - [x] Recruitment department with additional paid scouts, role-based recruitment skills, individual assignment capacity, geographic and player-profile recruitment briefs (PR #309 merged; CI passed).
 - [x] Dated staff contracts with one-to-three-year wage offers, renewal, 90-day expiry notifications, vacancies, scout assignment recall and capped termination payments; migrate existing staff without rerolling (PR #310 merged; CI passed).
 - [x] Optional attacking, defensive and goalkeeper coaches, performance analyst and sports scientist with stable skill pairs, annual market, paid contracts, vacancy/dismissal and bounded position-specific development, opposition rehearsal and training injury effects (PR #311 merged; CI passed).
-- [x] Job advertisements with paid posting, seven-day applicant arrival, cooldown, technical director recruitment quality and manager-approved hiring/renewal recommendations with wage limits (CI pending).
+- [x] Job advertisements with paid posting, seven-day applicant arrival, cooldown, technical director recruitment quality and manager-approved hiring/renewal recommendations with wage limits (PR #313 merged; CI passed).
 - [ ] Deeper multi-round negotiations, specialist coaching workload and assignments, expanded medical and recruitment roles.
 - [ ] Scouting budgets/packages, regional knowledge, travel and coverage; configurable report queues and multi-match player reports, uncertainty that changes over time.
 - [x] Optional director of football with negotiation/planning skills, manual or weekly approval-ready offers from known shortlist and scout recommendations, bounded cash/wage mandates, stale/eligibility validation and existing transfer negotiation integration (PR #312 merged; CI passed).
-- [ ] Recruitment meetings, positional needs, succession planning, comparison reports and multi-round delegated negotiations, contract renewals and final signing authority.
+- [x] Formation-aware primary-position squad coverage, loan/contract/retirement exposure, optional recruitment analyst, confidence-bounded known-target comparisons with sample-gated ratings, price/wage estimates and director weekly ranking integration (CI pending).
+- [ ] Recruitment meetings, secondary-position coverage, succession planning over future seasons, richer multi-match comparison reports and multi-round delegated negotiations, contract renewals and final signing authority.
 - [ ] Staff responsibilities, coaching assignments, workload balancing, staff development and recommendations; AI staff recruitment and career progression.
 
 ## 8. Remaining gameplay roadmap

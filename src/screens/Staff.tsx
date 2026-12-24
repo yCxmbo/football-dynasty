@@ -29,6 +29,7 @@ function impact(g: GameState, role: StaffRole) {
     case 'sportsScientist': return tr("Training injury risk {0}",{0:pct(scienceInjuryFactor(g)-1)});
     case 'directorOfFootball': return tr("Transfer proposal desk");
     case 'technicalDirector': return tr("Staff recruitment desk");
+    case 'recruitmentAnalyst': return tr("Recruitment analysis");
   }
 }
 

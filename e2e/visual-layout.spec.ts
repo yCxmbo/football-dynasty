@@ -53,7 +53,16 @@ test('redesigned career, dashboard, player, tactics and recruitment layouts fit 
   await page.screenshot({ path: info.outputPath('negotiation-workspace.png') });
   await goTo(page, 'r');
   await page.getByRole('button', { name: 'Shortlist and scouting' }).click();
-  await expect(page.locator('.recruit-metrics .hm-stat')).toHaveCount(4);
+  // Scope the overview and analysis metrics separately: each section has its own cards.
+  const scoutingOverview = page.locator('.recruit-metrics').filter({ hasText: 'Your transfer list' });
+  await expect(scoutingOverview.locator('.hm-stat')).toHaveCount(4);
+  const recruitmentAnalysis = page.getByRole('region', { name: 'Recruitment analysis', exact: true });
+  await expect(recruitmentAnalysis.locator('.recruit-metrics .hm-stat')).toHaveCount(3);
+  await expect(recruitmentAnalysis).toContainText('Urgent positions');
+  await expect(recruitmentAnalysis).toContainText('Positions needing depth');
+  await expect(recruitmentAnalysis).toContainText('Players at risk of leaving');
+  await expect(recruitmentAnalysis.getByRole('table')).toBeVisible();
+  await expect(recruitmentAnalysis.getByRole('columnheader', { name: 'Secure depth' })).toBeVisible();
   await fitsViewport(page, 'scouting');
   await page.screenshot({ path: info.outputPath('scouting.png') });
   await w.assertClean();

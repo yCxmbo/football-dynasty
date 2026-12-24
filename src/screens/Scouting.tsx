@@ -17,6 +17,7 @@ import { PlayerRow, PlayerTable, WindowBanner } from './Transfers';
 import { tr, trMsg } from '../i18n';
 import { directorOf, directorCandidates, directorLimits, DEFAULT_MANDATE, setDirectorMandate, prepareDirectorDraft, directorDraftBlock, discardDirectorDraft, submitDirectorDraft, type DirectorShare, type DirectorMandate } from '../engine/director-recruitment';
 import MetricCard from '../components/ui/MetricCard';
+import {squadNeeds,recruitmentRanking,type NeedPriority} from '../engine/recruitment-analysis';
 
 export default function Scouting({ g, go, update }: { g: GameState; go: (s: Screen, id?: string) => void; update: (fn: (d: GameState) => void) => void }) {
   const scouting = g.scouting.map((id) => g.players[id]).filter(Boolean);
@@ -33,6 +34,7 @@ export default function Scouting({ g, go, update }: { g: GameState; go: (s: Scre
         <MetricCard label={tr("Bids for your players")} value={bids.length} tone={bids.length ? "warning" : "default"} />
         <MetricCard label={tr("Your transfer list")} value={listed.length} />
       </div>
+      <RecruitmentAnalysis g={g} go={go}/>
       <DirectorDesk g={g} go={go} update={update}/>
       <Network g={g} go={go} update={update} />
       <section>
@@ -78,6 +80,31 @@ export default function Scouting({ g, go, update }: { g: GameState; go: (s: Scre
       </section>
     </div>
   );
+}
+
+const NEED_LABEL:Record<NeedPriority|'outside',string>={urgent:'Urgent',cover:'Needs depth',stable:'Covered',outside:'Outside current shape'};
+function RecruitmentAnalysis({g,go}:{g:GameState;go:(s:Screen,id?:string)=>void}){
+  const [position,setPosition]=useState('all'),[affordable,setAffordable]=useState(false),[expanded,setExpanded]=useState(false);
+  const analyst=g.staff?.recruitmentAnalyst,needs=squadNeeds(g);
+  const rank=analyst?recruitmentRanking(g,directorCandidates(g),needs):[];
+  const options=[{value:'all',label:tr("All positions")},...[...new Set([...needs.map(n=>n.position),...rank.map(r=>r.position)])].map(p=>({value:p,label:p}))];
+  const active=options.some(o=>o.value===position)?position:'all';
+  const rows=rank.filter(r=>(active==='all'||r.position===active)&&(!affordable||r.affordable));
+  const money=(n:number)=>FD.formatMoney(toCur(n,g.currency),g.currency);
+  return <section className="pg-card" aria-labelledby="recruitment-analysis-heading">
+    <div className="pg-row" style={{justifyContent:'space-between'}}><div><h2 className="pg-h" id="recruitment-analysis-heading">{tr("Recruitment analysis")}</h2><p className="hm-note">{tr("Squad coverage by primary position in the active base formation. Each player counts once; target depth is two players per starting slot.")}</p></div><FD.Button size="sm" variant="secondary" onClick={()=>go('staff')}>{tr("Staff")}</FD.Button></div>
+    <div className="recruit-metrics"><MetricCard label={tr("Urgent positions")} value={needs.filter(n=>n.priority==='urgent').length} tone={needs.some(n=>n.priority==='urgent')?'warning':'default'}/><MetricCard label={tr("Positions needing depth")} value={needs.filter(n=>n.priority==='cover').length}/><MetricCard label={tr("Players at risk of leaving")} value={needs.reduce((n,r)=>n+r.departures,0)}/></div>
+    <div className="fd-table-wrap" style={{margin:'12px 0'}}><table className="fd-mini"><thead><tr><th>{tr("Position")}</th><th>{tr("Starting slots")}</th><th>{tr("Squad depth")}</th><th>{tr("Secure depth")}</th><th>{tr("At risk")}</th><th>{tr("Recruitment need")}</th></tr></thead><tbody>{needs.map(n=><tr key={n.position}><td><strong>{n.position}</strong></td><td>{n.starters}</td><td>{n.depth}/{n.target}</td><td>{n.secure}/{n.target}</td><td>{n.departures}</td><td><span className={n.priority==='urgent'?'fd-warn':n.priority==='stable'?'fd-ok':'fd-muted'}>{tr(NEED_LABEL[n.priority])}</span></td></tr>)}</tbody></table></div>
+    <p className="hm-note">{tr("Secure depth excludes loans, expiring contracts, pre-contract departures and announced retirements.")}</p>
+    <div style={{borderTop:'1px solid var(--border)',paddingTop:12}}>
+      <h3 className="pg-h">{tr("Known target comparison")}{analyst?' · '+analyst.name:''}</h3>
+      {!analyst?<p className="hm-note">{tr("Hire a recruitment analyst to compare known targets and inform the director of football’s weekly proposals.")}</p>:<>
+        <p className="hm-note">{tr("Fit estimates use scouting ranges, squad need, estimated costs and recorded average rating after five appearances. Up to 60 eligible targets with at least 60% knowledge; no automatic offers.")}</p>
+        <div className="pg-row" style={{justifyContent:'flex-start',gap:10,flexWrap:'wrap'}}><TacticalSelect label={tr("Position")} value={active} onChange={v=>{setPosition(v);setExpanded(false);}} options={options}/><FD.Button size="sm" variant={affordable?'primary':'secondary'} onClick={()=>setAffordable(v=>!v)}>{tr("Affordable only")}</FD.Button></div>
+        {rows.length?<><div className="fd-table-wrap"><table className="fd-mini"><thead><tr><th>{tr("Player")}</th><th>{tr("Recruitment need")}</th><th>{tr("Fit estimate")}</th><th>{tr("Current ability range")}</th><th>{tr("Potential range")}</th><th>{tr("Scouting knowledge")}</th><th>{tr("Appearances")}</th><th>{tr("Average rating")}</th><th>{tr("Estimated upfront cost")}</th><th>{tr("Weekly wage")}</th><th>{tr("Affordability")}</th></tr></thead><tbody>{rows.slice(0,expanded?60:12).map(r=><tr key={r.playerId}><td><button className="pg-link" onClick={()=>go('player',r.playerId)}>{pName(g.players[r.playerId])}</button><div className="fd-muted">{r.position} · {r.age}</div></td><td>{tr(NEED_LABEL[r.need])}</td><td><strong>{r.score}/100</strong></td><td>{r.abilityRange.join('–')}</td><td>{r.potentialRange.join('–')}</td><td>{r.knowledge}%</td><td>{r.apps}</td><td>{r.averageRating?.toFixed(2)??'—'}</td><td>{money(r.fee+r.agentFee)}</td><td>{money(r.wage)}</td><td className={r.affordable?'fd-ok':'fd-warn'}>{tr(r.affordable?'Within budget':'Over budget')}</td></tr>)}</tbody></table></div>{rows.length>12&&<FD.Button size="sm" variant="ghost" onClick={()=>setExpanded(v=>!v)}>{tr(expanded?'Show less':'Show all targets')}</FD.Button>}</>:<p className="hm-note">{tr("No eligible targets match these filters. Scout or shortlist more players.")}</p>}
+      </>}
+    </div>
+  </section>;
 }
 
 function DirectorDesk({g,go,update}:{g:GameState;go:(s:Screen,id?:string)=>void;update:(fn:(d:GameState)=>void)=>void}){

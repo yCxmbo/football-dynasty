@@ -16,13 +16,14 @@ function game(){
 describe('director recruitment',()=>{
   it('upgrades existing specialist markets without replacing old candidates or adding payroll',()=>{
     const s=newGame({seed:47,userClubId:'ash',managerName:'T',currency:'EUR'});
-    s.staffPool=s.staffPool!.filter(x=>x.role!=='directorOfFootball'&&x.role!=='technicalDirector');
-    s.specialistMarket=s.specialistMarket!.replace(/:v3$/,'');
+    s.staffPool=s.staffPool!.filter(x=>x.role!=='directorOfFootball'&&x.role!=='technicalDirector'&&x.role!=='recruitmentAnalyst');
+    s.specialistMarket=s.specialistMarket!.replace(/:v4$/,'');
     const old=s.staffPool.map(x=>x.id),bill=staffWageBill(s),rng=s.rngState;
     migrate(s);
-    expect(s.staffPool!.filter(x=>x.role!=='directorOfFootball'&&x.role!=='technicalDirector').map(x=>x.id)).toEqual(old);
+    expect(s.staffPool!.filter(x=>x.role!=='directorOfFootball'&&x.role!=='technicalDirector'&&x.role!=='recruitmentAnalyst').map(x=>x.id)).toEqual(old);
     expect(s.staffPool!.filter(x=>x.role==='directorOfFootball')).toHaveLength(3);
     expect(s.staffPool!.filter(x=>x.role==='technicalDirector')).toHaveLength(3);
+    expect(s.staffPool!.filter(x=>x.role==='recruitmentAnalyst')).toHaveLength(3);
     expect(staffWageBill(s)).toBe(bill);expect(s.rngState).toBe(rng);
     const migrated=s.staffPool!.map(x=>x.id);
     ensureSpecialistMarket(s);expect(s.staffPool!.map(x=>x.id)).toEqual(migrated);

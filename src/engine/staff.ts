@@ -10,7 +10,7 @@ import { createRng, type Rng } from './rng';
 import type { GameState } from './types';
 
 export type CoreStaffRole = 'assistant' | 'coach' | 'fitness' | 'physio' | 'scout' | 'youth';
-export type SpecialistRole = 'attackingCoach'|'defensiveCoach'|'goalkeepingCoach'|'performanceAnalyst'|'sportsScientist'|'directorOfFootball'|'technicalDirector';
+export type SpecialistRole = 'attackingCoach'|'defensiveCoach'|'goalkeepingCoach'|'performanceAnalyst'|'sportsScientist'|'directorOfFootball'|'technicalDirector'|'recruitmentAnalyst';
 export type StaffRole = CoreStaffRole | SpecialistRole;
 export const ROLES: Array<{ role: CoreStaffRole; title: string; effect: string }> = [
   { role: 'assistant', title: 'Assistant manager', effect: 'Unhappy players recover their morale sooner.' },
@@ -29,6 +29,7 @@ export const SPECIALISTS: ReadonlyArray<{role:SpecialistRole;title:string;effect
   {role:'sportsScientist',title:'Sports scientist',effect:'Reduces training injury risk.',skills:['Sports science','Load management']},
   {role:'directorOfFootball',title:'Director of football',effect:'Prepares recruitment offers for manager approval.',skills:['Transfer negotiation','Recruitment planning']},
   {role:'technicalDirector',title:'Technical director',effect:'Reviews staffing needs and attracts staff applicants.',skills:['Staff recruitment','Staff assessment']},
+  {role:'recruitmentAnalyst',title:'Recruitment analyst',effect:'Ranks known targets against squad needs and available budgets.',skills:['Recruitment analysis','Performance assessment']},
 ];
 export const ALL_STAFF_ROLES=[...ROLES,...SPECIALISTS];
 export const isSpecialist=(role:StaffRole):role is SpecialistRole=>SPECIALISTS.some(x=>x.role===role);
@@ -157,10 +158,10 @@ export function ensureSpecialistMarket(s:GameState,date=contractDate(s)){
   const c=s.clubs[s.userClubId];if(!c)return;
   const year=Number(date.slice(0,4))-(date.slice(5)< '07-01'?1:0);
   const key=c.id+':'+year;
-  const versionedKey=key+':v3';
+  const versionedKey=key+':v4';
   if(s.specialistMarket===versionedKey)return;
-  const upgradeV1=s.specialistMarket===key,upgradeV2=s.specialistMarket===key+':v2';
-  const upgrade=upgradeV1||upgradeV2;
+  const upgradeV1=s.specialistMarket===key,upgradeV2=s.specialistMarket===key+':v2',upgradeV3=s.specialistMarket===key+':v3';
+  const upgrade=upgradeV1||upgradeV2||upgradeV3;
   let hash=s.seed|0;for(const ch of key)hash=Math.imul(hash^ch.charCodeAt(0),16777619);
   const rng=createRng(hash);
   const pool=(s.staffPool??[]).filter(m=>upgrade||!isSpecialist(m.role));
@@ -172,7 +173,7 @@ export function ensureSpecialistMarket(s:GameState,date=contractDate(s)){
     // At least one candidate is within reach of a modest club.
     const rating=Math.max(2,Math.min(i===0?maxRatingFor(c.reputation):20,Math.round(rng.normal(10,3))));
     const candidate={id,name:nameFor(rng,nationality),nationality,age:rng.int(34,64),role,rating,wage:staffWage(rating)};
-    if((!upgrade||role==='technicalDirector'||(upgradeV1&&role==='directorOfFootball'))&&!pool.some(m=>m.id===id))pool.push(candidate);
+    if((!upgrade||role==='recruitmentAnalyst'||((upgradeV1||upgradeV2)&&role==='technicalDirector')||(upgradeV1&&role==='directorOfFootball'))&&!pool.some(m=>m.id===id))pool.push(candidate);
   }
   s.staffPool=pool;s.specialistMarket=versionedKey;
 }

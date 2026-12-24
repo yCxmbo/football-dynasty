@@ -13,10 +13,11 @@ function director(s:ReturnType<typeof game>){
 }
 describe('staff office',()=>{
   it('adds technical director candidates to existing v2 markets without removing old candidates',()=>{
-    const s=game();s.staffPool=s.staffPool!.filter(m=>m.role!=='technicalDirector');s.specialistMarket=s.specialistMarket!.replace(/:v3$/,':v2');
+    const s=game();s.staffPool=s.staffPool!.filter(m=>m.role!=='technicalDirector'&&m.role!=='recruitmentAnalyst');s.specialistMarket=s.specialistMarket!.replace(/:v4$/,':v2');
     const old=s.staffPool.map(m=>m.id),wage=staffWageBill(s),rng=s.rngState;
-    migrate(s);expect(s.staffPool!.filter(m=>m.role!=='technicalDirector').map(m=>m.id)).toEqual(old);
+    migrate(s);expect(s.staffPool!.filter(m=>m.role!=='technicalDirector'&&m.role!=='recruitmentAnalyst').map(m=>m.id)).toEqual(old);
     expect(s.staffPool!.filter(m=>m.role==='technicalDirector')).toHaveLength(3);
+    expect(s.staffPool!.filter(m=>m.role==='recruitmentAnalyst')).toHaveLength(3);
     expect(staffWageBill(s)).toBe(wage);expect(s.rngState).toBe(rng);
   });
   it('charges once, delivers three reachable applicants after seven days and enforces cooldown',()=>{

@@ -4483,4 +4483,7 @@ export const fr: Record<string, string> = {
   "Player left": "Joueur parti",
   "Medical workload plan completed": "Programme de charge médicale terminé",
   "The planned reduced-load period has ended. Review player fitness before selecting the next lineup.": "La période de charge réduite est terminée. Vérifiez la forme du joueur avant la prochaine composition.",
+  "Physio": "Kinésithérapeute",
+  "Fitness coach": "Préparateur physique",
+  "Training fatigue": "Fatigue d’entraînement",
 };

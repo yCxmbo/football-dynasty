@@ -2,6 +2,8 @@ import {describe,it,expect} from 'vitest';
 import {newGame,migrate} from './game';
 import {hire,maxRatingFor,staffWageBill,ensureSpecialistMarket,dismissSpecialist} from './staff';
 import {directorCandidates,directorOf,prepareDirectorDraft,buildDirectorDraft,submitDirectorDraft,setDirectorMandate,directorReviewDay,directorDraftBlock,discardDirectorDraft} from './director-recruitment';
+import {setRecruitmentPriority,type RecruitmentPosition} from './recruitment-meetings';
+import {recruitmentPosition} from './recruitment-analysis';
 import {dateOf} from './windows';
 
 function game(){
@@ -58,5 +60,13 @@ describe('director recruitment',()=>{
     const {s,p}=game();expect(prepareDirectorDraft(s,p.id)).toBeNull();
     const date=Date.parse(dateOf(s));s.today=new Date(date+8*86400000).toISOString().slice(0,10);
     expect(submitDirectorDraft(s)).not.toBeNull();expect(s.negotiations[p.id]).toBeUndefined();
+  });
+  it('honors excluded positions in automatic proposals but allows an explicit manager request',()=>{
+    const {s,p}=game();
+    expect(setRecruitmentPriority(s,recruitmentPosition(p.pos) as RecruitmentPosition,'avoid')).toBeNull();
+    expect(setDirectorMandate(s,{mode:'weekly',feeShare:50,wageShare:50})).toBeNull();
+    expect(directorReviewDay(s)).toBeUndefined();expect(directorOf(s)?.draft).toBeUndefined();
+    expect(prepareDirectorDraft(s,p.id)).toBeNull();expect(directorOf(s)?.draft?.playerId).toBe(p.id);
+    expect(s.negotiations[p.id]).toBeUndefined();
   });
 });

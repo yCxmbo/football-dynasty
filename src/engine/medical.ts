@@ -61,7 +61,7 @@ export const canRush = (p: Player) => p.injuredFor >= 2 && !p.injury?.rushed;
 /** Rush him back: half the time out, but a real chance he breaks down in his first two games back. */
 export function rushBack(s: GameState, playerId: string) {
   const p = s.players[playerId];
-  if (!p || !canRush(p)) return;
+  if (!p || p.clubId!==s.userClubId || !canRush(p)) return;
   const originalSeverity = p.injuredFor;
   p.injuredFor = Math.ceil(p.injuredFor / 2);
   if (s.experimentalIndependentRollover && p.injuryReturnOn) {
@@ -97,6 +97,8 @@ export function injuryRisk(s: GameState, p: Player) {
   const cond = p.condition ?? 100;
   let r = 18 + p.hidden.injuryProneness * 2.2 + Math.max(0, 85 - cond) * 1.1 + Math.max(0, p.age - 29) * 2.5 - ((p.attributes['Natural Fitness'] ?? 10) - 10) * 1.5;
   r -= (staffRating(s, 'fitness') - 10) * 0.8 + (facilitiesOf(s, s.userClubId).training - 3) * 2;
+  r += Math.min(8,Math.max(0,p.trainingFatigue??0)*.08);
+  if(s.staff?.sportsScientist)r-=s.staff.sportsScientist.rating*.3;
   if (p.injury?.rushed) r += 20;
   return Math.max(2, Math.min(98, Math.round(r)));
 }

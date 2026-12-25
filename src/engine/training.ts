@@ -6,6 +6,7 @@ import { roleTrainingWeek } from './role-familiarity';
 import { transitionTrainingWeek } from './transition-training';
 import { movementTrainingWeek } from './movement-training';
 import { pName } from './namesakes';
+import {medicalTrainingFactor} from './medical-plans';
 import { recordInjury, injuryDurationText } from './medical';
 import { ROLE_BY_ID } from './roles';
 import { ATTRIBUTE_GROUPS, POS_GROUP, POSITION_WEIGHTS, abilityTracker, clamp } from './ratings';
@@ -92,7 +93,7 @@ export function developStep(rng: Rng, p: Player, share: number, factor: number, 
 
 /** Weekly side effects of the user's plan: training injuries and morale. Returns messages. */
 export function trainingWeek(rng: Rng, s: GameState, squad: Player[], dailyWorkload = false): string[] {
-  if (!dailyWorkload) trainingLoadWeek(s.training, squad);
+  if (!dailyWorkload) trainingLoadWeek(s.training, squad,p=>medicalTrainingFactor(s,p));
   // Independent careers rehearse only sessions that actually take place on each date.
   if(!dailyWorkload){movementTrainingWeek(s,squad);roleTrainingWeek(s,squad);}
   transitionTrainingWeek(s, squad);
@@ -101,8 +102,11 @@ export function trainingWeek(rng: Rng, s: GameState, squad: Player[], dailyWorkl
   const e = effects(s.training);
   const out: string[] = [];
   const fit = squad.filter((p) => p.injuredFor === 0 && p.squad === 'First team');
-  if (fit.length && rng.chance(e.trainingInjury * trainingInjuryFactor(s) * scienceInjuryFactor(s))) {
-    const p = rng.weighted(fit, individualInjuryWeight);
+  const medicalWeight=(p:Player)=>individualInjuryWeight(p)*medicalTrainingFactor(s,p);
+  const total=fit.reduce((n,p)=>n+individualInjuryWeight(p),0);
+  const restricted=total>0?fit.reduce((n,p)=>n+medicalWeight(p),0)/total:1;
+  if (fit.length && rng.chance(e.trainingInjury * trainingInjuryFactor(s) * scienceInjuryFactor(s) * restricted)) {
+    const p = rng.weighted(fit, medicalWeight);
     p.injuredFor = rng.int(1, 3);
     recordInjury(s, p, 'training');
     out.push(`${pName(p)} picked up a knock in training and will be out for ${injuryDurationText(s, p)}.`);

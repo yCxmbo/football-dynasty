@@ -487,6 +487,8 @@ export interface GameState {
   clauses?: import('./deals').Clause[];
   /** Your club's injuries this season, newest first. */
   injuryLog?: import('./medical').InjuryLogLine[];
+  /** Optional club-managed physical recovery and return-to-training workload plans. */
+  medicalPlans?: import('./medical-plans').MedicalPlanDesk;
   meeting?: { date: string; topic: import('./talks').MeetingTopic; reaction: import('./talks').Reaction };
   /** Your shape without the ball, if different. */
   defFormation?: import('./match').Formation;

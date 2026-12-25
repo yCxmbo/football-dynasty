@@ -171,7 +171,7 @@ Football Manager-inspired presentation, using original or appropriately licensed
 - [x] Dated staff contracts with one-to-three-year wage offers, renewal, 90-day expiry notifications, vacancies, scout assignment recall and capped termination payments; migrate existing staff without rerolling (PR #310 merged; CI passed).
 - [x] Optional attacking, defensive and goalkeeper coaches, performance analyst and sports scientist with stable skill pairs, annual market, paid contracts, vacancy/dismissal and bounded position-specific development, opposition rehearsal and training injury effects (PR #311 merged; CI passed).
 - [x] Job advertisements with paid posting, seven-day applicant arrival, cooldown, technical director recruitment quality and manager-approved hiring/renewal recommendations with wage limits (PR #313 merged; CI passed).
-- [x] Manual multi-round staff hiring, additional-scout and renewal talks with personality-dependent terms, concessions, three-round patience, dated expiry, cooldown, explicit validated signing and club-scoped history (CI pending).
+- [x] Manual multi-round staff hiring, additional-scout and renewal talks with personality-dependent terms, concessions, three-round patience, dated expiry, cooldown, explicit validated signing and club-scoped history (PR #325 merged; CI passed).
 - [ ] Expanded medical and recruitment roles, richer contractual clauses and delegated multi-round negotiations.
 - [x] Optional domestic/continental/worldwide network coverage, season-scoped budget commitments and prepaid assignments, geographic familiarity from funded weekly reports and familiarity-adjusted initial player knowledge (PR #316 merged; CI passed).
 - [x] Individual scout assignments with one/three/five competitive appearances, actual fixture rating/minutes/goals/assists samples, idempotent reports, discovery knowledge gain, scout availability and bounded archive (PR #317 merged; CI passed).
@@ -187,7 +187,9 @@ Football Manager-inspired presentation, using original or appropriately licensed
 - [x] Monthly staff review snapshots with real retained scouting evidence, workload, qualifications, rating trends and contract warnings; manager approval, bounded history and hot-seat isolation (PR #321 merged; CI passed).
 - [x] Stable staff personalities, qualification/ability reputation indicator, optional dated qualification/security/pay commitments, daily outcomes, trust and bounded renewal premiums; career history and inbox feedback (PR #322 merged; CI passed).
 - [x] Explicit technical director authority for weekly automatic renewals and/or essential vacancy appointments, rolling wage-increase ceiling, payroll cash reserve, manager-approval fallback, director-specific revocation and action history (PR #323 merged; CI passed).
-- [ ] Additional delegation for medical, youth, scouting assignments, recruitment scouts, optional specialists and multi-round player negotiations; more staff career ambitions, reputation-aware external job market and AI staff recruitment.
+- [ ] Additional delegation for medical, youth, scouting assignments, recruitment scouts, optional specialists and multi-round player negotiations; more staff career ambitions and a shared human/AI external staff market.
+- [x] Opt-in independent-calendar AI coaching/medical/scouting staff rosters, shared released-candidate pool, weekly vacancy recruitment and renewals, age/retirement and bounded professional development, actual wages within the existing staff allowance, and visible career movements (CI pending; multi-season balance calibration required).
+- [ ] Integrate human staff vacancies with the shared market, staff poaching/compensation, expanded AI roles and AI medical/scouting performance effects.
 
 ## 8. Remaining gameplay roadmap
 

@@ -11,6 +11,8 @@ import {dateOf} from '../engine/windows';
 import {staffDevelopmentOf,staffQualification,qualificationLabel,disciplineLabel,nextStaffCourse,staffCourseBlock,enrollStaffCourse,cancelStaffCourse,staffStudying,type CourseStatus} from '../engine/staff-development';
 import {COACHING_AREAS,coachingPlanOf,coachingWorkload,coachingAreaQuality,eligibleCoaches,useSuggestedCoachingPlan,disableCoachingPlan,setCoachingAssignment} from '../engine/coaching-plan';
 import {staffPersonality,personalityLabel,staffProfessionalReputation,staffCareerOf,staffCareerTrust,suggestedCareerGoal,careerGoalDeadline,promiseStaffCareerGoal,staffRenewalPremium,type CareerGoal} from '../engine/staff-career';
+import {enableAIStaffMarket,aiStaffPayroll,aiStaffBudget,type AIStaffMove} from '../engine/ai-staff-market';
+import {isHuman} from '../engine/humans';
 import {staffTalkDesk,staffTalkMember,staffTalkBase,staffTalkBlock,staffTalkQuote,startStaffTalk,submitStaffTalkOffer,signStaffTalk,withdrawStaffTalk,type StaffTalkKind,type StaffTalkResult} from '../engine/staff-negotiations';
 import {staffReviewsOf,staffReviewDaysUntil,staffReviewPreview,recordStaffReview} from '../engine/staff-reviews';
 import {staffOfficeOf,staffAdvertFee,staffAdvertBlock,postStaffAdvert,setTechnicalMandate,technicalWageLimit,technicalAuthorityOf,setTechnicalAuthority,delegatedStaffBudget,type TechnicalAuthorityMode,prepareTechnicalDraft,technicalDraftBlock,discardTechnicalDraft,approveTechnicalDraft} from '../engine/staff-office';
@@ -129,6 +131,27 @@ function CoachingAssignments({g,update}:{g:GameState;update:(fn:(d:GameState)=>v
   </section>;
 }
 
+function AIStaffMarketPanel({g,update}:{g:GameState;update:(fn:(d:GameState)=>void)=>void}){
+  const [clubId,setClubId]=useState(''),[message,setMessage]=useState('');
+  if(!g.experimentalIndependentRollover||!g.independentDomesticSeasons)return null;
+  const market=g.aiStaffMarket;
+  const teams=Object.values(g.clubs).filter(c=>!!market?.clubs[c.id]&&!isHuman(g,c.id)).sort((a,b)=>a.name.localeCompare(b.name));
+  const selected=teams.find(c=>c.id===clubId)??teams[0],dept=selected?market?.clubs[selected.id]:undefined;
+  const money=(n:number)=>FD.formatMoney(toCur(n,g.currency),g.currency);
+  const roleTitle=(role:StaffRole)=>tr(ALL_STAFF_ROLES.find(r=>r.role===role)?.title??role);
+  const labels:Record<AIStaffMove['kind'],string>={hired:'Staff hired',renewed:'Staff renewed',released:'Staff released',retired:'Staff retired',developed:'Staff developed'};
+  return <section className="pg-card" aria-labelledby="ai-staff-market-title">
+    <h2 className="pg-h" id="ai-staff-market-title">{tr("AI club staff market")}</h2>
+    {!market?<><p className="hm-note">{tr("Experimental: enable simulated AI coaches, scouts and physios. Their wages replace part of existing AI staff costs. This changes future independent-career simulations and cannot be disabled for this save.")}</p><FD.Button size="sm" onClick={()=>{if(window.confirm(tr("Enable the experimental AI staff market for this career?"))){let err:string|null=null;update(d=>{err=enableAIStaffMarket(d);});setTimeout(()=>setMessage(err??''),0);}}}>{tr("Enable AI staff market")}</FD.Button>{message&&<p role="status">{tr(message)}</p>}</>:<>
+      <p className="hm-note">{tr("AI clubs review contracts and vacancies weekly. The shared AI candidate pool is separate from your club's staff market.")}</p>
+      <div className="recruit-metrics"><MetricCard label={tr("AI staff departments")} value={teams.length}/><MetricCard label={tr("Available AI staff")} value={market.freeAgents.length}/><MetricCard label={tr("Last review")} value={market.lastReview}/></div>
+      <TacticalSelect label={tr("Club")} value={selected?.id??''} onChange={setClubId} options={teams.length?teams.map(c=>({value:c.id,label:c.name})): [{value:'',label:tr("No AI staff departments")}]} />
+      {selected&&dept&&<><p className="hm-note">{tr("Weekly wage")} · {money(aiStaffPayroll(g,selected.id))} / {money(aiStaffBudget(selected))}</p><div className="fd-table-wrap"><table className="fd-mini"><thead><tr><th>{tr("Role")}</th><th>{tr("Staff member")}</th><th>{tr("Rating")}</th><th>{tr("Weekly wage")}</th><th>{tr("Expires")}</th></tr></thead><tbody>{dept.members.map(m=><tr key={m.id}><td>{roleTitle(m.role)}</td><td>{m.name} · {m.age}</td><td>{m.rating}/20<div className="fd-muted">{tr("Professional reputation")}: {staffProfessionalReputation(m)}/100</div></td><td>{money(m.wage)}</td><td>{m.contract.expires}</td></tr>)}</tbody></table></div></>}
+      <h3 className="pg-h" style={{marginTop:12}}>{tr("Recent AI staff movements")}</h3>
+      {market.history.length?<div className="fd-table-wrap"><table className="fd-mini"><thead><tr><th>{tr("Date")}</th><th>{tr("Club")}</th><th>{tr("Staff member")}</th><th>{tr("Action")}</th></tr></thead><tbody>{market.history.slice(0,12).map((m,i)=><tr key={i}><td>{m.date}</td><td>{g.clubs[m.clubId]?.name??m.clubId}</td><td>{m.name} · {roleTitle(m.role)}</td><td>{tr(labels[m.kind])}</td></tr>)}</tbody></table></div>:<p className="hm-note">{tr("No AI staff movements yet.")}</p>}
+    </>}
+  </section>;
+}
 export default function Staff({ g, update }: { g: GameState; update: (fn: (d: GameState) => void) => void }) {
   const [role, setRole] = useState<StaffRole>('coach');
   const [note, setNote] = useState('');
@@ -171,6 +194,7 @@ export default function Staff({ g, update }: { g: GameState; update: (fn: (d: Ga
       <StaffDevelopmentPanel g={g} update={update}/>
       <StaffReviewPanel g={g} update={update}/>
       <StaffCareerPanel g={g} update={update}/>
+      <AIStaffMarketPanel g={g} update={update}/>
       <section className="pg-card" id="staff-talks" aria-labelledby="staff-talk-title">
         <h2 className="pg-h" id="staff-talk-title">{tr("Staff contract negotiations")}</h2>
         <p className="hm-note">{tr("Open talks with an employee or candidate. You may make up to three offers; agreed terms require a separate signature. Talks expire after seven days or before the current contract expires.")}</p>

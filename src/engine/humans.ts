@@ -11,7 +11,7 @@ export const USER_KEYS = [
   'userClubId', 'managerName', 'nationalJob', 'managerStyle', 'styleChanged', 'friendlyOffers', 'preseason', 'friendlyFees', 'derbyWins',
   'tactics', 'familiarity', 'vision', 'mentoring', 'talks', 'playerTrust', 'playerTrustDate', 'managerUnrest', 'lastComplaintResponse', 'matchPrep', 'fans', 'agents', 'rivals', 'matchPricing', 'youthLeagues', 'deadline',
   'scenario', 'sponsors', 'loans', 'guide', 'prefs', 'simStop', 'legends', 'youth', 'youthRegions', 'routines', 'affiliates', 'network', 'press',
-  'course', 'reviews', 'savedSearches', 'managerProfile', 'clauses', 'injuryLog', 'meeting', 'defFormation', 'roles', 'instructions', 'setPieces',
+  'course', 'reviews', 'savedSearches', 'managerProfile', 'clauses', 'injuryLog', 'medicalPlans', 'meeting', 'defFormation', 'roles', 'instructions', 'setPieces',
   'achievements', 'summer', 'promises', 'staff', 'coachingPlan', 'staffDevelopment', 'staffReviews', 'staffPool', 'recruitmentScouts', 'specialistMarket', 'directorRecruitment', 'recruitmentMeetingPlan', 'staffOffice', 'staffTalks', 'career', 'inbox', 'lineup', 'autoRotate', 'formation', 'manager', 'knowledge', 'scoutingIntel',
   'scouting', 'playerObservations', 'shortlist', 'transferListed', 'bids', 'negotiations', 'training', 'ledger', 'lastLedger', 'lastUserFixtureId', 'inHouse', 'stories', 'playerGoals', 'contests', 'lateShows', 'rotationKeep', 'leaders', 'fansAbroad', 'tourLag',
 ] as const satisfies ReadonlyArray<keyof GameState>;

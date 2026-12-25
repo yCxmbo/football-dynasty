@@ -15,6 +15,7 @@ import { communicationMatchFactor, workingLanguage } from './player-communicatio
 import { adaptationMatchFactor } from './player-adaptation';
 import { applyDailyDevelopment } from './daily-development';
 import { trainingLearningFactor } from './training-load';
+import {progressMedicalPlans,medicalTrainingFactor} from './medical-plans';
 import { rehabilitateDaily } from './daily-injury';
 import { applyDailyRecovery, recoveryOf } from './daily-recovery';
 import { applyDailyTraining } from './daily-training';
@@ -700,7 +701,7 @@ function playSlot(state: GameState, live?: { fixtureId: string; lm: LiveMatch })
         if (p.clubId === FREE_AGENT) continue;
         const mine = devTable[p.clubId];
         const focus = p.clubId === state.userClubId ? state.training.focus[p.id] : mine ? otherCtx(state, p.clubId)?.training?.focus[p.id] : undefined;
-        developStep(rng, p, 0.6 / Math.floor(state.leagueWeeks / every), (mine ? mine[Math.min(49, p.age)]*(specialistTable[p.clubId]?.[p.pos]??1) : feederDevelopment(state, p)) * youthPlayFactor(state, p), focus);
+        developStep(rng, p, 0.6 / Math.floor(state.leagueWeeks / every), (mine ? mine[Math.min(49, p.age)]*(specialistTable[p.clubId]?.[p.pos]??1) : feederDevelopment(state, p)) * youthPlayFactor(state, p) * medicalTrainingFactor(state,p), focus);
       }
     }
     // a board that has lost all faith acts before the season is out
@@ -998,7 +999,7 @@ function newDay(state: GameState) {
           applyDailyDevelopment(state, today(state), p => {
             const plan = plans[p.clubId];
             return {
-              factor: (plan ? plan.factors[Math.min(49, p.age)] * (plan.specialists[p.pos]??1) * trainingLearningFactor(plan.training, p) : feederDevelopment(state, p)*aiStaffDevelopmentFactor(state,p.clubId)) * youthPlayFactor(state, p) * playingTimeDevelopmentFactor(p, today(state)),
+              factor: (plan ? plan.factors[Math.min(49, p.age)] * (plan.specialists[p.pos]??1) * trainingLearningFactor(plan.training, p) : feederDevelopment(state, p)*aiStaffDevelopmentFactor(state,p.clubId)) * youthPlayFactor(state, p) * playingTimeDevelopmentFactor(p, today(state)) * medicalTrainingFactor(state,p,today(state)),
               focus: plan?.training.focus[p.id],
               session: state.independentTrainingSessions?.[p.clubId],
             };
@@ -1033,6 +1034,7 @@ function newDay(state: GameState) {
 }
 /** A new day for the manager swapped in: youth candidates, promises, scouting, the pre-match press, badges. */
 function newDayFor(state: GameState) {
+  for(const plan of progressMedicalPlans(state))addMessage(state,{category:'training',from:plan.name,subject:'Medical workload plan completed',body:['The planned reduced-load period has ended. Review player fitness before selecting the next lineup.'],link:{screen:'medical',label:'Medical centre'}});
   ageScoutingIntel(state,today(state));
   settleContests(state);
   storyDay(state, today(state), state.calendar[Math.min(state.matchday, state.calendar.length) - 1]?.week ?? 0);

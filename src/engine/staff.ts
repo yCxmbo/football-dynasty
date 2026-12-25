@@ -102,6 +102,7 @@ function termEnds(date: string, years: number) {
   if (d.getUTCMonth() !== month) d.setUTCDate(0); // Feb 29 -> Feb 28
   return d.toISOString().slice(0,10);
 }
+export const staffOfferExpiry=(s:GameState,years:number)=>termEnds(contractDate(s),years);
 export const employedStaff = (s: GameState): StaffMember[] => [...Object.values(s.staff ?? {}).filter((m): m is StaffMember=>!!m), ...(s.recruitmentScouts ?? [])];
 export const staffContract = (s: GameState, m: StaffMember): StaffContract => m.contract ?? { signed: contractDate(s), expires: termEnds(contractDate(s), 2) };
 /** Legacy careers receive two years of remaining security, without changing their wage or RNG. */

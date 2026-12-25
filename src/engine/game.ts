@@ -75,6 +75,7 @@ import {ageScoutingIntel} from './scouting-intel';
 import {progressStaffCourses} from './staff-development';
 import {progressStaffCareers} from './staff-career';
 import {progressRecruitmentMeeting} from './recruitment-meetings';
+import {progressStaffTalks} from './staff-negotiations';
 import { matchOdds } from './preview';
 import { postMatchConference, preMatchConference } from './press';
 import { archiveReview, noteCourse } from './seasonreview';
@@ -1045,6 +1046,8 @@ function newDayFor(state: GameState) {
   if (!hasIndependentLiveCalendar(state)) deliverScoutingReports(state);
   const replies=progressStaffAdvert(state);
   if(replies)addMessage(state,{category:'board',from:'Staff recruitment',subject:'Staff advertisement applications received',body:['New applicants are available on the Staff screen.'],link:{screen:'staff',label:'Staff'}});
+  const expiredTalk=progressStaffTalks(state);
+  if(expiredTalk)addMessage(state,{category:'board',from:expiredTalk.memberName,subject:'Staff talks expired',body:['The unsigned staff agreement or negotiation has expired. No contract was signed.'],link:{screen:'staff',label:'Staff'}});
   const staffDraft=technicalReviewDay(state);
   if(staffDraft)addMessage(state,{category:'board',from:state.staff?.technicalDirector?.name??'Technical director',subject:staffDraft.autoExecuted?'Technical director completed a staff action':'Technical director has a staff proposal',body:[staffDraft.autoExecuted?'A staff appointment or renewal was completed within your delegated authority. Review the action history on the Staff screen.':'Review the suggested appointment or renewal. No contract has been signed.'],link:{screen:'staff',label:'Staff'}});
   const meeting=progressRecruitmentMeeting(state);

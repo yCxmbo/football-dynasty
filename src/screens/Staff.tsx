@@ -2,7 +2,7 @@ import MetricCard from '../components/ui/MetricCard';
 import { useState } from 'react';
 import { FD } from '../ds';
 import { nationName } from '../engine/nations';
-import { ROLES, SPECIALISTS, ALL_STAFF_ROLES, isSpecialist, specialistSkills, specialistDevelopmentBoost, analystRehearsalFactor, scienceInjuryFactor, dismissSpecialist, developmentBoost, hire, hireRecruitmentScout,dismissRecruitmentScout,maxRecruitmentScouts,scoutSkill, staffContract, staffDaysLeft, staffAskingWage, terminationPayment, renewStaff, employedStaff, type StaffMember, injuryLengthFactor, maxRatingFor, moraleRecoveryChance, recoveryBonus, scoutPerMatchday, staffWageBill, youthPotentialBonus, type StaffRole } from '../engine/staff';
+import { ROLES, SPECIALISTS, ALL_STAFF_ROLES, isSpecialist, specialistSkills, specialistDevelopmentBoost, analystRehearsalFactor, scienceInjuryFactor, dismissSpecialist, developmentBoost, dismissRecruitmentScout,maxRecruitmentScouts,scoutSkill, staffContract, staffDaysLeft, terminationPayment, employedStaff, type StaffMember, injuryLengthFactor, maxRatingFor, moraleRecoveryChance, recoveryBonus, scoutPerMatchday, staffWageBill, youthPotentialBonus, type StaffRole } from '../engine/staff';
 import type { GameState } from '../engine/types';
 import { toCur } from '../store';
 import { tr } from '../i18n';
@@ -11,6 +11,7 @@ import {dateOf} from '../engine/windows';
 import {staffDevelopmentOf,staffQualification,qualificationLabel,disciplineLabel,nextStaffCourse,staffCourseBlock,enrollStaffCourse,cancelStaffCourse,staffStudying,type CourseStatus} from '../engine/staff-development';
 import {COACHING_AREAS,coachingPlanOf,coachingWorkload,coachingAreaQuality,eligibleCoaches,useSuggestedCoachingPlan,disableCoachingPlan,setCoachingAssignment} from '../engine/coaching-plan';
 import {staffPersonality,personalityLabel,staffProfessionalReputation,staffCareerOf,staffCareerTrust,suggestedCareerGoal,careerGoalDeadline,promiseStaffCareerGoal,staffRenewalPremium,type CareerGoal} from '../engine/staff-career';
+import {staffTalkDesk,staffTalkMember,staffTalkBase,staffTalkBlock,staffTalkQuote,startStaffTalk,submitStaffTalkOffer,signStaffTalk,withdrawStaffTalk,type StaffTalkKind,type StaffTalkResult} from '../engine/staff-negotiations';
 import {staffReviewsOf,staffReviewDaysUntil,staffReviewPreview,recordStaffReview} from '../engine/staff-reviews';
 import {staffOfficeOf,staffAdvertFee,staffAdvertBlock,postStaffAdvert,setTechnicalMandate,technicalWageLimit,technicalAuthorityOf,setTechnicalAuthority,delegatedStaffBudget,type TechnicalAuthorityMode,prepareTechnicalDraft,technicalDraftBlock,discardTechnicalDraft,approveTechnicalDraft} from '../engine/staff-office';
 
@@ -131,6 +132,7 @@ function CoachingAssignments({g,update}:{g:GameState;update:(fn:(d:GameState)=>v
 export default function Staff({ g, update }: { g: GameState; update: (fn: (d: GameState) => void) => void }) {
   const [role, setRole] = useState<StaffRole>('coach');
   const [note, setNote] = useState('');
+  const [talkNote,setTalkNote]=useState('');
   const [years, setYears] = useState(2);
   const [wagePercent, setWagePercent] = useState(100);
   const club = g.clubs[g.userClubId];
@@ -148,10 +150,14 @@ export default function Staff({ g, update }: { g: GameState; update: (fn: (d: Ga
   const draftBlocked=draft?technicalDraftBlock(g,draft):undefined;
   const roleTitle=(v:StaffRole)=>tr(ALL_STAFF_ROLES.find(r=>r.role===v)?.title??v);
   const expiring=employedStaff(g).filter(m=>staffDaysLeft(g,m)<=90).length;
-  const terms=(m:StaffMember,renew=false)=>({years,wage:Math.round((renew?staffAskingWage(m):m.wage)*wagePercent/100)});
   const contractInfo=(m:StaffMember)=><><div>{staffContract(g,m).expires}</div>{staffDaysLeft(g,m)<=90&&<span className="fd-warn">{tr("Contract expires soon")}</span>}</>;
   const execute=(action:(d:GameState)=>string|null,success='Offer accepted')=>{let err:string|null=null;update(d=>{err=action(d);});setTimeout(()=>setNote(err??success),0);};
-  const renewal=(m:StaffMember)=><FD.Button size="sm" variant="ghost" onClick={()=>execute(d=>renewStaff(d,m.id,terms(m,true)))}>{tr("Renew contract")} · {money(terms(m,true).wage)}{tr("/wk")}</FD.Button>;
+  const talks=staffTalkDesk(g),active=talks?.active,talkMember=active?staffTalkMember(g,active):undefined,talkBlock=active?staffTalkBlock(g,active):undefined;
+  const lastRound=active?.rounds[active.rounds.length-1],base=talkMember&&active?staffTalkBase(talkMember,active.kind):0;
+  const executeTalk=(action:(d:GameState)=>string|null,success:string)=>{let err:string|null=null;update(d=>{err=action(d);});setTimeout(()=>setTalkNote(err??success),0);};
+  const openTalk=(m:StaffMember,kind:StaffTalkKind)=>{executeTalk(d=>startStaffTalk(d,m.id,kind),'Staff talks opened');setTimeout(()=>document.getElementById('staff-talks')?.scrollIntoView({block:'start'}),0);};
+  const renewal=(m:StaffMember)=><FD.Button size="sm" variant="ghost" onClick={()=>openTalk(m,'renew')}>{tr("Negotiate renewal")}</FD.Button>;
+  const outcomes:Record<StaffTalkResult['status'],string>={signed:'Contract signed',walked:'Staff member walked away',withdrawn:'Talks withdrawn',expired:'Talks expired'};
   return (
     <div className="pg-stack" style={{ gap: 16 }}>
       <div>
@@ -159,19 +165,33 @@ export default function Staff({ g, update }: { g: GameState; update: (fn: (d: Ga
         <p className="hm-note" style={{ margin: 0 }}>{tr("Staff wages ")}{money(staffWageBill(g))}{tr(" a week. Rated 1–20: 10 is average, better staff help and weaker ones hold the club back. ")}{club.name}{tr(" can attract staff rated up to ")}{top}.</p>
       </div>
 
-      {note&&<p className={(['Offer accepted','Staff member dismissed','Job advertisement posted','Staff responsibilities updated','Staff proposal ready'].includes(note))?'fd-muted':'fd-warn'} role="status">{tr(note)}</p>}
+      {note&&<p className={(['Offer accepted','Staff talks opened','Staff offer reviewed','Contract signed','Talks withdrawn','Staff member dismissed','Job advertisement posted','Staff responsibilities updated','Staff proposal ready'].includes(note))?'fd-muted':'fd-warn'} role="status">{tr(note)}</p>}
       <div className="recruit-metrics"><MetricCard label={tr("Staff")} value={Object.values(g.staff??{}).filter(Boolean).length+scouts.length}/><MetricCard label={tr("Recruitment scouts")} value={scouts.length+'/'+capacity} tone="teal"/><MetricCard label={tr("Staff wages per week")} value={money(staffWageBill(g))}/><MetricCard label={tr("Contracts expiring within 90 days")} value={expiring}/><MetricCard label={tr("Specialist positions")} value={specialists+'/'+SPECIALISTS.length}/></div>
       <CoachingAssignments g={g} update={update}/>
       <StaffDevelopmentPanel g={g} update={update}/>
       <StaffReviewPanel g={g} update={update}/>
       <StaffCareerPanel g={g} update={update}/>
-      <section className="pg-card">
-        <h2 className="pg-h">{tr("Staff contract offers")}</h2>
-        <p className="hm-note">{tr("Set the terms for hiring and renewing staff. Offers below the asking wage can be refused.")}</p>
-        <div style={{display:'flex',flexWrap:'wrap',gap:18}}>
+      <section className="pg-card" id="staff-talks" aria-labelledby="staff-talk-title">
+        <h2 className="pg-h" id="staff-talk-title">{tr("Staff contract negotiations")}</h2>
+        <p className="hm-note">{tr("Open talks with an employee or candidate. You may make up to three offers; agreed terms require a separate signature. Talks expire after seven days or before the current contract expires.")}</p>
+        {talkNote&&<p className="hm-note" role="status">{tr(talkNote)}</p>}
+        {active?<div style={{border:'1px solid var(--border)',borderRadius:8,padding:12,marginBottom:12}}>
+          <div className="pg-row" style={{justifyContent:'space-between',flexWrap:'wrap'}}><strong>{active.memberName} · {tr(active.kind==='renew'?'Renew contract':active.kind==='scout'?'Hire as scout':'Hire')}</strong><span className="fd-muted">{tr("Deadline")}: {active.expires}</span></div>
+          {talkMember&&<p className="hm-note">{tr(personalityLabel(staffPersonality(talkMember)))} · {tr("Offer rounds remaining")}: {active.agreed?0:3-active.rounds.length} · {tr("Weekly wage")}: {money(base)}{tr("/wk")}</p>}
+          {talkBlock&&<p className="fd-warn" role="status">{tr(talkBlock)}</p>}
+          {active.rounds.length>0&&<div className="fd-table-wrap"><table className="fd-mini"><thead><tr><th>{tr("Round")}</th><th>{tr("Offer")}</th><th>{tr("Response")}</th></tr></thead><tbody>{active.rounds.map((r,i)=><tr key={i}><td>{i+1}</td><td>{money(r.offer.wage)}{tr("/wk")} · {tr("{0} yr",{0:r.offer.years})}</td><td>{tr(r.status==='accepted'?'Offer accepted':r.status==='counter'?'Staff counteroffer':'Offer rejected')}{r.counter&&<div>{money(r.counter.wage)}{tr("/wk")} · {tr("{0} yr",{0:r.counter.years})}</div>}</td></tr>)}</tbody></table></div>}
+          {active.agreed?<div style={{marginTop:12}}><p className="fd-ok">{tr("Terms agreed. Sign the contract to complete this appointment or renewal.")}</p><FD.Button disabled={!!talkBlock} onClick={()=>{if(window.confirm(tr("Sign the agreed staff contract?")))executeTalk(signStaffTalk,'Contract signed');}}>{tr("Sign staff contract")}</FD.Button></div>:null}
+          <div className="pg-row" style={{justifyContent:'flex-start',gap:8,flexWrap:'wrap',marginTop:10}}>
+            {!active.agreed&&lastRound?.counter&&<FD.Button size="sm" variant="secondary" disabled={!!talkBlock} onClick={()=>executeTalk(d=>submitStaffTalkOffer(d,lastRound.counter!),'Staff offer reviewed')}>{tr("Match counteroffer")}</FD.Button>}
+            <FD.Button size="sm" variant="ghost" onClick={()=>{update(withdrawStaffTalk);setTalkNote('Talks withdrawn');}}>{tr("End staff talks")}</FD.Button>
+          </div>
+        </div>:<p className="hm-note">{tr("No active staff talks. Select a candidate or an employee below.")}</p>}
+        {active&&!active.agreed&&<div style={{display:'flex',flexWrap:'wrap',gap:18}}>
           <div><div className="fd-muted">{tr("Contract length")}</div><div style={{display:'flex',gap:4}}>{[1,2,3].map(n=><FD.Button key={n} size="sm" variant={years===n?'primary':'secondary'} onClick={()=>setYears(n)}>{tr("{0} yr",{0:n})}</FD.Button>)}</div></div>
-          <div><div className="fd-muted">{tr("Offer as share of asking wage")}</div><div style={{display:'flex',gap:4}}>{[90,100,110,120].map(n=><FD.Button key={n} size="sm" variant={wagePercent===n?'primary':'secondary'} onClick={()=>setWagePercent(n)}>{n}%</FD.Button>)}</div></div>
-        </div>
+          <div><div className="fd-muted">{tr("Offer as share of asking wage")}</div><div style={{display:'flex',gap:4,flexWrap:'wrap'}}>{[80,90,95,100,105,110,120].map(n=><FD.Button key={n} size="sm" variant={wagePercent===n?'primary':'secondary'} onClick={()=>setWagePercent(n)}>{n}%</FD.Button>)}</div></div>
+        </div>}
+        {active&&talkMember&&!active.agreed&&<div className="pg-row" style={{marginTop:12,justifyContent:'flex-start',flexWrap:'wrap'}}><strong>{money(Math.round(base*wagePercent/100))}{tr("/wk")} · {tr("{0} yr",{0:years})}</strong><FD.Button disabled={!!talkBlock||!staffTalkQuote(g,active,years)} onClick={()=>executeTalk(d=>submitStaffTalkOffer(d,{years,wage:Math.round(base*wagePercent/100)}),'Staff offer reviewed')}>{tr("Submit staff offer")}</FD.Button></div>}
+        {!!talks?.history.length&&<><h3 className="pg-h" style={{marginTop:14}}>{tr("Staff negotiation history")}</h3><div className="fd-table-wrap"><table className="fd-mini"><thead><tr><th>{tr("Date")}</th><th>{tr("Staff member")}</th><th>{tr("Status")}</th><th>{tr("Round")}</th></tr></thead><tbody>{talks.history.slice(0,6).map((h,i)=><tr key={i}><td>{h.date}</td><td>{h.memberName}</td><td>{tr(outcomes[h.status])}</td><td>{h.rounds}{h.lastOffer&&<div className="fd-muted">{money(h.lastOffer.wage)}{tr("/wk")} · {tr("{0} yr",{0:h.lastOffer.years})}</div>}</td></tr>)}</tbody></table></div></>}
       </section>
       {[{title:"Department heads",roles:ROLES},{title:"Specialist positions",roles:SPECIALISTS}].map(group=><section className="pg-card" key={group.title}>
         <h2 className="pg-h">{tr(group.title)}</h2>
@@ -247,15 +267,11 @@ export default function Staff({ g, update }: { g: GameState; update: (fn: (d: Ga
               <tr key={m.id}>
                 <td>{m.name}<div className="fd-muted">{tr(personalityLabel(staffPersonality(m)))} · {tr("Professional reputation")} {staffProfessionalReputation(m)}/100</div>{m.legend ? <span className="fd-tag fd-tag--gold" style={{ marginLeft: 6 }} title={tr("A club legend: the fans will love it")}>{tr("Club legend")}</span> : null}<div className="fd-muted" style={{ fontSize: 12 }}>{nationName(m.nationality)} · {m.age}</div></td>
                 <td><FD.StarRating value={stars(m.rating)} size={13} /> <span className="fd-muted">{m.rating}</span>{role==='scout'&&<ScoutProfile member={m}/>}{isSpecialist(role)&&<SpecialistProfile member={m}/>}</td>
-                <td className="fd-num">{money(m.wage)}{tr("/wk")}<div className="fd-muted">{tr("Offer")}: {money(terms(m).wage)}{tr("/wk")}</div></td>
+                <td className="fd-num">{money(m.wage)}{tr("/wk")}</td>
                 <td style={{ textAlign: 'right' }}>
                   {m.rating > top ? <span className="fd-muted">{tr("Wants a bigger club")}</span>
-                    : <FD.Button size="sm" variant={current && m.rating <= current.rating ? 'ghost' : 'primary'} onClick={() => {
-                        let err: string | null = null;
-                        update((d) => { err = hire(d, m.id,terms(m)); });
-                        setTimeout(() => setNote(err ?? 'Offer accepted'), 0);
-                      }}>{tr(role==='scout'&&current?'Replace chief scout':'Hire')}</FD.Button>}
-                  {role==='scout'&&m.rating<=top&&<FD.Button size="sm" variant="secondary" disabled={scouts.length>=capacity} onClick={()=>execute(d=>hireRecruitmentScout(d,m.id,terms(m)))}>{tr("Hire as scout")}</FD.Button>}
+                    : <FD.Button size="sm" variant={current && m.rating <= current.rating ? 'ghost' : 'primary'} onClick={()=>openTalk(m,'hire')}>{tr(role==='scout'&&current?'Negotiate chief scout replacement':'Negotiate appointment')}</FD.Button>}
+                  {role==='scout'&&m.rating<=top&&<FD.Button size="sm" variant="secondary" disabled={scouts.length>=capacity} onClick={()=>openTalk(m,'scout')}>{tr("Negotiate scout appointment")}</FD.Button>}
                 </td>
               </tr>
             ))}

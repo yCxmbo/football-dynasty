@@ -522,6 +522,7 @@ export interface GameState {
   recruitmentMeetingPlan?: import('./recruitment-meetings').RecruitmentMeetingPlan;
   /** Club-scoped staff job advertisements and technical director recommendations. */
   staffOffice?: import('./staff-office').StaffOffice;
+  staffTalks?: import('./staff-negotiations').StaffTalkDesk;
   /** Your career across clubs: board trust, offers, vacancies, past clubs. */
   career?: import('./career').CareerState;
   inbox: InboxMessage[];

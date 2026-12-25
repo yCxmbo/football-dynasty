@@ -18,6 +18,7 @@ import { trainingLearningFactor } from './training-load';
 import { rehabilitateDaily } from './daily-injury';
 import { applyDailyRecovery, recoveryOf } from './daily-recovery';
 import { applyDailyTraining } from './daily-training';
+import {progressAIStaffMarket,aiStaffDevelopmentFactor} from './ai-staff-market';
 import { applyDailyAITraining } from './daily-ai-training';
 import { runScoutingEvent } from './scouting-event-transaction';
 import { advanceIntraday } from './intraday-clock';
@@ -895,6 +896,7 @@ function newDay(state: GameState) {
     manager: () => {
       if (hasIndependentLiveCalendar(state)) {
         dailyOperatingFinance(state,today(state));
+        progressAIStaffMarket(state,today(state));
         payInstallments(state,today(state));
         dailyDebtFinance(state,today(state));
         dailyFinancialDistress(state,today(state),(clubId,entered) => {
@@ -996,7 +998,7 @@ function newDay(state: GameState) {
           applyDailyDevelopment(state, today(state), p => {
             const plan = plans[p.clubId];
             return {
-              factor: (plan ? plan.factors[Math.min(49, p.age)] * (plan.specialists[p.pos]??1) * trainingLearningFactor(plan.training, p) : feederDevelopment(state, p)) * youthPlayFactor(state, p) * playingTimeDevelopmentFactor(p, today(state)),
+              factor: (plan ? plan.factors[Math.min(49, p.age)] * (plan.specialists[p.pos]??1) * trainingLearningFactor(plan.training, p) : feederDevelopment(state, p)*aiStaffDevelopmentFactor(state,p.clubId)) * youthPlayFactor(state, p) * playingTimeDevelopmentFactor(p, today(state)),
               focus: plan?.training.focus[p.id],
               session: state.independentTrainingSessions?.[p.clubId],
             };

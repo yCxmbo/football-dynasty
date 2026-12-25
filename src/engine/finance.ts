@@ -52,6 +52,7 @@ export function attendance(c: Club, leaguePos: number, clubs: number) {
 
 export { wageBillOf } from './index';
 import { wageBillOf } from './index';
+import {aiStaffOperatingCost} from './ai-staff-market';
 import { staffWageBill } from './staff';
 import { fanBase, upkeepPerWeek } from './facilities';
 import { gateFactors } from './fans';
@@ -73,7 +74,7 @@ function operatingRates(state: GameState, c: Club): OperatingRates {
   const mine = c.id === state.userClubId;
   return {
     wages: wageBillOf(state,c.id),
-    staff: (mine ? staffPerWeek(c) * 0.5 + staffWageBill(state) : staffPerWeek(c)) + upkeepPerWeek(state,c.id),
+    staff: (mine ? staffPerWeek(c) * 0.5 + staffWageBill(state) : aiStaffOperatingCost(state,c,staffPerWeek(c))) + upkeepPerWeek(state,c.id),
     stadium: stadiumUpkeepPerWeek(c),
     sponsorship: mine ? sponsorshipWeek(state,sponsorshipPerWeek(c)) : sponsorshipPerWeek(c),
     merchandise: merchandisePerWeek(c) * (mine ? abroadFactor(state) : 1),
@@ -273,7 +274,7 @@ function clubWeek(s: GameState, c: Club, homeIds: Set<string>, positions: Record
     const income = { gate, tv: l.tv + (tvGame ? tvFee(s, tvGame) : 0), sponsorship: Math.round((mine ? sponsorshipWeek(s, sponsorshipPerWeek(c)) : sponsorshipPerWeek(c)) * w), merchandise: Math.round(merchandisePerWeek(c) * w * (mine ? abroadFactor(s) : 1)) };
     if (!dailyOperating && mine && s.loans?.length) repayLoans(s, w);
     // your own backroom staff are on the books by name; other clubs' staff are a cost by reputation
-    const wages = Math.round(wageBillOf(s, c.id) * w), staff = Math.round((c.id === s.userClubId ? staffPerWeek(c) * 0.5 + staffWageBill(s) : staffPerWeek(c)) * w + upkeepPerWeek(s, c.id) * w);
+    const wages = Math.round(wageBillOf(s, c.id) * w), staff = Math.round((c.id === s.userClubId ? staffPerWeek(c) * 0.5 + staffWageBill(s) : aiStaffOperatingCost(s,c,staffPerWeek(c))) * w + upkeepPerWeek(s, c.id) * w);
     const stadium = Math.round(stadiumUpkeepPerWeek(c) * w) + matchdayOperatingCost(paidCrowd);
     const eventCost = matchdayOperatingCost(paidCrowd);
     c.balance += income.gate + income.tv - eventCost;
@@ -450,7 +451,7 @@ export function seasonFinances(s: GameState, tables: Record<string, TableRow[]>,
       const crowd = attendance(c, budgetPos, budgetClubs);
       const weeklyIncome = (rounds * budgetLeague.tv + (rounds / 2) * crowd * ticketPrice(c)) / 52 + sponsorshipPerWeek(c) + merchandisePerWeek(c);
       const bill = wageBillOf(s, c.id);
-      const operatingCosts = bill + staffPerWeek(c) + upkeepPerWeek(s, c.id) + stadiumUpkeepPerWeek(c) + (rounds / 2) * matchdayOperatingCost(crowd) / 52;
+      const operatingCosts = bill + aiStaffOperatingCost(s,c,staffPerWeek(c)) + upkeepPerWeek(s, c.id) + stadiumUpkeepPerWeek(c) + (rounds / 2) * matchdayOperatingCost(crowd) / 52;
       const investment = annualOwnerInvestment(c, options.year ?? s.year, operatingCosts + inheritedDebtWeekly(c));
       if (investment && isHuman(s,c.id)) asClub(s,c.id, () => {
         s.ledger.income.ownerInvestment = (s.ledger.income.ownerInvestment ?? 0) + investment;
@@ -465,7 +466,7 @@ export function seasonFinances(s: GameState, tables: Record<string, TableRow[]>,
         s.ledger.ownerDividends = (s.ledger.ownerDividends ?? 0) + dividend;
         s.ledger.balanceHistory.push(c.balance);
       });
-      const affordable = (weeklyIncome - inheritedDebtWeekly(c) - staffPerWeek(c) - upkeepPerWeek(s, c.id) - stadiumUpkeepPerWeek(c) - (rounds / 2) * matchdayOperatingCost(crowd) / 52) * 0.85 + Math.max(0, c.balance) / 520;
+      const affordable = (weeklyIncome - inheritedDebtWeekly(c) - aiStaffOperatingCost(s,c,staffPerWeek(c)) - upkeepPerWeek(s, c.id) - stadiumUpkeepPerWeek(c) - (rounds / 2) * matchdayOperatingCost(crowd) / 52) * 0.85 + Math.max(0, c.balance) / 520;
       c.wageBudget = Math.round(Math.max(bill * (c.balance > 0 ? 1.02 : 0.95), affordable) / 1000) * 1000;
       const market = budgetLeague.id === l.id ? 1 : divisionBudgetFactor(l.tv * roundsOf(s, leagueId), budgetLeague.tv * rounds);
       const base = c.reputation * c.reputation * 2500 * (c.balance > 0 ? 1 : 0.3) * market;

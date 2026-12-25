@@ -305,6 +305,8 @@ export interface DomesticSeasonRecord {
 export interface GameState {
   /** Internal opt-in for rolling calendars; not exposed in career creation yet. */
   experimentalIndependentRollover?: boolean;
+  /** Optional shared AI backroom staff market; no human manager context. */
+  aiStaffMarket?: import('./ai-staff-market').AIStaffMarket;
   /** Last date whose daily events were processed in an experimental career. */
   independentDailyProcessedOn?: string;
   independentTrainingDates?: Record<string, string>;
